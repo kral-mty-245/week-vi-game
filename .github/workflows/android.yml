@@ -19,6 +19,16 @@ jobs:
           large-packages: false
           tool-cache: false
 
+      - name: Takas alanı (RAM yetmiyor)
+        run: |
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile /swapfile
+          sudo fallocate -l 16G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -h
+
       - uses: actions/checkout@v4
 
       - name: Library önbelleği
@@ -38,6 +48,7 @@ jobs:
           targetPlatform: Android
           unityVersion: auto
           versioning: None
+          dockerMemoryLimit: 20g
           buildMethod: ViceCity.EditorTools.BuildGame.BuildAndroidCI
           androidKeystoreName: week-vi.keystore
           androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
