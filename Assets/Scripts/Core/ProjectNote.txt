@@ -1,0 +1,55 @@
+WeeK VI  -  Unity 6 (6000.5.3f1) / URP
+
+Mimari
+- Sahne bos; ViceCityBootstrap (RuntimeInitializeOnLoadMethod) tum oyunu koddan kurar.
+- Sehir, araclar, karakterler ve silahlar prosedurel (MeshFactory / CharacterBuilder / VehicleFactory). Model/doku dosyasi yok.
+- 47 C# dosyasi, ~12.8k satir. Menu: Vice City > Build Windows Player (veya batchmode: -executeMethod ViceCity.EditorTools.BuildGame.BuildWindowsBatch).
+
+Fizik katmanlari
+- Layer 10 = yaya, layer 11 = arac. Birbirleriyle fiziksel carpismazlar (Bootstrap'ta IgnoreLayerCollision).
+  Araba-yaya carpmasi Vehicle.CheckRunOver() icinde overlap testiyle cozulur.
+- Araba tek BoxCollider, surtunmesiz (PhysicsMaterial min-combine 0): tutus/fren/surtunme kuvvetleri Vehicle.FixedUpdate'te.
+
+QA komut satiri bayraklari (build'i dogrudan calistirirken)
+  -vcAutoStart -vcNoIntro -vcNoCine   : menuyu/ara videoyu atla, oyuna gir
+  -vcShot=<png> -vcShotDelay=<sn> -vcShotSeq=<onek> -vcQuit
+  -vcTime=<saat>  -vcCam=x,y,z -vcLookAt=x,y,z  -vcPhoto=1  -vcRace=<ocean|downtown|southbeach>
+  -vcDrive=<aracId>  (tam gaz surus testi, hiz/vites/trafik logu)   -vcPedTest  (yola 5 hedef koyar)
+  -vcNoBatch : static batching'i kapat (A/B performans testi)
+
+Bilinen notlar
+- Dizustu bilgisayar pilde iken GPU kisilir; FPS karsilastirmasini prizde yapin.
+- Pencere odakta degilken Input sahte Escape uretebiliyor; GameManager Application.isFocused ile korunuyor.
+
+Acilis akisi
+  1.mp4 (oyun acilisi, sonuna kadar) -> ana menu -> [Yeni oyun] 2.mp4 (sonuna kadar) -> yukleme ekrani arkasinda 3.mp4
+  (sehir/trafik/kalabalik bu sirada kurulur; en az 5 sn) -> oyun. Kayitli oyunu yuklemede 2.mp4 atlanir.
+  Bir video ancak bir kez sonuna kadar izlendikten sonra ESC ile gecilebilir. 2.mp4 HEVC oldugu icin Windows'ta
+  StreamingAssets/Videos/2_h264.mp4 (H.264 donusumu) kullanilir; orijinal dosya korunur.
+
+Ek QA bayraklari: -vcMap (buyuk haritayi ac)  -vcReal (-vcDrive'da gercek tus basimi)  -vcTrace (suc/hasar logu + stack)
+Sesler: Core/SfxSynth.cs (prosedurel ses efektleri), AudioManager.cs (ambiyans, motor/vites, patinaj).
+Hayvanlar/kuslar: NPCs/Animals.cs. Kalabalik: NpcManager (210 yaya), TrafficSystem (48 arac + park + 6 tekne).
+
+--- Tur 3 eklemeleri ---
+Yildiz/polis: GameManager "heat" biriktirir (ReportCrime 14/30, polis oldurme +48): 1*=1, 2*=30, 3*=70, 4*=125, 5*=190.
+  Polis kadrosu Vehicles/AirSupport.cs -> PoliceLevels: memur 1/3/5/10/25, arac 0/1/2/3/5 (2'ser memur tasir), helikopter 4*:2 5*:5, tank 5*:1.
+  Polis arabalari sokak izgarasinda (Vehicle.ChaseWaypoint) kovalar; TankBrain top atar; polisler artik her mesafeden kovalar ve kimi zaman isabet ettiremez.
+Araba calma: Player/CarJack.cs (kapi acilir, surucu disari firlatilir, oyuncu biner). Motor/tekne/tank dogrudan biner.
+Kaldirim: CityCoast.AddCurbRamps (her blok kenarina egimli collider). Sokak donanimi: CityProps.cs + CityCoast.AddStreetDressing.
+Apartman: CityCoast.BuildApartment (blok 0,-1). Sahil: BuildGrandBeach (x533..700, z-552..140) + kiralik iskele (z=-200, "PierDeck").
+Uzak ada: FarIslandCenter (1500,-200), 3x3 mini sehir. Tekne/yat kirala: Marina dukkanlari (Economy "boat" -> CityGenerator.SpawnRental).
+Ek QA bayraklari: -vcWanted=N [-vcWantedWatch=sn]  -vcTeleport=x,y,z [-vcYaw]  -vcBoat=boat|fastboat|yacht [-vcBoatRun=sn]
+  -vcSteal [-vcStealWait -vcStealShots]  -vcCurb  -vcPhone=messages|careers|shift|bank  -vcShopUI=Marina|Gunshop|...
+Bilinen: buyuk harita (M) sadece sehri gosterir, ada haritada yok. Kapi/tekne gibi seyler kutu modeller.
+Kasim 13 QA: -vcTouch (PC'de telefon arayuzu, fare=parmak)  -vcPosLog [-vcStickSim] (konum/joystick logu, sanal parmak)
+  -vcDrive=sedan -vcDriveSecs=N (zikzak carpisma testi, arac/oyuncu cani)  -vcBurn (arac alev alir, 6 sn sonra patlar)  -vcFireShow
+Arac hasari: <32 km/h hasarsiz, carpisma ile asla patlamaz (en dusuk %5, duman). 0'da alev -> 6 sn -> patlama. Gocuk: Vehicle.Dent.
+Aranma: polis gormuyorsa yildizlar yanip soner, (9+4*yildiz) sn gorunmezsen temizlenir. BUSTED: 1-3 yildizda polisin yaninda dur.
+Grafik: Core/DeviceProfile.cs (OTO kalite: GPU/RAM/cekirdek). Can 50'ye kadar kendini yeniler.
+Trafik (Kasim 13): Vehicles/TrafficRail.cs. Ambiyans arabalari serite kilitli (kinematik), kavsakta egriyle doner, onundekine mesafe
+  birakir, kirmizida durma cizgisinde (merkezden 12 m) bekler, yaya/oyuncu icin durur. Carpilinca/vurulunca/calininca Release ->
+  normal fizik; serite duz dururlarsa geri katilir. TrafficSignals: her kavsak 32 sn dongu (13 yesil, 2 sari, 1 hepsi kirmizi), isik
+  direkleri kaldirim kosesinde ve lambalari senkron. AI arabalar yaya oldurmez (Dodge). Yayalar yaya gecidinden kirmizida gecer.
+  QA: -vcTrafficAudit=sn (kaldirimda/serit disi/carpisma/duran sebepleri/yaya olumu). Park yerleri artik kaldirim kenarinda, yola paralel.
+Kasim 14: Online sohbet (Online/OnlineService.cs + UI/ChatUI.cs): UGS anonim giris + Vivox (sehir kanali, ozel mesaj, sesli sohbet). T/SOHBET panel, V/MIK mikrofon. -vcNoOnline baglanmayi kapatir. Panelde Vivox etkin olmali.

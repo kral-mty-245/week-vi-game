@@ -1,0 +1,611 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ViceCity
+{
+    public class HudUI : MonoBehaviour
+    {
+        private class Notice
+        {
+            public GameObject go;
+            public CanvasGroup group;
+            public Text text;
+            public float life;
+            public float y;
+        }
+
+        private CanvasGroup group;
+        private Text moneyText;
+        private Text footAmmo;
+        private Text levelText;
+        private Text xpText;
+        private RectTransform xpFill;
+        private RectTransform healthFill;
+        private RectTransform armorFill;
+        private Text healthText;
+        private Text armorText;
+        private Text starsText;
+        private Text clockText;
+        private Text dayText;
+        private Text weatherText;
+        private Text zoneText;
+        private Text weaponText;
+        private Text ammoText;
+        private RectTransform nitroFill;
+        private Text nitroLabel;
+        private RectTransform objectiveGroup;
+        private Text objectiveKicker;
+        private Text objectiveTitle;
+        private Text objectiveProgress;
+        private RawImage minimap;
+        private RectTransform minimapArrow;
+        private BlipPool minimapBlips;
+        private RectTransform minimapRect;
+        private float blipTick;
+        private GameObject speedPanel;
+        private Text speedText;
+        private Text gearText;
+        private GameObject promptPanel;
+        private Text promptText;
+        private GameObject crosshair;
+        private Text missionTitle;
+        private Text missionSub;
+        private GameObject missionPanel;
+        private Image damageImage;
+        private Image lightningImage;
+        private float damageAlpha;
+        private float lightningAlpha;
+        private float moneyPulse;
+        private float objectivePulse;
+        private float missionTimer;
+        private bool vehicleMode;
+        private readonly List<Notice> notices = new List<Notice>();
+        private RectTransform noticeRoot;
+
+        public void Build(Transform canvas)
+        {
+            RectTransform root = UIFactory.Full(canvas, "HUD");
+            group = root.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+
+            BuildTopLeft(root);
+            BuildTopRight(root);
+            BuildMinimap(root);
+            BuildObjective(root);
+            BuildPrompt(root);
+            BuildVehicle(root);
+            BuildCrosshair(root);
+            BuildNotices(root);
+            BuildMissionOverlay(root);
+
+            damageImage = UIFactory.Img(root, "Damage", UIFactory.Gradient(new Color(0.8f, 0.02f, 0.05f, 0.85f), new Color(0.8f, 0.02f, 0.05f, 0f)), Color.white);
+            damageImage.rectTransform.anchorMin = new Vector2(0, 0); damageImage.rectTransform.anchorMax = new Vector2(1, 1);
+            damageImage.rectTransform.offsetMin = Vector2.zero; damageImage.rectTransform.offsetMax = Vector2.zero;
+            damageImage.color = new Color(1, 1, 1, 0);
+            lightningImage = UIFactory.Img(root, "Lightning", UIFactory.White, Color.white);
+            lightningImage.rectTransform.anchorMin = new Vector2(0, 0); lightningImage.rectTransform.anchorMax = new Vector2(1, 1);
+            lightningImage.rectTransform.offsetMin = Vector2.zero; lightningImage.rectTransform.offsetMax = Vector2.zero;
+            lightningImage.color = new Color(1, 1, 1, 0);
+            root.gameObject.SetActive(false);
+        }
+
+        void BuildTopLeft(Transform root)
+        {
+            // plain, box-less top-left block: money, then the equipped weapon's ammo, then thin health/armour bars
+            RectTransform panel = UIFactory.Panel(root, "Stats", new Color(0f, 0f, 0f, 0f), 0f);
+            panel.anchorMin = new Vector2(0, 1); panel.anchorMax = new Vector2(0, 1);
+            panel.pivot = new Vector2(0, 1);
+            panel.anchoredPosition = new Vector2(26, -22);
+            panel.sizeDelta = new Vector2(380, 150);
+
+            moneyText = UIFactory.Label(panel, "Money", "$5.000", 36, UITheme.Good, TextAnchor.UpperLeft, UITheme.Display);
+            SetRect(moneyText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -48), new Vector2(0, 0));
+            footAmmo = UIFactory.Label(panel, "Ammo", "", 22, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
+            SetRect(footAmmo.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -84), new Vector2(0, -50));
+
+            levelText = UIFactory.Label(panel, "Level", "SV 1", 18, UITheme.Cyan, TextAnchor.UpperRight, UITheme.Display);
+            SetRect(levelText.rectTransform, new Vector2(0.62f, 1), new Vector2(1, 1), new Vector2(0, -64), new Vector2(-22, -38));
+            xpText = UIFactory.Label(panel, "Xp", "0 / 500 XP", 12, UITheme.Muted, TextAnchor.UpperRight);
+            SetRect(xpText.rectTransform, new Vector2(0.45f, 1), new Vector2(1, 1), new Vector2(0, -86), new Vector2(-22, -66));
+            Image xpBg = UIFactory.Img(panel, "XpBg", UIFactory.Rounded, new Color(1, 1, 1, 0.12f));
+            xpBg.type = Image.Type.Sliced;
+            SetRect(xpBg.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(22, -96), new Vector2(-22, -90));
+            Image xp = UIFactory.Img(xpBg.rectTransform, "XpFill", UIFactory.Rounded, UITheme.Cyan);
+            xp.type = Image.Type.Sliced;
+            xpFill = xp.rectTransform;
+            xpFill.anchorMin = Vector2.zero; xpFill.anchorMax = new Vector2(0, 1);
+            xpFill.offsetMin = Vector2.zero; xpFill.offsetMax = Vector2.zero;
+
+            // level / xp are no longer shown on the HUD (kept as hidden objects so Tick() stays simple)
+            levelText.gameObject.SetActive(false); xpText.gameObject.SetActive(false); xpBg.gameObject.SetActive(false);
+
+            BuildBar(panel, "Sağlık", 92, UITheme.Good, out healthFill, out healthText);
+            BuildBar(panel, "Zırh", 112, UITheme.Cyan, out armorFill, out armorText);
+
+            // wanted stars live in the top-right corner
+            starsText = UIFactory.Label(root, "Wanted", "", 34, UITheme.Amber, TextAnchor.UpperRight, UITheme.Display);
+            SetRect(starsText.rectTransform, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -64), new Vector2(-28, -22));
+        }
+
+        void BuildBar(Transform parent, string label, float top, Color color, out RectTransform fill, out Text value)
+        {
+            Text l = UIFactory.Label(parent, "L" + label, label, 11, UITheme.Muted, TextAnchor.MiddleLeft, UITheme.Display);
+            SetRect(l.rectTransform, new Vector2(0, 1), new Vector2(0.18f, 1), new Vector2(22, -top - 16), new Vector2(0, -top));
+            Image bg = UIFactory.Img(parent, "Bg" + label, UIFactory.Rounded, new Color(1, 1, 1, 0.12f));
+            bg.type = Image.Type.Sliced;
+            SetRect(bg.rectTransform, new Vector2(0.18f, 1), new Vector2(0.85f, 1), new Vector2(0, -top - 15), new Vector2(0, -top - 3));
+            Image f = UIFactory.Img(bg.rectTransform, "Fill", UIFactory.Rounded, color);
+            f.type = Image.Type.Sliced;
+            fill = f.rectTransform;
+            fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(1, 1);
+            fill.offsetMin = Vector2.zero; fill.offsetMax = Vector2.zero;
+            value = UIFactory.Label(parent, "V" + label, "100", 12, UITheme.White, TextAnchor.MiddleRight, UITheme.Display);
+            SetRect(value.rectTransform, new Vector2(0.85f, 1), new Vector2(1, 1), new Vector2(0, -top - 16), new Vector2(-22, -top));
+            // just the thin coloured bar: no label or number
+            l.gameObject.SetActive(false);
+            value.gameObject.SetActive(false);
+            SetRect(bg.rectTransform, new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(2, -top - 12), new Vector2(0, -top - 6));
+        }
+
+        void BuildTopRight(Transform root)
+        {
+            clockText = UIFactory.Label(root, "Clock", "17:30", 34, UITheme.White, TextAnchor.UpperRight, UITheme.Display);
+            SetRect(clockText.rectTransform, new Vector2(0.72f, 1), new Vector2(1, 1), new Vector2(0, -112), new Vector2(-28, -72));
+            dayText = UIFactory.Label(root, "Day", "CUMA", 13, UITheme.Cyan, TextAnchor.UpperRight, UITheme.Display);
+            SetRect(dayText.rectTransform, new Vector2(0.72f, 1), new Vector2(1, 1), new Vector2(0, -134), new Vector2(-28, -114));
+            weatherText = UIFactory.Label(root, "Weather", "AÇIK  ·  27°C", 13, UITheme.Muted, TextAnchor.UpperRight);
+            SetRect(weatherText.rectTransform, new Vector2(0.6f, 1), new Vector2(1, 1), new Vector2(0, -154), new Vector2(-28, -136));
+            zoneText = UIFactory.Label(root, "Zone", "VICE BEACH", 15, UITheme.White, TextAnchor.UpperRight, UITheme.Display);
+            SetRect(zoneText.rectTransform, new Vector2(0.55f, 1), new Vector2(1, 1), new Vector2(0, -136), new Vector2(-28, -114));
+            // clean screen: only the clock and the area name stay; day part and weather are in the phone
+            dayText.gameObject.SetActive(false);
+            weatherText.gameObject.SetActive(false);
+        }
+
+        void BuildMinimap(Transform root)
+        {
+            RectTransform frame = UIFactory.Panel(root, "MinimapFrame", new Color(0.01f, 0.02f, 0.035f, 0.88f), 16f);
+            frame.anchorMin = new Vector2(0, 0); frame.anchorMax = new Vector2(0, 0);
+            frame.pivot = new Vector2(0, 0);
+            frame.anchoredPosition = new Vector2(26, 26);
+            frame.sizeDelta = new Vector2(292, 292);
+
+            RectTransform map = UIFactory.Rect(frame, "Map", new Vector2(0, 0), new Vector2(1, 1), new Vector2(8, 8), new Vector2(-8, -8));
+            minimap = map.gameObject.AddComponent<RawImage>();
+            minimap.color = Color.white;
+            minimap.raycastTarget = false;
+            RectMask2D mask = map.gameObject.AddComponent<RectMask2D>();
+            minimapRect = map;
+            minimapBlips = new BlipPool(map);
+
+            Image border = UIFactory.Img(frame, "Border", UIFactory.Rounded, new Color(1, 1, 1, 0.16f));
+            border.type = Image.Type.Sliced;
+            border.rectTransform.anchorMin = Vector2.zero; border.rectTransform.anchorMax = Vector2.one;
+            border.rectTransform.offsetMin = Vector2.zero; border.rectTransform.offsetMax = Vector2.zero;
+            border.color = new Color(1, 1, 1, 0.03f);
+
+            minimapArrow = UIFactory.Img(frame, "Arrow", UIFactory.Circle, UITheme.Cyan).rectTransform;
+            minimapArrow.anchorMin = new Vector2(0.5f, 0.5f); minimapArrow.anchorMax = new Vector2(0.5f, 0.5f);
+            minimapArrow.sizeDelta = new Vector2(13, 13);
+            Text n = UIFactory.Label(frame, "N", "N", 12, UITheme.Cyan, TextAnchor.UpperCenter, UITheme.Display);
+            SetRect(n.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -24), new Vector2(0, -6));
+
+            // phones: the bottom-left corner belongs to the joystick, so there is no minimap (HARİTA opens the full map)
+            if (GInput.Mobile)
+            {
+                frame.gameObject.SetActive(false);
+                minimapBlips = null;
+            }
+        }
+
+        void BuildObjective(Transform root)
+        {
+            RectTransform panel = UIFactory.Panel(root, "Objective", new Color(0.015f, 0.025f, 0.045f, 0.88f), 14f);
+            panel.anchorMin = new Vector2(1, 0.5f); panel.anchorMax = new Vector2(1, 0.5f);
+            panel.pivot = new Vector2(1, 0.5f);
+            panel.anchoredPosition = new Vector2(-28, 65);
+            panel.sizeDelta = new Vector2(430, 130);
+            if (GInput.Mobile)
+            {
+                // the right side is full of touch buttons: the objective sits under the money/health block instead
+                panel.anchorMin = panel.anchorMax = new Vector2(0, 1);
+                panel.pivot = new Vector2(0, 1);
+                panel.anchoredPosition = new Vector2(26, -170);
+                panel.sizeDelta = new Vector2(420, 118);
+            }
+            objectiveGroup = panel;
+            objectiveKicker = UIFactory.Label(panel, "Kicker", "HİKÂYE", 13, UITheme.Pink, TextAnchor.UpperLeft, UITheme.Display);
+            SetRect(objectiveKicker.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(22, -34), new Vector2(-20, -14));
+            objectiveTitle = UIFactory.Label(panel, "Title", "", 21, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
+            SetRect(objectiveTitle.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(22, 18), new Vector2(-20, -38));
+            objectiveProgress = UIFactory.Label(panel, "Progress", "", 13, UITheme.Muted, TextAnchor.LowerLeft);
+            SetRect(objectiveProgress.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(22, 10), new Vector2(-20, 32));
+            panel.gameObject.SetActive(false);
+        }
+
+        void BuildPrompt(Transform root)
+        {
+            RectTransform panel = UIFactory.Panel(root, "Prompt", new Color(0.01f, 0.02f, 0.035f, 0.8f), 12f);
+            panel.anchorMin = new Vector2(0.5f, 0); panel.anchorMax = new Vector2(0.5f, 0);
+            panel.pivot = new Vector2(0.5f, 0);
+            panel.anchoredPosition = new Vector2(0, 58);
+            panel.sizeDelta = new Vector2(620, 48);
+            if (GInput.Mobile) { panel.anchoredPosition = new Vector2(0, 150); panel.sizeDelta = new Vector2(560, 48); }
+            promptPanel = panel.gameObject;
+            promptText = UIFactory.Label(panel, "Text", "", 18, UITheme.White, TextAnchor.MiddleCenter);
+            promptText.rectTransform.offsetMin = new Vector2(12, 0); promptText.rectTransform.offsetMax = new Vector2(-12, 0);
+            promptPanel.SetActive(false);
+        }
+
+        void BuildVehicle(Transform root)
+        {
+            RectTransform panel = UIFactory.Panel(root, "Speed", new Color(0.01f, 0.02f, 0.035f, 0.82f), 14f);
+            panel.anchorMin = new Vector2(1, 0); panel.anchorMax = new Vector2(1, 0);
+            panel.pivot = new Vector2(1, 0);
+            panel.anchoredPosition = new Vector2(-28, 26);
+            panel.sizeDelta = new Vector2(260, 112);
+            if (GInput.Mobile)
+            {
+                // GAZ lives in the bottom-right corner on phones: the speedometer moves to the bottom centre
+                panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0);
+                panel.pivot = new Vector2(0.5f, 0);
+                panel.anchoredPosition = new Vector2(0, 22);
+            }
+            speedPanel = panel.gameObject;
+            speedText = UIFactory.Label(panel, "SpeedText", "0", 52, UITheme.White, TextAnchor.MiddleRight, UITheme.Display);
+            SetRect(speedText.rectTransform, new Vector2(0, 0), new Vector2(0.68f, 1), new Vector2(8, 16), new Vector2(0, -8));
+            // gear indicator: the Tick() code writes to it, but it was never created (NullReferenceException every frame in a car)
+            gearText = UIFactory.Label(panel, "GearText", "N", 26, UITheme.Amber, TextAnchor.MiddleLeft, UITheme.Display);
+            SetRect(gearText.rectTransform, new Vector2(0, 0.3f), new Vector2(0.2f, 0.78f), new Vector2(14, 0), new Vector2(0, 0));
+            Text unit = UIFactory.Label(panel, "Unit", "KM/H", 13, UITheme.Cyan, TextAnchor.LowerRight, UITheme.Display);
+            SetRect(unit.rectTransform, new Vector2(0.62f, 0), new Vector2(0.98f, 0.55f), new Vector2(0, 0), new Vector2(0, 0));
+            weaponText = UIFactory.Label(panel, "VehicleName", "", 15, UITheme.Muted, TextAnchor.LowerRight, UITheme.Display);
+            SetRect(weaponText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(14, -36), new Vector2(-14, -12));
+            ammoText = UIFactory.Label(panel, "VehicleHealth", "", 12, UITheme.Good, TextAnchor.LowerRight);
+            SetRect(ammoText.rectTransform, new Vector2(0, 0), new Vector2(0.62f, 0.3f), new Vector2(14, 4), new Vector2(0, 0));
+
+            nitroLabel = UIFactory.Label(panel, "NitroLabel", "NITRO", 11, UITheme.Violet, TextAnchor.MiddleLeft, UITheme.Display);
+            SetRect(nitroLabel.rectTransform, new Vector2(0, 0), new Vector2(0.3f, 0), new Vector2(14, -18), new Vector2(0, -6));
+            Image nb = UIFactory.Img(panel, "NitroBg", UIFactory.Rounded, new Color(1, 1, 1, 0.12f));
+            nb.type = Image.Type.Sliced;
+            SetRect(nb.rectTransform, new Vector2(0.3f, 0), new Vector2(1, 0), new Vector2(0, -17), new Vector2(-14, -7));
+            Image nfill = UIFactory.Img(nb.rectTransform, "NitroFill", UIFactory.Rounded, UITheme.Violet);
+            nfill.type = Image.Type.Sliced;
+            nitroFill = nfill.rectTransform;
+            nitroFill.anchorMin = Vector2.zero; nitroFill.anchorMax = new Vector2(1, 1);
+            nitroFill.offsetMin = Vector2.zero; nitroFill.offsetMax = Vector2.zero;
+            panel.gameObject.SetActive(false);
+        }
+
+        void BuildCrosshair(Transform root)
+        {
+            crosshair = new GameObject("Crosshair");
+            crosshair.transform.SetParent(root, false);
+            RectTransform cr = crosshair.AddComponent<RectTransform>();
+            cr.anchorMin = new Vector2(0.5f, 0.5f); cr.anchorMax = new Vector2(0.5f, 0.5f);
+            cr.sizeDelta = new Vector2(26, 26);
+            AddLine(cr, "Top", new Vector2(0, 9), new Vector2(2, 8));
+            AddLine(cr, "Bottom", new Vector2(0, -9), new Vector2(2, 8));
+            AddLine(cr, "Left", new Vector2(-9, 0), new Vector2(8, 2));
+            AddLine(cr, "Right", new Vector2(9, 0), new Vector2(8, 2));
+            Image dot = UIFactory.Img(cr, "Dot", UIFactory.Circle, new Color(1, 1, 1, 0.65f));
+            dot.rectTransform.sizeDelta = new Vector2(3, 3);
+        }
+
+        void AddLine(Transform parent, string name, Vector2 pos, Vector2 size)
+        {
+            Image i = UIFactory.Img(parent, name, UIFactory.White, new Color(1, 1, 1, 0.85f));
+            i.rectTransform.anchorMin = new Vector2(0.5f, 0.5f); i.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            i.rectTransform.anchoredPosition = pos; i.rectTransform.sizeDelta = size;
+        }
+
+        void BuildNotices(Transform root)
+        {
+            RectTransform nroot = UIFactory.Rect(root, "Notices", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-340, -300), new Vector2(340, -110));
+            noticeRoot = nroot;
+        }
+
+        void BuildMissionOverlay(Transform root)
+        {
+            RectTransform panel = UIFactory.Panel(root, "MissionOverlay", new Color(0f, 0f, 0f, 0f), 0f);
+            panel.anchorMin = new Vector2(0.5f, 0.5f); panel.anchorMax = new Vector2(0.5f, 0.5f);
+            panel.anchoredPosition = new Vector2(0, 120);
+            panel.sizeDelta = new Vector2(900, 200);
+            missionPanel = panel.gameObject;
+            for (int i = 0; i < 2; i++)
+            {
+                Image line = UIFactory.Img(panel, "Line" + i, UIFactory.White, new Color(1f, 1f, 1f, 0.55f));
+                SetRect(line.rectTransform, new Vector2(0.2f, i == 0 ? 1 : 0), new Vector2(0.8f, i == 0 ? 1 : 0), new Vector2(0, i == 0 ? -2 : 0), new Vector2(0, i == 0 ? 0 : 2));
+            }
+            missionTitle = UIFactory.Label(panel, "Title", "", 56, UITheme.Good, TextAnchor.UpperCenter, UITheme.Display);
+            Shadow sh = missionTitle.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.7f); sh.effectDistance = new Vector2(3, -3);
+            SetRect(missionTitle.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -98), new Vector2(-30, -24));
+            missionSub = UIFactory.Label(panel, "Sub", "", 22, UITheme.White, TextAnchor.MiddleCenter);
+            SetRect(missionSub.rectTransform, new Vector2(0, 0), new Vector2(1, 0.65f), new Vector2(30, 8), new Vector2(-30, 0));
+            panel.gameObject.SetActive(false);
+        }
+
+        public void Show()
+        {
+            gameObject.SetActive(true);
+            if (group != null) group.gameObject.SetActive(true);
+            group.alpha = 1f;
+        }
+
+        public void Hide()
+        {
+            group.alpha = 0f;
+        }
+
+        public void Tick()
+        {
+            if (GameManager.I == null) return;
+            GameManager g = GameManager.I;
+            moneyText.text = UIFactory.Money(g.Money);
+            levelText.text = "SV " + g.Level;
+            int need = g.XpForNextLevel(g.Level);
+            xpText.text = g.Xp + " / " + need + " XP";
+            xpFill.anchorMax = new Vector2(Mathf.Clamp01((float)g.Xp / Mathf.Max(1, need)), 1f);
+            healthFill.anchorMax = new Vector2(Mathf.Clamp01(g.Health / 100f), 1f);
+            armorFill.anchorMax = new Vector2(Mathf.Clamp01(g.Armor / 100f), 1f);
+            healthText.text = g.Health.ToString();
+            armorText.text = g.Armor.ToString();
+            starsText.text = UIFactory.Stars(g.Wanted);
+            RefreshWanted();
+
+            if (g.DayNight != null)
+            {
+                clockText.text = UIFactory.Clock(g.DayNight.TimeOfDay);
+                float h = g.DayNight.TimeOfDay;
+                string day = h < 6f ? "GECE" : h < 11f ? "SABAH" : h < 16f ? "ÖĞLE" : h < 20f ? "AKŞAM" : "GECE";
+                dayText.text = day + "  ·  " + UIFactory.Clock(g.DayNight.TimeOfDay);
+            }
+            if (WeatherSystem.I != null)
+            {
+                WeatherType wt = WeatherSystem.I.Current;
+                string emoji = wt switch
+                {
+                    WeatherType.Clear => "☀️",
+                    WeatherType.Cloudy => "⛅",
+                    WeatherType.Rain => "🌧️",
+                    WeatherType.Storm => "⛈️",
+                    WeatherType.Fog => "🌫️",
+                    _ => "☀️"
+                };
+                weatherText.text = emoji + " " + WeatherSystem.I.CurrentName.ToUpperInvariant() + "  ·  27°C";
+            }
+            if (g.Player != null)
+            {
+                ZoneDef z = GameData.ZoneAt(MapBlips.MapPos(g.Player.transform.position, true));   // "Starfish Island" was shown inside flats
+                if (OrtakoyMap.PlayerInside) zoneText.text = "ORTAKÖY · İSTANBUL";
+                else if (z != null) zoneText.text = z.name.ToUpperInvariant();
+                if (g.Player.CurrentVehicle != null)
+                {
+                    Vehicle v = g.Player.CurrentVehicle;
+                    speedPanel.SetActive(true);
+                    if (footAmmo != null) footAmmo.text = "";
+                    speedText.text = Mathf.RoundToInt(v.SpeedKmh).ToString("0");
+                    gearText.text = v.Gear > 0 ? v.Gear.ToString("0") : (v.Gear < 0 ? "R" : "N");
+                    if (crosshair != null) crosshair.SetActive(false);
+                    weaponText.text = v.def != null ? v.def.name.ToUpperInvariant() : "ARAÇ";
+                    float hp = v.maxHealth > 0f ? v.health / v.maxHealth * 100f : v.health;
+                    ammoText.text = v.Burning ? "<color=#FF5030>ALEV ALDI · İN!</color>" : "KAPORTA  " + Mathf.CeilToInt(hp) + "%";
+                    ammoText.color = hp > 55f ? UITheme.Good : hp > 25f ? UITheme.Amber : UITheme.Bad;
+                    if (nitroFill != null)
+                    {
+                        nitroFill.anchorMax = new Vector2(v.Nitro01, 1f);
+                        nitroFill.GetComponent<Image>().color = v.NitroActive ? UITheme.Cyan : UITheme.Violet;
+                    }
+                    if (nitroLabel != null) nitroLabel.color = v.NitroActive ? UITheme.Cyan : UITheme.Dim;
+                }
+                else
+                {
+                    speedPanel.SetActive(false);
+                    crosshair.SetActive(true);
+                    if (g.Player.Combat != null)
+                    {
+                        WeaponDef w = g.Player.Combat.Equipped;
+                        // ammo is only shown while a gun is in hand
+                        if (footAmmo != null)
+                            footAmmo.text = w != null && w.cls != WeaponClass.Melee
+                                ? w.name.ToUpperInvariant() + "   <color=#FFBB40>" + g.Player.Combat.MagazineAmmo + "</color> / " + g.Player.Combat.ReserveAmmo
+                                : "";
+                    }
+                }
+                if (minimap.texture == null)
+                {
+                    if (g.City != null && g.City.MinimapRT != null) minimap.texture = g.City.MinimapRT;
+                    else if (g.City != null && g.City.MapRT != null) minimap.texture = g.City.MapRT;
+                }
+            }
+        }
+
+        public void SetObjective(string kicker, string title, string progress)
+        {
+            if (objectiveGroup == null) return;
+            objectiveGroup.gameObject.SetActive(!string.IsNullOrEmpty(title));
+            objectiveKicker.text = kicker;
+            objectiveTitle.text = title;
+            objectiveProgress.text = progress;
+            objectivePulse = 1f;
+        }
+
+        public void PulseObjective()
+        {
+            objectivePulse = 1.35f;
+        }
+
+        public void SetPrompt(string text)
+        {
+            if (promptPanel == null) return;
+            promptPanel.SetActive(!string.IsNullOrEmpty(text));
+            promptText.text = PadSupport.Label(text ?? "");
+        }
+
+        public void SetVehicleMode(bool vehicle)
+        {
+            vehicleMode = vehicle;
+            if (crosshair != null) crosshair.SetActive(false);
+            if (!vehicle && speedPanel != null) speedPanel.SetActive(false);
+        }
+
+        public void RefreshWanted()
+        {
+            if (starsText == null || GameManager.I == null) return;
+            int w = GameManager.I.Wanted;
+            starsText.text = UIFactory.Stars(w);
+            starsText.color = w >= 3 ? UITheme.Bad : w > 0 ? UITheme.Amber : new Color(1, 1, 1, 0.2f);
+            // search mode: the police lost sight of you, the stars blink (faster as they are about to clear)
+            if (w > 0 && GameManager.I.PoliceSearching)
+            {
+                float rate = Mathf.Lerp(1.5f, 5f, GameManager.I.SearchProgress);
+                Color c = starsText.color;
+                c.a = Mathf.Repeat(Time.unscaledTime * rate, 1f) < 0.5f ? 1f : 0.25f;
+                starsText.color = c;
+            }
+        }
+
+        public void Notify(string text, Color color)
+        {
+            if (noticeRoot == null) return;
+            RectTransform panel = UIFactory.Panel(noticeRoot, "Notice", new Color(0.02f, 0.03f, 0.05f, 0.94f), 10f);
+            panel.anchorMin = new Vector2(0.5f, 1); panel.anchorMax = new Vector2(0.5f, 1);
+            panel.pivot = new Vector2(0.5f, 1);
+            panel.sizeDelta = new Vector2(560, 50);
+            Text t = UIFactory.Label(panel, "Text", text, 18, color, TextAnchor.MiddleLeft, UITheme.Display);
+            t.rectTransform.offsetMin = new Vector2(18, 0); t.rectTransform.offsetMax = new Vector2(-12, 0);
+            Image accent = UIFactory.Img(panel, "Accent", UIFactory.White, color);
+            accent.rectTransform.anchorMin = new Vector2(0, 0); accent.rectTransform.anchorMax = new Vector2(0, 1);
+            accent.rectTransform.sizeDelta = new Vector2(4, 0);
+            Notice n = new Notice { go = panel.gameObject, group = UIFactory.Group(panel.gameObject), text = t, life = 4.2f, y = -notices.Count * 58f };
+            panel.anchoredPosition = new Vector2(0, n.y);
+            UI3D.Play(panel.gameObject, new Vector3(0f, 75f, 0f), 0.45f);
+            notices.Add(n);
+            if (notices.Count > 6)
+            {
+                Notice old = notices[0];
+                notices.RemoveAt(0);
+                if (old.go != null) Destroy(old.go);
+            }
+        }
+
+        public void PulseMoney(bool gain)
+        {
+            moneyPulse = 1f;
+            if (moneyText != null) moneyText.color = gain ? UITheme.Good : UITheme.Amber;
+        }
+
+        public void FlashDamage()
+        {
+            damageAlpha = 0.55f;
+        }
+
+        public void FlashLightning()
+        {
+            lightningAlpha = 0.6f;
+        }
+
+        public void ShowMissionComplete(string title, int money, int xp)
+        {
+            missionPanel.SetActive(true);
+            missionTitle.text = "GÖREV TAMAMLANDI";
+            missionTitle.color = UITheme.Good;
+            missionSub.text = title.ToUpperInvariant() + "\n<color=#4EE38E>+" + UIFactory.Money(money) + "</color>    <color=#00E5FF>+" + xp + " XP</color>";
+            missionTimer = 4.5f;
+            UI3D.Play(missionPanel, new Vector3(85f, 0f, 0f), 0.6f, 1.5f);
+            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.8f);
+        }
+
+        public void ShowMissionFailed(string reason)
+        {
+            missionPanel.SetActive(true);
+            missionTitle.text = "GÖREV BAŞARISIZ";
+            missionTitle.color = UITheme.Bad;
+            missionSub.text = reason;
+            missionTimer = 4.5f;
+            UI3D.Play(missionPanel, new Vector3(-85f, 0f, 0f), 0.6f, 1.5f);
+        }
+
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            if (damageImage != null)
+            {
+                damageAlpha = Mathf.MoveTowards(damageAlpha, 0f, dt * 1.6f);
+                damageImage.color = new Color(1, 1, 1, damageAlpha);
+            }
+            if (lightningImage != null)
+            {
+                lightningAlpha = Mathf.MoveTowards(lightningAlpha, 0f, dt * 3.5f);
+                lightningImage.color = new Color(1, 1, 1, lightningAlpha);
+            }
+            if (moneyText != null)
+            {
+                moneyPulse = Mathf.MoveTowards(moneyPulse, 0f, dt * 2.4f);
+                moneyText.rectTransform.localScale = Vector3.one * (1f + moneyPulse * 0.08f);
+            }
+            if (objectiveGroup != null)
+            {
+                objectivePulse = Mathf.MoveTowards(objectivePulse, 1f, dt * 3.5f);
+                objectiveGroup.localScale = Vector3.one * (1f + (objectivePulse - 1f) * 0.12f);
+            }
+            if (missionPanel != null && missionPanel.activeSelf)
+            {
+                missionTimer -= dt;
+                if (missionTimer <= 0f) missionPanel.SetActive(false);
+            }
+            UpdateNotices(dt);
+            UpdateMinimapBlips(dt);
+        }
+
+        /// <summary>Police (blinking red/blue), helicopters and gang members on the minimap; off-range ones stick to its edge.</summary>
+        void UpdateMinimapBlips(float dt)
+        {
+            if (minimapBlips == null || GameManager.I == null || GameManager.I.Player == null) return;
+            blipTick -= dt;
+            if (blipTick > 0f) return;
+            blipTick = 0.1f;
+            Vector3 pp = MapBlips.MapPos(GameManager.I.Player.transform.position, true);
+            float half = Mathf.Min(minimapRect.rect.width, minimapRect.rect.height) * 0.5f - 6f;
+            const float range = 78f;
+            minimapBlips.Update(MapBlips.Gather(), wp =>
+            {
+                Vector2 v = new Vector2(wp.x - pp.x, wp.z - pp.z) / range;
+                float m = Mathf.Max(Mathf.Abs(v.x), Mathf.Abs(v.y));
+                if (m > 2.4f) return null;   // far away: not shown
+                if (m > 1f) v /= m;
+                return (Vector2?)(v * half);
+            }, 11f);
+        }
+
+        void UpdateNotices(float dt)
+        {
+            for (int i = notices.Count - 1; i >= 0; i--)
+            {
+                Notice n = notices[i];
+                if (n.go == null) { notices.RemoveAt(i); continue; }
+                n.life -= dt;
+                if (n.life <= 0f)
+                {
+                    Destroy(n.go);
+                    notices.RemoveAt(i);
+                    continue;
+                }
+                float targetY = -i * 58f;
+                n.y = Mathf.Lerp(n.y, targetY, 1f - Mathf.Exp(-10f * dt));
+                RectTransform rt = n.go.GetComponent<RectTransform>();
+                rt.anchoredPosition = new Vector2(0, n.y);
+                n.group.alpha = Mathf.Clamp01(n.life / 0.5f);
+            }
+        }
+
+        static void SetRect(RectTransform rt, Vector2 amin, Vector2 amax, Vector2 omin, Vector2 omax)
+        {
+            rt.anchorMin = amin; rt.anchorMax = amax;
+            rt.offsetMin = omin; rt.offsetMax = omax;
+        }
+    }
+}

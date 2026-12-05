@@ -1,0 +1,700 @@
+using System;
+using UnityEngine;
+
+namespace ViceCity
+{
+    public class PlayerController : MonoBehaviour
+    {
+        public CharacterRig Avatar;
+        private bool coverMode;
+        public PlayerCombat Combat;
+        public CameraRig Cam;
+        public Vehicle CurrentVehicle;
+        public float Stamina = 100f;
+        public bool IsSprinting;
+        public bool IsCrouching;
+        public bool IsAiming;
+        public bool VehicleAim;   // aiming a firearm out of a car/bike window
+        public RemotePlayer RideWith;   // online: riding as a passenger in this player's car
+        public int RideSeat;
+        public Vector3 RideLocal;       // position inside that vehicle (seat, or anywhere on a yacht's deck)
+        public float RideYaw;           // facing relative to the vehicle
+        public float RideSpeed;         // walking speed on a yacht deck (for the remote animation)
+        public bool RideSitting = true;
+        public bool Scripted;   // true while a cutscene moves the character directly
+        public void SetScripted(bool on) { Scripted = on; if (cc != null) cc.enabled = !on; }
+
+        private CharacterController cc;
+        private float verticalVelocity;
+        private float lastFallSpeed;
+        private bool wasGrounded = true;
+        private float stepTimer;
+        private float staminaDrain;
+        private CharacterStyle style;
+        private Vector3 spawnPos;
+        private float spawnYaw;
+        private bool built;
+
+        public static PlayerController Create(Vector3 pos, float yaw)
+        {
+            GameObject go = new GameObject("Player");
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            PlayerController p = go.AddComponent<PlayerController>();
+            p.Build(pos, yaw);
+            return p;
+        }
+
+        public void Build(Vector3 pos, float yaw)
+        {
+            if (built) return;
+            built = true;
+            spawnPos = pos; spawnYaw = yaw;
+            style = new CharacterStyle();
+            style.skin = new Color(0.68f, 0.46f, 0.32f);
+            style.shirt = new Color(0.92f, 0.92f, 0.88f);
+            style.pants = new Color(0.1f, 0.12f, 0.18f);
+            style.shoes = new Color(0.05f, 0.05f, 0.06f);
+            style.hair = new Color(0.04f, 0.03f, 0.03f);
+            style.sunglasses = true;
+            style.height = 1.0f;
+            Avatar = CharacterBuilder.Build(transform, style, false, "Leo");
+            Avatar.transform.localPosition = Vector3.zero;
+
+            cc = gameObject.GetComponent<CharacterController>();
+            if (cc == null) cc = gameObject.AddComponent<CharacterController>();
+            cc.height = 1.88f;
+            cc.radius = 0.3f;
+            cc.center = new Vector3(0, 0.94f, 0);
+            cc.slopeLimit = 52f;
+            cc.stepOffset = 0.38f;
+            cc.skinWidth = 0.03f;
+
+            Combat = gameObject.AddComponent<PlayerCombat>();
+            Combat.Init(this, Avatar.handR);
+
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                GameObject camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                cam = camGo.AddComponent<Camera>();
+                camGo.AddComponent<AudioListener>();
+            }
+            Cam = cam.GetComponent<CameraRig>();
+            if (Cam == null) Cam = cam.gameObject.AddComponent<CameraRig>();
+            Cam.Cam = cam;
+            Cam.SetTarget(transform, false);
+            Cam.SnapBehind();
+
+            if (GameManager.I != null) GameManager.I.Player = this;
+        }
+
+        void Update()
+        {
+            if (GameManager.I == null || cc == null || Scripted) return;
+            if (GameManager.I.Phase == GamePhase.Dead)
+            {
+                if (Avatar != null) Avatar.anim.SetMove(0, true, false, false);
+                return;
+            }
+            if (CurrentVehicle != null)
+            {
+                UpdateInVehicle();
+                return;
+            }
+            if (RideWith != null)
+            {
+                UpdatePassenger();
+                return;
+            }
+            if (FunSeat != null)
+            {
+                if (cc != null && cc.enabled) cc.enabled = false;
+                transform.position = FunSeat.position;
+                Vector3 rf = FunSeat.forward; rf.y = 0f;
+                if (rf.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(rf);
+                if (Avatar != null) { Avatar.anim.SetSeated(true); Avatar.anim.SetMove(0f, true); }
+                if (GameManager.I.Hud != null) GameManager.I.Hud.SetPrompt(RidePrompt);
+                return;
+            }
+            bool can = GameManager.I.CanControl;
+            IsAiming = can && GInput.GetMouseButton(1);
+            if (Avatar != null) Avatar.anim.SetAiming(IsAiming);
+            if (Avatar != null && Combat != null)
+            {
+                // aiming bare-handed shows the middle finger (a bat or knife is hidden for the gesture)
+                bool rude = IsAiming && !Combat.HasGunInHand;
+                Avatar.anim.SetFlip(rude);
+                Combat.SetFlipHide(rude);
+            }
+
+            UpdateInteraction(can);
+            if (!can)
+            {
+                MoveCharacter(Vector3.zero, false);
+                if (Avatar != null) Avatar.anim.SetMove(0f, cc.isGrounded, IsCrouching, IsAiming);
+                return;
+            }
+
+            UpdateMovement();
+            UpdateCombatInput();
+            UpdateCameraKeys();
+            UpdateSafety();
+        }
+
+        /// <summary>Applies horizontal motion plus gravity. Used when input is blocked so the player still falls.</summary>
+        void MoveCharacter(Vector3 moveDir, bool sprint)
+        {
+            if (cc == null) return;
+            verticalVelocity += -26f * Cheats.Gravity * Time.deltaTime;
+            if (cc.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+            verticalVelocity = Mathf.Max(verticalVelocity, -50f);
+            Vector3 motion = moveDir * (sprint ? 1.4f : 1f) + Vector3.up * verticalVelocity;
+            cc.Move(motion * Time.deltaTime);
+        }
+
+        public bool IsSwimming { get; private set; }
+
+        void SwimMove(Vector3 moveDir, Vector3 input)
+        {
+            bool fast = GInput.GetKey(KeyCode.LeftShift) && Stamina > 1f && input.magnitude > 0.1f;
+            float speed = (fast ? 4.6f : 2.8f) * Cheats.SpeedMul;
+            if (fast && !Cheats.InfStamina) Stamina = Mathf.Max(0f, Stamina - Time.deltaTime * 9f);
+            else Stamina = Mathf.Min(100f, Stamina + Time.deltaTime * 4f);
+            IsSprinting = fast;
+            float target = Swimmers.FloatFeet + Mathf.Sin(Time.time * 2f) * 0.05f;
+            verticalVelocity = Mathf.Clamp((target - transform.position.y) * 4f, -8f, 4f);
+            Vector3 flat = new Vector3(moveDir.x, 0f, moveDir.z);
+            if (flat.sqrMagnitude > 0.01f)
+            {
+                // swim into a quay / the beach edge: climb out onto it
+                RaycastHit hit;
+                Vector3 probe = transform.position + flat.normalized * 0.9f + Vector3.up * 3f;
+                if (Physics.Raycast(probe, Vector3.down, out hit, 5f, ~0, QueryTriggerInteraction.Ignore)
+                    && hit.point.y > Swimmers.SeaTop - 0.5f && hit.point.y - transform.position.y < 3.2f
+                    && hit.collider.GetComponentInParent<PlayerController>() == null && hit.collider.GetComponentInParent<Vehicle>() == null)
+                {
+                    IsSwimming = false;
+                    cc.enabled = false; transform.position = hit.point + Vector3.up * 0.05f; cc.enabled = true;
+                    verticalVelocity = 0f;
+                    return;
+                }
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(flat), Time.deltaTime * 6f);
+            }
+            cc.Move((moveDir * speed + Vector3.up * verticalVelocity) * Time.deltaTime);
+            wasGrounded = false; lastFallSpeed = 0f;
+            if (Avatar != null) { Avatar.anim.Swimming = true; Avatar.anim.SetMove(input.magnitude * speed, true, false, false); }
+        }
+
+        void UpdateMovement()
+        {
+            float h = GInput.GetAxisRaw("Horizontal");
+            float v = GInput.GetAxisRaw("Vertical");
+            Vector3 input = new Vector3(h, 0, v);
+            if (input.magnitude > 1f) input.Normalize();
+            Vector3 forward = Quaternion.Euler(0, Cam != null ? Cam.Yaw : transform.eulerAngles.y, 0) * Vector3.forward;
+            Vector3 right = Quaternion.Euler(0, Cam != null ? Cam.Yaw : transform.eulerAngles.y, 0) * Vector3.right;
+            Vector3 moveDir = forward * input.z + right * input.x;
+
+            // Q = take cover (toggle): crouched behind whatever is in front, slow movement
+            if (GInput.GetKeyDown(KeyCode.Q)) coverMode = !coverMode;
+            bool crouchHeld = coverMode || GInput.GetKey(KeyCode.LeftControl) || GInput.GetKey(KeyCode.C);
+            if (crouchHeld != IsCrouching) SetCrouch(crouchHeld);
+
+            IsSprinting = GInput.GetKey(KeyCode.LeftShift) && !IsCrouching && Stamina > 1f && input.magnitude > 0.1f;
+            float speed = IsCrouching ? 2.4f : (IsSprinting ? 9.2f : 5.3f);
+            if (IsAiming) speed = Mathf.Min(speed, 3.5f);
+            speed *= Cheats.SpeedMul;
+
+            if (IsSprinting)
+            {
+                if (!Cheats.InfStamina) Stamina -= Time.deltaTime * 13f;
+                if (Stamina <= 0) { Stamina = 0; IsSprinting = false; }
+            }
+            else
+            {
+                Stamina = Mathf.Min(100f, Stamina + Time.deltaTime * 8f);
+            }
+
+            // deep water: swim instead of walking
+            bool swim = transform.position.y < Swimmers.SeaTop - 0.4f && Swimmers.OverWater(transform.position);
+            if (swim != IsSwimming)
+            {
+                IsSwimming = swim;
+                if (swim)
+                {
+                    verticalVelocity = 0f; coverMode = false;
+                    if (IsCrouching) SetCrouch(false);
+                    if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Splash, 0.6f);
+                }
+            }
+            if (IsSwimming) { SwimMove(moveDir, input); return; }
+
+            if (cc.isGrounded && GInput.GetKeyDown(KeyCode.Space))
+            {
+                verticalVelocity = 8.2f * Cheats.JumpMul;
+                if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Footstep, 0.25f, 0.7f);
+            }
+            verticalVelocity += -26f * Cheats.Gravity * Time.deltaTime;
+            if (cc.isGrounded && verticalVelocity < 0)
+            {
+                // heavy landing after a drop
+                if (!wasGrounded && lastFallSpeed < -9f && AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Land, Mathf.Clamp01(-lastFallSpeed / 25f) * 0.8f);
+                verticalVelocity = -2f;
+            }
+            lastFallSpeed = verticalVelocity;
+            wasGrounded = cc.isGrounded;
+            verticalVelocity = Mathf.Max(verticalVelocity, -50f);
+
+            Vector3 motion = moveDir * speed + Vector3.up * verticalVelocity;
+            cc.Move(motion * Time.deltaTime);
+            if (motion.sqrMagnitude > 0.01f)
+            {
+                Vector3 flat = new Vector3(moveDir.x, 0, moveDir.z);
+                if (flat.sqrMagnitude > 0.01f)
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(flat), Time.deltaTime * 12f);
+            }
+
+            if (Avatar != null) { Avatar.anim.Swimming = false; Avatar.anim.SetMove(new Vector2(h, v).magnitude * speed, cc.isGrounded, IsCrouching, IsAiming); }
+            if (cc.isGrounded && input.magnitude > 0.1f)
+            {
+                stepTimer -= Time.deltaTime * (IsSprinting ? 1.7f : 1f);
+                if (stepTimer <= 0)
+                {
+                    stepTimer = IsCrouching ? 0.6f : 0.43f;
+                    if (AudioManager.I != null) AudioManager.I.PlayFootstep(IsSprinting);
+                }
+            }
+            if (GameManager.I != null) GameManager.I.TotalDistance += new Vector2(cc.velocity.x, cc.velocity.z).magnitude * Time.deltaTime;
+            if (cc.isGrounded && input.magnitude < 0.1f) GameManager.I.SafePosition(transform.position);
+        }
+
+        void UpdateCombatInput()
+        {
+            if (Combat == null) return;
+            bool mouseDown = GInput.GetMouseButtonDown(0);
+            bool mouseHeld = GInput.GetMouseButton(0);
+            bool keyDown = GInput.GetKeyDown(KeyCode.F);
+            bool keyHeld = GInput.GetKey(KeyCode.F);
+            if (mouseDown || keyDown) Combat.TryFire(true);
+            else if (mouseHeld || keyHeld) Combat.TryFire(false);
+            if (GInput.GetKeyDown(KeyCode.R)) Combat.Reload();
+            float scroll = GInput.mouseScrollDelta.y;
+            if (Mathf.Abs(scroll) > 0.1f) Combat.Cycle(scroll > 0 ? 1 : -1);
+            for (int i = 0; i < 9; i++)
+            {
+                if (GInput.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i))) Combat.EquipSlot(i);
+            }
+        }
+
+        void UpdateCameraKeys()
+        {
+            if (GInput.GetKeyDown(KeyCode.H) && CurrentVehicle != null) CurrentVehicle.Horn();
+        }
+
+        /// <summary>
+        /// The driver on a bike is always visible; in a car they appear while aiming, leaning out of the window with the gun
+        /// (or the middle finger when bare-handed). Shots can be fired while driving.
+        /// </summary>
+        void UpdateRider(bool can)
+        {
+            Vehicle v = CurrentVehicle;
+            if (v == null || Avatar == null || v.def == null) return;
+            bool boat = v.def.boat;
+            bool bike = v.def.cls == VehicleClass.Bike && !boat;
+            bool aimHeld = can && GInput.GetMouseButton(1) && !boat;
+            bool gun = Combat != null && Combat.HasGunInHand;
+            VehicleAim = aimHeld && gun;
+            bool rude = aimHeld && !gun;
+            bool show = bike || aimHeld;
+            if (Avatar.gameObject.activeSelf != show) Avatar.gameObject.SetActive(show);
+            if (Combat != null) { Combat.SetVisible(aimHeld && show); Combat.SetFlipHide(rude); }
+            Avatar.anim.SetFlip(rude && show);
+            if (!show) return;
+
+            Avatar.anim.SetSeated(true, bike ? 26f : 0f);
+            Avatar.anim.SetAiming(VehicleAim);
+            Vector3 flatLook = Cam != null ? Cam.LookDirection : v.transform.forward;
+            flatLook.y = 0f;
+            if (flatLook.sqrMagnitude < 0.01f) flatLook = v.transform.forward;
+            Quaternion face = Quaternion.LookRotation(flatLook.normalized, Vector3.up);
+            Transform at = Avatar.transform;
+            if (bike)
+            {
+                at.position = v.transform.TransformPoint(v.BikeSeat);
+                at.rotation = aimHeld ? face : v.transform.rotation;
+            }
+            else
+            {
+                // sit on the side the camera looks towards and lean out of that window
+                float side = Vector3.Dot(flatLook.normalized, v.transform.right) >= 0f ? 1f : -1f;
+                at.position = v.transform.TransformPoint(new Vector3(side * (v.def.width * 0.5f - 0.1f), -0.36f, -0.15f));
+                at.rotation = Quaternion.AngleAxis(-side * 30f, v.transform.forward) * face;
+            }
+        }
+
+        void ResetRider()
+        {
+            VehicleAim = false;
+            if (Avatar == null) return;
+            Avatar.transform.localPosition = Vector3.zero;
+            Avatar.transform.localRotation = Quaternion.identity;
+            Avatar.anim.SetSeated(false);
+            Avatar.anim.SetFlip(false);
+            if (Combat != null) Combat.SetFlipHide(false);
+        }
+
+        void UpdateInVehicle()
+        {
+            if (CurrentVehicle == null) return;
+            transform.position = CurrentVehicle.transform.position;
+            StreetRaceDef raceDef = null;
+            bool nearRace = GameManager.I != null && GameManager.I.Races != null && GameManager.I.Races.NearStart(out raceDef);
+            if (GameManager.I != null && GameManager.I.CanControl)
+            {
+                // a slow phone can finish the get-in in one frame: the same EYLEM tap then read as "get out"
+                if (GInput.GetKeyDown(KeyCode.E) && Time.realtimeSinceStartup - enteredAt > 0.6f)
+                {
+                    if (nearRace) { GameManager.I.Races.EnterNearby(); return; }
+                    ExitCurrentVehicle();
+                    return;
+                }
+                if (GInput.GetKeyDown(KeyCode.H)) CurrentVehicle.Horn();
+                if (GInput.GetKeyDown(KeyCode.Comma)) CurrentVehicle.Radio(-1);
+                if (GInput.GetKeyDown(KeyCode.Period)) CurrentVehicle.Radio(1);
+            }
+            if (GameManager.I != null && GameManager.I.Hud != null)
+            {
+                bool racing = GameManager.I.Races != null && GameManager.I.Races.Racing;
+                string prompt = racing
+                    ? ""
+                    : nearRace && raceDef != null
+                        ? "[E]  Yarışa katıl · " + raceDef.name + "     [H]  Korna"
+                        : (GInput.Mobile ? "[İN]  Araçtan in" : "[E]  Araçtan in   [H]  Korna   [Q]  Radyo   [Sağ tık]  Nişan");
+                GameManager.I.Hud.SetPrompt(CurrentVehicle != null && GameManager.I.CanControl ? prompt : "");
+            }
+            if (Avatar != null) Avatar.anim.SetMove(0f, true, false, false);
+            bool canAct = GameManager.I != null && GameManager.I.CanControl;
+            UpdateRider(canAct);
+            if (canAct && VehicleAim && Combat != null)
+            {
+                if (GInput.GetMouseButtonDown(0) || GInput.GetKeyDown(KeyCode.F)) Combat.TryFire(true);
+                else if (GInput.GetMouseButton(0) || GInput.GetKey(KeyCode.F)) Combat.TryFire(false);
+            }
+            UpdateSafety();
+        }
+
+        void UpdateInteraction(bool can)
+        {
+            string prompt = "";
+            if (InteriorManager.I != null && InteriorManager.I.Inside)
+            {
+                if (GameManager.I != null && GameManager.I.Hud != null) GameManager.I.Hud.SetPrompt(InteriorManager.I.Interact(can, transform.position));
+                return;
+            }
+            if (can && GameManager.I != null)
+            {
+                MissionSystem ms = GameManager.I.Missions;
+                if (ms != null && ms.HasStartMarker)
+                {
+                    float d = Vector3.Distance(transform.position, ms.StartMarker);
+                    if (d < 4.8f)
+                    {
+                        prompt = "[E]  Görevi başlat · " + ms.StartTitle;
+                        if (GInput.GetKeyDown(KeyCode.E)) { ms.TryStartNearby(); return; }
+                    }
+                }
+                if (ms != null && ms.Active && ms.CurrentObjective != null && ms.CurrentObjective.type == ObjectiveType.Interact)
+                {
+                    float d = Vector3.Distance(transform.position, ms.CurrentObjective.target);
+                    if (d < Mathf.Max(3.2f, ms.CurrentObjective.radius))
+                    {
+                        prompt = "[E]  " + ms.CurrentObjective.text;
+                        if (GInput.GetKeyDown(KeyCode.E)) { ms.InteractNearby(); return; }
+                    }
+                }
+                if (ms != null && ms.Active && ms.CurrentObjective != null && ms.CurrentObjective.type == ObjectiveType.CareerShift)
+                {
+                    float d = Vector3.Distance(transform.position, ms.CurrentObjective.target);
+                    if (d < 5f)
+                    {
+                        prompt = "[E]  Vardiyaya başla";
+                        if (GInput.GetKeyDown(KeyCode.E)) { GameManager.I.Phone.OpenCareerShift(ms.CurrentObjective.targetId); return; }
+                    }
+                }
+                if (GameManager.I.Races != null)
+                {
+                    StreetRaceDef raceDef;
+                    if (GameManager.I.Races.NearStart(out raceDef) && raceDef != null)
+                    {
+                        prompt = "[E]  Sokak yarışı · " + raceDef.name + "  (araca bin)";
+                        if (GInput.GetKeyDown(KeyCode.E)) { GameManager.I.Races.EnterNearby(); return; }
+                    }
+                }
+                if (GameManager.I.City != null)
+                {
+                    if (HomeManager.I != null && HomeManager.I.NearEntrance(transform.position))
+                    {
+                        prompt = "[E]  Sahil Apartmanı  ·  eve gir";
+                        if (GInput.GetKeyDown(KeyCode.E)) { HomeManager.I.EnterLobby(); return; }
+                    }
+                    ShopInstance shop = GameManager.I.City.NearestShop(transform.position, 3.8f);
+                    if (shop != null)
+                    {
+                        if (string.IsNullOrEmpty(prompt)) prompt = "[E]  " + shop.name + " · " + GameData.ShopNames[shop.kind];
+                        if (InteriorManager.I != null && InteriorManager.I.Handles(shop.kind))
+                        {
+                            int sec = WalkIns.Security(shop);
+                            prompt = "[E]  " + shop.name + "  ·  içeri gir" + (sec > 0 ? "   ·   Güvenlik " + WalkIns.Stars(sec) : "");
+                            if (GInput.GetKeyDown(KeyCode.E)) { InteriorManager.I.EnterAny(shop); return; }
+                        }
+                        else if (GInput.GetKeyDown(KeyCode.E)) { GameManager.I.Shop.Open(shop); return; }
+                    }
+                }
+                // online: get in a friend's car as a passenger (up to 4 in a car, 2 on a bike)
+                if (NetSession.I != null && NetSession.I.Status == NetSession.State.InSession)
+                {
+                    RemotePlayer rc = NetSession.I.NearestRideable(transform.position, 5f);
+                    if (rc != null)
+                    {
+                        int seat = NetSession.I.FreeSeat(rc);
+                        prompt = seat > 0 ? "[E]  Yolcu ol · " + rc.DisplayName : rc.DisplayName + " · araç dolu";
+                        if (seat > 0 && GInput.GetKeyDown(KeyCode.E)) { StartRide(rc, seat); return; }
+                    }
+                }
+                Vehicle near = Vehicle.Nearest(transform.position, 4.4f);
+                if (near != null)
+                {
+                    if (string.IsNullOrEmpty(prompt)) prompt = "[E]  " + (near.def != null ? near.def.name : "Araç");
+                    if (GInput.GetKeyDown(KeyCode.E)) { BeginEnterVehicle(near); return; }
+                }
+            }
+            if (GameManager.I != null && GameManager.I.Hud != null) GameManager.I.Hud.SetPrompt(prompt);
+        }
+
+        // ------------------------------------------------------------------ online passenger
+
+        public void StartRide(RemotePlayer driver, int seat)
+        {
+            RideWith = driver; RideSeat = seat;
+            RideLocal = RemotePlayer.SeatLocal(driver.CarDef, seat);
+            RideYaw = 0f; RideSpeed = 0f;
+            RideSitting = !RemotePlayer.IsYacht(driver.CarDef);   // on a yacht you stand and can walk around
+            if (IsCrouching) SetCrouch(false);
+            cc.enabled = false;
+            verticalVelocity = 0f;
+            if (Avatar != null) Avatar.anim.SetSeated(true, driver.CarDef != null && driver.CarDef.cls == VehicleClass.Bike ? 26f : 0f);
+            if (GameManager.I != null) GameManager.I.Notify(driver.DisplayName + " ile yolculuk · inmek için [E]", UITheme.Cyan);
+        }
+
+        void StopRide()
+        {
+            RemotePlayer d = RideWith;
+            RideWith = null;
+            if (Avatar != null) { Avatar.anim.SetSeated(false); Avatar.anim.SetAiming(false); }
+            IsAiming = false;
+            Vector3 p = transform.position;
+            if (d != null)
+            {
+                float side = d.CarDef != null ? d.CarDef.width * 0.5f + 1.1f : 1.6f;
+                p = d.transform.position + d.transform.right * (RideSeat % 2 == 1 ? side : -side);
+            }
+            RaycastHit hit;
+            if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out hit, 8f, ~(1 << 2), QueryTriggerInteraction.Ignore)) p = hit.point + Vector3.up * 0.05f;
+            transform.SetPositionAndRotation(p, Quaternion.Euler(0, transform.eulerAngles.y, 0));
+            cc.enabled = true;
+        }
+
+        /// <summary>
+        /// Rides in the friend's vehicle (moved by their packets). In a car / bike: sits in the seat and can aim and
+        /// shoot out of the window. On a yacht: walks around the deck and inside the cabin (kept inside the hull, so
+        /// nobody falls off), sits down / stands up with crouch.
+        /// </summary>
+        void UpdatePassenger()
+        {
+            RemotePlayer d = RideWith;
+            if (d == null || !d.InCar) { StopRide(); return; }
+            bool can = GameManager.I.CanControl;
+            bool yacht = RemotePlayer.IsYacht(d.CarDef);
+            RideSpeed = 0f;
+            if (yacht && can)
+            {
+                if (GInput.GetKeyDown(KeyCode.C)) RideSitting = !RideSitting;
+                if (!RideSitting)
+                {
+                    Vector2 input = new Vector2(GInput.GetAxisRaw("Horizontal"), GInput.GetAxisRaw("Vertical"));
+                    if (input.sqrMagnitude > 1f) input.Normalize();
+                    if (input.sqrMagnitude > 0.01f)
+                    {
+                        // camera-relative, converted into the yacht's local space
+                        Vector3 fwd = Cam != null ? Cam.LookDirection : transform.forward; fwd.y = 0f; fwd.Normalize();
+                        Vector3 right = Vector3.Cross(Vector3.up, fwd);
+                        Vector3 worldMove = (fwd * input.y + right * input.x);
+                        Vector3 localMove = Quaternion.Inverse(d.transform.rotation) * worldMove;
+                        localMove.y = 0f;
+                        float speed = GInput.GetKey(KeyCode.LeftShift) ? 5.2f : 3.2f;
+                        RideLocal += localMove * speed * Time.deltaTime;
+                        RideYaw = Mathf.Atan2(localMove.x, localMove.z) * Mathf.Rad2Deg;
+                        RideSpeed = speed * input.magnitude;
+                    }
+                    float hx, z0, z1, dy; RemotePlayer.DeckArea(d.CarDef, out hx, out z0, out z1, out dy);
+                    RideLocal = new Vector3(Mathf.Clamp(RideLocal.x, -hx, hx), dy, Mathf.Clamp(RideLocal.z, z0, z1));
+                }
+            }
+            transform.SetPositionAndRotation(d.transform.TransformPoint(RideLocal), d.transform.rotation * Quaternion.Euler(0f, RideYaw, 0f));
+            IsAiming = can && GInput.GetMouseButton(1);
+            if (Avatar != null)
+            {
+                Avatar.anim.SetSeated(RideSitting, d.CarDef != null && d.CarDef.cls == VehicleClass.Bike ? 26f : 0f);
+                if (!RideSitting) Avatar.anim.SetMove(RideSpeed, true, false, IsAiming);
+                Avatar.anim.SetAiming(IsAiming);
+            }
+            string hint = yacht ? (RideSitting ? "[E]  Yattan in   ·   [C]  Kalk" : "[E]  Yattan in   ·   [C]  Otur") : "[E]  Araçtan in";
+            if (GameManager.I.Hud != null) GameManager.I.Hud.SetPrompt(can ? hint : "");
+            if (!can) return;
+            if (GInput.GetKeyDown(KeyCode.E)) { StopRide(); return; }
+            UpdateCombatInput();
+        }
+
+        void SetCrouch(bool crouch)
+        {
+            IsCrouching = crouch;
+            if (cc == null) return;
+            cc.height = crouch ? 1.25f : 1.88f;
+            cc.center = crouch ? new Vector3(0, 0.63f, 0) : new Vector3(0, 0.94f, 0);
+        }
+
+        private CarJack jack;
+
+        /// <summary>Walks to the door, opens it, throws out the driver (if any) and gets in. Bikes and boats are entered directly.</summary>
+        float enteredAt = -10f;
+
+        public void BeginEnterVehicle(Vehicle v)
+        {
+            if (v == null) return;
+            if (!CarJack.HasDoor(v) || v.driver != null || !v.IsAlive) { EnterVehicle(v); return; }
+            if (jack == null) jack = gameObject.AddComponent<CarJack>();
+            if (jack.Busy) return;
+            jack.Begin(this, v);
+        }
+
+        public void EnterVehicle(Vehicle v)
+        {
+            if (v == null) return;
+            CarProxy proxy = v.GetComponent<CarProxy>();
+            if (proxy != null) proxy.Claim();   // a car the online host drives: take it over
+            if (!v.Enter(this)) return;
+            CurrentVehicle = v;
+            enteredAt = Time.realtimeSinceStartup;
+            if (cc != null) cc.enabled = false;
+            if (Avatar != null) Avatar.gameObject.SetActive(false);
+            if (Combat != null) Combat.SetVisible(false);
+            if (Cam != null) Cam.SetVehicle(v);
+            if (GameManager.I != null)
+            {
+                GameManager.I.OnVehicleStolen(v);
+                if (GameManager.I.Hud != null) GameManager.I.Hud.SetVehicleMode(true);
+            }
+            if (AudioManager.I != null)
+            {
+                AudioManager.I.PlaySfx2D(Sfx.CarDoor, 0.7f);
+                AudioManager.I.PlaySfx2D(Sfx.EngineStart, 0.55f, UnityEngine.Random.Range(0.95f, 1.05f));
+            }
+        }
+
+        public void ExitCurrentVehicle(bool force = false)
+        {
+            if (CurrentVehicle == null) return;
+            Vehicle v = CurrentVehicle;
+            if (!force && v.def != null && v.def.boat && !v.CanExitHere())
+            {
+                GameManager.I.Notify("Denizde inemezsin: iskeleye ya da kıyıya yaklaş.", UITheme.Amber);
+                return;
+            }
+            Vector3 exit = v.ExitPoint;
+            CurrentVehicle = null;
+            if (cc != null) cc.enabled = true;
+            transform.position = exit;
+            ResetRider();
+            if (Avatar != null) Avatar.gameObject.SetActive(true);
+            if (Combat != null) Combat.SetVisible(true);
+            if (Cam != null) { Cam.SetVehicle(null); Cam.SetTarget(transform, false); Cam.SnapBehind(); }
+            if (GameManager.I != null && GameManager.I.Hud != null) GameManager.I.Hud.SetVehicleMode(false);
+            if (AudioManager.I != null)
+            {
+                AudioManager.I.SetEngine(false, 0f);
+                AudioManager.I.CarRadioOff();
+                AudioManager.I.SetSkid(0f);
+                AudioManager.I.PlaySfx2D(Sfx.CarDoor, 0.7f);
+            }
+        }
+
+        public void ForceExitVehicle()
+        {
+            if (CurrentVehicle != null) ExitCurrentVehicle(true);
+        }
+
+        /// <summary>Fun rides (ferris wheel, carousel): the player sits on this transform until it is cleared.</summary>
+        public Transform FunSeat;
+        public string RidePrompt = "";
+        public void EndRide(Vector3 exit, float yaw) { FunSeat = null; if (Avatar != null) Avatar.anim.SetSeated(false); Teleport(exit, yaw); }
+
+        public void Teleport(Vector3 pos, float yaw)
+        {
+            RideWith = null;   // respawn / teleport ends an online ride
+            if (cc != null) cc.enabled = false;
+            transform.position = pos;
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            if (cc != null) cc.enabled = true;
+            verticalVelocity = 0;
+            if (Cam != null) { Cam.SnapBehind(); Cam.Yaw = yaw; }
+        }
+
+        public void Respawn(Vector3 pos)
+        {
+            if (CurrentVehicle != null) ForceExitVehicle();
+            Teleport(pos, 0f);
+            Stamina = 100;
+            if (GameManager.I != null) GameManager.I.LastSafePosition = pos;
+        }
+
+        void UpdateSafety()
+        {
+            if (InteriorManager.I != null && InteriorManager.I.Inside) return;
+            if (transform.position.y < -8f)
+            {
+                Vector3 p = spawnPos;
+                if (GameManager.I != null && GameManager.I.City != null) p = GameManager.I.City.SpawnPoint;
+                if (OrtakoyMap.PlayerInside) p = OrtakoyMap.SpawnPoint;
+                Teleport(p, 0f);
+                if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Splash, 0.7f);
+            }
+            if (GameManager.I != null && GameManager.I.City != null && !OrtakoyMap.PlayerInside)
+            {
+                // the world now reaches far out to sea (the far island lies east of the city)
+                Vector3 pos = transform.position;
+                bool outside = pos.x > 2150f || pos.x < -1060f || pos.z > 1000f || pos.z < -1000f;
+                if (outside && CurrentVehicle != null && CurrentVehicle.rb != null)
+                {
+                    // turn a boat around at the edge of the playable sea instead of teleporting the player
+                    Vector3 c = CurrentVehicle.transform.position;
+                    c.x = Mathf.Clamp(c.x, -1050f, 2140f); c.z = Mathf.Clamp(c.z, -990f, 990f);
+                    CurrentVehicle.transform.position = c;
+                    CurrentVehicle.rb.linearVelocity = Vector3.zero;
+                }
+                else if (outside) Teleport(GameManager.I.City.SpawnPoint, 0f);
+            }
+        }
+
+        public void HealVisual()
+        {
+            if (Combat != null) Combat.RefreshModel();
+        }
+
+        public void SetOutfit(Color shirt, Color pants)
+        {
+            if (Avatar != null) { Avatar.SetShirt(shirt); Avatar.SetPants(pants); }
+        }
+    }
+}

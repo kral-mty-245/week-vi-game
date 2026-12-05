@@ -1,0 +1,855 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ViceCity
+{
+    public enum GamePhase { Boot, Menu, Loading, Playing, Paused, Cutscene, Dead, Ended }
+
+    public class GameManager : MonoBehaviour
+    {
+        public static GameManager I;
+
+        public GamePhase Phase = GamePhase.Boot;
+        public string ProfileName = "Leo";
+        public float Money = 5000f;
+        public int Xp;
+        public int Level = 1;
+        public int Health = 100;
+        public int Armor;
+        public int Wanted;
+        public bool PhoneOpen;
+        /// <summary>Sitting at a WeeKOS computer (full screen OS, all game hotkeys off).</summary>
+        public bool PcOpen;
+        /// <summary>Online management panel (AdminPanel) is open.</summary>
+        public bool AdminOpen;
+        public bool ShopOpen;
+        public bool ChatOpen;   // online chat panel
+        /// <summary>Started from the menu's ONLINE lobby: chat / voice / other players; the story save is not touched.</summary>
+        public bool OnlineMode;
+        public bool MapOpen;
+        public bool ChoiceOpen;
+        public bool PhotoModeOpen;
+        public bool RaceLock;
+        public bool InCutscene;
+        public bool InMenu;
+        public bool GodMode;
+        public Vector3 LastSafePosition = new Vector3(30, 0.2f, 9);
+        public float PlayTime;
+        public int TotalKills;
+        public int TotalMissions;
+        public float TotalDistance;
+
+        public UIManager UI;
+        public PlayerController Player;
+        public CityGenerator City;
+        public MissionSystem Missions;
+        public EconomySystem Economy;
+        public CareerSystem Careers;
+        public DayNightCycle DayNight;
+        public WeatherSystem Weather;
+        public NpcManager Npcs;
+        public TrafficSystem Traffic;
+        public CutsceneDirector Cine;
+        public PostFXController PostFX;
+        public StreetRaceSystem Races;
+        public CityEvents Events;
+        public PhotoMode Photos;
+
+        public event Action OnMoneyChanged;
+        public event Action OnStatsChanged;
+        public event Action<int> OnWantedChanged;
+        public event Action<string> OnNotification;
+
+        private float wantedDecayTimer;
+        private float autosaveTimer;
+        private bool cursorLocked;
+        private float lastHudUpdate;
+
+        /// <summary>Time.time at which police units start arriving after a crime.</summary>
+        public float PoliceEta;
+        public bool PoliceDispatched { get { return Wanted > 0 && Time.time >= PoliceEta; } }
+
+        public bool InVehicle { get { return Player != null && Player.CurrentVehicle != null; } }
+        public bool CanControl
+        {
+            get
+            {
+                return Phase == GamePhase.Playing && !PhoneOpen && !ShopOpen && !MapOpen && !ChoiceOpen && !ChatOpen && !PcOpen && !AdminOpen && !AdminPanel.Frozen && !InCutscene && !InMenu && !PhotoModeOpen && !RaceLock;
+            }
+        }
+        public bool IsModalOpen { get { return PhoneOpen || ShopOpen || MapOpen || ChoiceOpen || ChatOpen || PcOpen || AdminOpen; } }
+        public HudUI Hud { get { return UI != null ? UI.Hud : null; } }
+        public PhoneUI Phone { get { return UI != null ? UI.Phone : null; } }
+        public ShopUI Shop { get { return UI != null ? UI.Shop : null; } }
+        public PauseUI PauseScreen { get { return UI != null ? UI.Pause : null; } }
+        public MapUI MapScreen { get { return UI != null ? UI.Map : null; } }
+        public CutsceneUI CineUI { get { return UI != null ? UI.Cine : null; } }
+        public LoadingScreen Loading { get { return UI != null ? UI.Loading : null; } }
+
+        void Awake()
+        {
+            I = this;
+            if (!GInput.Mobile) Application.targetFrameRate = 120;   // phones: DeviceProfile picks the frame rate per tier
+            QualitySettings.vSyncCount = GInput.Mobile ? 0 : 1;
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            GodMode = false;
+        }
+
+        void Start()
+        {
+            if (UI == null) UI = FindAnyObjectByType<UIManager>();
+            if (UI != null)
+            {
+                UI.Cine.OnIntroFinished += OnIntroFinished;
+            }
+        }
+
+        void Update()
+        {
+            PadSupport.Ensure();
+            StreetEvents.Ensure();
+            VehicleJobs.Ensure();
+            Business.Ensure();
+            Tutorial.Ensure();
+            BreakableProp.Tick();
+            if (Phase == GamePhase.Playing)
+            {
+                PlayTime += Time.deltaTime;
+                UpdateWanted();
+                UpdateRegen(Time.deltaTime);
+                autosaveTimer += Time.deltaTime;
+                if (autosaveTimer > 75f && !IsModalOpen)
+                {
+                    autosaveTimer = 0;
+                    SaveGame(false);
+                }
+                if (Hud != null)
+                {
+                    lastHudUpdate += Time.deltaTime;
+                    if (lastHudUpdate > 0.08f) { lastHudUpdate = 0; Hud.Tick(); }
+                }
+            }
+
+            HandleGlobalKeys();
+            EnsureMusic();
+        }
+
+        /// <summary>
+        /// Menu: synth menu music. Playing: the car radio (off until the player picks a station; it then follows them
+        /// into every vehicle), or - riding along in a friend's car online - the driver's station.
+        /// </summary>
+        void EnsureMusic()
+        {
+            AudioManager a = AudioManager.I;
+            if (a == null) return;
+            if (Phase == GamePhase.Menu) { a.PlayMenuMusic(); return; }
+            if (Phase == GamePhase.Playing)
+            {
+                int want = -1;
+                if (InVehicle && !a.RadioMuted) want = a.LastStation;
+                else if (Player != null && Player.RideWith != null) want = Player.RideWith.RadioStation;
+                a.SetRadio(want);
+            }
+            else if (Phase == GamePhase.Dead) a.SetRadio(-1);
+        }
+
+        void HandleGlobalKeys()
+        {
+            if (GInput.GetKeyDown(KeyCode.F11))
+            {
+                Screen.fullScreen = !Screen.fullScreen;
+                GameSettings.Fullscreen = Screen.fullScreen;
+            }
+            if (Phase == GamePhase.Dead || Phase == GamePhase.Boot) return;
+            // at the computer every key belongs to WeeKOS (typing must not save, open the map, the phone...)
+            if (PcOpen)
+            {
+                if (GInput.GetKeyDown(KeyCode.Escape) && WeeKOS.I != null) WeeKOS.I.Escape();
+                return;
+            }
+            if (GInput.GetKeyDown(KeyCode.F5) && Phase == GamePhase.Playing) { SaveGame(true); Notify("Oyun kaydedildi.", UITheme.Good); }
+            if (GInput.GetKeyDown(KeyCode.F9) && SaveSystem.HasSave && Phase == GamePhase.Playing) { LoadGame(); }
+
+            if (GInput.GetKeyDown(KeyCode.Escape) && Application.isFocused)
+            {
+                if (GraphicsMenu.IsOpen) return;   // the graphics menu closes itself
+                if (InCutscene)
+                {
+                    if (Cine != null) Cine.RequestSkip();
+                    return;
+                }
+                if (PhotoModeOpen) { if (Photos != null) Photos.Close(); return; }
+                if (ChoiceOpen) { if (InteriorManager.I != null) InteriorManager.I.CloseChoice(); return; }
+                if (AdminOpen) { AdminPanel.Ensure().Close(); return; }
+                if (ChatOpen) { if (ChatUI.I != null) ChatUI.I.Close(); else CloseModal(); return; }
+                if (PhoneOpen) { Phone.Close(); return; }
+                if (ShopOpen) { Shop.Close(); return; }
+                if (MapOpen) { MapScreen.Close(); return; }
+                if (Phase == GamePhase.Playing || Phase == GamePhase.Paused) TogglePause();
+            }
+
+            if (GInput.GetKeyDown(KeyCode.P) && Phase == GamePhase.Playing && !InCutscene && !IsModalOpen && Photos != null)
+            {
+                Photos.Toggle();
+                return;
+            }
+            bool ctrl = GInput.GetKey(KeyCode.LeftControl) || GInput.GetKey(KeyCode.RightControl);
+            if (((ctrl && GInput.GetKeyDown(KeyCode.O) && !(GInput.GetKey(KeyCode.A) && GInput.GetKey(KeyCode.Q))) || GInput.PhoneDown()) && Phase == GamePhase.Playing && !AdminOpen)
+            {
+                if (ChoiceOpen) { }
+                else if (PhoneOpen) Phone.Close();
+                else if (IsModalOpen) { Shop.Close(); MapScreen.Close(); }
+                else Phone.Open();
+            }
+            // online management panel: hold Ctrl + A + Q + O (online only)
+            bool ctrlHeld = GInput.GetKey(KeyCode.LeftControl) || GInput.GetKey(KeyCode.RightControl);
+            if (AdminOpen && GInput.GetKeyDown(KeyCode.Escape)) { AdminPanel.Ensure().Close(); return; }
+            if (ctrlHeld && Phase == GamePhase.Playing && GInput.GetKey(KeyCode.A) && GInput.GetKey(KeyCode.Q) && GInput.GetKey(KeyCode.O)
+                && (GInput.GetKeyDown(KeyCode.A) || GInput.GetKeyDown(KeyCode.Q) || GInput.GetKeyDown(KeyCode.O)) && !ChatOpen)
+            {
+                if (OnlineMode) { if (PhoneOpen) Phone.Close(); AdminPanel.Ensure().Toggle(); }
+                return;
+            }
+            // secret cheat screen on PC: hold Ctrl + Ö + M
+            if (ctrlHeld && Phase == GamePhase.Playing && GInput.GetKey(KeyCode.M) && GInput.KeyOe()
+                && (GInput.GetKeyDown(KeyCode.M) || GInput.KeyOeDown()) && !ChatOpen && !ChoiceOpen && !AdminOpen)
+            {
+                if (MapOpen) MapScreen.Close();
+                if (ShopOpen) Shop.Close();
+                Phone.OpenCheats();
+                return;
+            }
+            if (GInput.GetKeyDown(KeyCode.M) && !ctrlHeld && Phase == GamePhase.Playing)
+            {
+                if (MapOpen) MapScreen.Close();
+                else if (!IsModalOpen) MapScreen.Open();
+            }
+        }
+
+        public void SetPhase(GamePhase p)
+        {
+            Phase = p;
+            if (p == GamePhase.Menu) InMenu = true;
+            else InMenu = false;
+            if (p == GamePhase.Playing) { Time.timeScale = IsModalOpen ? 0f : 1f; }
+            else if (p == GamePhase.Paused || p == GamePhase.Dead || p == GamePhase.Ended) Time.timeScale = 0f;
+            else if (p == GamePhase.Cutscene) Time.timeScale = 1f;
+            UpdateCursor();
+        }
+
+        public void UpdateCursor()
+        {
+            bool shouldLock = Phase == GamePhase.Playing && !IsModalOpen && !InCutscene && !InMenu;
+            if (shouldLock && !cursorLocked)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+                cursorLocked = true;
+            }
+            else if (!shouldLock && cursorLocked)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                cursorLocked = false;
+            }
+            else if (!shouldLock)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+        }
+
+        public void OpenModal(string kind)
+        {
+            if (kind == "phone") PhoneOpen = true;
+            if (kind == "shop") ShopOpen = true;
+            if (kind == "map") MapOpen = true;
+            if (kind == "choice") ChoiceOpen = true;
+            if (kind == "chat") ChatOpen = true;
+            if (kind == "pc") PcOpen = true;
+            if (kind == "admin") AdminOpen = true;
+            Time.timeScale = 0f;
+            UpdateCursor();
+        }
+
+        public void CloseModal()
+        {
+            PhoneOpen = false;
+            ShopOpen = false;
+            ChoiceOpen = false;
+            MapOpen = false;
+            ChatOpen = false;
+            PcOpen = false;
+            AdminOpen = false;
+            if (Phase == GamePhase.Playing) Time.timeScale = 1f;
+            UpdateCursor();
+        }
+
+        public void TogglePause()
+        {
+            if (Phase == GamePhase.Playing) PauseGame();
+            else if (Phase == GamePhase.Paused) ResumeGame();
+        }
+
+        public void PauseGame()
+        {
+            if (Phase != GamePhase.Playing) return;
+            SetPhase(GamePhase.Paused);
+            if (PauseScreen != null) PauseScreen.Show();
+        }
+
+        public void ResumeGame()
+        {
+            if (PauseScreen != null) PauseScreen.Hide();
+            SetPhase(GamePhase.Playing);
+        }
+
+        public void AddMoney(float amount, bool sound = true)
+        {
+            Money += amount;
+            if (Money < 0) Money = 0;
+            if (sound && amount > 0 && AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.6f);
+            if (OnMoneyChanged != null) OnMoneyChanged();
+            if (Hud != null) Hud.PulseMoney(amount > 0);
+        }
+
+        public bool SpendMoney(float amount)
+        {
+            if (Money < amount) { Notify("Yetersiz para. Gerekli: " + UIFactory.Money(amount), UITheme.Bad); return false; }
+            Money -= amount;
+            if (OnMoneyChanged != null) OnMoneyChanged();
+            if (Hud != null) Hud.PulseMoney(false);
+            return true;
+        }
+
+        public void AddXp(int amount)
+        {
+            Xp += amount;
+            int need = XpForNextLevel(Level);
+            while (Xp >= need)
+            {
+                Xp -= need;
+                Level++;
+                Notify("Seviye atladın! Seviye " + Level, UITheme.Cyan);
+                if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.65f);
+                need = XpForNextLevel(Level);
+            }
+            if (OnStatsChanged != null) OnStatsChanged();
+        }
+
+        public int XpForNextLevel(int level)
+        {
+            return 500 + (level - 1) * 350;
+        }
+
+        public void SetWanted(int stars, bool report = true)
+        {
+            int old = Wanted;
+            Wanted = Mathf.Clamp(stars, 0, 5);
+            wantedDecayTimer = 0f;
+            if (Wanted <= 0) heat = 0f;
+            else if (heat < HeatForStar[Wanted]) heat = HeatForStar[Wanted];
+            // the police do not appear instantly: someone has to call them and they have to drive over
+            if (old == 0 && Wanted > 0)
+            {
+                PoliceEta = Time.time + Mathf.Lerp(20f, 8f, (Wanted - 1) / 4f);
+                if (report) Notify("Biri polisi aradı...", UITheme.Amber);
+            }
+            if (old != Wanted)
+            {
+                if (OnWantedChanged != null) OnWantedChanged(Wanted);
+                if (Hud != null) Hud.RefreshWanted();
+                if (Wanted > old && report) Notify("ARANIYORSUN  " + UIFactory.Stars(Wanted), UITheme.Bad);
+                if (Npcs != null) Npcs.OnWantedChanged(Wanted);
+            }
+        }
+
+        public void ClearWanted()
+        {
+            heat = 0f;
+            SetWanted(0, false);
+        }
+
+        // "Heat" accumulates with every crime; the star level follows it, so repeated crimes climb to 3-5 stars
+        // instead of being capped at the severity of a single offence.
+        private float heat;
+        // slower climb (player feedback): one murder = 1 star, about three = 2 stars, a real rampage for 4-5
+        static readonly float[] HeatForStar = { 0f, 1f, 55f, 120f, 200f, 290f };
+
+        static int StarsForHeat(float h)
+        {
+            int s = 0;
+            for (int i = 1; i < HeatForStar.Length; i++) if (h >= HeatForStar[i]) s = i;
+            return s;
+        }
+
+        /// <summary>Adds crime heat directly (police kills, shooting at cruisers, ...).</summary>
+        public void AddHeat(float amount, string reason = null)
+        {
+            if (Phase != GamePhase.Playing || Cheats.NeverWanted) return;
+            heat = Mathf.Min(heat + amount * 0.55f, HeatForStar[5] + 40f);   // stars fill slower (4.3.1)
+            wantedDecayTimer = 0f;
+            int want = StarsForHeat(heat);
+            while (Wanted < want) SetWanted(Wanted + 1, true);
+            if (!string.IsNullOrEmpty(reason)) Notify(reason, UITheme.Bad);
+        }
+
+        // ---- GTA-style wanted level: the stars only fade while no cop can see you ("search" mode, stars blink);
+        // staying out of sight long enough clears them all at once.
+        public bool PoliceSearching { get; private set; }
+        public float SearchProgress { get { return PoliceSearching ? Mathf.Clamp01(wantedDecayTimer / SearchTime) : 0f; } }
+        float SearchTime { get { return 9f + Wanted * 4f; } }
+        private float seenCheckTimer;
+        private bool policeSeesPlayer;
+
+        void UpdateWanted()
+        {
+            if (Wanted <= 0) { PoliceSearching = false; return; }
+            float dt = Time.deltaTime;
+            seenCheckTimer -= dt;
+            if (seenCheckTimer <= 0f) { seenCheckTimer = 0.35f; policeSeesPlayer = PoliceCanSeePlayer(); }
+
+            if (Time.time < PoliceEta || policeSeesPlayer)
+            {
+                // en route or in sight: the chase is on
+                PoliceSearching = false;
+                wantedDecayTimer = 0f;
+            }
+            else
+            {
+                PoliceSearching = true;
+                wantedDecayTimer += dt;
+                if (wantedDecayTimer > SearchTime)
+                {
+                    wantedDecayTimer = 0f;
+                    PoliceSearching = false;
+                    ClearWanted();
+                    Notify("Polisi atlattın!", UITheme.Good);
+                    if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.5f);
+                    return;
+                }
+            }
+            if (Npcs != null) Npcs.TickPolice(Wanted);
+            if (Traffic != null) Traffic.TickPolice(Wanted);
+            UpdateArrest(dt);
+        }
+
+        /// <summary>Any cop car, cop on foot or helicopter with a clear line of sight to the player.</summary>
+        bool PoliceCanSeePlayer()
+        {
+            if (Player == null) return false;
+            Vector3 eye = Player.transform.position + Vector3.up * 1.4f;
+            float range = 55f + Wanted * 22f;
+            int mask = ~((1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer));
+            List<Blip> blips = MapBlips.Gather();
+            for (int i = 0; i < blips.Count; i++)
+            {
+                Blip b = blips[i];
+                if (b.kind != BlipKind.Police && b.kind != BlipKind.PoliceOnFoot && b.kind != BlipKind.Heli) continue;
+                float d = Vector3.Distance(b.pos, eye);
+                if (b.kind == BlipKind.Heli) { if (d < 170f) return true; continue; }   // the spotlight sees over rooftops
+                if (d > range) continue;
+                if (d < 12f) return true;
+                Vector3 from = b.pos + Vector3.up * 1.5f;
+                RaycastHit hit;
+                if (!Physics.Linecast(from, eye, out hit, mask, QueryTriggerInteraction.Ignore)) return true;
+                if (hit.distance > Vector3.Distance(from, eye) - 1.2f) return true;   // it only hit the player
+                if (hit.collider != null && hit.collider.GetComponentInParent<PlayerController>() != null) return true;
+            }
+            return false;
+        }
+
+        // ---- BUSTED: standing still next to a cop at 1-3 stars gets you arrested
+        public bool LastDeathWasArrest { get; private set; }
+        private float arrestTimer;
+        private Vector3 arrestLastPos;
+
+        void UpdateArrest(float dt)
+        {
+            if (Player == null || InVehicle || Wanted > 3 || Npcs == null || Time.time < PoliceEta) { arrestTimer = 0f; return; }
+            Vector3 p = Player.transform.position;
+            float speed = dt > 0f ? Vector3.Distance(p, arrestLastPos) / dt : 0f;
+            arrestLastPos = p;
+            bool copClose = false;
+            for (int i = 0; i < Npcs.police.Count; i++)
+            {
+                Pedestrian c = Npcs.police[i];
+                if (c != null && !c.IsDead && (c.transform.position - p).sqrMagnitude < 2.3f * 2.3f) { copClose = true; break; }
+            }
+            bool fighting = Player.IsAiming || GInput.GetMouseButton(0);
+            if (copClose && speed < 1.6f && !fighting) arrestTimer += dt;
+            else arrestTimer = Mathf.Max(0f, arrestTimer - dt * 2f);
+            if (arrestTimer > 1.7f) Arrest();
+        }
+
+        public void Arrest()
+        {
+            if (Phase == GamePhase.Dead) return;
+            arrestTimer = 0f;
+            LastDeathWasArrest = true;
+            SetPhase(GamePhase.Dead);
+            ClearWanted();
+            if (UI != null && UI.Death != null) UI.Death.Show(true);
+            if (Hud != null) Hud.SetPrompt("");
+            if (AudioManager.I != null) AudioManager.I.StopMusic(0.5f);
+        }
+
+        // ---- health slowly comes back to 50 % when out of danger (GTA V / VI)
+        private float lastHurtTime = -99f;
+        private float regenAcc;
+
+        void UpdateRegen(float dt)
+        {
+            if (Health <= 0 || Health >= 50 || Time.time - lastHurtTime < 6f) { regenAcc = 0f; return; }
+            regenAcc += dt * 3f;   // ~3 HP per second
+            if (regenAcc >= 1f)
+            {
+                int add = Mathf.FloorToInt(regenAcc);
+                regenAcc -= add;
+                Health = Mathf.Min(50, Health + add);
+                if (OnStatsChanged != null) OnStatsChanged();
+            }
+        }
+
+        /// <summary>Diagnostic log with a short call stack; only active when the game is started with -vcTrace.</summary>
+        static void TraceLog(string message)
+        {
+            if (!traceEnabled.HasValue) traceEnabled = Array.IndexOf(Environment.GetCommandLineArgs(), "-vcTrace") >= 0;
+            if (!traceEnabled.Value) return;
+            string st = new System.Diagnostics.StackTrace(2, false).ToString().Replace('\n', ' ');
+            Debug.Log(message + "  <-  " + (st.Length > 240 ? st.Substring(0, 240) : st));
+        }
+        private static bool? traceEnabled;
+
+        public void ReportCrime(int stars, string reason = null)
+        {
+            if (Phase != GamePhase.Playing || Cheats.NeverWanted) return;
+            TraceLog("[Crime] stars=" + stars + " reason=" + reason + " wanted=" + Wanted);
+            // severity 1 = petty (heat 14), 2 = serious (heat 30): a second serious crime while wanted reaches 3 stars
+            AddHeat(stars >= 2 ? 22f : 9f, reason);
+        }
+
+        public void DamagePlayer(float amount, string source = null)
+        {
+            if (GodMode || Phase != GamePhase.Playing) return;
+            TraceLog("[Damage] " + amount + " src=" + source + " hp=" + Health);
+            PadSupport.Rumble(Mathf.Clamp01(amount / 40f) + 0.2f, 0.3f, 0.18f);
+            LastDamageSource = source;
+            lastHurtTime = Time.time;
+            if (InVehicle && Player != null && Player.CurrentVehicle != null)
+            {
+                Player.CurrentVehicle.TakeDamage(amount * 0.55f);
+                amount *= 0.25f;
+            }
+            if (Armor > 0)
+            {
+                int absorbed = Mathf.Min(Armor, Mathf.RoundToInt(amount * 0.62f));
+                Armor -= absorbed;
+                amount -= absorbed;
+            }
+            Health -= Mathf.Max(0, Mathf.RoundToInt(amount));
+            if (Hud != null) Hud.FlashDamage();
+            if (Cine != null) Cine.Shake(0.35f);
+            if (Health <= 0)
+            {
+                Health = 0;
+                Die();
+            }
+            if (OnStatsChanged != null) OnStatsChanged();
+        }
+
+        public void HealPlayer(int amount, bool armor = false)
+        {
+            if (armor) Armor = Mathf.Clamp(Armor + amount, 0, 100);
+            else Health = Mathf.Clamp(Health + amount, 0, 100);
+            if (OnStatsChanged != null) OnStatsChanged();
+        }
+
+        public string LastDamageSource;
+
+        /// <summary>One short line for the death screen: why the player died.</summary>
+        public string DeathReason
+        {
+            get
+            {
+                if (LastDeathWasArrest) return "Polis seni yakaladı";
+                switch (LastDamageSource)
+                {
+                    case "patlama": return "Patlamada öldün";
+                    case "polis": return "Polis seni vurdu";
+                    case "silah": return "Vuruldun";
+                    case "heli": return "Polis helikopteri seni vurdu";
+                    case "kaza": return "Trafik kazası";
+                    case null: case "": return "Öldün";
+                }
+                return LastDamageSource + " seni öldürdü";
+            }
+        }
+
+        public void Die()
+        {
+            if (Phase == GamePhase.Dead) return;
+            // the player goes limp too
+            if (Player != null && !InVehicle && Player.Avatar != null)
+            {
+                CharacterController pcc = Player.GetComponent<CharacterController>();
+                Vector3 v = pcc != null ? pcc.velocity : Vector3.zero;
+                Ragdoll.Of(Player.Avatar).Activate(v + Vector3.up * 0.5f, Player.transform.right * UnityEngine.Random.Range(-2.5f, 2.5f));
+            }
+            LastDeathWasArrest = false;
+            SetPhase(GamePhase.Dead);
+            ClearWanted();   // also resets the crime heat and sends the police home
+            if (UI != null && UI.Death != null) UI.Death.Show(false);
+            if (Hud != null) { Hud.SetPrompt(""); if (!InVehicle) Hud.SetVehicleMode(false); }
+            if (AudioManager.I != null) AudioManager.I.StopMusic(0.5f);
+        }
+
+        public void Respawn()
+        {
+            Health = 100;
+            Armor = 0;
+            ClearWanted();
+            Money = Mathf.Floor(Money * 0.9f);
+            Vector3 pos = LastSafePosition;
+            if (City != null) pos = City.SpawnPoint;
+            if (!LastDeathWasArrest && CityGenerator.HospitalDoor != Vector3.zero) pos = CityGenerator.HospitalDoor;
+            if (OrtakoyMap.PlayerInside) pos = OrtakoyMap.SpawnPoint;
+            if (Player != null && Player.Avatar != null) { Ragdoll rd = Player.Avatar.GetComponent<Ragdoll>(); if (rd != null && rd.Active) rd.Deactivate(Player.transform); }
+            LastDamageSource = null;
+            // the player may have died inside a car: get out first, otherwise the car drags them back
+            if (Player != null) { Player.ForceExitVehicle(); Player.Teleport(pos, 0f); }
+            if (Hud != null) Hud.SetVehicleMode(false);
+            if (UI != null && UI.Death != null) UI.Death.Hide();
+            if (Cine != null) Cine.ResetEffects();
+            SetPhase(GamePhase.Playing);
+            if (Missions != null) Missions.OnPlayerRespawn();
+            Notify(LastDeathWasArrest ? "Kefaletle serbest bırakıldın. Polisten uzak dur." : "Vice City seni geri aldı. Biraz daha dikkatli ol.", UITheme.Amber);
+            lastHurtTime = -99f;
+            if (OnStatsChanged != null) OnStatsChanged();
+        }
+
+        public void Notify(string text, Color color = default(Color))
+        {
+            if (color == default(Color)) color = UITheme.White;
+            if (Hud != null && GameSettings.Notifications) Hud.Notify(text, color);
+            if (OnNotification != null) OnNotification(text);
+        }
+
+        public void SafePosition(Vector3 pos)
+        {
+            if (pos.y > -2f && !(InteriorManager.I != null && InteriorManager.I.Inside)) LastSafePosition = pos;
+        }
+
+        public void OnNpcKilled(Pedestrian npc)
+        {
+            TotalKills++;
+            if (npc != null && !npc.isPolice)
+            {
+                if (npc.homeGang) AddMoney(60f, false);   // gang-war loot, the police do not care
+                else if (npc.hostile) { AddMoney(40f, false); ReportCrime(1, null); }
+                else ReportCrime(2, "Sivil birini öldürdün!");
+            }
+            else if (npc != null && npc.isPolice)
+            {
+                AddHeat(40f, "Bir polis memurunu vurdun!");
+            }
+            if (Missions != null) Missions.OnKill(npc);
+        }
+
+        public void OnVehicleStolen(Vehicle v)
+        {
+            if (v == null || v.missionTarget || v.claimed) { if (v != null) v.claimed = true; return; }
+            v.claimed = true;
+            if (v.def.cls == VehicleClass.Emergency) ReportCrime(2, "Polis aracını çaldın!");
+            else if (UnityEngine.Random.value < 0.35f) ReportCrime(1, null);
+        }
+
+        public void StartNewGame()
+        {
+            ProfileName = string.IsNullOrEmpty(GameSettings.ProfileName) ? "Leo" : GameSettings.ProfileName;
+            Money = 5000f;
+            Xp = 0; Level = 1; Health = 100; Armor = 0; Wanted = 0;
+            TotalKills = 0; TotalMissions = 0; PlayTime = 0;
+            if (ServiceShops.I != null) { ServiceShops.I.HairStyle = 0; ServiceShops.I.HairColor = 0; }
+            PlayerPrefs.SetString("vc_profile", ProfileName);
+            PlayerPrefs.Save();
+        }
+
+        public void OnWorldReady(bool loadedFromSave)
+        {
+            if (Player == null && City != null)
+            {
+                Vector3 spawn = loadedFromSave ? LastSafePosition : City.SpawnPoint;
+                Player = PlayerController.Create(spawn, 0f);
+            }
+            SetPhase(GamePhase.Playing);
+            if (Hud != null) Hud.Show();
+            if (loadedFromSave)
+            {
+                if (Missions != null) Missions.ResumeFromSave();
+                Notify("Vice City'ye geri döndün, " + ProfileName + ".", UITheme.Cyan);
+            }
+            else if (OnlineMode)
+            {
+                // online: free roam, everyone starts in their own Sahil Apartmanı flat (same money / health, no stars)
+                HomeManager home = ViceCityBootstrap.I != null ? ViceCityBootstrap.I.Home : null;
+                if (home != null && home.EntrancePos != Vector3.zero) home.StartOnline(NetSession.I != null ? NetSession.I.MyFlat : 4);
+                Notify("ONLINE  ·  " + (NetSession.I != null ? NetSession.I.PlayerCount : 1) + " oyuncu  ·  T / SOHBET ile konuş", UITheme.Good);
+            }
+            else
+            {
+                if (Missions != null) Missions.BeginCampaign();
+                // a new game starts in bed at home; the old street cutscene is the fallback (and the QA path)
+                HomeManager home = ViceCityBootstrap.I != null ? ViceCityBootstrap.I.Home : null;
+                if (home == null || !home.StartInBed()) { if (Cine != null) Cine.PlayIntro(); }
+            }
+            UpdateCursor();
+        }
+
+        public void OnIntroFinished()
+        {
+            InCutscene = false;
+            SetPhase(GamePhase.Playing);
+            if (Missions != null && !Missions.Active) Missions.BeginCampaign();
+            UpdateCursor();
+        }
+
+        /// <summary>Mission index for a save: by id when present, else the pre-3.5 index mapped through the old story order.</summary>
+        public static int ResolveMissionIndex(GameSave s)
+        {
+            if (!string.IsNullOrEmpty(s.missionId))
+            {
+                if (s.missionId == "done") return GameData.Missions.Count;
+                int i = GameData.MissionIndex(s.missionId);
+                if (i >= 0) return i;
+            }
+            string[] old = GameData.LegacyMissionOrder;
+            if (s.missionIndex >= 0 && s.missionIndex < old.Length)
+            {
+                int i = GameData.MissionIndex(old[s.missionIndex]);
+                if (i >= 0) return i;
+            }
+            if (s.missionIndex >= old.Length)
+            {
+                // finished the old story: continue with whatever comes after its last mission
+                int last = GameData.MissionIndex(old[old.Length - 1]);
+                return last >= 0 ? last + 1 : GameData.Missions.Count;
+            }
+            return s.missionIndex;
+        }
+
+        public void SaveGame(bool manual)
+        {
+            if (Phase != GamePhase.Playing || Player == null) return;
+            if (OnlineMode) { if (manual) Notify("Online oyunda hikâye kaydı yapılmaz.", UITheme.Muted); return; }
+            GameSave s = BuildSave();
+            if (SaveSystem.Save(s))
+            {
+                if (manual) Notify("Kayıt tamamlandı.", UITheme.Good);
+            }
+            else Notify("Kayıt başarısız oldu.", UITheme.Bad);
+        }
+
+        public GameSave BuildSave()
+        {
+            GameSave s = new GameSave();
+            s.profileName = ProfileName;
+            s.map = OrtakoyMap.GameMode ? 1 : 0;
+            s.money = Money; s.xp = Xp; s.level = Level;
+            s.health = Health; s.armor = Armor; s.wanted = Wanted;
+            if (Player != null)
+            {
+                Vector3 sp = (InteriorManager.I != null && InteriorManager.I.Inside) ? InteriorManager.I.ReturnPosition : Player.transform.position;
+                s.playerX = sp.x;
+                s.playerY = sp.y;
+                s.playerZ = sp.z;
+                s.playerYaw = Player.transform.eulerAngles.y;
+            }
+            if (Missions != null)
+            {
+                s.missionIndex = Missions.CurrentMissionIndex;
+                s.missionId = Missions.CurrentMissionIndex >= 0 && Missions.CurrentMissionIndex < GameData.Missions.Count
+                    ? GameData.Missions[Missions.CurrentMissionIndex].id : "done";
+                s.objectiveIndex = Missions.CurrentObjectiveIndex;
+                s.missionActive = Missions.Active;
+            }
+            if (DayNight != null) s.timeOfDay = DayNight.TimeOfDay;
+            if (Economy != null)
+            {
+                s.bankBalance = Economy.BankBalance;
+                s.debt = Economy.Debt;
+                s.properties = Economy.OwnedPropertyIds();
+                s.stocks = Economy.CopyHoldings();
+            }
+            if (Player != null && Player.Combat != null)
+            {
+                s.ownedWeapons = Player.Combat.OwnedWeaponIds();
+                s.equippedWeapon = Player.Combat.EquippedId;
+                Player.Combat.SaveAmmo(s.weaponAmmoKeys, s.weaponAmmoValues);
+            }
+            if (Careers != null) s.careers = Careers.CopyProgress();
+            if (Phone != null) s.messages = Phone.CopyMessages();
+            s.totalKills = TotalKills; s.totalMissions = TotalMissions; s.totalDistance = TotalDistance;
+            s.introSeen = true;
+            if (ServiceShops.I != null) { s.hairStyle = ServiceShops.I.HairStyle; s.hairColor = ServiceShops.I.HairColor; }
+            return s;
+        }
+
+        public void ApplySave(GameSave s)
+        {
+            if (s == null) return;
+            ProfileName = s.profileName;
+            Money = s.money; Xp = s.xp; Level = s.level;
+            Health = s.health; Armor = s.armor; Wanted = s.wanted;
+            LastSafePosition = new Vector3(s.playerX, s.playerY, s.playerZ);
+            TotalKills = s.totalKills; TotalMissions = s.totalMissions;
+            if (DayNight != null) DayNight.SetTime(s.timeOfDay);
+            if (Economy != null) Economy.Restore(s.bankBalance, s.debt, s.properties, s.stocks);
+            if (Careers != null) Careers.Restore(s.careers);
+            if (Phone != null) Phone.RestoreMessages(s.messages);
+            if (Player != null)
+            {
+                Player.Teleport(LastSafePosition, s.playerYaw);
+                if (Player.Combat != null)
+                {
+                    Player.Combat.Restore(s.ownedWeapons, s.weaponAmmoKeys, s.weaponAmmoValues, s.equippedWeapon);
+                }
+            }
+            if (Missions != null) Missions.Restore(ResolveMissionIndex(s), s.objectiveIndex, s.missionActive);
+            if (ServiceShops.I != null) ServiceShops.I.SetSaved(s.hairStyle, s.hairColor);
+            if (OnMoneyChanged != null) OnMoneyChanged();
+            if (OnStatsChanged != null) OnStatsChanged();
+            if (Hud != null) { Hud.RefreshWanted(); Hud.Tick(); }
+        }
+
+        public void LoadGame()
+        {
+            GameSave s = SaveSystem.Load();
+            if (s == null) { Notify("Kayıt bulunamadı.", UITheme.Bad); return; }
+            StartCoroutine(LoadRoutine(s));
+        }
+
+        IEnumerator LoadRoutine(GameSave s)
+        {
+            if (PauseScreen != null) PauseScreen.Hide();
+            SetPhase(GamePhase.Loading);
+            if (UI != null) UI.ShowLoadingSimple("KAYIT YÜKLENİYOR", "Vice City'ye dönülüyor...");
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.3f);
+            ApplySave(s);
+            if (Player == null && City != null) Player = PlayerController.Create(LastSafePosition, s.playerYaw);
+            if (UI != null) UI.HideLoadingSimple();
+            SetPhase(GamePhase.Playing);
+            if (Hud != null) Hud.Show();
+            UpdateCursor();
+        }
+
+        void OnDestroy()
+        {
+            if (I == this) I = null;
+        }
+    }
+}

@@ -1,0 +1,1037 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ViceCity
+{
+    /// <summary>
+    /// Runtime entry point. Builds the whole game (camera, audio, systems, UI, city)
+    /// from an empty scene so a plain build of SampleScene works out of the box.
+    /// </summary>
+    public class ViceCityBootstrap : MonoBehaviour
+    {
+        public static ViceCityBootstrap I;
+
+        [Header("Intro video (StreamingAssets/Videos)")]
+        public bool PlayIntroVideo = true;
+        public string IntroVideoFile = "1.mp4";        // plays once when the game opens
+        public string NewGameVideoFile = "2.mp4";      // plays when a new game starts
+        public string LoadingVideoFile = "3.mp4";      // plays behind the loading screen
+
+        public GameManager Game;
+        public UIManager UI;
+        public CityGenerator City;
+        public NpcManager Npcs;
+        public AnimalManager Animals;
+        public HomeManager Home;
+        public TrafficSystem Traffic;
+        public MissionSystem Missions;
+        public EconomySystem Economy;
+        public CareerSystem Careers;
+        public PostFXController PostFX;
+        public CutsceneDirector Cine;
+        public AirSupport Air;
+        public CollectibleSystem Collectibles;
+        public StreetRaceSystem Races;
+        public CityEvents Events;
+        public PhotoMode Photos;
+        public Camera Cam;
+        public MenuBackdrop Backdrop;
+
+        private bool starting;
+        private bool ready;
+        private bool worldBuilt;
+
+        // QA flags: -vcAutoStart, -vcShot=<png>, -vcShotDelay=<seconds>, -vcQuit
+        private static bool HasFlag(string flag)
+        {
+            string[] args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length; i++) if (args[i] == flag) return true;
+            return false;
+        }
+
+        System.Collections.IEnumerator QaFlatCamWait(string a)
+        {
+            while (HomeManager.I == null) yield return null;
+            HomeManager.I.StartCoroutine(HomeManager.I.QaFlatCam(a));
+        }
+
+        private static string Arg(string key)
+        {
+            string[] args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i].StartsWith(key + "=")) return args[i].Substring(key.Length + 1);
+            }
+            return null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void AutoBoot()
+        {
+            if (I != null) return;
+            if (Object.FindAnyObjectByType<ViceCityBootstrap>() != null) return;
+            GameObject host = new GameObject("[ViceCity]");
+            Object.DontDestroyOnLoad(host);
+            host.AddComponent<ViceCityBootstrap>();
+        }
+
+        void Awake()
+        {
+            if (I != null && I != this) { Destroy(gameObject); return; }
+            I = this;
+
+            Application.targetFrameRate = GInput.Mobile ? 30 : 120;
+            Application.runInBackground = true;
+            // cars and pedestrians never collide physically; Vehicle.CheckRunOver resolves hits
+            Physics.IgnoreLayerCollision(Pedestrian.PedestrianLayer, Pedestrian.VehicleLayer, true);
+            GameSettings.Apply();
+
+            SetupCamera();
+            SetupSystems();
+            ApplyMobileProfile();
+            SetupUI();
+
+            Debug.Log("[Bootstrap] Vice City çekirdeği hazır.");
+        }
+
+        void Start()
+        {
+            StartCoroutine(BootRoutine());
+        }
+
+        /// <summary>QA helper: waits in real time and un-pauses the game when the unattended test window injects a fake Escape.</summary>
+        IEnumerator WaitRunning(float seconds)
+        {
+            float t = 0f;
+            while (t < seconds)
+            {
+                if (Game != null && Game.Phase == GamePhase.Paused) Game.ResumeGame();
+                yield return null;
+                t += Time.unscaledDeltaTime;
+            }
+        }
+
+        /// <summary>Phones get a lighter world: fewer pedestrians and cars, landscape lock, screen kept on.</summary>
+        void ApplyMobileProfile()
+        {
+            if (!GInput.Mobile) return;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            Screen.orientation = ScreenOrientation.AutoRotation;
+            Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;
+            Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
+            DeviceProfile.ApplyDensity();   // pedestrians / traffic follow the device's quality tier
+            Debug.Log("[Mobile] cihaz: " + DeviceProfile.Reason + " → otomatik kalite " + DeviceProfile.Names[DeviceProfile.Detected]
+                      + ", seçili " + GameSettings.QualityLabel);
+        }
+
+        void SetupCamera()
+        {
+            Cam = Camera.main;
+            if (Cam == null)
+            {
+                GameObject camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                camGo.transform.SetParent(transform, false);
+                Cam = camGo.AddComponent<Camera>();
+                camGo.AddComponent<AudioListener>();
+            }
+            Cam.clearFlags = CameraClearFlags.Skybox;
+            Cam.backgroundColor = new Color(0.08f, 0.12f, 0.22f);
+            Cam.nearClipPlane = 0.12f;
+            Cam.farClipPlane = 3200f;
+            Cam.fieldOfView = 62f;
+            Cam.allowHDR = true;
+            // SMAA is enabled in PostFXController; stacking 4x MSAA on top of it only costs GPU time.
+            Cam.allowMSAA = false;
+            DeviceProfile.ApplyCamera(Cam);   // draw distance / HDR / AA of the chosen quality tier
+
+            // One AudioListener only, otherwise Unity warns and audio breaks.
+            AudioListener[] listeners = Object.FindObjectsByType<AudioListener>();
+            for (int i = 1; i < listeners.Length; i++) Destroy(listeners[i]);
+
+            if (Cam.GetComponent<CameraRig>() == null) Cam.gameObject.AddComponent<CameraRig>();
+        }
+
+        void SetupSystems()
+        {
+            GameObject audioGo = new GameObject("Audio");
+            audioGo.transform.SetParent(transform, false);
+            audioGo.AddComponent<AudioManager>();
+
+            PostFX = Cam.gameObject.AddComponent<PostFXController>();
+
+            GameObject cityGo = new GameObject("City");
+            cityGo.transform.SetParent(transform, false);
+            City = cityGo.AddComponent<CityGenerator>();
+
+            GameObject npcGo = new GameObject("NPCs");
+            npcGo.transform.SetParent(transform, false);
+            Npcs = npcGo.AddComponent<NpcManager>();
+
+            GameObject animalGo = new GameObject("Animals");
+            animalGo.transform.SetParent(transform, false);
+            Animals = animalGo.AddComponent<AnimalManager>();
+            GameObject interiorGo = new GameObject("Interiors");
+            interiorGo.transform.SetParent(transform, false);
+            interiorGo.AddComponent<InteriorManager>();
+            interiorGo.AddComponent<NightLights>();
+            Home = interiorGo.AddComponent<HomeManager>();
+            interiorGo.AddComponent<ServiceShops>();
+            interiorGo.AddComponent<VenueShops>();
+            interiorGo.AddComponent<WalkIns>();
+
+            GameObject trafficGo = new GameObject("Traffic");
+            trafficGo.transform.SetParent(transform, false);
+            Traffic = trafficGo.AddComponent<TrafficSystem>();
+
+            GameObject economyGo = new GameObject("Economy");
+            economyGo.transform.SetParent(transform, false);
+            Economy = economyGo.AddComponent<EconomySystem>();
+            Careers = economyGo.AddComponent<CareerSystem>();
+
+            GameObject missionGo = new GameObject("Missions");
+            missionGo.transform.SetParent(transform, false);
+            Missions = missionGo.AddComponent<MissionSystem>();
+
+            GameObject airGo = new GameObject("AirSupport");
+            airGo.transform.SetParent(transform, false);
+            Air = airGo.AddComponent<AirSupport>();
+
+            GameObject gangGo = new GameObject("GangBase");
+            gangGo.transform.SetParent(transform, false);
+            gangGo.AddComponent<GangBase>();
+
+            GameObject streetGo = new GameObject("StreetActivities");
+            streetGo.transform.SetParent(transform, false);
+            Collectibles = streetGo.AddComponent<CollectibleSystem>();
+
+            GameObject raceGo = new GameObject("StreetRaces");
+            raceGo.transform.SetParent(transform, false);
+            Races = raceGo.AddComponent<StreetRaceSystem>();
+
+            GameObject eventGo = new GameObject("CityEvents");
+            eventGo.transform.SetParent(transform, false);
+            Events = eventGo.AddComponent<CityEvents>();
+            eventGo.AddComponent<CityLife>();   // 2.2 city life pack
+
+            Photos = Cam.gameObject.AddComponent<PhotoMode>();
+
+            GameObject gameGo = new GameObject("Game");
+            gameGo.transform.SetParent(transform, false);
+            Game = gameGo.AddComponent<GameManager>();
+            Waypoint.Ensure();
+            TrailerRecorder.TryStart();
+            CompassBar.Ensure();
+
+            GameObject cineGo = new GameObject("CutsceneDirector");
+            cineGo.transform.SetParent(transform, false);
+            Cine = cineGo.AddComponent<CutsceneDirector>();
+
+            Game.City = City;
+            Game.Npcs = Npcs;
+            Game.Traffic = Traffic;
+            Game.Missions = Missions;
+            Game.Economy = Economy;
+            Game.Careers = Careers;
+            Game.PostFX = PostFX;
+            Game.Cine = Cine;
+            Game.Races = Races;
+            Game.Events = Events;
+            Game.Photos = Photos;
+        }
+
+        void SetupUI()
+        {
+            GameObject uiGo = new GameObject("UI");
+            uiGo.transform.SetParent(transform, false);
+            UI = uiGo.AddComponent<UIManager>();
+            UI.Build();
+
+            Game.UI = UI;
+            if (Cine != null) Cine.Init(UI.Cine, Cam);
+            if (UI.Menu != null) UI.Menu.OnStart = OnMenuStart;
+            NetSession.Ensure().OnGameStart += OnOnlineStart;
+            if (Photos != null) Photos.Init(Cam, PostFX, UI.Hud.transform, UI.WorldCanvas.transform);
+        }
+
+        bool SkipVideos { get { return !PlayIntroVideo || UI == null || UI.Video == null || HasFlag("-vcNoIntro"); } }
+
+        /// <summary>Plays one clip to the end. A missing or undecodable clip is skipped silently.</summary>
+        IEnumerator PlayClip(string file)
+        {
+            if (SkipVideos) yield break;
+            yield return StartCoroutine(UI.Video.Play(file, true));
+        }
+
+        IEnumerator BootRoutine()
+        {
+            Game.SetPhase(GamePhase.Loading);
+            UI.Loading.Show("WeeK VI", "Vice City uyanıyor...", false);
+            UI.Loading.SetProgress(0.5f, "Motor ısınıyor");
+            yield return new WaitForSecondsRealtime(0.2f);
+            UI.Loading.HideImmediate();
+
+            // 1) the game opens with 1.mp4, played in full
+            yield return StartCoroutine(PlayClip(IntroVideoFile));
+
+            // The world itself is built later, behind the 3.mp4 loading video (see StartGameRoutine).
+            ready = true;
+            ShowMenu();
+            Debug.Log("[Bootstrap] Menü açıldı.");
+
+            if (HasFlag("-vcAutoStart")) OnMenuStart(false);
+            if (!string.IsNullOrEmpty(Arg("-vcFlatCam"))) StartCoroutine(QaFlatCamWait(Arg("-vcFlatCam")));
+            else if (HasFlag("-vcLobby") && UI.Menu != null && UI.Menu.Lobby != null) UI.Menu.Lobby.Open();   // QA: online lobby
+
+            string shot = Arg("-vcShot");
+            if (!string.IsNullOrEmpty(shot)) StartCoroutine(CaptureRoutine(shot));
+            if (HasFlag("-vcPosLog")) StartCoroutine(PosLogRoutine());
+            if (!string.IsNullOrEmpty(Arg("-vcTrafficAudit"))) StartCoroutine(TrafficAuditRoutine());
+        }
+
+        /// <summary>
+        /// QA: -vcTrafficAudit=seconds. Every 5 s: how many AI cars are off the road / off their lane, overlapping
+        /// pairs (crashes), speeds, queued cars, pedestrian deaths and street crossings.
+        /// </summary>
+        IEnumerator TrafficAuditRoutine()
+        {
+            float total = 120f;
+            float.TryParse(Arg("-vcTrafficAudit"), out total);
+            while (Game == null || Game.Phase != GamePhase.Playing || Game.Player == null) yield return null;
+            int deaths0 = Pedestrian.DeathCount;
+            int worstOff = 0, worstOverlap = 0;
+            for (float t = 0f; t < total; t += 5f)
+            {
+                yield return StartCoroutine(WaitRunning(5f));
+                int rail = 0, released = 0, moving = 0, stopped = 0, offRoad = 0, offLane = 0, overlap = 0;
+                int[] why = new int[5];
+                float speedSum = 0f;
+                List<Vehicle> all = Vehicle.All;
+                for (int i = 0; i < all.Count; i++)
+                {
+                    Vehicle v = all[i];
+                    if (v == null || !v.IsAlive || v.def == null || v.def.boat || v.driver != null || v.parked) continue;
+                    if (Traffic == null || !Traffic.traffic.Contains(v)) continue;
+                    Vector3 p = v.transform.position;
+                    if (v.OnRail) rail++; else released++;
+                    speedSum += v.SpeedKmh;
+                    if (v.SpeedKmh > 5f) moving++; else { stopped++; if (v.OnRail) why[Mathf.Clamp(v.Rail.Limiter, 0, 4)]++; }
+                    float rx = Mathf.Abs(p.x - Mathf.Round(p.x / 60f) * 60f), rz = Mathf.Abs(p.z - Mathf.Round(p.z / 60f) * 60f);
+                    bool onRoad = rx < 6.2f || rz < 6.2f;
+                    if (!onRoad) offRoad++;
+                    if (v.OnRail && rx > 9f && rz > 9f) offLane++;
+                    for (int j = i + 1; j < all.Count; j++)
+                    {
+                        Vehicle o = all[j];
+                        if (o == null || !o.IsAlive || o.def == null || o.def.boat) continue;
+                        if ((o.transform.position - p).sqrMagnitude < 2.2f * 2.2f) overlap++;
+                    }
+                }
+                int crossing = 0, peds = 0;
+                Pedestrian[] ps = Object.FindObjectsByType<Pedestrian>();
+                for (int i = 0; i < ps.Length; i++) { if (ps[i].IsDead) continue; peds++; if (ps[i].CrossingStreet) crossing++; }
+                worstOff = Mathf.Max(worstOff, offRoad); worstOverlap = Mathf.Max(worstOverlap, overlap);
+                int n = rail + released;
+                Debug.Log(string.Format("[Traffic] t={0:0} cars={1} rail={2} released={3} moving={4} stopped={5} avg={6:0}km/h offRoad={7} offLane={8} overlaps={9} | peds={10} crossing={11} pedDeaths={12}",
+                    t + 5f, n, rail, released, moving, stopped, n > 0 ? speedSum / n : 0f, offRoad, offLane, overlap, peds, crossing, Pedestrian.DeathCount - deaths0)
+                    + " | stoppedBy free/light/car/person/hold=" + why[0] + "/" + why[1] + "/" + why[2] + "/" + why[3] + "/" + why[4]);
+            }
+            Debug.Log("[Traffic] SUMMARY worstOffRoad=" + worstOff + " worstOverlaps=" + worstOverlap + " pedDeaths=" + (Pedestrian.DeathCount - deaths0));
+        }
+
+        /// <summary>QA: logs the player position and the touch stick once a second (touch-control checks).</summary>
+        IEnumerator PosLogRoutine()
+        {
+            bool sim = HasFlag("-vcStickSim");
+            int ready = 0;
+            for (int i = 0; i < 120; i++)
+            {
+                yield return new WaitForSecondsRealtime(1f);
+                if (Game != null && Game.Phase == GamePhase.Paused) Game.ResumeGame();
+                if (Game == null || Game.Player == null || Game.Phase != GamePhase.Playing) continue;
+                ready++;
+                if (sim && ready == 6)
+                {
+                    // thumb on the old minimap corner, then push up: the player must walk forward for ~5 s
+                    Vector2 a = new Vector2(Screen.width * 0.12f, Screen.height * 0.22f);
+                    TouchControls.SimTouch(true, a);
+                    for (int k = 1; k <= 20; k++) { yield return null; TouchControls.SimTouch(true, a + new Vector2(0, Screen.height * 0.012f * k)); }
+                    Debug.Log("[PosLog] sim finger down at " + a + " stick=" + GInput.Stick.ToString("0.00"));
+                }
+                if (sim && ready == 11) { TouchControls.SimTouch(false, Vector2.zero); Debug.Log("[PosLog] sim finger up"); }
+                Vector3 p = Game.Player.transform.position;
+                Debug.Log("[PosLog] t=" + i + " pos=" + p.x.ToString("0.0") + "," + p.z.ToString("0.0") + " stick=" + GInput.Stick.ToString("0.00"));
+            }
+        }
+
+        /// <summary>Builds the city and everything that depends on it. Safe to call again: only the dynamic parts are re-created.</summary>
+        IEnumerator BuildWorldRoutine(System.Action<float, string> progress)
+        {
+            if (!worldBuilt)
+            {
+                yield return StartCoroutine(City.Build((p, label) => progress(Mathf.Clamp01(p) * 0.85f, label)));
+                Game.City = City;
+                progress(0.88f, "Gizli paketler");
+                yield return null;
+                Collectibles.SpawnAll(City, 40);
+                Collectibles.gameObject.AddComponent<StuntJumps>().Build();
+                new GameObject("FunZone").AddComponent<FunZone>().Build();
+                new GameObject("Swimmers").AddComponent<Swimmers>().Build(14);
+                Races.Init(UI.WorldCanvas.transform);
+                Events.Init();
+                if (Home != null) Home.BuildExterior();
+                worldBuilt = true;
+            }
+            progress(0.94f, "Trafik, vatandaşlar ve hayvanlar");
+            yield return null;
+            Traffic.Initialize();
+            progress(1f, "Vice City hazır");
+        }
+
+        static Vector3 ParseVec(string raw, Vector3 fallback)
+        {
+            string[] parts = raw.Split(',');
+            if (parts.Length < 3) return fallback;
+            float x, y, z;
+            if (!float.TryParse(parts[0], out x)) return fallback;
+            if (!float.TryParse(parts[1], out y)) return fallback;
+            if (!float.TryParse(parts[2], out z)) return fallback;
+            return new Vector3(x, y, z);
+        }
+
+        IEnumerator CaptureRoutine(string path)
+        {
+            float delay = 8f;
+            string d = Arg("-vcShotDelay");
+            if (!string.IsNullOrEmpty(d)) float.TryParse(d, out delay);
+            yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, delay));
+
+            string raceArg = Arg("-vcRace");
+            if (!string.IsNullOrEmpty(raceArg) && Races != null && Game.Player != null)
+            {
+                Races.QaStart(raceArg, Game.Player);
+                float extraWait = 0f;
+                string waitArg = Arg("-vcRaceWait");
+                if (!string.IsNullOrEmpty(waitArg)) float.TryParse(waitArg, out extraWait);
+                yield return new WaitForSecondsRealtime(1.2f + Mathf.Max(0f, extraWait));
+            }
+
+            // -vcFireShow: two parked cars in front of the camera, one smoking (25 %) and one on fire, for a screenshot
+            if (HasFlag("-vcFireShow") && Game.Player != null && Cam != null)
+            {
+                Vector3 f = Cam.transform.forward; f.y = 0f; f.Normalize();
+                Vector3 r = Vector3.Cross(Vector3.up, f);
+                Vector3 basePos = Game.Player.transform.position + f * 9f;
+                Vehicle smoky = VehicleFactory.Spawn("sedan", basePos - r * 2.6f + Vector3.up * 0.3f, Quaternion.LookRotation(r).eulerAngles.y, true, false);
+                Vehicle fiery = VehicleFactory.Spawn("taxi", basePos + r * 2.6f + Vector3.up * 0.3f, Quaternion.LookRotation(-r).eulerAngles.y, true, false);
+                if (smoky != null) smoky.TakeDamage(smoky.maxHealth * 0.75f);
+                if (fiery != null) { int g2 = 0; while (!fiery.Burning && fiery.IsAlive && g2++ < 30) fiery.TakeDamage(15f); }
+                yield return new WaitForSecondsRealtime(2.2f);
+            }
+
+            // -vcRide=<vehicleId> [-vcAim=gun|fist] [-vcStation=n] [-vcWheel] : sit in a parked vehicle (rider / window-aim / radio checks)
+            string rideArg = Arg("-vcRide");
+            if (!string.IsNullOrEmpty(rideArg) && Game.Player != null)
+            {
+                Vector3 rp = Game.Player.transform.position;
+                Vehicle rv = VehicleFactory.Spawn(rideArg, new Vector3(rp.x - 6f, 0.3f, -3f), 90f, false, false);
+                if (rv != null)
+                {
+                    Game.Player.EnterVehicle(rv);
+                    string aimArg = Arg("-vcAim");
+                    if (aimArg == "gun" && Game.Player.Combat != null) Game.Player.Combat.Equip("pistol");
+                    if (!string.IsNullOrEmpty(aimArg)) GInput.SetAim(true);
+                    string st = Arg("-vcStation");
+                    int stn;
+                    if (!string.IsNullOrEmpty(st) && int.TryParse(st, out stn) && AudioManager.I != null) AudioManager.I.ChooseStation(stn);
+                    if (HasFlag("-vcWheel") && UI.Radio != null) UI.Radio.QaOpen();
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    if (HasFlag("-vcFire") && Game.Player.Combat != null)
+                    {
+                        for (int fi = 0; fi < 6; fi++) { Game.Player.Combat.TryFire(true); yield return new WaitForSecondsRealtime(0.25f); }
+                    }
+                    Debug.Log("[QA] ride inVehicle=" + Game.InVehicle + " aim=" + Game.Player.VehicleAim + " station=" + (AudioManager.I != null ? AudioManager.I.CurrentStation : -9)
+                              + " avatarActive=" + (Game.Player.Avatar != null && Game.Player.Avatar.gameObject.activeSelf));
+                }
+            }
+
+            // -vcCheat=<text>[|<text>...] : runs the first cheat whose name contains each text (QA), then logs the cheat count
+            string cheatArg = Arg("-vcCheat");
+            if (!string.IsNullOrEmpty(cheatArg))
+            {
+                Debug.Log("[QA] cheats total=" + Cheats.All.Count);
+                foreach (string part in cheatArg.Split('|'))
+                {
+                    Cheats.Cheat found = Cheats.All.Find(c2 => c2.name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0);
+                    Debug.Log("[QA] cheat '" + part + "' -> " + (found != null ? found.cat + " / " + found.name : "NOT FOUND"));
+                    if (found != null) { found.run(); yield return WaitRunning(1.2f); }
+                }
+            }
+
+            // -vcAudit=<sec> : after <sec> seconds, logs pedestrian / traffic statistics (distribution, wall overlaps, speeds, lane use)
+            string auditArg = Arg("-vcAudit");
+            if (!string.IsNullOrEmpty(auditArg) && Game.Player != null && Npcs != null)
+            {
+                float asec = 8f; float.TryParse(auditArg, out asec);
+                yield return WaitRunning(Mathf.Max(1f, asec));
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    Vector3 pa = Game.Player.transform.position;
+                    int[] ring = new int[4]; int embedded = 0, offWalk = 0, total = 0, moving = 0;
+                    var snap = new Dictionary<Pedestrian, Vector3>();
+                    for (int i = 0; i < Npcs.pedestrians.Count; i++)
+                    {
+                        Pedestrian p = Npcs.pedestrians[i];
+                        if (p == null || p.IsDead || p.hostile || p.isPolice) continue;
+                        total++;
+                        Vector3 pp2 = p.transform.position;
+                        float pdist = Vector3.Distance(pp2, pa);
+                        ring[pdist < 40f ? 0 : pdist < 80f ? 1 : pdist < 120f ? 2 : 3]++;
+                        if (Physics.CheckCapsule(pp2 + Vector3.up * 0.5f, pp2 + Vector3.up * 1.5f, 0.25f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer)), QueryTriggerInteraction.Ignore)) embedded++;
+                        if (pp2.x > -480f && pp2.x < 540f && pp2.z > -480f && pp2.z < 540f)
+                        {
+                            float cx = 30f + Mathf.Round((pp2.x - 30f) / 60f) * 60f, cz = 30f + Mathf.Round((pp2.z - 30f) / 60f) * 60f;
+                            float edge = Mathf.Max(Mathf.Abs(pp2.x - cx), Mathf.Abs(pp2.z - cz));
+                            if (edge < 16f || edge > 24f) offWalk++;
+                        }
+                        snap[p] = pp2;
+                    }
+                    yield return WaitRunning(3f);
+                    float dist = 0f; int n2 = 0;
+                    foreach (var kv in snap) { if (kv.Key == null) continue; dist += Vector3.Distance(kv.Key.transform.position, kv.Value); n2++; if (Vector3.Distance(kv.Key.transform.position, kv.Value) > 1.5f) moving++; }
+                    int cars = 0, carMoving = 0, offLane = 0; float spd = 0f; int[] cring = new int[4];
+                    if (Traffic != null)
+                    {
+                        for (int i = 0; i < Traffic.traffic.Count; i++)
+                        {
+                            Vehicle v = Traffic.traffic[i];
+                            if (v == null || !v.IsAlive || v.def.boat) continue;
+                            cars++;
+                            Vector3 vp = v.transform.position;
+                            float vd = Vector3.Distance(vp, pa);
+                            cring[vd < 60f ? 0 : vd < 120f ? 1 : vd < 180f ? 2 : 3]++;
+                            if (v.SpeedKmh > 6f) { carMoving++; spd += v.SpeedKmh; }
+                            float ox = Mathf.Abs(vp.x - Mathf.Round(vp.x / 60f) * 60f), oz = Mathf.Abs(vp.z - Mathf.Round(vp.z / 60f) * 60f);
+                            if (Mathf.Min(ox, oz) > 6.5f) offLane++;
+                        }
+                    }
+                    Debug.Log("[QA] audit pass" + pass + " peds=" + total + " rings(<40,<80,<120,rest)=" + ring[0] + "/" + ring[1] + "/" + ring[2] + "/" + ring[3] + " embedded=" + embedded + " offSidewalk=" + offWalk
+                              + " avgWalk=" + (n2 > 0 ? (dist / n2 / 3f).ToString("0.00") : "-") + "m/s moving=" + moving + "/" + n2
+                              + " | traffic=" + cars + " rings=" + cring[0] + "/" + cring[1] + "/" + cring[2] + "/" + cring[3] + " moving=" + carMoving + " avgKmh=" + (carMoving > 0 ? (spd / carMoving).ToString("0") : "-") + " offLane=" + offLane);
+                    if (pass == 0)
+                    {
+                        // a second sample far from the start: the crowd must be as dense there as at the spawn
+                        Game.Player.Teleport(new Vector3(-300f, 0.5f, 300f), 0f);
+                        yield return WaitRunning(Mathf.Max(6f, asec));
+                    }
+                }
+            }
+
+            // -vcMission=<index>[:<objective>] [-vcMissionEnter] [-vcMissionWatch=sec] : jump into a mission objective and log what happens
+            string misArg = Arg("-vcMission");
+            if (!string.IsNullOrEmpty(misArg) && Missions != null && Game.Player != null)
+            {
+                string[] mp = misArg.Split(':');
+                int mi = 0, mo = 0;
+                int.TryParse(mp[0], out mi);
+                if (mp.Length > 1) int.TryParse(mp[1], out mo);
+                for (int q = 0; q < GameData.Missions.Count; q++) Debug.Log("[QA] mission " + q + " = " + GameData.Missions[q].id + " (" + GameData.Missions[q].objectives.Count + " objectives)");
+                Missions.Restore(mi, mo, true);
+                yield return new WaitForSecondsRealtime(1.5f);
+                Debug.Log("[QA] mission " + mi + " obj " + Missions.CurrentObjectiveIndex + " type=" + (Missions.CurrentObjective != null ? Missions.CurrentObjective.type.ToString() : "-") + " text=" + (Missions.CurrentObjective != null ? Missions.CurrentObjective.text : "-") + " marker=" + Missions.HasObjectiveMarker);
+                if (HasFlag("-vcMissionEnter"))
+                {
+                    Vehicle mv = null;
+                    for (int k = 0; k < Vehicle.All.Count; k++) if (Vehicle.All[k] != null && Vehicle.All[k].missionTarget) { mv = Vehicle.All[k]; break; }
+                    Debug.Log("[QA] mission vehicle: " + (mv != null ? mv.def.id + " dist=" + Vector3.Distance(mv.transform.position, Game.Player.transform.position).ToString("0.0") : "none"));
+                    if (mv != null) { Game.Player.BeginEnterVehicle(mv); yield return new WaitForSecondsRealtime(2.5f); }
+                }
+                float mw = 0f; float.TryParse(Arg("-vcMissionWatch"), out mw);
+                for (float mt = 0f; mt < mw; mt += 2f)
+                {
+                    yield return WaitRunning(2f);
+                    Debug.Log("[QA] mission watch obj=" + Missions.CurrentObjectiveIndex + " active=" + Missions.Active + " wanted=" + Game.Wanted + " inCar=" + Game.InVehicle);
+                }
+            }
+
+            // driving self test: -vcDrive=<vehicleId>  (full throttle, then a turn, speed logged every second)
+            string driveArg = Arg("-vcDrive");
+            if (!string.IsNullOrEmpty(driveArg) && Game.Player != null)
+            {
+                // spawn on the east-west avenue at z=0 (the player starts on it), facing east
+                Vector3 sp = new Vector3(Game.Player.transform.position.x - 15f, 0.3f, -3f);
+                Vehicle car = VehicleFactory.Spawn(driveArg, sp, 90f, false, false);
+                if (car != null)
+                {
+                    Game.Player.EnterVehicle(car);
+                    bool realKeys = HasFlag("-vcReal");   // keep the QA override off: the test then needs real key presses
+                    if (!realKeys) Vehicle.QaThrottle = 1f;
+                    // optional run-over test: a few hostiles standing on the road ahead
+                    List<Pedestrian> targets = null;
+                    if (HasFlag("-vcPedTest") && Npcs != null)
+                    {
+                        targets = new List<Pedestrian>();
+                        for (int k = 0; k < 5; k++)
+                        {
+                            Pedestrian tp = Npcs.SpawnHostile(new Vector3(55f + k * 12f, 0.1f, -3f));
+                            if (tp != null) targets.Add(tp);
+                        }
+                    }
+                    int secs = realKeys ? 26 : 8;
+                    string secArg = Arg("-vcDriveSecs");
+                    if (!string.IsNullOrEmpty(secArg)) int.TryParse(secArg, out secs);
+                    for (int i = 0; i < secs; i++)
+                    {
+                        // crash test: weave left/right so the car keeps hitting things
+                        if (!realKeys) Vehicle.QaSteer = i < 5 ? 0f : ((i / 4) % 2 == 0 ? 0.6f : -0.6f);
+                        // -vcBurn: shoot the car up (small hits) so it catches fire, then check the escape window
+                        if (HasFlag("-vcBurn") && i == 4) { int guard = 0; while (!car.Burning && car.IsAlive && guard++ < 30) car.TakeDamage(15f); Debug.Log("[QA] burn started burning=" + car.Burning); }
+                        if (HasFlag("-vcBurn") && i == 6 && !string.IsNullOrEmpty(Arg("-vcShot"))) ScreenCapture.CaptureScreenshot(Arg("-vcShot").Replace(".png", "_fire.png"));
+                        // stuck against a wall: back off for a second, then floor it again (keeps the crashes coming)
+                        if (!realKeys && secArg != null) Vehicle.QaThrottle = (i > 3 && car.SpeedKmh < 4f && Vehicle.QaThrottle > 0f) ? -1f : 1f;
+                        if (i > 0 && secArg != null) Debug.Log("[QA] crash t=" + i + " carHp=" + car.health.ToString("0.0") + "/" + car.maxHealth + " burning=" + car.Burning + " alive=" + car.IsAlive + " playerHp=" + Game.Health + " inCar=" + Game.InVehicle + " phase=" + Game.Phase);
+                        if (Game.Phase == GamePhase.Paused) Game.ResumeGame();   // synthetic Escape from the unattended test window
+                        yield return new WaitForSecondsRealtime(1f);
+                        int moving = 0, aiCount = 0; float topSpeed = 0f;
+                        for (int k = 0; k < Vehicle.All.Count; k++)
+                        {
+                            Vehicle o = Vehicle.All[k];
+                            if (o == null || !o.isAI) continue;
+                            aiCount++;
+                            if (o.SpeedKmh > 5f) moving++;
+                            topSpeed = Mathf.Max(topSpeed, o.SpeedKmh);
+                        }
+                        int dead = 0;
+                        if (targets != null) for (int k = 0; k < targets.Count; k++) if (targets[k] != null && targets[k].IsDead) dead++;
+                        if (targets != null && targets.Count > 0 && targets[0] != null)
+                            Debug.Log("[QA] ped0 pos=" + targets[0].transform.position.ToString("0.0") + " layer=" + targets[0].gameObject.layer + " rigLayer=" + targets[0].rig.gameObject.layer + " colliders=" + targets[0].GetComponentsInChildren<Collider>().Length + " carLayer=" + car.gameObject.layer);
+                        Debug.Log(string.Format("[QA] drive t={0} speed={1:0}km/h gear={2} pos={3} hp={4:0} control={5} phase={6} wanted={7} | ai {8}/{9} moving (top {10:0}km/h) | pedsDead={11}",
+                            i + 1, car.SpeedKmh, car.Gear, car.transform.position.ToString("0"), car.health, Game.CanControl, Game.Phase, Game.Wanted, moving, aiCount, topSpeed, dead));
+                    }
+                }
+            }
+
+            // -vcTeleport=x,y,z : put the player somewhere (beach, island, ...)
+            string tpArg = Arg("-vcTeleport");
+            if (!string.IsNullOrEmpty(tpArg) && Game.Player != null)
+            {
+                Vector3 tp = ParseVec(tpArg, Game.Player.transform.position);
+                float tyaw = 0f; string yawArg = Arg("-vcYaw"); if (!string.IsNullOrEmpty(yawArg)) float.TryParse(yawArg, out tyaw);
+                Game.Player.Teleport(tp, tyaw);
+                yield return new WaitForSecondsRealtime(1.5f);
+            }
+
+            // -vcBoat=boat|fastboat|yacht : rent that boat at the beach pier and drive it
+            string boatArg = Arg("-vcBoat");
+            if (!string.IsNullOrEmpty(boatArg) && Game.City != null && Game.Player != null)
+            {
+                bool ok = Game.City.SpawnRental(boatArg);
+                Debug.Log("[QA] rental " + boatArg + " ok=" + ok + " inVehicle=" + Game.InVehicle);
+                float run;
+                if (float.TryParse(Arg("-vcBoatRun"), out run) && run > 0f && Game.Player.CurrentVehicle != null)
+                {
+                    Vehicle.QaThrottle = 1f; Vehicle.QaSteer = 0f;
+                    for (float bt = 0f; bt < run; bt += 2f)
+                    {
+                        yield return WaitRunning(2f);
+                        if (Game.Phase == GamePhase.Paused) Game.ResumeGame();   // synthetic Escape from the unattended test window
+                        Debug.Log("[QA] boat t=" + bt + " pos=" + Game.Player.transform.position.ToString("0") + " speed=" + Game.Player.CurrentVehicle.SpeedKmh.ToString("0"));
+                    }
+                }
+                else yield return new WaitForSecondsRealtime(1f);
+            }
+
+            // -vcWanted=N : set the wanted level and log how many police units show up
+            string wArg = Arg("-vcWanted");
+            if (!string.IsNullOrEmpty(wArg) && Game.Player != null)
+            {
+                int ws; int.TryParse(wArg, out ws);
+                Game.SetWanted(ws, true);
+                Game.PoliceEta = Time.time + 1f;
+                float watch = 24f; float.TryParse(Arg("-vcWantedWatch"), out watch);
+                if (watch <= 0f) watch = 24f;
+                for (float wt = 0f; wt < watch; wt += 4f)
+                {
+                    yield return new WaitForSecondsRealtime(4f);
+                    if (Game.Phase == GamePhase.Paused) Game.ResumeGame();
+                    int foot = 0, footNear = 0; float nearest = 999f;
+                    for (int k = 0; k < Npcs.pedestrians.Count; k++)
+                    {
+                        Pedestrian pp = Npcs.pedestrians[k];
+                        if (pp == null || !pp.isPolice || pp.IsDead) continue;
+                        foot++;
+                        float dd = Vector3.Distance(pp.transform.position, Game.Player.transform.position);
+                        if (dd < 30f) footNear++;
+                        nearest = Mathf.Min(nearest, dd);
+                    }
+                    int cars = 0, tanks = 0; float carNearest = 999f;
+                    for (int k = 0; k < Traffic.police.Count; k++)
+                    {
+                        Vehicle pv = Traffic.police[k];
+                        if (pv == null) continue;
+                        if (pv.isTank) tanks++; else cars++;
+                        carNearest = Mathf.Min(carNearest, Vector3.Distance(pv.transform.position, Game.Player.transform.position));
+                    }
+                    Debug.Log(string.Format("[QA] police t={0:0}s wanted={1} hp={2} | foot={3} (within30m {4}, nearest {5:0}m) cars={6} (nearest {7:0}m) tanks={8} helis={9}",
+                        wt + 4f, Game.Wanted, Game.Health, foot, footNear, nearest, cars, carNearest, tanks, AirSupport.I != null ? AirSupport.I.Count : 0));
+                    if (Game.Health < 40) Game.HealPlayer(100);   // keep the test alive
+                }
+            }
+
+            // -vcCurb : a car is driven straight at the pavement; logs its height to prove it climbs the kerb
+            if (HasFlag("-vcCurb") && Game.Player != null)
+            {
+                Vector3 pp1 = Game.Player.transform.position;
+                Vehicle cc = VehicleFactory.Spawn("sedan", new Vector3(pp1.x + 40f, 0.14f, -4.5f), 0f, false, false);
+                if (cc != null)
+                {
+                    Game.Player.EnterVehicle(cc);
+                    Vehicle.QaThrottle = 1f; Vehicle.QaSteer = 0f;
+                    for (int ci = 0; ci < 7; ci++)
+                    {
+                        yield return new WaitForSecondsRealtime(1f);
+                        if (Game.Phase == GamePhase.Paused) Game.ResumeGame();
+                        Debug.Log("[QA] curb t=" + (ci + 1) + " pos=" + cc.transform.position.ToString("0.00") + " speed=" + cc.SpeedKmh.ToString("0"));
+                    }
+                }
+            }
+
+            // -vcSteal : a traffic car pulls up next to the player and the car-jack sequence runs
+            if (HasFlag("-vcSteal") && Game.Player != null)
+            {
+                Vector3 pp0 = Game.Player.transform.position;
+                Vehicle victimCar = VehicleFactory.Spawn("sedan", new Vector3(pp0.x + 3.5f, 0.14f, 3.2f), 270f, false, true);
+                if (victimCar != null)
+                {
+                    victimCar.aiTarget = new Vector3(pp0.x - 120f, 0.14f, 3.2f);
+                    Game.Player.Teleport(new Vector3(pp0.x + 3.5f, 0.3f, -1.2f), 0f);   // the driver's door is on the south side
+                    yield return new WaitForSecondsRealtime(0.2f);
+                    Game.Player.BeginEnterVehicle(victimCar);
+                    float sw = 1.4f; float.TryParse(Arg("-vcStealWait"), out sw);
+                    if (sw <= 0f) sw = 1.4f;
+                    yield return new WaitForSecondsRealtime(sw);
+                    Debug.Log("[QA] steal inVehicle=" + Game.InVehicle + " wanted=" + Game.Wanted);
+                    if (HasFlag("-vcStealShots"))
+                    {
+                        // a short burst of screenshots through the sequence
+                        for (int si = 0; si < 8; si++)
+                        {
+                            ScreenCapture.CaptureScreenshot("C:/Users/Kerem/OneDrive/qa_steal_b" + si + ".png");
+                            yield return new WaitForSecondsRealtime(0.25f);
+                        }
+                    }
+                    yield return new WaitForSecondsRealtime(3f);
+                    Debug.Log("[QA] steal-after inVehicle=" + Game.InVehicle + " wanted=" + Game.Wanted);
+                }
+            }
+
+            // -vcShopUI=Marina|Gunshop|... : open that shop's window (checks the list renders)
+            string shopUiArg = Arg("-vcShopUI");
+            if (!string.IsNullOrEmpty(shopUiArg) && Game.City != null && UI.Shop != null)
+            {
+                try
+                {
+                    ShopKind uk = (ShopKind)System.Enum.Parse(typeof(ShopKind), shopUiArg);
+                    ShopInstance us = Game.City.ShopOfKind(uk);
+                    if (us != null) UI.Shop.Open(us);
+                }
+                catch (System.Exception ex) { Debug.Log("[QA] shop ui failed: " + ex.Message); }
+                yield return new WaitForSecondsRealtime(1f);
+            }
+
+            // -vcPhone=messages|careers|shift|bank : open the phone on an app
+            string pauseArg = Arg("-vcPause");
+            if (!string.IsNullOrEmpty(pauseArg)) { Game.PauseGame(); yield return null; int pt; if (int.TryParse(pauseArg, out pt) && UI.Pause != null) UI.Pause.QaTab(pt); yield return new WaitForSecondsRealtime(0.4f); }
+            string phoneArg = Arg("-vcPhone");
+            if (!string.IsNullOrEmpty(phoneArg) && UI.Phone != null)
+            {
+                if (phoneArg == "shift") UI.Phone.OpenCareerShift("cashier");
+                else UI.Phone.QaOpen(phoneArg);
+                yield return new WaitForSecondsRealtime(1.2f);
+            }
+
+            if (HasFlag("-vcMarket") && Game.City != null && InteriorManager.I != null)
+            {
+                ShopInstance ms = Game.City.ShopOfKind(ShopKind.Market);
+                if (ms != null) InteriorManager.I.Enter(ms);
+                yield return WaitRunning(2f);
+                if (HasFlag("-vcCheckout")) { InteriorManager.I.QaCheckout(); yield return new WaitForSecondsRealtime(0.6f); }
+            }
+
+            string shopArg = Arg("-vcShop");
+            if (!string.IsNullOrEmpty(shopArg) && Game.City != null && InteriorManager.I != null)
+            {
+                ShopKind sk;
+                if (!System.Enum.TryParse(shopArg, out sk)) sk = ShopKind.Greengrocer;
+                int enterable = 0; System.Collections.Generic.HashSet<ShopKind> kinds = new System.Collections.Generic.HashSet<ShopKind>();
+                for (int qi = 0; qi < Game.City.Shops.Count; qi++) if (InteriorManager.I.Handles(Game.City.Shops[qi].kind)) { enterable++; kinds.Add(Game.City.Shops[qi].kind); }
+                Debug.Log("[QA] enterable shops=" + enterable + " kinds=" + kinds.Count + " total shops=" + Game.City.Shops.Count);
+                ShopInstance ss = Game.City.ShopOfKind(sk);
+                Debug.Log("[QA] shop " + sk + " found=" + (ss != null));
+                if (ss != null) InteriorManager.I.EnterAny(ss);
+                yield return WaitRunning(2f);
+                if (HasFlag("-vcHeist") && WalkIns.I != null) { WalkIns.I.QaHeist(); yield return new WaitForSecondsRealtime(19f); }
+                if (HasFlag("-vcBarberUI") && ServiceShops.I != null) { ServiceShops.I.QaBarber(); yield return new WaitForSecondsRealtime(0.8f); }
+                if (HasFlag("-vcVenueUI") && VenueShops.I != null) { VenueShops.I.QaOpen(sk == ShopKind.Restaurant); yield return new WaitForSecondsRealtime(0.8f); }
+            }
+
+            if (HasFlag("-vcMap") && UI.Map != null)
+            {
+                UI.Map.Open();
+                string mz = Arg("-vcMapZoom");
+                float mzv;
+                if (!string.IsNullOrEmpty(mz) && float.TryParse(mz, out mzv))
+                {
+                    string mf = Arg("-vcMapAt");   // x,z
+                    Vector3 mfp = Game.Player != null ? Game.Player.transform.position : Vector3.zero;
+                    if (!string.IsNullOrEmpty(mf)) { string[] mfs = mf.Split(',');
+                        float fx, fz; if (mfs.Length == 2 && float.TryParse(mfs[0], out fx) && float.TryParse(mfs[1], out fz)) mfp = new Vector3(fx, 0f, fz); }
+                    UI.Map.QaView(mzv, mfp);
+                }
+                yield return new WaitForSecondsRealtime(0.8f);
+            }
+
+            string photoArg = Arg("-vcPhoto");
+            if (!string.IsNullOrEmpty(photoArg) && Photos != null)
+            {
+                Photos.Open();
+                yield return new WaitForSecondsRealtime(1.2f);
+            }
+
+            string timeArg = Arg("-vcTime");
+            if (!string.IsNullOrEmpty(timeArg) && Game.DayNight != null)
+            {
+                float hour;
+                if (float.TryParse(timeArg, out hour)) Game.DayNight.SetTime(hour);
+                yield return null;
+            }
+
+            string camArg = Arg("-vcCam");
+            if (!string.IsNullOrEmpty(camArg))
+            {
+                Vector3 cp = ParseVec(camArg, new Vector3(30f, 40f, -40f));
+                string lookArg = Arg("-vcLookAt");
+                Vector3 lp = string.IsNullOrEmpty(lookArg) ? new Vector3(30f, 0f, 10f) : ParseVec(lookArg, Vector3.zero);
+                if (CameraRig.Instance != null) CameraRig.Instance.SetCinematic(true);
+                Cam.transform.position = cp;
+                Cam.transform.LookAt(lp);
+                if (CameraRig.Instance != null) CameraRig.Instance.enabled = false;
+                yield return null;
+            }
+
+            Debug.Log(string.Format("[QA] phase={0} timescale={1} menu={2} hud={3} pause={4} map={5} phone={6} shop={7} death={8} player={9} photo={10} race={11} inCar={12} peds={13} animals={14} cars={15} boats={16}",
+                Game.Phase, Time.timeScale, UI.Menu.gameObject.activeSelf, UI.Hud.gameObject.activeSelf,
+                UI.Pause.gameObject.activeSelf, UI.Map.gameObject.activeSelf, UI.Phone.gameObject.activeSelf,
+                UI.Shop.gameObject.activeSelf, UI.Death.gameObject.activeSelf, Game.Player != null,
+                Photos != null && Photos.Active, Races != null && Races.Racing, Game.InVehicle,
+                Npcs != null ? Npcs.pedestrians.Count : 0, Animal.All.Count, Traffic != null ? Traffic.traffic.Count + Traffic.parked.Count : 0, Traffic != null ? Traffic.boats.Count : 0));
+            ScreenCapture.CaptureScreenshot(path);
+            Debug.Log("[QA] Screenshot: " + path);
+            yield return new WaitForSecondsRealtime(1.5f);
+
+            string seq = Arg("-vcShotSeq");
+            if (!string.IsNullOrEmpty(seq))
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    yield return new WaitForSecondsRealtime(3f);
+                    string p2 = seq + i + ".png";
+                    Debug.Log(string.Format("[QA] seq{0} frames={1} fps={2:0} playerPos={3} time={4:0.0}", i, Time.frameCount, 1f / Mathf.Max(0.0001f, Time.smoothDeltaTime), Game.Player != null ? Game.Player.transform.position.ToString() : "none", Time.time));
+                    ScreenCapture.CaptureScreenshot(p2);
+                    yield return new WaitForSecondsRealtime(0.6f);
+                }
+            }
+
+            if (HasFlag("-vcQuit")) Application.Quit();
+        }
+
+        public void ShowMenu()
+        {
+            Game.SetPhase(GamePhase.Menu);
+            if (UI.Hud != null) UI.Hud.Hide();
+            if (Backdrop == null)
+            {
+                GameObject go = new GameObject("MenuBackdrop");
+                go.transform.SetParent(transform, false);
+                Backdrop = go.AddComponent<MenuBackdrop>();
+                Backdrop.Build();
+            }
+            if (UI.Menu != null)
+            {
+                UI.Menu.OnStart = OnMenuStart;
+                UI.Menu.OnOrtakoy = OnMenuOrtakoy;
+                UI.Menu.Open();
+            }
+        }
+
+        /// <summary>The intro / spawn code still places the player during the first second: move to Ortaköy after it.</summary>
+        IEnumerator EnterOrtakoyLater()
+        {
+            yield return new WaitForSecondsRealtime(1.2f);
+            OrtakoyMap.Activate(true);
+        }
+
+        void OnMenuOrtakoy()
+        {
+            if (starting) return;
+            if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave();
+            if (OnlineService.I != null) OnlineService.I.Disconnect();
+            StartCoroutine(StartGameRoutine(false, false, true));
+        }
+
+        void OnMenuStart(bool loadFromSave)
+        {
+            if (starting) return;
+            // story mode / continue: no chat or online parts
+            if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave();
+            if (OnlineService.I != null) OnlineService.I.Disconnect();
+            StartCoroutine(StartGameRoutine(loadFromSave, false));
+        }
+
+        /// <summary>The online lobby's BAŞLAT (or joining a game that already started).</summary>
+        void OnOnlineStart()
+        {
+            if (starting || Game == null || Game.Phase != GamePhase.Menu) return;
+            if (UI.Menu != null && UI.Menu.Lobby != null) UI.Menu.Lobby.Close();
+            StartCoroutine(StartGameRoutine(false, true));
+        }
+
+        IEnumerator StartGameRoutine(bool loadFromSave, bool online, bool ortakoy = false)
+        {
+            if (HasFlag("-vcOrtakoy")) ortakoy = true;
+            starting = true;
+            Game.OnlineMode = online;
+            if (online) loadFromSave = false;
+            if (UI.Menu != null) UI.Menu.Close();
+            GameSave save = loadFromSave ? SaveSystem.Load() : null;
+            bool load = save != null;
+            ortakoy = false;   // Ortaköy was removed: every save plays in Vice City
+            OrtakoyMap.GameMode = false;
+            Waypoint.Clear();
+            if (!ortakoy && City != null && CityGenerator.MapHalfNow != CityGenerator.MapHalfExtent) City.RenderMapFor(CityGenerator.MapCenter, CityGenerator.MapHalfExtent);
+
+            // leave the menu phase so the menu music stops, then run the start-up sequence
+            Game.SetPhase(GamePhase.Loading);
+            if (AudioManager.I != null) AudioManager.I.StopMusic(0.4f);
+
+            // 2) a new game starts with the 2.mp4 cinematic, played in full
+            // (the 2.mp4 new-game cinematic was removed in 3.1.1)
+
+            // 3) 3.mp4 plays behind the loading screen for as long as the world is loading
+            UI.Loading.Show("WeeK VI", load ? "Kayıt yükleniyor..." : "Vice City'ye giriliyor...", true);
+            UI.Loading.SetProgress(0.02f, "Hazırlanıyor");
+            if (!SkipVideos) yield return StartCoroutine(UI.Video.StartBackground(LoadingVideoFile));
+            float loadStart = Time.realtimeSinceStartup;
+
+            yield return StartCoroutine(BuildWorldRoutine((p, label) => UI.Loading.SetProgress(p, label)));
+
+            // keep the clip on screen long enough to be seen even when the machine loads quickly
+            float minimum = SkipVideos ? 0f : 5f;
+            while (Time.realtimeSinceStartup - loadStart < minimum) yield return null;
+
+            if (Backdrop != null) { Destroy(Backdrop.gameObject); Backdrop = null; }
+            if (CameraRig.Instance != null) CameraRig.Instance.SetCinematic(false);
+
+            Game.StartNewGame();
+            Game.ProfileName = string.IsNullOrEmpty(GameSettings.ProfileName) ? Game.ProfileName : GameSettings.ProfileName;
+            if (load) Game.LastSafePosition = new Vector3(save.playerX, save.playerY, save.playerZ);
+            if (ortakoy && load) OrtakoyMap.Activate(false);   // before the save moves the player there
+
+            Game.OnWorldReady(load);
+
+            if (load && Game.Player != null) Game.ApplySave(save);
+
+            if (!load && (HasFlag("-vcNoCine") || ortakoy) && Cine != null)
+            {
+                Cine.Abort();
+                Game.OnIntroFinished();
+            }
+
+            SeparateSpawnFromMarker();
+            PopulateCity();
+
+            if (CameraRig.Instance != null && Game.Player != null)
+            {
+                CameraRig.Instance.SetTarget(Game.Player.transform, false);
+                CameraRig.Instance.SnapBehind();
+            }
+
+            if (ortakoy)
+            {
+                UI.Loading.SetProgress(0.97f, "Ortaköy kuruluyor");
+                yield return null;
+                if (!load) { OrtakoyMap.Activate(false); StartCoroutine(EnterOrtakoyLater()); }
+            }
+            UI.Loading.SetProgress(1f, ortakoy ? "Ortaköy hazır" : "Vice City hazır");
+            yield return new WaitForSecondsRealtime(0.3f);
+            // loading is over: the clip stops and the game appears
+            if (UI.Video != null) UI.Video.StopBackground();
+            UI.Loading.Hide();
+            UI.Hud.Show();
+            Game.Notify("İpucu: Ocean Drive'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
+            starting = false;
+            Debug.Log("[Bootstrap] Oyun başladı. Kayıt: " + load);
+        }
+
+        /// <summary>Fills the streets around the player so the city is alive from the very first second.</summary>
+        void PopulateCity()
+        {
+            if (Game.Player == null) return;
+            if (Npcs != null) Npcs.PopulateInitial();
+            if (Traffic != null) Traffic.PopulateInitial();
+            if (Animals != null) Animals.PopulateInitial();
+            if (City != null) City.SpawnIslandCars();
+        }
+
+        /// <summary>The mission beacon shares the spawn point, so step the player out of it.</summary>
+        void SeparateSpawnFromMarker()
+        {
+            if (Game.Player == null || Missions == null || !Missions.HasStartMarker) return;
+            Vector3 marker = Missions.StartMarker;
+            Vector3 p = Game.Player.transform.position;
+            Vector3 flat = new Vector3(p.x - marker.x, 0f, p.z - marker.z);
+            if (flat.magnitude > 5.5f) return;
+            if (flat.sqrMagnitude < 0.01f) flat = Vector3.forward;
+            Vector3 target = marker + flat.normalized * 7f;
+            target.y = p.y + 0.2f;
+            Game.Player.Teleport(target, 0f);
+            Debug.Log("[Bootstrap] Spawn, görev işaretinden ayrıldı.");
+        }
+
+        public void ReturnToMenu()
+        {
+            StopAllCoroutines();
+            starting = false;
+            if (Races != null) Races.CancelRace(true);
+            if (Photos != null) Photos.Close();
+            if (Events != null) Events.ResetEvents();
+            UI.CloseAllModals();
+            if (Npcs != null) Npcs.ClearAll();
+            if (Animals != null) Animals.ClearAll();
+            if (Traffic != null) Traffic.ClearAll();
+            if (Missions != null) Missions.ClearAllMarkers();
+            if (Cine != null) Cine.ResetEffects();
+            if (Game.Player != null)
+            {
+                Destroy(Game.Player.gameObject);
+                Game.Player = null;
+            }
+            if (CameraRig.Instance != null) CameraRig.Instance.SetTarget(null, false);
+            if (Game.OnlineMode && NetSession.I != null) NetSession.I.Leave();
+            Game.OnlineMode = false;
+            Game.SetPhase(GamePhase.Menu);
+            ShowMenu();
+        }
+
+        void Update()
+        {
+            if (!ready || Game == null) return;
+            if (PostFX != null && Game.DayNight != null)
+            {
+                float n = Game.DayNight.NightAmount;
+                if (Mathf.Abs(PostFX.night - n) > 0.01f) PostFX.SetNight(n);
+            }
+        }
+    }
+}

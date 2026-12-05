@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ViceCity
+{
+    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend }
+
+    public struct Blip
+    {
+        public Vector3 pos;
+        public BlipKind kind;
+    }
+
+    /// <summary>
+    /// Live markers for the map and the minimap: police cars are blinking red/blue dots, helicopters blinking red/blue
+    /// rectangles, gang members red dots, plus the current chase target.
+    /// </summary>
+    public static class MapBlips
+    {
+        private static readonly List<Blip> list = new List<Blip>(64);
+        private static readonly List<Vector3> heliPos = new List<Vector3>(8);
+
+        public static List<Blip> Gather()
+        {
+            list.Clear();
+            GameManager g = GameManager.I;
+            if (g == null) return list;
+            if (g.Traffic != null)
+            {
+                for (int i = 0; i < g.Traffic.police.Count; i++)
+                {
+                    Vehicle v = g.Traffic.police[i];
+                    if (v != null && v.IsAlive) list.Add(new Blip { pos = v.transform.position, kind = BlipKind.Police });
+                }
+            }
+            if (g.Npcs != null)
+            {
+                for (int i = 0; i < g.Npcs.police.Count; i++)
+                {
+                    Pedestrian p = g.Npcs.police[i];
+                    if (p != null && !p.IsDead) list.Add(new Blip { pos = p.transform.position, kind = BlipKind.PoliceOnFoot });
+                }
+                for (int i = 0; i < g.Npcs.hostiles.Count; i++)
+                {
+                    Pedestrian p = g.Npcs.hostiles[i];
+                    if (p != null && !p.IsDead && p.isGang) list.Add(new Blip { pos = p.transform.position, kind = BlipKind.Gang });
+                }
+            }
+            if (AirSupport.I != null)
+            {
+                heliPos.Clear();
+                AirSupport.I.GetPositions(heliPos);
+                for (int i = 0; i < heliPos.Count; i++) list.Add(new Blip { pos = heliPos[i], kind = BlipKind.Heli });
+            }
+            // online: the other players (big green dots)
+            if (g.OnlineMode && NetSession.I != null && NetSession.I.Status == NetSession.State.InSession)
+            {
+                foreach (RemotePlayer rp in NetSession.I.Remotes)
+                    if (rp != null && rp.HasState) list.Add(new Blip { pos = MapPos(rp.transform.position), kind = BlipKind.Friend });
+            }
+            if (g.Missions != null)
+            {
+                Vehicle tv = g.Missions.TargetVehicle;
+                if (tv != null) list.Add(new Blip { pos = tv.transform.position, kind = BlipKind.Target });
+                List<Vehicle> chase = g.Missions.ChaseCars;
+                for (int i = 0; i < chase.Count; i++)
+                    if (chase[i] != null && chase[i].IsAlive) list.Add(new Blip { pos = chase[i].transform.position, kind = BlipKind.Gang });
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Interiors (flats, shops) are built far from the city (x around 2400). On the maps, somebody inside one is drawn
+        /// at its street door instead of out at sea: the local player at the door they came in through, other players
+        /// inside the Sahil Apartmanı at its entrance.
+        /// </summary>
+        public static Vector3 MapPos(Vector3 p, bool local = false)
+        {
+            if (p.x < 1500f) return p;
+            if (local && InteriorManager.I != null && InteriorManager.I.Inside) return InteriorManager.I.ReturnPosition;
+            if (HomeManager.I != null && p.z > 2950f && p.z < 3450f && HomeManager.I.EntrancePos != Vector3.zero) return HomeManager.I.EntrancePos;
+            if (InteriorManager.I != null && InteriorManager.I.Inside) return InteriorManager.I.ReturnPosition;
+            return p;
+        }
+
+        public static Color Blink(float rate = 4f)
+        {
+            return Mathf.Repeat(Time.unscaledTime * rate, 2f) < 1f ? new Color(1f, 0.12f, 0.15f, 1f) : new Color(0.15f, 0.4f, 1f, 1f);
+        }
+    }
+
+    /// <summary>A pool of little UI images that follow the blips. The caller turns a world position into a local position.</summary>
+    public class BlipPool
+    {
+        private readonly RectTransform parent;
+        private readonly List<Image> items = new List<Image>();
+        private int used;
+
+        public BlipPool(RectTransform parent) { this.parent = parent; }
+
+        Image Get(int i)
+        {
+            while (items.Count <= i)
+            {
+                Image img = UIFactory.Img(parent, "Blip", UIFactory.Circle, Color.white);
+                img.raycastTarget = false;
+                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                items.Add(img);
+            }
+            return items[i];
+        }
+
+        /// <param name="place">world position -> position inside the parent (pixels from its centre); return false to hide</param>
+        public void Update(List<Blip> blips, Func<Vector3, Vector2?> place, float size)
+        {
+            used = 0;
+            Color blink = MapBlips.Blink();
+            for (int i = 0; i < blips.Count; i++)
+            {
+                Vector2? lp = place(blips[i].pos);
+                if (!lp.HasValue) continue;
+                Image img = Get(used++);
+                img.gameObject.SetActive(true);
+                RectTransform rt = img.rectTransform;
+                rt.anchoredPosition = lp.Value;
+                switch (blips[i].kind)
+                {
+                    case BlipKind.Police:
+                        img.sprite = UIFactory.Circle; img.color = blink; rt.sizeDelta = new Vector2(size * 1.15f, size * 1.15f);
+                        break;
+                    case BlipKind.PoliceOnFoot:
+                        img.sprite = UIFactory.Circle; img.color = blink; rt.sizeDelta = new Vector2(size * 0.7f, size * 0.7f);
+                        break;
+                    case BlipKind.Heli:
+                        img.sprite = UIFactory.White; img.color = blink; rt.sizeDelta = new Vector2(size * 1.7f, size * 0.95f);
+                        break;
+                    case BlipKind.Friend:
+                        img.sprite = UIFactory.Circle; img.color = new Color(0.3f, 1f, 0.45f, 1f); rt.sizeDelta = new Vector2(size * 1.5f, size * 1.5f);
+                        break;
+                    case BlipKind.Gang:
+                        img.sprite = UIFactory.Circle; img.color = new Color(1f, 0.1f, 0.1f, 1f); rt.sizeDelta = new Vector2(size, size);
+                        break;
+                    default:
+                        img.sprite = UIFactory.Circle; img.color = new Color(1f, 0.3f, 0.75f, 1f); rt.sizeDelta = new Vector2(size * 1.4f, size * 1.4f);
+                        break;
+                }
+            }
+            for (int i = used; i < items.Count; i++) if (items[i].gameObject.activeSelf) items[i].gameObject.SetActive(false);
+        }
+    }
+}

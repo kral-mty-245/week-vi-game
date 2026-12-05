@@ -1,0 +1,54 @@
+name: Android APK
+
+on:
+  workflow_dispatch:        # Actions sekmesinden "Run workflow" ile elle başlat
+  push:
+    tags: ['v*']            # v4.9.1 gibi bir etiket gönderilince kendiliğinden
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Disk aç
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          tool-cache: false
+
+      - uses: actions/checkout@v4
+
+      - name: Library önbelleği
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Android-
+
+      - name: APK build
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          unityVersion: auto
+          versioning: None
+          buildMethod: ViceCity.EditorTools.BuildGame.BuildAndroidCI
+          androidKeystoreName: week-vi.keystore
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: week-vi
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          customParameters: -wkKeystorePass ${{ secrets.ANDROID_KEYSTORE_PASS }} -wkKeyalias week-vi
+
+      - name: APK'yı yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: WeeK-VI-Android
+          path: Build/Android/*.apk
+          retention-days: 7

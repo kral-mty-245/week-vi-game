@@ -1,0 +1,274 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace ViceCity
+{
+    /// <summary>
+    /// One input layer for both platforms.
+    /// Windows: keyboard + mouse (and an Xbox/PS gamepad when one is connected).
+    /// Android: on-screen touch controls (see UI/TouchControls.cs), gamepads also work.
+    /// All gameplay code asks GInput instead of UnityEngine.Input.
+    /// </summary>
+    public static class GInput
+    {
+        static bool init, mobile;
+
+        /// <summary>True on phones/tablets (or with the -vcTouch QA flag): touch controls are shown.</summary>
+        public static bool Mobile
+        {
+            get
+            {
+                if (!init)
+                {
+                    init = true;
+                    mobile = Application.isMobilePlatform || Array.IndexOf(Environment.GetCommandLineArgs(), "-vcTouch") >= 0;
+                }
+                return mobile;
+            }
+        }
+
+        /// <summary>
+        /// On touch builds Unity turns every finger into a fake mouse (first finger = left button, its drag = Mouse X/Y,
+        /// a held finger can even read as the right button). That made the joystick thumb turn the camera, fire and
+        /// zoom into aim. On mobile the mouse is ignored: touch input only arrives through TouchControls.
+        /// </summary>
+        static bool UseMouse { get { return !Mobile; } }
+
+        public static bool PadConnected { get { return Pad != null; } }
+
+        /// <summary>
+        /// Some phones (Xiaomi/Redmi "game turbo", fingerprint sensors, stylus drivers) register a fake gamepad whose
+        /// buttons fire on screen touches: it opened the map, jumped straight out of cars and stole menu scrolling.
+        /// On touch builds every gamepad/joystick device is switched off, so only TouchControls drive the game.
+        /// </summary>
+        static bool padsOff;
+        static Gamepad Pad
+        {
+            get
+            {
+                if (!Mobile) return Gamepad.current;
+                if (!padsOff)
+                {
+                    padsOff = true;
+                    foreach (var d in InputSystem.devices) KillPad(d);
+                    InputSystem.onDeviceChange += (d, ch) => { if (ch == InputDeviceChange.Added || ch == InputDeviceChange.Reconnected || ch == InputDeviceChange.Enabled) KillPad(d); };
+                }
+                return null;
+            }
+        }
+        static void KillPad(InputDevice d)
+        {
+            if ((d is Gamepad || d is Joystick) && d.enabled) { try { InputSystem.DisableDevice(d); } catch (Exception) { } }
+        }
+
+        // ------------------------------------------------------------------ touch state (written by TouchControls)
+
+        public static Vector2 Stick;                 // virtual joystick, -1..1
+        public static bool Gas, Brake;               // vehicle pedals
+        static Vector2 pendingLook;
+        static Vector2 lookFrame; static int lookLatch = -1;
+        static readonly HashSet<KeyCode> held = new HashSet<KeyCode>();
+        static readonly Dictionary<KeyCode, int> pressed = new Dictionary<KeyCode, int>();
+        static bool fireHeld, aimHeld, phoneTap;
+        static int firePress = -10, phonePress = -10;
+
+        public static void SetHeld(KeyCode k, bool on) { if (on) held.Add(k); else held.Remove(k); }
+        /// <summary>A one-shot press: GetKeyDown reports it on the next frame (all readers see it exactly once).</summary>
+        public static void Tap(KeyCode k) { pressed[k] = Time.frameCount; }
+        public static void SetFire(bool on) { if (on && !fireHeld) firePress = Time.frameCount; fireHeld = on; }
+        public static void SetAim(bool on) { aimHeld = on; }
+        public static bool AimHeld { get { return aimHeld; } }
+        public static void TapPhone() { phonePress = Time.frameCount; }
+        public static void AddLook(Vector2 pixels)
+        {
+            // nobody read the camera for a while (map / menu open): drop the old drag so the view doesn't jump on return
+            if (lookLatch < Time.frameCount - 2) pendingLook = Vector2.zero;
+            pendingLook += pixels;
+        }
+
+        public static void ResetTouch()
+        {
+            Stick = Vector2.zero; Gas = Brake = false; fireHeld = aimHeld = false;
+            held.Clear();
+        }
+
+        // ------------------------------------------------------------------ gamepad mapping
+
+        static bool InCar { get { return GameManager.I != null && GameManager.I.InVehicle; } }
+
+        static UnityEngine.InputSystem.Controls.ButtonControl PadButton(KeyCode k)
+        {
+            Gamepad g = Pad;
+            if (g == null) return null;
+            switch (k)
+            {
+                case KeyCode.Space: case KeyCode.Return: return g.buttonSouth;    // A: jump / handbrake / confirm
+                case KeyCode.E: return g.buttonWest;                              // X: interact / enter-exit
+                case KeyCode.C: return g.buttonEast;                              // B: crouch
+                case KeyCode.Q: return g.buttonNorth;                             // Y: next weapon
+                case KeyCode.R: return g.leftShoulder;                            // LB: reload
+                case KeyCode.LeftShift: return g.rightShoulder;                   // RB: sprint / nitro
+                case KeyCode.Escape: return g.startButton;                        // Start: pause
+                case KeyCode.M: return g.selectButton;                            // Back: map
+                case KeyCode.Tab: return g.rightStickButton;                      // R3: camera
+                case KeyCode.B: return g.leftStickButton;                         // L3: first / third person
+                case KeyCode.H: return g.dpad.up;                                 // D-pad up: horn
+                case KeyCode.Comma: return g.dpad.left;                           // radio
+                case KeyCode.Period: return g.dpad.right;
+            }
+            return null;
+        }
+
+        public static bool GetKey(KeyCode k)
+        {
+            if (Input.GetKey(k) || held.Contains(k)) return true;
+            var b = PadButton(k);
+            return b != null && b.isPressed;
+        }
+
+        static UnityEngine.InputSystem.Controls.KeyControl OeKey()
+        {
+            Keyboard kb = Keyboard.current;
+            if (kb == null) return null;
+            UnityEngine.InputSystem.Controls.KeyControl k = null;
+            try { k = kb.FindKeyOnCurrentKeyboardLayout("ö"); } catch (Exception) { }
+            return k ?? kb.commaKey;   // Turkish Q: Ö sits on the physical comma key
+        }
+        /// <summary>The Turkish Ö key (held).</summary>
+        public static bool KeyOe() { var k = OeKey(); return k != null && k.isPressed; }
+        public static bool KeyOeDown() { var k = OeKey(); return k != null && k.wasPressedThisFrame; }
+
+        public static bool GetKeyDown(KeyCode k)
+        {
+            if (Input.GetKeyDown(k)) return true;
+            int f;
+            if (pressed.TryGetValue(k, out f) && Time.frameCount == f + 1) return true;
+            var b = PadButton(k);
+            if (b != null && b.wasPressedThisFrame) return true;
+            // in menus (cursor free) circle backs out like Esc
+            if (k == KeyCode.Escape && Pad != null && !Mobile && Cursor.lockState != CursorLockMode.Locked && PadSupport.BackPressed(Pad)) return true;
+            return false;
+        }
+
+        /// <summary>Phone toggle: Ctrl+O on the keyboard, the phone button on touch, D-pad down on a gamepad.</summary>
+        public static bool PhoneDown()
+        {
+            if (Time.frameCount == phonePress + 1) return true;
+            Gamepad g = Pad;
+            return g != null && g.dpad.down.wasPressedThisFrame;
+        }
+
+        const float Dead = 0.18f;
+        static float Dz(float v) { return Mathf.Abs(v) < Dead ? 0f : v; }
+
+        public static float GetAxisRaw(string axis)
+        {
+            float v = Input.GetAxisRaw(axis);
+            Gamepad g = Pad;
+            if (axis == "Horizontal")
+            {
+                v += Stick.x;
+                if (g != null) v += Dz(g.leftStick.x.ReadValue());
+            }
+            else if (axis == "Vertical")
+            {
+                v += Stick.y + (Gas ? 1f : 0f) - (Brake ? 1f : 0f);
+                if (g != null)
+                {
+                    v += Dz(g.leftStick.y.ReadValue());
+                    if (InCar) v += g.rightTrigger.ReadValue() - g.leftTrigger.ReadValue();
+                }
+            }
+            return Mathf.Clamp(v, -1f, 1f);
+        }
+
+        /// <summary>Mouse X / Mouse Y: mouse delta, touch-drag camera and the gamepad's right stick, in "mouse units" per frame.</summary>
+        public static float GetAxis(string axis)
+        {
+            bool x = axis == "Mouse X";
+            bool y = axis == "Mouse Y";
+            if (!x && !y) return Input.GetAxis(axis);
+            LatchLook();
+            if (LookBlocked) return 0f;
+            return (UseMouse ? Input.GetAxis(axis) : 0f) + (x ? lookFrame.x : lookFrame.y);
+        }
+
+        /// <summary>While the radio wheel is open the mouse / right stick pick a station instead of turning the camera.</summary>
+        public static bool LookBlocked;
+
+        static void LatchLook()
+        {
+            if (lookLatch == Time.frameCount) return;
+            lookLatch = Time.frameCount;
+            lookFrame = pendingLook / Mathf.Max(1f, Screen.height) * 80f;   // a full-height swipe = 80 mouse units
+            pendingLook = Vector2.zero;
+            Gamepad g = Pad;
+            if (g != null)
+            {
+                Vector2 r = g.rightStick.ReadValue();
+                float k = Time.unscaledDeltaTime * 60f * 1.5f * GameSettings.PadLook;
+                lookFrame += new Vector2(Dz(r.x), Dz(r.y) * (GameSettings.PadInvertY ? -1f : 1f)) * k;
+            }
+        }
+
+        /// <summary>The look delta even while the camera is blocked (used by the radio wheel).</summary>
+        public static Vector2 LookDelta()
+        {
+            LatchLook();
+            if (!UseMouse) return lookFrame;
+            return new Vector2(Input.GetAxis("Mouse X") + lookFrame.x, Input.GetAxis("Mouse Y") + lookFrame.y);
+        }
+
+        public static bool GetMouseButton(int b)
+        {
+            if (UseMouse && Input.GetMouseButton(b)) return true;
+            if (b == 0)
+            {
+                if (fireHeld) return true;
+                Gamepad g = Pad;
+                return g != null && (InCar ? g.buttonEast.isPressed : g.rightTrigger.ReadValue() > 0.5f);
+            }
+            if (b == 1)
+            {
+                if (aimHeld) return true;
+                Gamepad g = Pad;
+                return g != null && (InCar ? g.leftShoulder.isPressed : g.leftTrigger.ReadValue() > 0.4f);
+            }
+            return false;
+        }
+
+        public static bool GetMouseButtonDown(int b)
+        {
+            if (UseMouse && Input.GetMouseButtonDown(b)) return true;
+            if (b == 0)
+            {
+                if (Time.frameCount == firePress + 1) return true;
+                Gamepad g = Pad;
+                return g != null && (InCar ? g.buttonEast.wasPressedThisFrame : g.rightTrigger.wasPressedThisFrame);
+            }
+            return false;
+        }
+
+        public static Vector2 mouseScrollDelta { get { return UseMouse ? Input.mouseScrollDelta : Vector2.zero; } }
+
+        // ------------------------------------------------------------------ help texts
+
+        public static string HelpText()
+        {
+            if (Mobile)
+                return "SOL JOYSTICK  hareket / direksiyon\nSAĞ EKRAN  kamerayı çevir\nATEŞ · NİŞAN · ZIPLA · KOŞ · EĞİL  düğmeleri\nEYLEM  etkileşim / araca bin-in\nARAÇTA: NİŞAN + ATEŞ pencereden ateş · RADYO istasyon seçici\nHARİTA: iki parmakla yakınlaştır, sürükle\nTELEFON · HARİTA · DURAKLAT  üstteki düğmeler\nSOHBET  şehir sohbeti, özel mesaj · MİK  sesli sohbet";
+            string s = "WASD  hareket   ·   SHIFT  koş / nitro\nE  etkileşim / araca bin-in\nARAÇTA: Q (basılı tut) radyo seçici   ·   SAĞ TIK nişan + sol tık ateş\nCTRL+O  telefon   ·   M  harita (tekerlek yakınlaştır, sürükle kaydır)\nTAB  birinci/üçüncü şahıs\nF5 / F9  kaydet / yükle   ·   ESC  duraklat\nT  online sohbet / özel mesaj   ·   V  mikrofon aç-kapa (sesli sohbet)";
+            if (PadConnected && PadSupport.ShowPs) return PadSupport.HelpText();
+            if (PadConnected) s +="\n\nKOL: sol çubuk hareket · sağ çubuk kamera · RT ateş / gaz · LT nişan / fren\nA zıpla · X etkileşim · B eğil · Y silah · LB şarjör · RB koş · D-pad aşağı telefon";
+            return s;
+        }
+
+        public static string MenuHint()
+        {
+            if (Mobile) return "Sol joystick hareket   ·   sağ ekran kamera   ·   EYLEM düğmesi etkileşim";
+            return "WASD  hareket   ·   E  etkileşim   ·   CTRL+O  telefon   ·   ESC  duraklat";
+        }
+    }
+}

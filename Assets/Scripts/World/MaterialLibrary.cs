@@ -1,0 +1,485 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace ViceCity
+{
+    public static class MaterialLibrary
+    {
+        public static bool Ready { get; private set; }
+        public static Shader LitShader { get; private set; }
+        public static Shader UnlitShader { get; private set; }
+
+        public static Material AsphaltPlain, Asphalt, Sidewalk, Sand, Grass, Concrete, Roof, Metal, DarkGlass, Water, Foam, PalmTrunk, PalmLeaf, Wood, Plastic, Rubber, PaintWhite, PaintYellow;
+        public static Material LampWarm, LampRed, LampBlue, LampWhite;
+        public static Material Skybox;
+
+        private static readonly Dictionary<string, Material> facades = new Dictionary<string, Material>();
+        private static readonly Dictionary<string, Color> facadeEmissive = new Dictionary<string, Color>();
+        private static readonly Dictionary<string, Material> neon = new Dictionary<string, Material>();
+        private static readonly Dictionary<string, Color> neonBase = new Dictionary<string, Color>();
+        private static readonly Dictionary<int, Material> carPaint = new Dictionary<int, Material>();
+        private static readonly Dictionary<int, Material> cloth = new Dictionary<int, Material>();
+        private static readonly Dictionary<int, Material> skin = new Dictionary<int, Material>();
+        private static readonly Dictionary<string, Material> glassTints = new Dictionary<string, Material>();
+        private static float night = 0.5f;
+
+        public static void Initialize()
+        {
+            if (Ready) return;
+            LitShader = FindShader("Universal Render Pipeline/Lit", "Standard", "Universal Render Pipeline/Simple Lit", "Universal Render Pipeline/Unlit", "Sprites/Default");
+            UnlitShader = FindShader("Universal Render Pipeline/Unlit", "Unlit/Color", "Sprites/Default", "Universal Render Pipeline/Lit");
+            if (LitShader == null || UnlitShader == null)
+            {
+                Debug.LogError("[MaterialLibrary] Lit/Unlit shader bulunamadı; şehir çizilemez. Shader'ları Graphics > Always Included Shaders listesine ekleyin.");
+                Ready = false;
+                return;
+            }
+
+            Texture2D asphaltTex = MakeAsphaltTexture();
+            Asphalt = Lit("Asphalt", new Color(0.2f, 0.21f, 0.23f), 0.24f, 0f, asphaltTex);
+            AsphaltPlain = Lit("AsphaltPlain", new Color(0.2f, 0.21f, 0.23f), 0.24f, 0f, MakeAsphaltTexture(false));
+            Sidewalk = Lit("Sidewalk", new Color(0.58f, 0.56f, 0.53f), 0.2f, 0f, MakeSidewalkTexture());
+            Sand = Lit("Sand", new Color(0.92f, 0.77f, 0.53f), 0.12f, 0f, MakeNoiseTexture(256, new Color(0.86f, 0.7f, 0.46f), 0.24f, 38));
+            Grass = Lit("Grass", new Color(0.16f, 0.34f, 0.18f), 0.08f, 0f, MakeNoiseTexture(256, new Color(0.13f, 0.3f, 0.16f), 0.32f, 23));
+            Concrete = Lit("Concrete", new Color(0.38f, 0.39f, 0.42f), 0.15f, 0f, MakeNoiseTexture(256, new Color(0.4f, 0.4f, 0.42f), 0.18f, 71));
+            PaintWhite = Lit("PaintWhite", new Color(0.78f, 0.78f, 0.74f), 0.28f, 0f);
+            PaintYellow = Lit("PaintYellow", new Color(0.78f, 0.62f, 0.16f), 0.3f, 0f);
+            Roof = Lit("Roof", new Color(0.3f, 0.3f, 0.32f), 0.12f, 0f, MakeNoiseTexture(256, new Color(0.31f, 0.3f, 0.31f), 0.2f, 17));
+            Metal = Lit("Metal", new Color(0.55f, 0.57f, 0.6f), 0.72f, 0.85f, MakeNoiseTexture(128, new Color(0.55f, 0.57f, 0.6f), 0.1f, 5));
+            Wood = Lit("Wood", new Color(0.35f, 0.22f, 0.12f), 0.22f, 0f, MakeNoiseTexture(128, new Color(0.33f, 0.21f, 0.12f), 0.16f, 12));
+            Plastic = Lit("Plastic", new Color(0.08f, 0.08f, 0.09f), 0.55f, 0f);
+            Rubber = Lit("Rubber", new Color(0.035f, 0.035f, 0.04f), 0.12f, 0f);
+            DarkGlass = Glass("GlassDark", new Color(0.02f, 0.05f, 0.08f, 0.78f), 0.96f);
+            Water = MakeWater();
+            Foam = TransparentLit("Foam", new Color(0.86f, 0.96f, 1f, 0.5f), 0.8f);
+            PalmTrunk = Lit("PalmTrunk", new Color(0.34f, 0.24f, 0.14f), 0.15f, 0f, MakeNoiseTexture(128, new Color(0.35f, 0.25f, 0.15f), 0.2f, 9));
+            PalmLeaf = Lit("PalmLeaf", new Color(0.1f, 0.4f, 0.18f), 0.2f, 0f);
+
+            LampWarm = Emissive("LampWarm", new Color(1f, 0.7f, 0.32f) * 2.4f);
+            LampRed = Emissive("LampRed", new Color(1f, 0.08f, 0.06f) * 3f);
+            LampBlue = Emissive("LampBlue", new Color(0.08f, 0.35f, 1f) * 3f);
+            LampWhite = Emissive("LampWhite", new Color(1f, 0.97f, 0.9f) * 2.6f);
+
+            MakeFacadeSet();
+            Skybox = MakeSky();
+            Ready = true;
+        }
+
+        private static float wetness = -1f;
+
+        /// <summary>Rain makes roads and pavements glossy: smoothness up, albedo darker (reflects the sky and neon).</summary>
+        public static void SetWetness(float w)
+        {
+            w = Mathf.Clamp01(w);
+            if (Mathf.Abs(w - wetness) < 0.01f || Asphalt == null) return;
+            wetness = w;
+            Asphalt.SetFloat("_Smoothness", Mathf.Lerp(0.24f, 0.92f, w));
+            if (AsphaltPlain != null) { AsphaltPlain.SetFloat("_Smoothness", Mathf.Lerp(0.24f, 0.92f, w)); AsphaltPlain.SetColor("_BaseColor", Color.Lerp(new Color(0.2f, 0.21f, 0.23f), new Color(0.09f, 0.1f, 0.12f), w)); }
+            Asphalt.SetColor("_BaseColor", Color.Lerp(new Color(0.2f, 0.21f, 0.23f), new Color(0.09f, 0.1f, 0.12f), w));
+            Sidewalk.SetFloat("_Smoothness", Mathf.Lerp(0.2f, 0.78f, w));
+            Sidewalk.SetColor("_BaseColor", Color.Lerp(new Color(0.58f, 0.56f, 0.53f), new Color(0.32f, 0.31f, 0.31f), w));
+            Concrete.SetFloat("_Smoothness", Mathf.Lerp(0.15f, 0.6f, w));
+        }
+
+        static Shader FindShader(params string[] names)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                Shader s = Shader.Find(names[i]);
+                if (s != null) return s;
+            }
+            return null;
+        }
+
+        static Material Lit(string name, Color color, float smooth, float metal, Texture2D tex = null)
+        {
+            Material m = new Material(LitShader);
+            m.name = name;
+            m.SetColor("_BaseColor", color);
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Metallic", metal);
+            if (tex != null)
+            {
+                m.SetTexture("_BaseMap", tex);
+                m.SetTextureScale("_BaseMap", Vector2.one);
+            }
+            m.enableInstancing = true;
+            return m;
+        }
+
+        public static Material CarPaint(Color c)
+        {
+            int key = ColorKey(c);
+            Material m;
+            if (carPaint.TryGetValue(key, out m)) return m;
+            m = Lit("CarPaint_" + key, c, 0.82f, 0.55f);
+            carPaint[key] = m;
+            return m;
+        }
+
+        public static Material Cloth(Color c)
+        {
+            int key = ColorKey(c);
+            Material m;
+            if (cloth.TryGetValue(key, out m)) return m;
+            m = Lit("Cloth_" + key, c, 0.16f, 0f);
+            cloth[key] = m;
+            return m;
+        }
+
+        public static Material Skin(Color c)
+        {
+            int key = ColorKey(c);
+            Material m;
+            if (skin.TryGetValue(key, out m)) return m;
+            m = Lit("Skin_" + key, c, 0.32f, 0f);
+            skin[key] = m;
+            return m;
+        }
+
+        public static Material Glass(string key, Color tint, float smooth = 0.92f)
+        {
+            Material m;
+            if (glassTints.TryGetValue(key, out m)) return m;
+            m = TransparentLit(key, tint, smooth);
+            m.SetFloat("_Metallic", 0.25f);
+            glassTints[key] = m;
+            return m;
+        }
+
+        static Material TransparentLit(string name, Color color, float smooth)
+        {
+            Material m = new Material(LitShader);
+            m.name = name;
+            m.SetColor("_BaseColor", color);
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.DisableKeyword("_ALPHATEST_ON");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            m.enableInstancing = true;
+            return m;
+        }
+
+        static Material Emissive(string name, Color color)
+        {
+            Material m = new Material(UnlitShader);
+            m.name = name;
+            m.SetColor("_BaseColor", color);
+            return m;
+        }
+
+        static Material MakeWater()
+        {
+            Material m = TransparentLit("Water", new Color(0.015f, 0.14f, 0.2f, 0.78f), 0.95f);
+            Texture2D n = MakeWaterNormal();
+            m.SetTexture("_BumpMap", n);
+            m.SetFloat("_BumpScale", 0.55f);
+            m.EnableKeyword("_NORMALMAP");
+            m.SetFloat("_Metallic", 0.15f);
+            return m;
+        }
+
+        static Material MakeSky()
+        {
+            Shader s = Shader.Find("ViceCity/Sky");
+            if (s == null) s = Shader.Find("Skybox/Procedural");
+            Material m = new Material(s);
+            m.name = "ViceSky";
+            return m;
+        }
+
+        static void MakeFacadeSet()
+        {
+            AddFacade("deco", new Color(0.92f, 0.68f, 0.55f), new Color(1f, 0.42f, 0.65f), false);
+            AddFacade("deco2", new Color(0.55f, 0.86f, 0.86f), new Color(0.2f, 0.95f, 1f), false);
+            AddFacade("glass", new Color(0.06f, 0.13f, 0.24f), new Color(0.25f, 0.65f, 1f), true);
+            AddFacade("latin", new Color(0.9f, 0.55f, 0.36f), new Color(1f, 0.6f, 0.2f), false);
+            AddFacade("suburban", new Color(0.78f, 0.8f, 0.72f), new Color(1f, 0.82f, 0.52f), false);
+            AddFacade("industrial", new Color(0.45f, 0.47f, 0.48f), new Color(0.85f, 0.9f, 0.75f), false);
+            AddFacade("luxury", new Color(0.24f, 0.26f, 0.34f), new Color(1f, 0.7f, 0.35f), true);
+            AddFacade("island", new Color(0.86f, 0.84f, 0.74f), new Color(1f, 0.78f, 0.45f), false);
+        }
+
+        static void AddFacade(string id, Color baseColor, Color windowColor, bool glass)
+        {
+            Texture2D baseTex = MakeFacadeTexture(baseColor, windowColor, glass, false);
+            Texture2D emitTex = MakeFacadeTexture(baseColor, windowColor, glass, true);
+            Material m = Lit("Facade_" + id, Color.white, glass ? 0.8f : 0.22f, glass ? 0.3f : 0f, baseTex);
+            m.SetTexture("_EmissionMap", emitTex);
+            m.SetColor("_EmissionColor", Color.black);
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            facades[id] = m;
+            facadeEmissive[id] = windowColor;
+        }
+
+        public static Material Facade(string architecture)
+        {
+            if (architecture == "deco") return facades[UnityEngine.Random.value > 0.5f ? "deco" : "deco2"];
+            if (architecture == "glass") return facades["glass"];
+            if (architecture == "latin") return facades["latin"];
+            if (architecture == "suburban") return facades["suburban"];
+            if (architecture == "industrial") return facades["industrial"];
+            if (architecture == "mansion") return facades["luxury"];
+            if (architecture == "island") return facades["island"];
+            return facades["deco"];
+        }
+
+        public static Material Neon(Color color, string key = null)
+        {
+            if (key == null) key = ColorKey(color).ToString();
+            Material m;
+            if (neon.TryGetValue(key, out m)) return m;
+            m = Emissive("Neon_" + key, color * 2.2f);
+            neon[key] = m;
+            neonBase[key] = color;
+            return m;
+        }
+
+        public static void SetNight(float night01)
+        {
+            night = Mathf.Clamp01(night01);
+            foreach (var kv in facades)
+            {
+                Color c = facadeEmissive[kv.Key];
+                kv.Value.SetColor("_EmissionColor", c * Mathf.Lerp(0.02f, 2.2f, night));
+            }
+            foreach (var kv in neon)
+            {
+                Color c = neonBase[kv.Key];
+                kv.Value.SetColor("_BaseColor", c * Mathf.Lerp(1.05f, 2.7f, night));
+            }
+        }
+
+        public static float Night { get { return night; } }
+
+        static int ColorKey(Color c)
+        {
+            Color32 c32 = c;
+            return (c32.r << 24) | (c32.g << 16) | (c32.b << 8) | c32.a;
+        }
+
+        static Texture2D MakeAsphaltTexture(bool markings = true)
+        {
+            int s = 512;
+            Texture2D t = new Texture2D(s, s, TextureFormat.RGBA32, true);
+            t.wrapMode = TextureWrapMode.Repeat;
+            t.filterMode = FilterMode.Trilinear;
+            t.anisoLevel = 12;
+            System.Random r = new System.Random(44);
+            Color[] px = new Color[s * s];
+            float seed = 3.7f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float u = (float)x / s;
+                    float v = (float)y / s;
+                    // Aggregate grain plus large patched repairs.
+                    float grain = ((float)r.NextDouble() - 0.5f) * 0.045f;
+                    float patch = Mathf.PerlinNoise(u * 4.1f + seed, v * 3.3f) - 0.5f;
+                    float polish = Mathf.PerlinNoise(u * 1.7f + 9.3f, v * 1.9f + 2.1f) - 0.5f;
+                    float baseC = 0.118f + grain + patch * 0.06f + polish * 0.03f;
+                    Color c = new Color(baseC, baseC * 1.03f, baseC * 1.10f);
+
+                    // Tyre tracks polish the two lanes each side of the centre.
+                    float[] tracks = { 0.135f, 0.345f, 0.655f, 0.865f };
+                    for (int k = 0; k < tracks.Length; k++)
+                    {
+                        float d = Mathf.Abs(u - tracks[k]);
+                        if (d < 0.05f) c *= 1f - (1f - d / 0.05f) * 0.10f;
+                    }
+
+                    // Tar seams along the kerb and across the tile.
+                    if (Mathf.Abs(u - 0.5f) < 0.0035f && Mathf.Abs(v - 0.5f) > 0.16f) c *= 0.72f;
+                    if (Mathf.Abs(v - 0.5f) < 0.003f && Mathf.Abs(u - 0.5f) > 0.2f) c *= 0.78f;
+
+                    float edge = Mathf.SmoothStep(0f, 1f, (0.038f - u) / 0.038f) + Mathf.SmoothStep(0f, 1f, (u - 0.962f) / 0.038f);
+                    if (!markings) { px[y * s + x] = c; continue; }
+                    bool centre = u > 0.478f && u < 0.522f;
+                    bool lane = (u > 0.247f && u < 0.259f) || (u > 0.741f && u < 0.753f);
+                    bool dash = (v % 0.5f) < 0.26f;
+                    if (edge > 0f) c = Color.Lerp(c, new Color(0.82f, 0.8f, 0.72f), Mathf.Clamp01(edge) * (0.82f - grain));
+                    if (centre) c = Color.Lerp(c, new Color(0.85f, 0.66f, 0.17f), 0.88f - grain);
+                    if (lane && dash) c = Color.Lerp(c, new Color(0.84f, 0.82f, 0.74f), 0.78f - grain);
+                    px[y * s + x] = c;
+                }
+            }
+            t.SetPixels(px); t.Apply();
+            return t;
+        }
+
+        static Texture2D MakeSidewalkTexture()
+        {
+            int s = 512;
+            Texture2D t = new Texture2D(s, s, TextureFormat.RGBA32, true);
+            t.wrapMode = TextureWrapMode.Repeat;
+            t.filterMode = FilterMode.Trilinear;
+            t.anisoLevel = 8;
+            Color[] px = new Color[s * s];
+            System.Random r = new System.Random(19);
+            // Per-slab tint so the pavement does not read as one flat colour.
+            float[] slabTint = new float[16];
+            for (int i = 0; i < slabTint.Length; i++) slabTint[i] = 0.94f + (float)r.NextDouble() * 0.1f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float n = ((float)r.NextDouble() - 0.5f) * 0.035f;
+                    float stain = Mathf.PerlinNoise(x * 0.02f, y * 0.02f) - 0.5f;
+                    int sx = (x / 128) % 4, sy = (y / 128) % 4;
+                    int slab = sy * 4 + sx;
+                    int gx = x % 128, gy = y % 128;
+                    float grout = (gx < 3 || gy < 3) ? -0.12f : 0f;
+                    float c = 0.5f * slabTint[slab] + n + grout + stain * 0.05f;
+                    px[y * s + x] = new Color(c, c * 0.985f, c * 0.94f);
+                }
+            }
+            t.SetPixels(px); t.Apply();
+            return t;
+        }
+
+        static Texture2D MakeNoiseTexture(int s, Color baseColor, float variance, int seed)
+        {
+            Texture2D t = new Texture2D(s, s, TextureFormat.RGBA32, true);
+            t.wrapMode = TextureWrapMode.Repeat;
+            t.filterMode = FilterMode.Trilinear;
+            Color[] px = new Color[s * s];
+            System.Random r = new System.Random(seed);
+            for (int i = 0; i < px.Length; i++)
+            {
+                float n = ((float)r.NextDouble() - 0.5f) * variance;
+                px[i] = new Color(baseColor.r + n, baseColor.g + n, baseColor.b + n);
+            }
+            t.SetPixels(px); t.Apply();
+            return t;
+        }
+
+        /// <summary>
+        /// One tile = 12 m wide x 14 m tall (6 windows across, 4 floors). Windows have a
+        /// recessed frame, a sill, a glass gradient and a reflection streak, which reads
+        /// far better than flat black rectangles at street level.
+        /// </summary>
+        static Texture2D MakeFacadeTexture(Color baseColor, Color windowColor, bool glass, bool emissionOnly)
+        {
+            int s = 512;
+            int cols = 6, rows = 4;
+            Texture2D t = new Texture2D(s, s, TextureFormat.RGBA32, true);
+            t.wrapMode = TextureWrapMode.Repeat;
+            t.filterMode = FilterMode.Trilinear;
+            t.anisoLevel = 8;
+            Color[] px = new Color[s * s];
+            System.Random r = new System.Random(glass ? 8 : 81);
+
+            int cells = cols * rows;
+            float[] litChance = new float[cells];
+            Color[] litTint = new Color[cells];
+            for (int i = 0; i < cells; i++)
+            {
+                litChance[i] = (float)r.NextDouble();
+                float w = 0.55f + (float)r.NextDouble() * 0.45f;
+                // Mostly warm bulbs, a few cool televisions.
+                litTint[i] = r.NextDouble() < 0.22f
+                    ? Color.Lerp(windowColor, new Color(0.55f, 0.75f, 1f), 0.6f) * w
+                    : Color.Lerp(windowColor, new Color(1f, 0.9f, 0.72f), 0.45f) * w;
+            }
+
+            float wallNoiseSeed = (float)r.NextDouble() * 10f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float gx = (x / (float)s) * cols;
+                    float gy = (y / (float)s) * rows;
+                    int cx = Mathf.FloorToInt(gx);
+                    int cy = Mathf.FloorToInt(gy);
+                    int cell = cy * cols + cx;
+                    float fx = gx - cx;
+                    float fy = gy - cy;
+
+                    float x0 = glass ? 0.035f : 0.19f;
+                    float x1 = glass ? 0.965f : 0.81f;
+                    float y0 = glass ? 0.07f : 0.24f;
+                    float y1 = glass ? 0.93f : 0.845f;
+                    bool window = fx > x0 && fx < x1 && fy > y0 && fy < y1;
+                    bool frame = !window && fx > x0 - 0.045f && fx < x1 + 0.045f && fy > y0 - 0.035f && fy < y1 + 0.035f;
+
+                    // Wall: mottled plaster plus faint vertical weathering.
+                    float grain = ((float)r.NextDouble() - 0.5f) * 0.055f;
+                    float streak = Mathf.PerlinNoise(x * 0.07f + wallNoiseSeed, y * 0.008f) - 0.5f;
+                    Color wall = baseColor * (0.94f + grain + streak * 0.09f);
+
+                    if (emissionOnly)
+                    {
+                        if (window && litChance[cell] < (glass ? 0.3f : 0.16f))
+                            px[y * s + x] = litTint[cell];
+                        else
+                            px[y * s + x] = Color.black;
+                        continue;
+                    }
+
+                    Color c = wall;
+                    if (frame)
+                    {
+                        c = wall * 0.78f;
+                        c += new Color(0.02f, 0.02f, 0.025f);
+                    }
+                    if (window)
+                    {
+                        // Recessed glass: darker at the top, sky reflection in the middle.
+                        Color glassCol = Color.Lerp(new Color(0.022f, 0.032f, 0.05f), new Color(0.10f, 0.14f, 0.20f), fy * 0.9f + 0.1f);
+                        float reflect = Mathf.Clamp01(1f - Mathf.Abs((fx - 0.32f) - (fy - 0.5f) * 0.55f) * 5.5f);
+                        glassCol += new Color(0.10f, 0.13f, 0.17f) * reflect * 0.55f;
+                        if (litChance[cell] < (glass ? 0.26f : 0.13f))
+                        {
+                            glassCol = Color.Lerp(glassCol, litTint[cell], 0.62f);
+                        }
+                        // mullions
+                        if (Mathf.Abs(fx - (x0 + x1) * 0.5f) < 0.008f || Mathf.Abs(fy - (y0 + y1) * 0.5f) < 0.007f)
+                            glassCol = wall * 0.72f;
+                        c = glassCol;
+                    }
+                    else
+                    {
+                        // Floor slab band and a shadow line under the sill.
+                        if (fy > 0.955f) c = wall * 0.86f;
+                        else if (fy > y0 - 0.035f && fy <= y0 && fx > x0 && fx < x1) c = wall * 0.62f;
+                    }
+                    px[y * s + x] = c;
+                }
+            }
+            t.SetPixels(px); t.Apply();
+            return t;
+        }
+
+        static Texture2D MakeWaterNormal()
+        {
+            int s = 256;
+            Texture2D t = new Texture2D(s, s, TextureFormat.RGBA32, true);
+            t.wrapMode = TextureWrapMode.Repeat;
+            t.filterMode = FilterMode.Trilinear;
+            Color[] px = new Color[s * s];
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float u = (float)x / s * Mathf.PI * 2f;
+                    float v = (float)y / s * Mathf.PI * 2f;
+                    float dx = Mathf.Cos(u * 5f) * 0.08f + Mathf.Cos(v * 3f + u * 2f) * 0.06f;
+                    float dy = Mathf.Sin(v * 6f) * 0.08f + Mathf.Sin(u * 2f + v * 3f) * 0.06f;
+                    Vector3 n = new Vector3(-dx, -dy, 1f).normalized;
+                    px[y * s + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f);
+                }
+            }
+            t.SetPixels(px); t.Apply();
+            return t;
+        }
+    }
+}

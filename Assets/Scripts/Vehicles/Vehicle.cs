@@ -1,0 +1,1225 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ViceCity
+{
+    public struct WheelVisual
+    {
+        public Transform pivot;
+        public Transform spin;
+        public bool front;
+    }
+
+    public class Vehicle : MonoBehaviour, IDamageable
+    {
+        public static readonly List<Vehicle> All = new List<Vehicle>();
+        /// <summary>QA-only input override used by the -vcDrive self test (0 = real input).</summary>
+        public static float QaThrottle, QaSteer;
+
+        public VehicleDef def;
+        public Rigidbody rb;
+        public BoxCollider bodyCollider;
+        public PlayerController driver;
+        public bool isAI;
+        public bool missionTarget;
+        public ushort netId;   // online: the id the host streams this car under
+        public bool claimed;
+        /// <summary>Mod-garage engine tune: multiplies top speed and acceleration (1 = stock).</summary>
+        public float tune = 1f;
+
+        /// <summary>Mod-garage respray: every body panel and the 3D model take the new colour.</summary>
+        public void Repaint(Color c)
+        {
+            Material old = MaterialLibrary.CarPaint(def.color), neu = MaterialLibrary.CarPaint(c);
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] ms = r.sharedMaterials; bool hit = false;
+                for (int i = 0; i < ms.Length; i++) if (ms[i] == old) { ms[i] = neu; hit = true; }
+                if (hit) r.sharedMaterials = ms;
+            }
+            ModelLibrary.TintVehicle(gameObject, c);
+        }         // the player has driven it before (re-entering is not a new theft)
+        public bool parked;
+        public Vector3 aiTarget;
+        public float aiSpeed = 13f;
+        public float health = 100f;
+        public float maxHealth = 100f;
+        public float SpeedKmh { get; private set; }
+        /// <summary>Display gear: -1 reverse, 0 neutral, 1..6 forward (derived from speed ratio).</summary>
+        public int Gear
+        {
+            get
+            {
+                if (rb == null || def == null) return 0;
+                float fwd = Vector3.Dot(rb.linearVelocity, transform.forward);
+                if (fwd < -0.8f) return -1;
+                if (SpeedKmh < 2f) return 0;
+                float ratio = Mathf.Clamp01(SpeedKmh / Mathf.Max(1f, def.maxSpeed));
+                return Mathf.Clamp(1 + Mathf.FloorToInt(ratio * 5.99f), 1, 6);
+            }
+        }
+        private float wheelAngle;
+        private float nextHonk;
+        private float lastCollisionTime;
+        public bool IsAlive { get { return health > 0f; } }
+        public bool IsDead { get { return health <= 0f; } }
+        public Transform Transform { get { return transform; } }
+
+        private List<WheelVisual> wheels = new List<WheelVisual>();
+        private float steerAngle;
+        private float engineSoundTimer;
+        private float sirenTimer;
+        private bool sirenOn;
+        private bool exploded;
+        private float inputThrottle;
+        private float inputSteer;
+        private float smoothSteer;
+        private float inputBrake;
+        private float stuckTimer;
+        private Vector3 lastPos;
+
+        public bool hold;            // brake held (the driver is being pulled out of the car)
+        public bool roadChase;       // police/tank: follow the street grid towards aiTarget instead of a straight line
+        public int carryOfficers;    // police officers inside; they step out when the car reaches the player
+        public bool isTank;
+        public bool cruise;          // ambient traffic: hold the cruising speed between waypoints instead of braking for each one
+        public bool hasNext;         // a second waypoint (the far side of a junction turn) follows aiTarget
+        public Vector3 aiNext;
+        public CharacterRig rider;   // visible rider on motorbikes
+        public TrafficRail Rail;     // ambient traffic: lane-locked driving (null for everything else)
+        public bool OnRail { get { return Rail != null && Rail.Active; } }
+
+        [Header("Nitro")]
+        public float Nitro = 100f;
+        public float NitroMax = 100f;
+        public bool NitroActive { get; private set; }
+        public float Nitro01 { get { return NitroMax > 0f ? Mathf.Clamp01(Nitro / NitroMax) : 0f; } }
+        private GameObject nitroVisual;
+        private float nitroPulse;
+
+        public static Vehicle Nearest(Vector3 pos, float maxDistance)
+        {
+            Vehicle best = null;
+            float bd = maxDistance;
+            for (int i = 0; i < All.Count; i++)
+            {
+                if (All[i] == null || !All[i].IsAlive) continue;
+                float d = Vector3.Distance(pos, All[i].transform.position);
+                if (d < bd) { bd = d; best = All[i]; }
+            }
+            return best;
+        }
+
+        public void Initialize(VehicleDef d, bool ai, bool isParked)
+        {
+            def = d;
+            isAI = ai;
+            parked = isParked;
+            health = 100f;
+            maxHealth = 100f;
+            if (def != null) health = def.cls == VehicleClass.Truck ? 160f : def.cls == VehicleClass.Sport ? 80f : 100f;
+            maxHealth = health;
+            All.Add(this);
+            gameObject.layer = Pedestrian.VehicleLayer;
+
+            rb = gameObject.GetComponent<Rigidbody>();
+            if (rb == null) rb = gameObject.AddComponent<Rigidbody>();
+            rb.mass = def.mass;
+            rb.linearDamping = 0.08f;
+            rb.angularDamping = 2.6f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            rb.centerOfMass = new Vector3(0f, -0.2f, 0.05f);
+            // overlapping bodies used to be pushed apart at huge speed and fling cars into the air
+            rb.maxDepenetrationVelocity = 2.5f;
+
+            bodyCollider = gameObject.GetComponent<BoxCollider>();
+            if (bodyCollider == null) bodyCollider = gameObject.AddComponent<BoxCollider>();
+            float topY = def.height * 0.45f + Mathf.Max(0.7f, def.height * 0.82f) * 0.5f;
+            PhysicsMaterial slick = new PhysicsMaterial("CarPhys")
+            {
+                dynamicFriction = 0f,
+                staticFriction = 0f,
+                bounciness = 0.05f,
+                frictionCombine = PhysicsMaterialCombine.Minimum,
+                bounceCombine = PhysicsMaterialCombine.Minimum
+            };
+            if (def.boat)
+            {
+                bodyCollider.size = new Vector3(def.width, Mathf.Max(0.7f, def.height * 0.82f), def.length);
+                bodyCollider.center = new Vector3(0, def.height * 0.45f, 0f);
+            }
+            else
+            {
+                // The body box is lifted above the pavement edge and four wheel spheres carry the car: a round wheel rolls up
+                // an 18 cm kerb, while a box bottom hit it like a wall.
+                float bottom = 0.42f;
+                float bh = Mathf.Max(0.4f, topY - bottom);
+                bodyCollider.size = new Vector3(def.width, bh, def.length);
+                bodyCollider.center = new Vector3(0, bottom + bh * 0.5f, 0f);
+                float r = def.cls == VehicleClass.Bike ? 0.34f : 0.36f;
+                float wx = Mathf.Max(0f, def.width * 0.5f - r * 0.9f);
+                float wz = def.cls == VehicleClass.Bike ? def.length * 0.5f - 0.4f : def.length * 0.5f - 0.7f;
+                if (def.id == "tank") { r = 0.5f; wx = def.width * 0.5f - 0.5f; wz = def.length * 0.5f - 0.8f; }
+                int cols = def.cls == VehicleClass.Bike ? 1 : 2;
+                for (int ix = 0; ix < cols; ix++)
+                {
+                    for (int iz = -1; iz <= 1; iz += 2)
+                    {
+                        SphereCollider sc = gameObject.AddComponent<SphereCollider>();
+                        sc.radius = r;
+                        sc.center = new Vector3(cols == 1 ? 0f : (ix == 0 ? -wx : wx), r, iz * wz);
+                        sc.sharedMaterial = slick;
+                    }
+                }
+            }
+            // The car has no wheel colliders in the physics sense: all grip, drag and braking come from the forces
+            // applied in FixedUpdate. Any contact friction on top of that glued the car to the road, so the body slides freely.
+            bodyCollider.sharedMaterial = slick;
+            lastPos = transform.position;
+        }
+
+        public void RegisterWheels(List<WheelVisual> list)
+        {
+            wheels = list;
+        }
+
+        /// <summary>Local seat of a motorbike rider (hip position relative to the bike root).</summary>
+        public Vector3 BikeSeat { get { return new Vector3(0f, def.cls == VehicleClass.Bike && def.id == "atv" ? 0.02f : -0.03f, -0.1f); } }
+
+        public void AddRider()
+        {
+            if (rider != null || def == null || def.cls != VehicleClass.Bike) return;
+            System.Random r = new System.Random(UnityEngine.Random.Range(0, 99999));
+            CharacterStyle style = CharacterBuilder.RandomStyle(r);
+            style.hatOn = false;
+            rider = CharacterBuilder.Build(transform, style, false, "Rider");
+            rider.transform.localPosition = BikeSeat;
+            rider.transform.localRotation = Quaternion.identity;
+            rider.SetLayerRecursive(Pedestrian.PedestrianLayer);
+            rider.anim.SetSeated(true, 28f);
+        }
+
+        public bool Enter(PlayerController p)
+        {
+            if (driver != null || !IsAlive) return false;
+            if (Rail != null) { Rail.Release(); Destroy(Rail); Rail = null; hold = false; }   // the player's car now: plain physics
+            if (rider != null)
+            {
+                // the rider is knocked off the bike
+                Vector3 seat = transform.TransformPoint(BikeSeat + Vector3.up * 0.6f);
+                Vector3 land = transform.position - transform.right * (def.width * 0.5f + 1.6f);
+                RaycastHit gh;
+                if (Physics.Raycast(land + Vector3.up * 3f, Vector3.down, out gh, 8f, GroundMask, QueryTriggerInteraction.Ignore)) land.y = gh.point.y + 0.04f;
+                CharacterStyle vs = CharacterBuilder.RandomStyle(new System.Random(UnityEngine.Random.Range(0, 99999)));
+                GameObject vg = new GameObject("BikeVictim");
+                vg.AddComponent<CarVictim>().Init(vs, seat, land, -transform.right);
+                Destroy(rider.gameObject);
+                rider = null;
+            }
+            driver = p;
+            isAI = false;
+            parked = false;
+            if (def.siren) sirenOn = false;
+            if (AudioManager.I != null) AudioManager.I.CarRadioOn();
+            return true;
+        }
+
+        /// <summary>Driver-side (left) exit; falls back to the right side when something blocks it.</summary>
+        static int GroundMask { get { return ~((1 << 2) | (1 << Pedestrian.VehicleLayer) | (1 << Pedestrian.PedestrianLayer)); } }
+
+        bool SideSpot(float lateral, out Vector3 p)
+        {
+            p = transform.position + transform.right * lateral + Vector3.up * 0.2f;
+            RaycastHit hit;
+            if (Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out hit, 6f, GroundMask, QueryTriggerInteraction.Ignore)
+                && hit.collider.GetComponentInParent<Vehicle>() == null)
+            {
+                p.y = hit.point.y + 0.15f;
+                // something tall in the way (a wall, a lamp post)?
+                return !Physics.CheckSphere(p + Vector3.up * 0.9f, 0.35f, GroundMask, QueryTriggerInteraction.Ignore);
+            }
+            return false;
+        }
+
+        /// <summary>Driver-side (left) exit first, then the right side, moving further out until there is ground to stand on.</summary>
+        public Vector3 ExitPoint
+        {
+            get
+            {
+                float half = def.width * 0.5f;
+                float[] extra = def.boat ? new[] { 0.8f, 2f, 3.2f, 4.5f, 6f, 7.5f } : new[] { 0.8f, 1.6f, 2.6f };
+                Vector3 p;
+                for (int i = 0; i < extra.Length; i++)
+                {
+                    if (SideSpot(-(half + extra[i]), out p)) return p;
+                    if (SideSpot(half + extra[i], out p)) return p;
+                }
+                SideSpot(-(half + 0.8f), out p);   // nothing free: the default spot
+                return p;
+            }
+        }
+
+        /// <summary>True when a person can step out here (a boat over open water has no ground).</summary>
+        public bool CanExitHere()
+        {
+            float half = def.width * 0.5f;
+            float[] extra = def.boat ? new[] { 0.8f, 2f, 3.2f, 4.5f, 6f, 7.5f } : new[] { 0.8f };
+            Vector3 p;
+            for (int i = 0; i < extra.Length; i++)
+                if (SideSpot(-(half + extra[i]), out p) || SideSpot(half + extra[i], out p)) return true;
+            return false;
+        }
+
+        void Update()
+        {
+            if (!IsAlive) return;
+            float dt = Time.deltaTime;
+            TickDamageFx(dt);
+            if (!IsAlive) return;
+            if (driver != null)
+            {
+                bool canDrive = GameManager.I != null && GameManager.I.CanControl;
+                inputThrottle = canDrive ? GInput.GetAxisRaw("Vertical") : 0f;
+                // smoothed steering: keys / the touch stick ramp in over ~0.2 s and centre quickly, so the car stops darting
+                float rawSteer = canDrive ? GInput.GetAxisRaw("Horizontal") : 0f;
+                bool returning = Mathf.Abs(rawSteer) < Mathf.Abs(smoothSteer) || rawSteer * smoothSteer < 0f;
+                smoothSteer = Mathf.MoveTowards(smoothSteer, rawSteer, dt * (returning ? 9f : 4.5f));
+                inputSteer = smoothSteer;
+                inputBrake = canDrive && GInput.GetKey(KeyCode.Space) ? 1f : 0f;
+                if (canDrive && QaThrottle != 0f) { inputThrottle = QaThrottle; inputSteer = QaSteer; inputBrake = 0f; }
+                bool nitroAllowed = def.cls != VehicleClass.Service && !def.boat;
+                NitroActive = canDrive && nitroAllowed && GInput.GetKey(KeyCode.LeftShift)
+                              && Mathf.Abs(inputThrottle) > 0.1f && Nitro > 2f && SpeedKmh > 6f;
+                if (NitroActive)
+                {
+                    inputThrottle = 1f;
+                    Nitro = Mathf.Max(0f, Nitro - dt * 26f);
+                    if (AudioManager.I != null && UnityEngine.Random.value < dt * 5f)
+                        AudioManager.I.PlaySfx2D(Sfx.Whiz, 0.32f, UnityEngine.Random.Range(0.45f, 0.7f));   // nitro hiss
+                }
+                else
+                {
+                    Nitro = Mathf.Min(NitroMax, Nitro + dt * 10f);
+                }
+                SpeedKmh =new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z).magnitude * 3.6f;
+                if (AudioManager.I != null)
+                {
+                    AudioManager.I.SetEngine(true, Mathf.Clamp01(SpeedKmh / def.maxSpeed), Mathf.Abs(inputThrottle));
+                    // tyre squeal when the car slides sideways or the handbrake is on at speed
+                    float lateral = Mathf.Abs(Vector3.Dot(rb.linearVelocity, transform.right));
+                    float slip = Mathf.Clamp01((lateral - 2.5f) / 7f);
+                    if (inputBrake > 0.5f && SpeedKmh > 40f) slip = Mathf.Max(slip, 0.6f);
+                    AudioManager.I.SetSkid(slip);
+                    TyreFX.Feed(this, slip);
+                }
+                if (canDrive && GInput.GetKeyDown(KeyCode.H)) Horn();
+            }
+            else if (OnRail)
+            {
+                inputThrottle = 0f; inputSteer = 0f; inputBrake = 0f;
+                SpeedKmh = Rail.Speed * 3.6f;
+            }
+            else if (isAI)
+            {
+                UpdateAI(dt);
+                SpeedKmh = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z).magnitude * 3.6f;
+            }
+            else
+            {
+                inputThrottle = 0f; inputSteer = 0f; inputBrake = hold ? 1f : 0.6f;
+                SpeedKmh = 0f;
+            }
+
+            UpdateNitroVisual(dt);
+            UpdateWheels(dt);
+            UpdateLights(dt);
+            UpdateHeadlights();
+            if (def.siren && (isAI || driver != null))
+            {
+                sirenTimer += dt;
+                if (sirenTimer > 0.45f) sirenTimer = 0;
+            }
+            if (health < 35f && !exploded && UnityEngine.Random.value < dt * 3f)
+            {
+                VFX.Impact(transform.position + Vector3.up * 1f, Vector3.up, new Color(0.2f, 0.2f, 0.2f));
+            }
+        }
+
+        void UpdateNitroVisual(float dt)
+        {
+            if (NitroActive) EnsureNitroVisual();
+            if (nitroVisual == null) return;
+            nitroVisual.SetActive(NitroActive);
+            if (!NitroActive) return;
+            nitroPulse += dt * 22f;
+            float s = 0.8f + Mathf.Abs(Mathf.Sin(nitroPulse)) * 0.55f;
+            for (int i = 0; i < nitroVisual.transform.childCount; i++)
+            {
+                Transform f = nitroVisual.transform.GetChild(i);
+                f.localScale = new Vector3(0.16f, 0.16f, 0.72f * s);
+                f.localPosition = new Vector3(f.localPosition.x, f.localPosition.y, -def.length * 0.5f - 0.18f - 0.25f * s);
+            }
+        }
+
+        void EnsureNitroVisual()
+        {
+            if (nitroVisual != null) return;
+            nitroVisual = new GameObject("NitroFlames");
+            nitroVisual.transform.SetParent(transform, false);
+            for (int i = 0; i < 2; i++)
+            {
+                float x = (i == 0 ? -1f : 1f) * def.width * 0.3f;
+                MeshFactory.Sphere(nitroVisual.transform, "Flame", new Vector3(x, def.height * 0.45f, -def.length * 0.5f - 0.2f),
+                    new Vector3(0.16f, 0.16f, 0.72f), MaterialLibrary.LampBlue);
+            }
+        }
+
+        /// <summary>Next waypoint for a pursuit vehicle: stays on the street grid (roads every 60 m) instead of driving into buildings.</summary>
+        Vector3 ChaseWaypoint()
+        {
+            Vector3 c = transform.position;
+            Vector3 pp = aiTarget;
+            LayerMask solid = ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer));
+            if ((new Vector2(pp.x - c.x, pp.z - c.z)).magnitude < 40f
+                && !Physics.Linecast(c + Vector3.up * 0.9f, pp + Vector3.up * 0.9f, solid, QueryTriggerInteraction.Ignore))
+                return pp;
+
+            const float half = 480f;
+            float rx = Mathf.Clamp(Mathf.Round(c.x / 60f) * 60f, -half, half);
+            float rz = Mathf.Clamp(Mathf.Round(c.z / 60f) * 60f, -half, GameData.CityMaxZ);
+            float prx = Mathf.Clamp(Mathf.Round(pp.x / 60f) * 60f, -half, half);
+            float prz = Mathf.Clamp(Mathf.Round(pp.z / 60f) * 60f, -half, GameData.CityMaxZ);
+            bool onZ = Mathf.Abs(c.x - rx) < 7.5f;   // driving along a north-south street
+            bool onX = Mathf.Abs(c.z - rz) < 7.5f;   // driving along an east-west street
+            const float y = 0.14f;
+
+            if (onZ && onX)
+            {
+                // at a junction: continue along the axis with the larger remaining gap
+                bool alongZ = Mathf.Abs(pp.z - c.z) >= Mathf.Abs(pp.x - c.x);
+                if (alongZ && Mathf.Abs(prz - c.z) < 8f) alongZ = false;
+                else if (!alongZ && Mathf.Abs(prx - c.x) < 8f) alongZ = true;
+                if (alongZ) return new Vector3(rx, y, c.z + Mathf.Sign(pp.z - c.z + 0.01f) * 60f);
+                return new Vector3(c.x + Mathf.Sign(pp.x - c.x + 0.01f) * 60f, y, rz);
+            }
+            if (onZ)
+            {
+                if (Mathf.Abs(c.z - prz) < 8f) return new Vector3(pp.x, y, prz);
+                return new Vector3(rx, y, prz);
+            }
+            if (onX)
+            {
+                if (Mathf.Abs(c.x - prx) < 8f) return new Vector3(prx, y, pp.z);
+                return new Vector3(prx, y, rz);
+            }
+            // off the street grid (stuck on a sidewalk, ...): get back to the nearest street
+            if (Mathf.Abs(c.x - rx) < Mathf.Abs(c.z - rz)) return new Vector3(rx, y, c.z);
+            return new Vector3(c.x, y, rz);
+        }
+
+        void UpdateAI(float dt)
+        {
+            if (hold) { inputThrottle = 0f; inputSteer = 0f; inputBrake = 1f; return; }
+            if (!roadChase && hasNext)
+            {
+                Vector3 d0 = aiTarget - transform.position; d0.y = 0;
+                if (d0.magnitude < 7f) { aiTarget = aiNext; hasNext = false; }
+            }
+            Vector3 to = (roadChase ? ChaseWaypoint() : aiTarget) - transform.position;
+            to.y = 0;
+            float dist = to.magnitude;
+            if (dist > 0.1f)
+            {
+                Vector3 local = transform.InverseTransformDirection(to.normalized);
+                float targetSteer = Mathf.Clamp(local.x * 2.4f, -1f, 1f);
+                inputSteer = Mathf.Lerp(inputSteer, targetSteer, dt * 3.5f);
+                float angle = Vector3.Angle(transform.forward, to.normalized);
+                inputThrottle = angle > 95f ? -0.35f : (cruise ? 1f : Mathf.Clamp01((dist - 4f) / 18f));
+                if (cruise && hasNext && dist < 22f) inputThrottle = Mathf.Min(inputThrottle, 0.55f);   // ease off before a junction turn
+                if (angle > 45f) inputThrottle = Mathf.Min(inputThrottle, 0.35f);
+                inputBrake = 0f;
+            }
+            else
+            {
+                inputThrottle = 0.2f; inputSteer = 0.4f; inputBrake = 0f;
+            }
+
+            // keep to the AI speed limit (traffic cruises, police chases hard)
+            float forwardSpeed = Vector3.Dot(rb.linearVelocity, transform.forward);
+            if (forwardSpeed > aiSpeed) inputThrottle = Mathf.Min(inputThrottle, 0f);
+
+            // obstacle handling: slow down behind traffic and pedestrians, steer around static obstacles
+            float lookAhead = 6f + Mathf.Max(0f, forwardSpeed) * 0.6f;
+            RaycastHit hit;
+            if (Physics.SphereCast(transform.position + Vector3.up * 0.7f, 0.6f, transform.forward, out hit, lookAhead, ~(1 << 2), QueryTriggerInteraction.Ignore)
+                && hit.collider.transform.root != transform)
+            {
+                bool dynamicObstacle = hit.collider.GetComponentInParent<Vehicle>() != null
+                                       || hit.collider.GetComponentInParent<Pedestrian>() != null
+                                       || hit.collider.GetComponentInParent<PlayerController>() != null;
+                if (dynamicObstacle)
+                {
+                    float gap = Mathf.Clamp01((hit.distance - 2.5f) / Mathf.Max(1f, lookAhead - 2.5f));
+                    inputThrottle = Mathf.Min(inputThrottle, gap * 0.4f);
+                    inputBrake = gap < 0.35f ? 0.9f : 0f;
+                    if (gap < 0.3f && Time.time > nextHonk && AudioManager.I != null && GameManager.I != null && GameManager.I.Player != null
+                        && (transform.position - GameManager.I.Player.transform.position).sqrMagnitude < 70f * 70f)
+                    {
+                        nextHonk = Time.time + UnityEngine.Random.Range(3f, 8f);
+                        AudioManager.I.PlaySfx(Sfx.Horn, transform.position, 0.55f, UnityEngine.Random.Range(0.85f, 1.25f));
+                    }
+                }
+                else if (hit.distance < 4f)
+                {
+                    inputThrottle = -0.3f;
+                    inputSteer = 0.7f;
+                }
+            }
+            stuckTimer += dt;
+            if (Vector3.Distance(transform.position, lastPos) < 0.3f && stuckTimer > 3.5f)
+            {
+                inputThrottle = -0.8f; inputSteer = 1f; inputBrake = 0f;
+                if (stuckTimer > 5f) { lastPos = transform.position; stuckTimer = 0; }
+            }
+            else if (stuckTimer > 3.5f) { lastPos = transform.position; stuckTimer = 0; }
+        }
+
+        private static readonly Collider[] pedBuffer = new Collider[8];
+        private float lastRunOverReport = -10f;
+
+        /// <summary>Cars ignore pedestrians physically (separate layers); hits are resolved here.</summary>
+        void CheckRunOver()
+        {
+            Vector3 center = transform.TransformPoint(new Vector3(0f, 0.9f, def.length * 0.08f));
+            Vector3 half = new Vector3(def.width * 0.5f, 0.9f, def.length * 0.55f);
+            int n = Physics.OverlapBoxNonAlloc(center, half, pedBuffer, transform.rotation, 1 << Pedestrian.PedestrianLayer, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Animal animal = pedBuffer[i].GetComponentInParent<Animal>();
+                if (animal != null)
+                {
+                    if (!animal.IsDead && Time.time - animal.LastRunOverTime > 0.6f)
+                    {
+                        animal.LastRunOverTime = Time.time;
+                        animal.TakeDamage(SpeedKmh * 2f, animal.transform.position + Vector3.up * 0.3f, -transform.forward, false, null);
+                    }
+                    continue;
+                }
+                Pedestrian ped = pedBuffer[i].GetComponentInParent<Pedestrian>();
+                if (ped == null || ped.IsDead || Time.time - ped.LastRunOverTime < 0.6f) continue;
+                ped.LastRunOverTime = Time.time;
+                if (driver == null)
+                {
+                    // AI drivers (traffic, police, gangs) never kill bystanders: the pedestrian is brushed aside
+                    ped.Dodge(transform.position, transform.forward, true);
+                    continue;
+                }
+                Vector3 point = ped.transform.position + Vector3.up;
+                // thrown over the bonnet: forward with the car, up with the speed, tumbling around the car's side axis
+                Vector3 cv = rb.linearVelocity; float ms = SpeedKmh / 3.6f;
+                ped.Knockdown(cv * 0.85f + Vector3.up * (1.5f + ms * 0.28f), transform.right * (ms * 0.45f) + UnityEngine.Random.insideUnitSphere * 2f);
+                ped.TakeDamage(SpeedKmh * 1.6f, point, -transform.forward, false, driver != null ? driver.gameObject : null);
+                VFX.Blood(point, -transform.forward);
+                if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Hit, point, 0.7f, 0.55f);
+                rb.linearVelocity *= 0.985f;
+                if (driver != null)
+                {
+                    if (CameraRig.Instance != null) CameraRig.Instance.Shake(0.25f);
+                    if (GameManager.I != null && Time.time - lastRunOverReport > 4f)
+                    {
+                        lastRunOverReport = Time.time;
+                        GameManager.I.ReportCrime(1, "Araçla yayaya çarptın!");
+                    }
+                }
+            }
+        }
+
+        private float warnTimer;
+        private static readonly Collider[] warnBuffer = new Collider[16];
+
+        /// <summary>
+        /// The player's car bearing down on people: most of them see it coming and dive out of the way (GTA style).
+        /// Whoever does not react in time still gets hit.
+        /// </summary>
+        void WarnPedestrians()
+        {
+            warnTimer -= Time.fixedDeltaTime;
+            if (warnTimer > 0f) return;
+            warnTimer = 0.12f;
+            float speed = SpeedKmh / 3.6f;
+            float reach = 4f + speed * 0.9f;
+            Vector3 fwd = transform.forward;
+            Vector3 center = transform.position + fwd * (def.length * 0.5f + reach * 0.5f) + Vector3.up;
+            Vector3 half = new Vector3(def.width * 0.5f + 1.2f, 1f, reach * 0.5f);
+            int n = Physics.OverlapBoxNonAlloc(center, half, warnBuffer, transform.rotation, 1 << Pedestrian.PedestrianLayer, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Pedestrian ped = warnBuffer[i].GetComponentInParent<Pedestrian>();
+                if (ped == null || ped.IsDead || ped.hostile || ped.isPolice) continue;
+                ped.Dodge(transform.position, fwd, false);
+            }
+        }
+
+        /// <summary>One-line input/physics snapshot used by the -vcDrive QA self test.</summary>
+        public string DebugState()
+        {
+            return "thr=" + inputThrottle.ToString("0.00") + " brk=" + inputBrake.ToString("0.00") + " steer=" + inputSteer.ToString("0.00")
+                   + " fwd=" + Vector3.Dot(rb.linearVelocity, transform.forward).ToString("0.00") + " nitro=" + NitroActive + " isAI=" + isAI;
+        }
+
+        Vector3 preCollisionVel;
+
+        void FixedUpdate()
+        {
+            if (!IsAlive || rb == null) return;
+            preCollisionVel = rb.linearVelocity;
+            if (SpeedKmh > 12f && !def.boat) CheckRunOver();
+            if (driver != null && SpeedKmh > 22f && !def.boat) WarnPedestrians();
+            if (OnRail) return;   // TrafficRail moves the (kinematic) car
+            // no more stunt-jump launches: bumps, curbs and crashes may lift a car a little, never throw it up
+            if (!def.boat && !rb.isKinematic && rb.linearVelocity.y > 3f && !StuntJumps.Exempt(this))
+                rb.linearVelocity = new Vector3(rb.linearVelocity.x, 3f, rb.linearVelocity.z);
+            float dt = Time.fixedDeltaTime;
+            if (def.boat)
+            {
+                FixedBoat(dt);
+                return;
+            }
+            float forward = Vector3.Dot(rb.linearVelocity, transform.forward);
+            float cheatMul = (driver != null ? Cheats.CarSpeed : 1f) * tune;
+            float maxMs = def.maxSpeed / 3.6f * cheatMul;
+            float accel = def.acceleration * (driver != null ? 1f : 0.85f) * cheatMul;
+
+            if (inputBrake > 0.1f)
+            {
+                Vector3 flat = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
+                rb.AddForce(-flat * (rb.mass * 1.8f * inputBrake), ForceMode.Force);
+            }
+            else if (inputThrottle > 0.05f)
+            {
+                if (forward < maxMs)
+                    rb.AddForce(transform.forward * accel * inputThrottle * rb.mass, ForceMode.Force);
+                if (forward < -1f)
+                    rb.AddForce(-Vector3.Project(rb.linearVelocity, transform.forward) * rb.mass * 2.2f, ForceMode.Force);
+            }
+            else if (inputThrottle < -0.05f)
+            {
+                if (forward > 0.5f)
+                    rb.AddForce(-Vector3.Project(rb.linearVelocity, transform.forward) * rb.mass * 1.9f, ForceMode.Force);
+                else if (forward > -maxMs * 0.35f)
+                    rb.AddForce(transform.forward * accel * 0.6f * inputThrottle * rb.mass, ForceMode.Force);
+            }
+            else
+            {
+                Vector3 flat = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
+                rb.AddForce(-flat * (rb.mass * 0.55f), ForceMode.Force);
+            }
+
+            // lateral grip
+            float lateral = Vector3.Dot(rb.linearVelocity, transform.right);
+            // the player gets extra grip (unless on the handbrake) so cars go where they point instead of sliding out
+            float gripMul = driver != null && inputBrake < 0.5f ? 1.7f : 1f;
+            if (WeatherSystem.I != null && !def.boat) gripMul *= 1f - WeatherSystem.I.Wet * 0.32f;   // wet roads: the tail steps out
+            rb.AddForce(-transform.right * lateral * rb.mass * (3.2f * def.handling * gripMul), ForceMode.Force);
+
+            // downforce keeps the arcade car planted
+            rb.AddForce(-transform.up * rb.mass * 4f, ForceMode.Force);
+
+            // steering, scaled by speed
+            float speedFactor = Mathf.Clamp01(Mathf.Abs(forward) / 7f);
+            float steer = inputSteer * def.handling * 72f * speedFactor;
+            if (driver != null) steer *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp01(Mathf.Abs(forward) / Mathf.Max(1f, maxMs)));   // calmer at speed
+            if (forward < -0.5f) steer = -steer;
+            steerAngle = Mathf.Lerp(steerAngle, inputSteer * 28f, dt * 8f);
+            if (Mathf.Abs(steer) > 0.01f)
+            {
+                Quaternion rot = rb.rotation * Quaternion.Euler(0, steer * dt, 0);
+                rb.MoveRotation(Quaternion.Euler(0, rot.eulerAngles.y, 0));
+            }
+
+            // nitro pushes past the normal top speed
+            if (NitroActive && forward < maxMs * 1.55f)
+            {
+                rb.AddForce(transform.forward * accel * 2.1f * rb.mass, ForceMode.Force);
+            }
+
+            // clamp horizontal speed
+            float speedLimit = NitroActive ? maxMs * 1.45f : maxMs;
+            Vector3 flatVel = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
+            if (flatVel.magnitude > speedLimit)
+            {
+                Vector3 clamped = flatVel.normalized * speedLimit;
+                rb.linearVelocity = new Vector3(clamped.x, rb.linearVelocity.y, clamped.z);
+            }
+        }
+
+        void FixedBoat(float dt)
+        {
+            rb.useGravity = false;
+            rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            // buoyancy spring on the vertical axis only (the old version damped the whole velocity, capping every boat at ~13 km/h)
+            rb.AddForce(Vector3.up * ((0.22f - transform.position.y) * 9f - rb.linearVelocity.y * 2f), ForceMode.Acceleration);
+
+            // a boat cannot sail onto the beach: land under the hull (anything but the pier deck) stops it dead
+            RaycastHit shore;
+            if (Physics.Raycast(transform.position + Vector3.up * 3f, Vector3.down, out shore, 6f,
+                    ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)
+                && shore.collider.name != "PierDeck" && shore.point.y > -0.05f)
+            {
+                Vector3 flatV = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+                rb.AddForce(-flatV * 3f, ForceMode.Acceleration);
+                if (flatV.sqrMagnitude > 0.25f) rb.AddForce(-flatV.normalized * 6f, ForceMode.Acceleration);
+                if (Vector3.Dot(transform.forward, flatV) > 0f && inputThrottle > 0f) inputThrottle = 0f;
+            }
+            float forward = Vector3.Dot(rb.linearVelocity, transform.forward);
+            float maxMs = def.maxSpeed / 3.6f;
+            if (inputThrottle > 0.05f && forward < maxMs)
+                rb.AddForce(transform.forward * def.acceleration * inputThrottle * 0.8f, ForceMode.Acceleration);
+            else if (inputThrottle < -0.05f)
+                rb.AddForce(transform.forward * def.acceleration * inputThrottle * 0.4f, ForceMode.Acceleration);
+            float lateral = Vector3.Dot(rb.linearVelocity, transform.right);
+            rb.AddForce(-transform.right * lateral * 1.5f, ForceMode.Acceleration);
+            float steer = inputSteer * def.handling * 55f * Mathf.Clamp01(Mathf.Abs(forward) / 5f);
+            if (Mathf.Abs(steer) > 0.01f)
+            {
+                Quaternion rot = rb.rotation * Quaternion.Euler(0, steer * dt, 0);
+                rb.MoveRotation(Quaternion.Euler(0, rot.eulerAngles.y, 0));
+            }
+            Vector3 flatVel = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
+            if (flatVel.magnitude > maxMs) rb.linearVelocity = new Vector3(flatVel.normalized.x * maxMs, rb.linearVelocity.y, flatVel.normalized.z * maxMs);
+        }
+
+        void UpdateWheels(float dt)
+        {
+            // integrate the wheel angle (v / r rad/s); the old code assigned a per-frame delta so wheels never visibly rolled
+            float signedSpeed = OnRail ? Rail.Speed : Vector3.Dot(rb.linearVelocity, transform.forward);
+            wheelAngle = Mathf.Repeat(wheelAngle + signedSpeed / 0.34f * Mathf.Rad2Deg * dt, 360f);
+            for (int i = 0; i < wheels.Count; i++)
+            {
+                WheelVisual w = wheels[i];
+                if (w.pivot == null) continue;
+                if (w.front) w.pivot.localRotation = Quaternion.Euler(0, steerAngle, 0);
+                if (w.spin != null) w.spin.localRotation = Quaternion.Euler(wheelAngle, 0, 90f);
+            }
+        }
+
+        void UpdateLights(float dt)
+        {
+            if (def.siren)
+            {
+                sirenOn = (isAI || driver != null) && (GameManager.I == null || GameManager.I.Wanted > 0 || driver != null);
+                sirenTimer += dt;
+                bool red = sirenTimer % 0.6f < 0.3f;
+                Transform lightA = transform.Find("SirenRed");
+                Transform lightB = transform.Find("SirenBlue");
+                if (lightA != null) lightA.gameObject.SetActive(sirenOn && red);
+                if (lightB != null) lightB.gameObject.SetActive(sirenOn && !red);
+            }
+        }
+
+        private Light headlight;
+
+        /// <summary>The player's car lights the road at night (the boxy cars only had emissive lamp meshes).</summary>
+        void UpdateHeadlights()
+        {
+            bool want = driver != null && !def.boat && GameManager.I != null && GameManager.I.DayNight != null
+                        && GameManager.I.DayNight.NightAmount > 0.35f;
+            if (want && headlight == null)
+            {
+                GameObject go = new GameObject("Headlights");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, def.height * 0.45f, def.length * 0.5f);
+                go.transform.localRotation = Quaternion.Euler(5f, 0f, 0f);
+                headlight = go.AddComponent<Light>();
+                headlight.type = LightType.Spot;
+                headlight.range = 60f;
+                headlight.spotAngle = 75f;
+                headlight.innerSpotAngle = 38f;
+                headlight.intensity = 14f;
+                headlight.color = new Color(1f, 0.95f, 0.82f);
+                headlight.shadows = LightShadows.None;
+            }
+            if (headlight != null && headlight.enabled != want) headlight.enabled = want;
+        }
+
+        public void Horn()
+        {
+            if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Horn, transform.position, 0.8f, def != null && def.cls == VehicleClass.Bike ? 1.35f : def != null && def.cls == VehicleClass.Truck ? 0.7f : 1f);
+        }
+
+        public void Radio(int dir)
+        {
+            if (driver == null || AudioManager.I == null) return;
+            int next = (AudioManager.I.CurrentStation + dir + AudioManager.StationCount) % AudioManager.StationCount;
+            AudioManager.I.PlaySfx2D(Sfx.RadioTune, 0.5f);
+            AudioManager.I.ChooseStation(next);
+            if (GameManager.I != null) GameManager.I.Notify(AudioManager.StationNames[next] + " · " + AudioManager.StationGenres[next], AudioManager.StationColors[next]);
+        }
+
+        /// <summary>Convenience overload for area/explosion damage without a hit normal.</summary>
+        public void TakeDamage(float amount)
+        {
+            TakeDamage(amount, transform.position + Vector3.up * 0.8f, Vector3.up, false, null);
+        }
+
+        // ---- GTA-style damage: dents → engine smoke → fire → explosion (with time to bail out)
+        public bool Burning { get { return burning; } }
+        private bool burning;
+        private float burnTimer;
+        private ParticleSystem smokeFx, fireFx;
+        const float BurnTime = 6f;
+
+        public void TakeDamage(float amount, Vector3 point, Vector3 normal, bool headshot, GameObject source)
+        {
+            if (!IsAlive || exploded) return;
+            if (OnRail) Rail.Release();   // shot / caught in a blast: the driver loses it
+            if (Cheats.GodCar && driver != null) return;
+            if (health < 40f && UnityEngine.Random.value < 0.5f)
+            {
+                VFX.Impact(point, normal, new Color(1f, 0.5f, 0.15f));
+            }
+            // a big blast (rocket, grenade, another car exploding right next to it) still blows it up on the spot
+            if (amount >= 70f && health - amount <= 0f) { health = 0f; Explode(); return; }
+            health -= amount;
+            if (health <= 1f)
+            {
+                // anything else only sets it on fire: it explodes a few seconds later
+                health = 1f;
+                if (!burning) StartBurning();
+                else burnTimer = Mathf.Min(burnTimer, BurnTime * 0.5f);   // shooting a burning car speeds it up
+            }
+        }
+
+        // ---- visible body damage: crashes push the panels near the hit point in (fixed again by a repair)
+        private List<MeshFilter> dentParts;
+        private List<Vector3[]> dentBase, dentCur;
+
+        void InitDents()
+        {
+            dentParts = new List<MeshFilter>();
+            dentBase = new List<Vector3[]>();
+            dentCur = new List<Vector3[]>();
+            MeshFilter[] mfs = GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < mfs.Length; i++)
+            {
+                MeshFilter mf = mfs[i];
+                if (mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
+                if (IsWheelPart(mf.transform)) continue;
+                Mesh m = mf.mesh;   // per-car copy
+                Vector3[] v = m.vertices;
+                dentParts.Add(mf);
+                dentBase.Add((Vector3[])v.Clone());
+                dentCur.Add(v);
+            }
+        }
+
+        bool IsWheelPart(Transform t)
+        {
+            for (Transform p = t; p != null && p != transform; p = p.parent)
+                if (p.name.StartsWith("Wheel") || p.name == "Hub") return true;
+            return false;
+        }
+
+        float lastDebris;
+        /// <summary>Hard crashes throw off bits of body panel and a spray of glass that tumble and fade.</summary>
+        void CrashDebris(Vector3 point, Vector3 normal, float impact)
+        {
+            if (Time.time - lastDebris < 0.8f) return;
+            lastDebris = Time.time;
+            if (GameManager.I != null && GameManager.I.Player != null && (point - GameManager.I.Player.transform.position).sqrMagnitude > 90f * 90f) return;
+            Color body = def != null ? def.color : Color.gray;
+            int panels = Mathf.Clamp(Mathf.RoundToInt((impact - 15f) / 6f), 1, 4), glass = Mathf.Clamp(Mathf.RoundToInt(impact / 3f), 4, 14);
+            for (int i = 0; i < panels + glass; i++)
+            {
+                bool isGlass = i >= panels;
+                GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                g.name = isGlass ? "Glass" : "Panel";
+                g.transform.position = point + UnityEngine.Random.insideUnitSphere * 0.4f + normal * 0.2f;
+                g.transform.rotation = UnityEngine.Random.rotation;
+                g.transform.localScale = isGlass ? new Vector3(0.09f, 0.02f, 0.07f) * UnityEngine.Random.Range(0.7f, 1.6f) : new Vector3(UnityEngine.Random.Range(0.3f, 0.7f), 0.04f, UnityEngine.Random.Range(0.2f, 0.5f));
+                Renderer r = g.GetComponent<Renderer>();
+                r.material.color = isGlass ? new Color(0.8f, 0.92f, 1f) : body;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                Rigidbody rbd = g.AddComponent<Rigidbody>();
+                rbd.mass = isGlass ? 0.05f : 2f;
+                rbd.linearVelocity = (rb != null ? rb.linearVelocity * 0.5f : Vector3.zero) + (normal + Vector3.up * 0.8f + UnityEngine.Random.insideUnitSphere * 0.6f) * UnityEngine.Random.Range(2f, 5.5f);
+                rbd.angularVelocity = UnityEngine.Random.insideUnitSphere * 12f;
+                Collider col = g.GetComponent<Collider>();
+                foreach (Collider mine in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(col, mine);
+                Destroy(g, isGlass ? UnityEngine.Random.Range(6f, 10f) : UnityEngine.Random.Range(14f, 20f));
+            }
+        }
+
+        void Dent(Vector3 worldPoint, float amount)
+        {
+            if (amount <= 0.005f) return;
+            if (dentParts == null) InitDents();
+            const float radius = 1.5f, maxOffset = 0.38f;
+            Vector3 center = transform.TransformPoint(new Vector3(0f, 0.9f, 0f));
+            for (int p = 0; p < dentParts.Count; p++)
+            {
+                MeshFilter mf = dentParts[p];
+                if (mf == null) continue;
+                Transform t = mf.transform;
+                Vector3[] cur = dentCur[p], bas = dentBase[p];
+                bool changed = false;
+                for (int i = 0; i < cur.Length; i++)
+                {
+                    Vector3 w = t.TransformPoint(cur[i]);
+                    float d = Vector3.Distance(w, worldPoint);
+                    if (d > radius) continue;
+                    Vector3 dir = center - w; dir.y *= 0.35f;
+                    if (dir.sqrMagnitude < 0.0001f) continue;
+                    Vector3 nw = w + dir.normalized * amount * (1f - d / radius);
+                    Vector3 bw = t.TransformPoint(bas[i]);
+                    Vector3 off = nw - bw;
+                    if (off.magnitude > maxOffset) nw = bw + off.normalized * maxOffset;
+                    cur[i] = t.InverseTransformPoint(nw);
+                    changed = true;
+                }
+                if (changed)
+                {
+                    Mesh m = mf.mesh;
+                    m.vertices = cur;
+                    m.RecalculateNormals();
+                    m.RecalculateBounds();
+                }
+            }
+        }
+
+        void ClearDents()
+        {
+            if (dentParts == null) return;
+            for (int p = 0; p < dentParts.Count; p++)
+            {
+                if (dentParts[p] == null) continue;
+                Vector3[] fresh = (Vector3[])dentBase[p].Clone();
+                dentCur[p] = fresh;
+                Mesh m = dentParts[p].mesh;
+                m.vertices = fresh;
+                m.RecalculateNormals();
+                m.RecalculateBounds();
+            }
+        }
+
+        void StartBurning()
+        {
+            burning = true;
+            burnTimer = BurnTime;
+            if (fireFx == null)
+                fireFx = VFX.Emitter(transform, new Vector3(0f, 1.1f, 1.4f), new Color(1f, 0.85f, 0.3f), new Color(1f, 0.25f, 0.05f), 38f, 0.9f, 2.4f, 0.7f);
+            if (driver != null && GameManager.I != null)
+                GameManager.I.Notify("ARAÇ ALEV ALDI!  Hemen in!", UITheme.Bad);
+        }
+
+        /// <summary>Engine smoke below 35 %, fire countdown at the end.</summary>
+        void TickDamageFx(float dt)
+        {
+            float pct = maxHealth > 0f ? health / maxHealth : 1f;
+            bool smoke = pct < 0.35f && !exploded;
+            if (smoke && smokeFx == null)
+                smokeFx = VFX.Emitter(transform, new Vector3(0f, 1.0f, 1.3f), new Color(0.16f, 0.16f, 0.16f), new Color(0.32f, 0.3f, 0.3f), 14f, 0.8f, 1.6f, 1.6f);
+            else if (!smoke && smokeFx != null) { Destroy(smokeFx.gameObject); smokeFx = null; }
+            if (smokeFx != null)
+            {
+                var em = smokeFx.emission;
+                em.rateOverTime = Mathf.Lerp(28f, 6f, pct / 0.35f);   // the worse it is, the thicker the smoke
+            }
+
+            if (!burning) return;
+            burnTimer -= dt;
+            if (driver != null && Mathf.Repeat(burnTimer, 1f) > 1f - dt && burnTimer > 0f && AudioManager.I != null)
+                AudioManager.I.PlaySfx2D(Sfx.Whiz, 0.25f, 0.5f);      // crackle tick while the countdown runs
+            if (burnTimer <= 0f) { health = 0f; Explode(); }
+        }
+
+        void OnCollisionEnter(Collision c)
+        {
+            if (!IsAlive || exploded) return;
+            if (OnRail)
+            {
+                // rammed by the player / a chasing car: become a real physics car and take the hit
+                Vehicle hitter = c.collider.GetComponentInParent<Vehicle>();
+                bool byPlayer = c.collider.GetComponentInParent<PlayerController>() != null;
+                if (byPlayer || (hitter != null && !hitter.OnRail))
+                {
+                    Rail.Release();
+                    if (hitter != null && hitter.rb != null)
+                        rb.linearVelocity += Vector3.ProjectOnPlane(hitter.rb.linearVelocity, Vector3.up) * Mathf.Clamp01(hitter.rb.mass / (hitter.rb.mass + rb.mass)) * 0.9f;
+                }
+                else return;
+            }
+            if (c.rigidbody != null && c.rigidbody.mass < 300f && c.rigidbody.GetComponentInParent<Vehicle>() == null) return;
+            // street furniture: a hard enough hit knocks it over and the car ploughs on with most of its speed
+            BreakableProp bp = c.collider.GetComponentInParent<BreakableProp>();
+            if (bp != null && bp.HitByVehicle(this, preCollisionVel))
+            {
+                float keep = Mathf.Clamp(0.92f - def.mass * 0.00004f, 0.7f, 0.9f);
+                rb.linearVelocity = new Vector3(preCollisionVel.x * keep, rb.linearVelocity.y, preCollisionVel.z * keep);
+                return;
+            }
+            float impact = c.relativeVelocity.magnitude;
+            if (impact > 3f && GameManager.I != null && GameManager.I.Player != null && GameManager.I.Player.CurrentVehicle == this)
+                PadSupport.Rumble(Mathf.Clamp01(impact / 25f), Mathf.Clamp01(impact / 40f), 0.12f + Mathf.Clamp01(impact / 30f) * 0.3f);
+            if (impact < 9f) return;   // parking bumps, curbs, scraping walls under ~32 km/h: no damage at all
+
+            if (Time.time - lastCollisionTime < 0.5f) return;
+            lastCollisionTime = Time.time;
+
+            // GTA feel (in % of the car's health): a 100 km/h head-on costs ~7 %, a 50 km/h fender bender ~1 %,
+            // so a car survives 15+ real crashes before it starts smoking badly
+            float dmg = Mathf.Pow(impact - 9f, 1.2f) * 0.22f;
+            if (def != null && (def.cls == VehicleClass.Truck || def.cls == VehicleClass.Emergency)) dmg *= 0.6f;
+            dmg = Mathf.Min(8f, dmg) * (maxHealth / 100f);
+            Vehicle otherV = c.collider.GetComponentInParent<Vehicle>();
+            if (driver == null && otherV != null && otherV.driver == null) dmg *= 0.15f;   // traffic bumping into traffic should not blow up the street
+            if (driver == null && otherV == null) dmg *= 0.5f;                            // AI cars hitting walls
+            // crashes alone never blow a car up: at worst they leave it smoking on 5 %
+            dmg = Mathf.Min(dmg, Mathf.Max(0f, health - maxHealth * 0.05f));
+            ContactPoint cp = c.GetContact(0);
+            // the body still crumples even when the damage was capped
+            if (def != null && !def.boat) Dent(cp.point, Mathf.Min(0.24f, (impact - 9f) * 0.012f));
+            if (def != null && !def.boat && impact > 17f) CrashDebris(cp.point, cp.normal, impact);
+            if (dmg <= 0.05f) return;
+            TakeDamage(dmg, cp.point, cp.normal, false, null);
+            VFX.Impact(cp.point, cp.normal, new Color(1f, 0.85f, 0.5f));
+            if (AudioManager.I != null)
+            {
+                AudioManager.I.PlaySfx(Sfx.CarCrash, cp.point, Mathf.Clamp01(impact / 22f) * 0.9f + 0.1f, Mathf.Lerp(1.15f, 0.85f, Mathf.Clamp01(impact / 30f)));
+                if (impact > 14f) AudioManager.I.PlaySfx(Sfx.GlassBreak, cp.point, 0.5f);
+            }
+            if (driver != null && CameraRig.Instance != null) CameraRig.Instance.Shake(Mathf.Clamp01(impact / 30f) * 0.6f);
+            Vehicle other = c.collider.GetComponentInParent<Vehicle>();
+            if (other != null && driver != null && other.isAI && impact > 9f && GameManager.I != null && other.def != null && other.def.cls == VehicleClass.Emergency)
+                GameManager.I.ReportCrime(1, "Polis aracına çarptın!");
+        }
+
+        void Explode()
+        {
+            if (exploded) return;
+            exploded = true;
+            health = 0f;
+            burning = false;
+            if (smokeFx != null) { Destroy(smokeFx.gameObject); smokeFx = null; }
+            if (fireFx != null)
+            {
+                // the wreck keeps burning a while
+                var em = fireFx.emission; em.rateOverTime = 18f;
+                Destroy(fireFx.gameObject, 12f); fireFx = null;
+            }
+            if (rider != null) { Destroy(rider.gameObject); rider = null; }
+            Vector3 p = transform.position;
+            bool hadDriver = driver != null;
+            if (hadDriver)
+            {
+                PlayerController pdr = driver;
+                driver = null;
+                pdr.ForceExitVehicle();
+                // thrown clear of the wreck, hurt but never killed outright (the blast used to add ~140 damage on top of this)
+                if (GameManager.I != null) GameManager.I.DamagePlayer(Mathf.Min(35f, Mathf.Max(0f, GameManager.I.Health - 12f)), "kaza");
+            }
+            VFX.Explosion(p, 8f, 110f, !hadDriver);
+            if (AudioManager.I != null && driver == null) AudioManager.I.SetEngine(false, 0f);
+            // leave a charred wreck instead of making the car vanish
+            Material char1 = MaterialLibrary.Cloth(new Color(0.045f, 0.04f, 0.04f));
+            Renderer[] rs = GetComponentsInChildren<Renderer>();
+            for (int i = 0; i < rs.Length; i++) rs[i].sharedMaterial = char1;
+            if (nitroVisual != null) nitroVisual.SetActive(false);
+            if (rb != null) rb.AddForce(Vector3.up * rb.mass * 3.2f, ForceMode.Impulse);
+            All.Remove(this);
+            Destroy(gameObject, 25f);
+        }
+
+        public void Repair(float amount)
+        {
+            if (exploded) return;   // a wreck cannot be repaired
+            health = Mathf.Min(maxHealth, health + amount);
+            if (health >= maxHealth - 0.5f) ClearDents();   // a full repair also straightens the body
+            if (health > maxHealth * 0.1f && burning)
+            {
+                burning = false;
+                if (fireFx != null) { Destroy(fireFx.gameObject); fireFx = null; }
+            }
+        }
+
+        void OnDestroy()
+        {
+            All.Remove(this);
+            if (dentParts != null)
+                for (int p = 0; p < dentParts.Count; p++)
+                    if (dentParts[p] != null && dentParts[p].sharedMesh != null) Destroy(dentParts[p].sharedMesh);   // the per-car mesh copies
+            if (driver != null && GameManager.I != null && GameManager.I.Player == driver)
+            {
+                driver.CurrentVehicle = null;
+                if (AudioManager.I != null) AudioManager.I.SetEngine(false, 0f);
+            }
+        }
+    }
+
+    public static class VehicleFactory
+    {
+        public static Vehicle Spawn(string id, Vector3 pos, float yaw, bool parked = false, bool ai = false)
+        {
+            VehicleDef def = GameData.Vehicle(id);
+            if (def == null) return null;
+            GameObject root = new GameObject("Vehicle_" + id);
+            root.transform.position = pos;
+            root.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            BuildVisual(root.transform, def);
+            ModelLibrary.DressVehicle(root.transform, def);   // real 3D model up close, boxes far away
+            Vehicle v = root.AddComponent<Vehicle>();
+            v.Initialize(def, ai, parked);
+            VehicleWheelHolder holder = root.GetComponent<VehicleWheelHolder>();
+            if (holder != null) v.RegisterWheels(holder.Wheels);
+            if (ai && !parked && def.cls == VehicleClass.Bike && !def.boat) v.AddRider();
+            return v;
+        }
+
+        public static void BuildVisual(Transform root, VehicleDef def)
+        {
+            float w = def.width, h = def.height, l = def.length;
+            Material paint = MaterialLibrary.CarPaint(def.color);
+            Material dark = MaterialLibrary.DarkGlass;
+            Material black = MaterialLibrary.Plastic;
+            Material metal = MaterialLibrary.Metal;
+            List<WheelVisual> wheels = new List<WheelVisual>();
+
+            if (def.boat)
+            {
+                MeshFactory.Box(root, "Hull", new Vector3(0, 0.5f, 0), new Vector3(w, 0.7f, l), paint);
+                MeshFactory.Box(root, "Hull2", new Vector3(0, 0.9f, 0.1f), new Vector3(w * 0.9f, 0.3f, l * 0.85f), paint);
+                MeshFactory.Box(root, "Cabin", new Vector3(0, 1.25f, -0.3f), new Vector3(w * 0.72f, 0.6f, l * 0.35f), dark);
+                MeshFactory.Box(root, "Windshield", new Vector3(0, 1.3f, 0.45f), new Vector3(w * 0.68f, 0.5f, 0.1f), dark);
+                MeshFactory.Box(root, "Bow", new Vector3(0, 0.75f, l * 0.5f), new Vector3(w * 0.55f, 0.45f, 1.2f), paint);
+                MeshFactory.Box(root, "Stripe", new Vector3(0, 0.65f, 0), new Vector3(w + 0.02f, 0.12f, l * 0.8f), MaterialLibrary.Neon(new Color(0.1f, 0.8f, 1f)));
+                if (def.id == "yacht")
+                {
+                    MeshFactory.Box(root, "UpperDeck", new Vector3(0, 1.7f, -l * 0.08f), new Vector3(w * 0.8f, 0.9f, l * 0.5f), paint);
+                    MeshFactory.Box(root, "Bridge", new Vector3(0, 2.45f, -l * 0.02f), new Vector3(w * 0.6f, 0.8f, l * 0.2f), dark);
+                    MeshFactory.Box(root, "SunDeck", new Vector3(0, 2.9f, -l * 0.2f), new Vector3(w * 0.7f, 0.12f, l * 0.2f), MaterialLibrary.Wood);
+                    MeshFactory.Box(root, "RearDeck", new Vector3(0, 1.1f, -l * 0.42f), new Vector3(w * 0.85f, 0.14f, l * 0.14f), MaterialLibrary.Wood);
+                    MeshFactory.Cylinder(root, "Mast", new Vector3(0, 3.7f, -l * 0.02f), 0.07f, 1.8f, metal, 6);
+                    MeshFactory.Box(root, "YachtStripe", new Vector3(0, 1.05f, 0), new Vector3(w + 0.03f, 0.18f, l * 0.9f), MaterialLibrary.Cloth(new Color(0.1f, 0.2f, 0.5f)));
+                }
+                VehicleWheelHolder bh = root.gameObject.AddComponent<VehicleWheelHolder>();
+                bh.Wheels = wheels;
+                return;
+            }
+
+            if (def.id == "tank")
+            {
+                Material olive = MaterialLibrary.CarPaint(def.color);
+                MeshFactory.Box(root, "Hull", new Vector3(0, 0.85f, 0), new Vector3(w * 0.9f, 0.95f, l), olive);
+                MeshFactory.Box(root, "Glacis", new Vector3(0, 1.0f, l * 0.42f), new Vector3(w * 0.84f, 0.5f, 1.3f), olive);
+                MeshFactory.Box(root, "TrackL", new Vector3(-w * 0.5f + 0.25f, 0.55f, 0), new Vector3(0.7f, 1.1f, l * 1.04f), black);
+                MeshFactory.Box(root, "TrackR", new Vector3(w * 0.5f - 0.25f, 0.55f, 0), new Vector3(0.7f, 1.1f, l * 1.04f), black);
+                MeshFactory.Box(root, "Turret", new Vector3(0, 1.65f, -0.2f), new Vector3(w * 0.62f, 0.8f, 2.8f), olive);
+                MeshFactory.Cylinder(root, "Barrel", new Vector3(0, 1.7f, 2.4f), 0.14f, 3.6f, metal, 8).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                MeshFactory.Box(root, "Hatch", new Vector3(0.5f, 2.1f, -0.7f), new Vector3(0.7f, 0.15f, 0.7f), metal);
+                MeshFactory.Box(root, "SirenBar", new Vector3(0, 2.25f, -1.1f), new Vector3(0.9f, 0.14f, 0.3f), MaterialLibrary.LampBlue);
+                MeshFactory.Box(root, "Marking", new Vector3(0, 1.4f, l * 0.5f + 0.01f), new Vector3(w * 0.5f, 0.2f, 0.04f), MaterialLibrary.Cloth(new Color(0.9f, 0.9f, 0.92f)));
+                VehicleWheelHolder th = root.gameObject.AddComponent<VehicleWheelHolder>();
+                th.Wheels = wheels;
+                return;
+            }
+
+            if (def.cls == VehicleClass.Bike)
+            {
+                MeshFactory.Box(root, "Frame", new Vector3(0, 0.55f, 0), new Vector3(w * 0.55f, h * 0.5f, l * 0.8f), paint);
+                MeshFactory.Box(root, "Seat", new Vector3(0, 0.83f, -0.15f), new Vector3(w * 0.5f, 0.14f, 0.7f), black);
+                MeshFactory.Box(root, "Tank", new Vector3(0, 0.86f, 0.25f), new Vector3(w * 0.45f, 0.22f, 0.55f), paint);
+                MeshFactory.Cylinder(root, "Handle", new Vector3(0, 1.05f, 0.75f), 0.035f, w * 0.8f, metal, 6).transform.localRotation = Quaternion.Euler(0, 0, 90);
+                AddWheel(root, new Vector3(0, 0.34f, l * 0.5f - 0.35f), 0.34f, 0.18f, true, wheels);
+                AddWheel(root, new Vector3(0, 0.34f, -l * 0.5f + 0.35f), 0.34f, 0.18f, false, wheels);
+                MeshFactory.Box(root, "Headlight", new Vector3(0, 0.95f, 0.98f), new Vector3(0.18f, 0.14f, 0.08f), MaterialLibrary.LampWhite);
+                MeshFactory.Box(root, "Tail", new Vector3(0, 0.8f, -1.05f), new Vector3(0.16f, 0.1f, 0.06f), MaterialLibrary.LampRed);
+                VehicleWheelHolder bikeHolder = root.gameObject.AddComponent<VehicleWheelHolder>();
+                bikeHolder.Wheels = wheels;
+                return;
+            }
+
+            float bodyY = 0.45f + h * 0.15f;
+            MeshFactory.Box(root, "Body", new Vector3(0, bodyY, 0), new Vector3(w, h * 0.42f, l), paint);
+            MeshFactory.Box(root, "Hood", new Vector3(0, bodyY + h * 0.16f, l * 0.28f), new Vector3(w * 0.92f, h * 0.16f, l * 0.3f), paint);
+            MeshFactory.Box(root, "Trunk", new Vector3(0, bodyY + h * 0.16f, -l * 0.3f), new Vector3(w * 0.92f, h * 0.16f, l * 0.24f), paint);
+            MeshFactory.Box(root, "Cabin", new Vector3(0, bodyY + h * 0.42f, -l * 0.02f), new Vector3(w * 0.82f, h * 0.38f, l * 0.4f), dark);
+            MeshFactory.Box(root, "Roof", new Vector3(0, bodyY + h * 0.63f, -l * 0.03f), new Vector3(w * 0.86f, h * 0.08f, l * 0.34f), paint);
+            MeshFactory.Box(root, "Windshield", new Vector3(0, bodyY + h * 0.48f, l * 0.21f), new Vector3(w * 0.72f, h * 0.3f, 0.06f), dark);
+            MeshFactory.Box(root, "RearGlass", new Vector3(0, bodyY + h * 0.48f, -l * 0.24f), new Vector3(w * 0.72f, h * 0.3f, 0.06f), dark);
+            MeshFactory.Box(root, "BumperF", new Vector3(0, bodyY - 0.06f, l * 0.5f), new Vector3(w * 0.96f, 0.16f, 0.12f), metal);
+            MeshFactory.Box(root, "BumperR", new Vector3(0, bodyY - 0.06f, -l * 0.5f), new Vector3(w * 0.96f, 0.16f, 0.12f), metal);
+            MeshFactory.Box(root, "HeadL", new Vector3(-w * 0.32f, bodyY + 0.08f, l * 0.5f + 0.015f), new Vector3(0.28f, 0.13f, 0.06f), MaterialLibrary.LampWhite);
+            MeshFactory.Box(root, "HeadR", new Vector3(w * 0.32f, bodyY + 0.08f, l * 0.5f + 0.015f), new Vector3(0.28f, 0.13f, 0.06f), MaterialLibrary.LampWhite);
+            MeshFactory.Box(root, "TailL", new Vector3(-w * 0.32f, bodyY + 0.06f, -l * 0.5f - 0.015f), new Vector3(0.3f, 0.11f, 0.05f), MaterialLibrary.LampRed);
+            MeshFactory.Box(root, "TailR", new Vector3(w * 0.32f, bodyY + 0.06f, -l * 0.5f - 0.015f), new Vector3(0.3f, 0.11f, 0.05f), MaterialLibrary.LampRed);
+            MeshFactory.Box(root, "Plate", new Vector3(0, bodyY - 0.03f, -l * 0.5f - 0.08f), new Vector3(0.5f, 0.13f, 0.03f), MaterialLibrary.LampWhite);
+
+            // Cabin glass, mirrors, door seams and an exhaust give the boxy body some read.
+            MeshFactory.Box(root, "SideGlassL", new Vector3(-w * 0.508f, bodyY + h * 0.47f, -l * 0.02f), new Vector3(0.02f, h * 0.28f, l * 0.3f), dark);
+            MeshFactory.Box(root, "SideGlassR", new Vector3(w * 0.508f, bodyY + h * 0.47f, -l * 0.02f), new Vector3(0.02f, h * 0.28f, l * 0.3f), dark);
+            MeshFactory.Box(root, "MirrorL", new Vector3(-w * 0.56f, bodyY + h * 0.53f, l * 0.17f), new Vector3(0.2f, 0.1f, 0.09f), black);
+            MeshFactory.Box(root, "MirrorR", new Vector3(w * 0.56f, bodyY + h * 0.53f, l * 0.17f), new Vector3(0.2f, 0.1f, 0.09f), black);
+            MeshFactory.Box(root, "DoorSeamL", new Vector3(-w * 0.503f, bodyY + h * 0.24f, -l * 0.02f), new Vector3(0.012f, h * 0.36f, 0.035f), black);
+            MeshFactory.Box(root, "DoorSeamR", new Vector3(w * 0.503f, bodyY + h * 0.24f, -l * 0.02f), new Vector3(0.012f, h * 0.36f, 0.035f), black);
+            MeshFactory.Box(root, "Exhaust", new Vector3(w * 0.18f, bodyY - 0.2f, -l * 0.5f - 0.04f), new Vector3(0.14f, 0.12f, 0.2f), metal);
+
+            if (def.cls == VehicleClass.Sport || def.cls == VehicleClass.Super)
+            {
+                MeshFactory.Box(root, "Spoiler", new Vector3(0, bodyY + h * 0.35f, -l * 0.47f), new Vector3(w * 0.82f, 0.06f, 0.3f), black);
+                MeshFactory.Box(root, "Splitter", new Vector3(0, bodyY - 0.15f, l * 0.47f), new Vector3(w * 0.9f, 0.05f, 0.35f), black);
+                MeshFactory.Box(root, "Underglow", new Vector3(0, bodyY - 0.22f, 0), new Vector3(w * 0.85f, 0.025f, l * 0.8f), MaterialLibrary.Neon(new Color(0.2f, 0.7f, 1f)));
+            }
+            if (def.cls == VehicleClass.Truck)
+            {
+                MeshFactory.Box(root, "Cargo", new Vector3(0, bodyY + h * 0.65f, -l * 0.18f), new Vector3(w * 0.98f, h * 1.05f, l * 0.55f), MaterialLibrary.Cloth(def.color * 0.7f));
+            }
+            if (def.siren && def.id != "ambulance" && def.id != "firetruck")
+            {
+                MeshFactory.Box(root, "SirenBar", new Vector3(0, bodyY + h * 0.75f, -0.1f), new Vector3(w * 0.55f, 0.12f, 0.28f), MaterialLibrary.Plastic);
+                MeshFactory.Box(root, "SirenRed", new Vector3(-w * 0.2f, bodyY + h * 0.77f, -0.1f), new Vector3(w * 0.2f, 0.1f, 0.24f), MaterialLibrary.LampRed);
+                MeshFactory.Box(root, "SirenBlue", new Vector3(w * 0.2f, bodyY + h * 0.77f, -0.1f), new Vector3(w * 0.2f, 0.1f, 0.24f), MaterialLibrary.LampBlue);
+                MeshFactory.Box(root, "PoliceStripe", new Vector3(0, bodyY + 0.12f, 0), new Vector3(w + 0.01f, 0.16f, l * 0.75f), MaterialLibrary.Cloth(new Color(0.9f, 0.9f, 0.92f)));
+            }
+            if (def.id == "taxi")
+            {
+                MeshFactory.Box(root, "TaxiSign", new Vector3(0, bodyY + h * 0.8f, 0.1f), new Vector3(0.6f, 0.2f, 0.25f), MaterialLibrary.Neon(new Color(1f, 0.7f, 0.1f)));
+            }
+
+            float wx = w * 0.5f - 0.14f;
+            float wz = l * 0.5f - 0.85f;
+            AddWheel(root, new Vector3(-wx, 0.34f, wz), 0.34f, 0.24f, true, wheels);
+            AddWheel(root, new Vector3(wx, 0.34f, wz), 0.34f, 0.24f, true, wheels);
+            AddWheel(root, new Vector3(-wx, 0.34f, -wz), 0.34f, 0.24f, false, wheels);
+            AddWheel(root, new Vector3(wx, 0.34f, -wz), 0.34f, 0.24f, false, wheels);
+            VehicleWheelHolder holder = root.gameObject.AddComponent<VehicleWheelHolder>();
+            holder.Wheels = wheels;
+        }
+
+        static void AddWheel(Transform root, Vector3 pos, float radius, float width, bool front, List<WheelVisual> wheels)
+        {
+            GameObject pivot = new GameObject("WheelPivot");
+            pivot.transform.SetParent(root, false);
+            pivot.transform.localPosition = pos;
+            GameObject w = MeshFactory.Cylinder(pivot.transform, "Wheel", Vector3.zero, radius, width, MaterialLibrary.Rubber, 12);
+            w.transform.localRotation = Quaternion.Euler(0, 0, 90f);
+            // hub cap sits on the outer face of the tyre and spins with it
+            float side = pos.x < 0f ? -1f : 1f;
+            GameObject hub = MeshFactory.Cylinder(w.transform, "Hub", new Vector3(0, -side * (width * 0.5f + 0.01f), 0), radius * 0.55f, 0.04f, MaterialLibrary.Metal, 10);
+            hub.transform.localRotation = Quaternion.identity;
+            WheelVisual wv = new WheelVisual();
+            wv.pivot = pivot.transform;
+            wv.spin = w.transform;
+            wv.front = front;
+            wheels.Add(wv);
+        }
+    }
+
+    public class VehicleWheelHolder : MonoBehaviour
+    {
+        public List<WheelVisual> Wheels;
+    }
+}

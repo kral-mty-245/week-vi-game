@@ -1,0 +1,207 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ViceCity
+{
+    /// <summary>
+    /// Main menu > ONLINE: a small lobby before the online game. HIZLI OYUN joins an open game (or opens one) but stays
+    /// here; friends can be invited (private message + phone notification) or join with the code; the host presses
+    /// BAŞLAT and everyone (and anyone joining later) starts at home with the same money, health and no stars.
+    /// </summary>
+    public class OnlineLobbyUI : MonoBehaviour
+    {
+        GameObject root;
+        Text status, players, codeText, inviteText;
+        InputField codeInput;
+        Button startBtn, inviteJoinBtn;
+        RectTransform friendsList;
+        GameObject friendsPanel;
+        string inviteCode;
+        float refresh;
+        bool qaHosted, qaJoined, qaWrote, qaBegun;
+
+        public bool IsOpen { get { return root != null && root.activeSelf; } }
+
+        public void Build(Transform parent)
+        {
+            root = UIFactory.Full(parent, "OnlineLobby").gameObject;
+            Image dim = root.AddComponent<Image>();
+            dim.color = new Color(0.01f, 0.02f, 0.04f, 0.94f);
+
+            Text title = UIFactory.Label(root.transform, "Title", "ONLINE LOBİ", 46, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
+            Rect(title.rectTransform, 0, 1, 1, 1, new Vector2(80, -110), new Vector2(-80, -40));
+            status = UIFactory.Label(root.transform, "Status", "", 22, UITheme.Muted, TextAnchor.UpperLeft);
+            Rect(status.rectTransform, 0, 1, 1, 1, new Vector2(82, -160), new Vector2(-80, -112));
+            codeText = UIFactory.Label(root.transform, "Code", "", 30, UITheme.Amber, TextAnchor.UpperLeft, UITheme.Display);
+            Rect(codeText.rectTransform, 0, 1, 1, 1, new Vector2(82, -210), new Vector2(-80, -165));
+
+            // left column: actions
+            float y = -250;
+            Btn("HIZLI OYUN  ·  açık oyuna katıl, yoksa kur", () => NetSession.Ensure().QuickPlay(), UITheme.Good, y); y -= 76;
+            Btn("YENİ OYUN KUR  ·  arkadaşlarına kod ver", () => NetSession.Ensure().Host(), UITheme.Cyan, y); y -= 76;
+            RectTransform inBox = UIFactory.Rect(root.transform, "CodeBox", new Vector2(0, 1), new Vector2(0, 1), new Vector2(80, y - 62), new Vector2(380, y));
+            codeInput = UIFactory.Input(inBox, "CodeInput", "KOD", "", 8);
+            codeInput.characterValidation = InputField.CharacterValidation.Alphanumeric;
+            RectTransform joinBox = UIFactory.Rect(root.transform, "JoinBox", new Vector2(0, 1), new Vector2(0, 1), new Vector2(392, y - 62), new Vector2(700, y));
+            UIFactory.Button(joinBox, "Join", "KODLA KATIL", () => NetSession.Ensure().JoinCode(codeInput.text), UITheme.Amber, 22);
+            y -= 76;
+            Btn("ARKADAŞINI DAVET ET", ToggleFriends, UITheme.Pink, y); y -= 76;
+            startBtn = Btn("BAŞLAT", () => NetSession.Ensure().BeginGame(), UITheme.Good, y); y -= 76;
+            Btn("OYUNDAN AYRIL", () => NetSession.Ensure().Leave(), UITheme.Bad, y); y -= 76;
+            Btn("GERİ", Close, UITheme.Muted, y);
+
+            inviteText = UIFactory.Label(root.transform, "Invite", "", 22, UITheme.Pink, TextAnchor.MiddleLeft, UITheme.Display);
+            Rect(inviteText.rectTransform, 0, 0, 0, 0, new Vector2(80, 40), new Vector2(760, 100));
+            RectTransform ij = UIFactory.Rect(root.transform, "InviteJoin", new Vector2(0, 0), new Vector2(0, 0), new Vector2(780, 40), new Vector2(1000, 100));
+            inviteJoinBtn = UIFactory.Button(ij, "InviteJoin", "KATIL", () => { if (!string.IsNullOrEmpty(inviteCode)) NetSession.Ensure().JoinCode(inviteCode); }, UITheme.Pink, 22);
+
+            // right column: players in this game
+            RectTransform pp = UIFactory.Panel(root.transform, "Players", new Color(0.05f, 0.07f, 0.1f, 0.95f), 14f);
+            pp.anchorMin = new Vector2(0.5f, 0.12f); pp.anchorMax = new Vector2(0.95f, 0.78f); pp.offsetMin = pp.offsetMax = Vector2.zero;
+            players = UIFactory.Label(pp, "List", "", 24, UITheme.White, TextAnchor.UpperLeft);
+            players.rectTransform.offsetMin = new Vector2(26, 20); players.rectTransform.offsetMax = new Vector2(-26, -20);
+
+            // invite list (online friends in the city chat)
+            RectTransform fp = UIFactory.Panel(root.transform, "Friends", new Color(0.07f, 0.04f, 0.08f, 0.98f), 14f);
+            fp.anchorMin = new Vector2(0.5f, 0.12f); fp.anchorMax = new Vector2(0.95f, 0.78f); fp.offsetMin = fp.offsetMax = Vector2.zero;
+            ScrollRect sr;
+            friendsList = UIFactory.ScrollList(fp, "FriendList", out sr);
+            friendsPanel = fp.gameObject;
+            friendsPanel.SetActive(false);
+
+            root.SetActive(false);
+        }
+
+        Button Btn(string label, Action a, Color c, float y)
+        {
+            RectTransform box = UIFactory.Rect(root.transform, "Btn", new Vector2(0, 1), new Vector2(0, 1), new Vector2(80, y - 62), new Vector2(700, y));
+            return UIFactory.Button(box, "B", label, a, c, 22);
+        }
+
+        static void Rect(RectTransform r, float a, float b, float c, float d, Vector2 omin, Vector2 omax)
+        {
+            r.anchorMin = new Vector2(a, b); r.anchorMax = new Vector2(c, d); r.offsetMin = omin; r.offsetMax = omax;
+        }
+
+        public void Open()
+        {
+            root.SetActive(true);
+            root.transform.SetAsLastSibling();
+            OnlineService svc = OnlineService.Ensure();
+            if (svc.Status == OnlineService.State.Off || svc.Status == OnlineService.State.Failed) svc.Connect();
+            refresh = 0f;
+        }
+
+        public void Close()
+        {
+            friendsPanel.SetActive(false);
+            root.SetActive(false);
+        }
+
+        void ToggleFriends()
+        {
+            friendsPanel.SetActive(!friendsPanel.activeSelf);
+            if (friendsPanel.activeSelf) BuildFriends();
+        }
+
+        void BuildFriends()
+        {
+            UIFactory.Clear(friendsList);
+            OnlineService svc = OnlineService.I;
+            NetSession net = NetSession.Ensure();
+            if (net.Status != NetSession.State.InSession) { Row("Önce bir oyun kur ya da HIZLI OYUN'a bas, sonra davet et.", null); return; }
+            if (svc == null || svc.Players.Count == 0) { Row("Şu an çevrimiçi kimse yok. Arkadaşın oyunu açınca burada görünür.\nYa da kodu söyle: " + net.Code, null); return; }
+            Row("Davet etmek için birine dokun (mesaj + telefon bildirimi gider):", null);
+            foreach (OnlinePlayer p in svc.Players)
+            {
+                OnlinePlayer pp = p;
+                Row("►  " + p.Name, () =>
+                {
+                    svc.SendPrivate(pp.Id, pp.Name, "[DAVET] Online oyuna gel! KOD: " + net.Code + "  (Menü > ONLINE)");
+                    svc.AddSystem(pp.Name + " davet edildi.");
+                    friendsPanel.SetActive(false);
+                });
+            }
+        }
+
+        void Row(string text, Action tap)
+        {
+            RectTransform r = UIFactory.Rect(friendsList, "Row", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Text t = r.gameObject.AddComponent<Text>();
+            t.font = UITheme.Body; t.fontSize = 24; t.color = tap != null ? UITheme.White : UITheme.Muted; t.text = text;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = tap != null;
+            r.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            r.gameObject.AddComponent<LayoutElement>().minHeight = tap != null ? 58 : 30;
+            if (tap != null) { Button b = r.gameObject.AddComponent<Button>(); b.targetGraphic = t; b.onClick.AddListener(() => tap()); }
+        }
+
+        void Update()
+        {
+            if (!IsOpen) return;
+            QaDrive();
+            refresh -= Time.unscaledDeltaTime;
+            if (refresh > 0f) return;
+            refresh = 0.4f;
+            OnlineService svc = OnlineService.Ensure();
+            NetSession net = NetSession.Ensure();
+            bool online = svc.Status == OnlineService.State.Online;
+            bool inGame = net.Status == NetSession.State.InSession;
+            status.text = online ? (inGame ? net.StatusText : "Bağlı · " + svc.MyName + "  ·  bir oyun kur ya da katıl") : svc.StatusText;
+            codeText.text = inGame ? "OYUN KODU:  " + net.Code + (net.IsHost ? "   (kurucu sensin)" : "") : "";
+            startBtn.interactable = inGame && net.IsHost;
+            UIFactory.ButtonText(startBtn).text = !inGame ? "BAŞLAT" : net.IsHost ? "BAŞLAT  ·  herkes evde başlar" : "BAŞLAT  ·  kurucu başlatacak";
+
+            string list = "<color=#00E5FF>OYUNCULAR</color>  " + (inGame ? net.PlayerCount + "/" + NetSession.MaxPlayers : "") + "\n\n";
+            if (inGame)
+            {
+                list += "●  " + svc.MyName + "  <color=#535F73>(sen" + (net.MyFlat >= 0 ? " · daire " + (net.MyFlat + 1) : "") + ")</color>\n";
+                foreach (RemotePlayer rp in net.Remotes)
+                    if (rp != null) { int fl = net.FlatOf(rp.Id); list += "●  " + rp.DisplayName + (fl >= 0 ? "  <color=#535F73>daire " + (fl + 1) + "</color>" : "") + "\n"; }
+                list += "\n<color=#535F73>Biri katılınca lobide kalırsınız. Kurucu BAŞLAT'a basınca herkes kendi dairesinde aynı para ve canla, yıldızsız başlar.</color>";
+            }
+            else list += "<color=#535F73>Henüz bir oyunda değilsin.</color>";
+            players.text = list;
+
+            // latest invite from a friend (private message starting with [DAVET])
+            inviteCode = null;
+            for (int i = svc.PrivateLines.Count - 1; i >= 0; i--)
+            {
+                ChatLine l = svc.PrivateLines[i];
+                if (l.Mine || l.Text == null || !l.Text.StartsWith("[DAVET]")) continue;
+                int k = l.Text.IndexOf("KOD: ");
+                if (k >= 0) { string c = l.Text.Substring(k + 5).Trim(); int sp = c.IndexOf(' '); inviteCode = sp > 0 ? c.Substring(0, sp) : c; }
+                inviteText.text = l.From + " seni oyununa davet etti  ·  " + inviteCode;
+                break;
+            }
+            bool showInvite = !string.IsNullOrEmpty(inviteCode) && (!inGame || net.Code != inviteCode);
+            inviteText.gameObject.SetActive(showInvite);
+            inviteJoinBtn.gameObject.SetActive(showInvite);
+        }
+
+        /// <summary>QA: -vcCodeOut=file hosts a private game and starts it once someone joined; -vcCodeIn=file joins it.</summary>
+        void QaDrive()
+        {
+            string codeOut = Arg("-vcCodeOut="), codeIn = Arg("-vcCodeIn=");
+            if (codeOut == null && codeIn == null) return;
+            OnlineService svc = OnlineService.Ensure();
+            NetSession net = NetSession.Ensure();
+            if (svc.Status != OnlineService.State.Online) return;
+            if (codeOut != null)
+            {
+                if (!qaHosted && net.Status == NetSession.State.None) { qaHosted = true; net.HostPrivate(); }
+                if (!qaWrote && net.Status == NetSession.State.InSession && !string.IsNullOrEmpty(net.Code)) { qaWrote = true; System.IO.File.WriteAllText(codeOut, net.Code); }
+                int count = 0; foreach (RemotePlayer rp in net.Remotes) if (rp != null) count++;
+                if (!qaBegun && (count > 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "-vcSolo") >= 0)) { net.BeginGame(); qaBegun = net.GameStarted; }
+            }
+            else if (!qaJoined && net.Status == NetSession.State.None && System.IO.File.Exists(codeIn))
+            {
+                qaJoined = true; net.JoinCode(System.IO.File.ReadAllText(codeIn).Trim());
+            }
+        }
+
+        static string Arg(string prefix) { foreach (string a in Environment.GetCommandLineArgs()) if (a.StartsWith(prefix)) return a.Substring(prefix.Length); return null; }
+    }
+}
