@@ -16,18 +16,18 @@ jobs:
           android: true
           dotnet: true
           haskell: true
-          large-packages: false
-          tool-cache: false
+          large-packages: true
+          tool-cache: true
 
       - name: Takas alanı (RAM yetmiyor)
         run: |
           sudo swapoff -a || true
           sudo rm -f /mnt/swapfile /swapfile
-          sudo fallocate -l 16G /mnt/swapfile
+          sudo fallocate -l 10G /mnt/swapfile
           sudo chmod 600 /mnt/swapfile
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
-          free -h
+          free -h; df -h / /mnt
 
       - uses: actions/checkout@v4
 
