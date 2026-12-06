@@ -326,6 +326,7 @@ namespace ViceCity
         public void SetAiming(bool a) { aiming = a; }
         public void SetTalking(bool t) { talking = t; }
         public void SetLookTarget(Transform t) { lookTarget = t; }
+        public Transform LookTarget { get { return lookTarget; } }
         public void SetDead(bool d) { dead = d; }
         public void SetSeated(bool s, float lean = 0f) { seated = s; seatLean = lean; }
         public void SetFlip(bool f) { flip = f; if (rig != null && rig.finger != null) rig.finger.SetActive(f); }

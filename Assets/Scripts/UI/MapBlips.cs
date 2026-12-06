@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace ViceCity
 {
-    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend }
+    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend, Thief }
 
     public struct Blip
     {
@@ -60,6 +60,9 @@ namespace ViceCity
                 foreach (RemotePlayer rp in NetSession.I.Remotes)
                     if (rp != null && rp.HasState) list.Add(new Blip { pos = MapPos(rp.transform.position), kind = BlipKind.Friend });
             }
+            // 4.10: the thief who failed to steal the player's car
+            Pedestrian thief = Pedestrian.MarkedThief;
+            if (thief != null && !thief.IsDead) list.Add(new Blip { pos = thief.transform.position, kind = BlipKind.Thief });
             if (g.Missions != null)
             {
                 Vehicle tv = g.Missions.TargetVehicle;
@@ -139,6 +142,13 @@ namespace ViceCity
                     case BlipKind.Friend:
                         img.sprite = UIFactory.Circle; img.color = new Color(0.3f, 1f, 0.45f, 1f); rt.sizeDelta = new Vector2(size * 1.5f, size * 1.5f);
                         break;
+                    case BlipKind.Thief:
+                    {
+                        float pulse = 1.3f + 0.35f * Mathf.Sin(Time.unscaledTime * 7f);
+                        img.sprite = UIFactory.Circle; img.color = Mathf.Repeat(Time.unscaledTime * 3f, 2f) < 1f ? new Color(1f, 0.55f, 0.05f, 1f) : new Color(1f, 0.9f, 0.2f, 1f);
+                        rt.sizeDelta = new Vector2(size * pulse, size * pulse);
+                        break;
+                    }
                     case BlipKind.Gang:
                         img.sprite = UIFactory.Circle; img.color = new Color(1f, 0.1f, 0.1f, 1f); rt.sizeDelta = new Vector2(size, size);
                         break;

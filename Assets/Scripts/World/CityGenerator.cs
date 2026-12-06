@@ -423,7 +423,9 @@ namespace ViceCity
             block.transform.SetParent(StaticRoot, false);
             block.transform.position = Vector3.zero;
             GameObject platform = MeshFactory.Ground(block.transform, "Platform", new Vector3(center.x, 0.18f, center.z), 46f, 46f, 11.5f, 11.5f, MaterialLibrary.Sidewalk);
-            AddBoxCollider(platform, new Vector3(46f, 0.2f, 46f), new Vector3(0, -0.1f, 0));
+            // 4.10: the pavement still looks raised, but its collider has a long, gentle invisible slope instead of an
+            // 18 cm step, so cars and bikes roll onto it like flat ground (the old step + short kerb ramp threw them about)
+            AddPavementCollider(block.transform, center);
 
             bool landmark = BuildLandmark(gx, gz, center, block.transform, key);
             if (!landmark)
@@ -491,7 +493,6 @@ namespace ViceCity
             }
 
             // curb wedges (cars can mount the pavement) and extra street furniture; uses its own random stream
-            AddCurbRamps(block.transform, center);
             AddStreetDressing(block.transform, gx, gz, center);
 
             // parked cars along some blocks
@@ -820,6 +821,44 @@ namespace ViceCity
             {
                 MeshFactory.Box(block, "Fence", new Vector3(center.x + i * 8f, 0.8f, center.z - 20f), new Vector3(6f, 1.4f, 0.1f), MaterialLibrary.Metal);
             }
+        }
+
+        static Mesh pavementMesh;
+
+        /// <summary>Flat top at pavement height (46 x 46) with a 2.2 m slope down to the road on every side.</summary>
+        void AddPavementCollider(Transform block, Vector3 center)
+        {
+            if (pavementMesh == null)
+            {
+                const float top = 0.18f, bot = -0.03f, a = 23f, b = 25.2f;
+                var v = new System.Collections.Generic.List<Vector3>();
+                var t = new System.Collections.Generic.List<int>();
+                System.Action<Vector3, Vector3, Vector3, Vector3, Vector3> quad = (p0, p1, p2, p3, outward) =>
+                {
+                    int i = v.Count;
+                    v.Add(p0); v.Add(p1); v.Add(p2); v.Add(p3);
+                    bool flip = Vector3.Dot(Vector3.Cross(p1 - p0, p2 - p0), outward) < 0f;
+                    if (!flip) t.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+                    else t.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
+                };
+                Vector3 tA = new Vector3(-a, top, -a), tB = new Vector3(-a, top, a), tC = new Vector3(a, top, a), tD = new Vector3(a, top, -a);
+                Vector3 bA = new Vector3(-b, bot, -b), bB = new Vector3(-b, bot, b), bC = new Vector3(b, bot, b), bD = new Vector3(b, bot, -b);
+                quad(tA, tB, tC, tD, Vector3.up);
+                quad(bA, tA, tD, bD, new Vector3(0f, 1f, -1f));   // south slope
+                quad(bB, bC, tC, tB, new Vector3(0f, 1f, 1f));    // north
+                quad(bA, bB, tB, tA, new Vector3(-1f, 1f, 0f));   // west
+                quad(bD, tD, tC, bC, new Vector3(1f, 1f, 0f));    // east
+                quad(bA, bD, bC, bB, Vector3.down);
+                pavementMesh = new Mesh { name = "PavementCollider" };
+                pavementMesh.SetVertices(v);
+                pavementMesh.SetTriangles(t, 0);
+                pavementMesh.RecalculateNormals();
+                pavementMesh.RecalculateBounds();
+            }
+            GameObject go = new GameObject("PavementCollider");
+            go.transform.SetParent(block, false);
+            go.transform.position = new Vector3(center.x, 0f, center.z);
+            go.AddComponent<MeshCollider>().sharedMesh = pavementMesh;
         }
 
         void AddBoxCollider(GameObject go, Vector3 size, Vector3 center)

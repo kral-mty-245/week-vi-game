@@ -22,6 +22,7 @@ namespace ViceCity
         {
             if (GameManager.I == null || GameManager.I.Player == null) return;
             if (GameManager.I.Phase != GamePhase.Playing) return;
+            StreetCrime.Ensure();
             if (InteriorManager.I != null && InteriorManager.I.Inside && !NetSession.HostingOthers) return;   // the street is frozen while the player is indoors (unless friends are out there)
             float dt = Time.deltaTime;
             spawnTimer -= dt;
@@ -132,6 +133,9 @@ namespace ViceCity
         }
 
         /// <summary>Public hook for scripted events (robberies, muggings).</summary>
+        /// <summary>QA / events: an ordinary pedestrian at this spot.</summary>
+        public Pedestrian SpawnCivilian(Vector3 pos) { return SpawnAt(pos, false, false, null); }
+
         public Pedestrian SpawnHostile(Vector3 pos, bool police = false)
         {
             if (pos.y < 0.2f) pos.y = 0.2f;

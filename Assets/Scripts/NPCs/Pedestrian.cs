@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ViceCity
 {
-    public class Pedestrian : MonoBehaviour, IDamageable
+    public partial class Pedestrian : MonoBehaviour, IDamageable
     {
         public const int PedestrianLayer = 10;
         public const int VehicleLayer = 11;
@@ -82,6 +82,16 @@ namespace ViceCity
             }
             stateTimer = (float)rng.NextDouble() * 3f;
             strafeDir = rng.NextDouble() > 0.5 ? 1f : -1f;
+            InitLife(seed);
+        }
+
+        void OnDestroy()
+        {
+            // free the bench seat / bus-stop slot and the chat partner
+            if (MarkedThief == this) MarkedThief = null;
+            if (activity != Act.None) EndActivity(true);
+            // a stolen car whose (hidden) thief is despawned far away must not drive on forever
+            if (crime == Crime.CarTheft && crimeStage == 3 && crimeCar != null && crimeCar.driver == null && crimeCar.isAI) Destroy(crimeCar.gameObject);
         }
 
         void Update()
@@ -102,7 +112,7 @@ namespace ViceCity
             Vector3 playerPos = GameManager.I.Player.transform.position;
             float dist = Vector3.Distance(transform.position, playerPos);
 
-            if (!hostile && !isPolice && dist > 130f)
+            if (!hostile && !isPolice && crime == Crime.None && dist > 130f)
             {
                 // far from the player: frozen until they come back into range. Never freeze in the middle of the
                 // street though (traffic would wait for them forever): finish the crossing / give up the plan.
@@ -128,7 +138,7 @@ namespace ViceCity
                 if (rig.anim.enabled != animate) rig.anim.enabled = animate;
             }
 
-            if (!hostile && !isPolice && CivilianReactions(playerPos, dist, dt)) return;
+            if (!hostile && !isPolice && crime == Crime.None && CivilianReactions(playerPos, dist, dt)) return;
 
             if (hostile || isPolice)
             {
@@ -174,8 +184,10 @@ namespace ViceCity
             }
             else
             {
-                if (dist < 24f && HasGunshotRecently(playerPos))
+                if (crime != Crime.None && UpdateCrime(playerPos, dist, dt)) { }
+                else if (dist < 24f && HasGunshotRecently(playerPos))
                 {
+                    if (activity != Act.None) EndActivity(true);
                     Flee(playerPos, dt);
                 }
                 else
@@ -184,7 +196,7 @@ namespace ViceCity
                 }
             }
 
-            if (groundTimer <= 0f)
+            if (groundTimer <= 0f && !SkipGroundSnap)
             {
                 groundTimer = 0.35f;
                 RaycastHit hit;
@@ -223,6 +235,9 @@ namespace ViceCity
             }
             if (!hostile && !isPolice)
             {
+                if (activity != Act.None) EndActivity(true);
+                if (brawlTimer > 0f) { brawlTimer = 0f; Loop(null); }
+                reactTimer = 0f;
                 stateTimer = 5f;
                 destination = transform.position + (transform.position - pos).normalized * 18f;
                 speed = 4.4f;
@@ -244,8 +259,9 @@ namespace ViceCity
             {
                 if (Time.time < dodgeCooldown) return;
                 dodgeCooldown = Time.time + 1.5f;
-                if (rng.NextDouble() > 0.72) return;   // frozen in shock
+                if (rng.NextDouble() > 0.72) { if (!hostile && !isPolice && crime == Crime.None) Anim("brace"); return; }   // frozen in shock
             }
+            if (activity != Act.None) EndActivity(true);
             Vector3 right = new Vector3(carFwd.z, 0f, -carFwd.x);
             float side = Vector3.Dot(transform.position - carPos, right);
             float s = Mathf.Abs(side) < 0.3f ? (rng.NextDouble() < 0.5 ? -1f : 1f) : Mathf.Sign(side);
@@ -405,10 +421,15 @@ namespace ViceCity
 
         void Wander(float dt, Vector3 playerPos)
         {
+            float pd = Vector3.Distance(transform.position, playerPos);
+            if (!hostile && !isPolice && UpdateActivity(playerPos, pd, dt)) return;
             if (UpdateCrossing(dt)) { rig.anim.SetAiming(false); return; }
+            if (!hostile && !isPolice) Awareness(playerPos, pd, dt);
             if (stateTimer <= 0f || Vector3.Distance(transform.position, destination) < 1.5f)
             {
                 stateTimer = 3f + (float)rng.NextDouble() * 6f;
+                // 4.10: the daily routine — stop for the phone, a bench, the bus stop, a chat...
+                if (!hostile && !isPolice && TryStartActivity()) return;
                 // now and then a civilian heads over to the next block at the crosswalk
                 if (!hostile && !isPolice && rng.NextDouble() < 0.035 && PlanCrossing()) return;
                 destination = PickWalkTarget();
@@ -609,7 +630,13 @@ namespace ViceCity
         bool CivilianReactions(Vector3 playerPos, float dist, float dt)
         {
             PlayerController pl = GameManager.I.Player;
-            if (pl.CurrentVehicle != null || dist > 30f) { surrenderTimer = 0f; return false; }
+            if (pl.CurrentVehicle != null || dist > 30f)
+            {
+                surrenderTimer = 0f;
+                if (brawlTimer > 0f) EndBrawl(dist > 30f);
+                reactTimer = 0f;
+                return false;
+            }
             provoke = Mathf.Max(0f, provoke - dt * 0.12f);
             bool gun = pl.Combat != null && pl.Combat.HasGunInHand;
             if (pl.IsAiming && gun && dist < 22f)
@@ -620,6 +647,9 @@ namespace ViceCity
                 {
                     if (surrenderTimer <= 0f)
                     {
+                        if (activity != Act.None) EndActivity(true);
+                        if (brawlTimer > 0f) { brawlTimer = 0f; Loop(null); }
+                        reactTimer = 0f;
                         kneel = rng.NextDouble() < 0.45;
                         if (dist < 14f) Subtitles.Say("Yaya", SurrenderLines[rng.Next(SurrenderLines.Length)], UITheme.Amber);
                     }
@@ -636,54 +666,39 @@ namespace ViceCity
                 if (surrenderTimer <= 0f) fleeTimer = 6f;
                 return true;
             }
-            if (brawlTimer > 0f)
-            {
-                brawlTimer -= dt;
-                Vector3 f = playerPos - transform.position; f.y = 0f;
-                if (f.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(f), dt * 8f);
-                if (dist > 1.3f) { MoveToward(playerPos, 3.6f, dt); return true; }
-                rig.anim.SetMove(0f, true);
-                if (Time.time > nextPunch)
-                {
-                    nextPunch = Time.time + 1.1f;
-                    CubeAnimator ca = rig.GetComponent<CubeAnimator>();
-                    if (ca != null) ca.PlayPunch();
-                    GameManager.I.DamagePlayer(5f, "yumruk");
-                    if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Hit, transform.position + Vector3.up, 0.6f);
-                }
-                return true;
-            }
+            if (UpdateBrawl(pl, playerPos, dist, dt)) return true;
+            if (ragdoll != null && ragdoll.Active) return true;
+            // 4.10: bumped into: they stop, turn to the player, look at them and react (no more walking on as if nothing happened)
             if (dist < 0.9f && Time.time > nextBump)
             {
-                nextBump = Time.time + 1.5f;
-                Vector3 push = transform.position - playerPos; push.y = 0f;
-                if (push.sqrMagnitude < 0.001f) push = transform.forward;
-                push.Normalize();
-                if (pl.IsSprinting && rng.NextDouble() < 0.3) { Knockdown(push * 3.5f + Vector3.up * 1.4f, UnityEngine.Random.insideUnitSphere * 2f); Provoke(1.5f); return true; }
-                transform.position += push * (pl.IsSprinting ? 0.5f : 0.25f);
-                rig.anim.PlayGesture(CharacterAnimator.Gesture.Hurt, 0.6f);
-                Provoke(pl.IsSprinting ? 1f : 0.55f);
+                nextBump = Time.time + 1.2f;
+                BumpReaction(pl, playerPos);
+                Provoke(pl.IsSprinting ? 0.8f : 0.35f, true);
+                if (ragdoll != null && ragdoll.Active) return true;
+                if (brawlTimer > 0f) return true;
             }
+            if (UpdateReact(playerPos, dist, dt)) return true;
+            PersonalSpace(pl, playerPos, dist, dt);
             if (pl.IsAiming && !gun && dist < 9f)
             {
                 Vector3 toMe = transform.position - playerPos; toMe.y = 0f;
                 if (Vector3.Dot(pl.transform.forward, toMe.normalized) > 0.75f) Provoke(dt * 0.7f);
             }
-            return false;
+            return reactTimer > 0f;
         }
 
-        void Provoke(float amount)
+        void Provoke(float amount, bool quiet = false)
         {
             provoke += amount;
-            if (provoke > 0.35f && Time.time > nextComplain)
+            if (!quiet && provoke > 0.35f && Time.time > nextComplain)
             {
                 nextComplain = Time.time + 5f;
-                rig.anim.PlayGesture(CharacterAnimator.Gesture.Point, 1.2f);
-                Subtitles.Say("Yaya", Complaints[rng.Next(Complaints.Length)]);
+                if (activity != Act.BenchSit && activity != Act.BusWait) Anim(temper > 0.6f ? "angry_shout" : "point");
+                Say(Complaints[rng.Next(Complaints.Length)], null, 16f, true);
             }
             if (provoke < 2.4f) return;
             provoke = 0f;
-            if (rng.NextDouble() < 0.3) { brawlTimer = 15f; Subtitles.Say("Yaya", "Gel lan buraya!", UITheme.Bad); }
+            if (rng.NextDouble() < 0.12 + temper * 0.5) StartBrawl("Gel lan buraya!");
             else
             {
                 fleeTimer = 6f;
@@ -699,8 +714,15 @@ namespace ViceCity
             if (c != null) c.enabled = false;
             if (weapon != null) weapon.SetActive(false);
             crossStage = 0;
+            if (activity != Act.None) EndActivity(true);
+            if (brawlTimer > 0f) { brawlTimer = 0f; Loop(null); }
+            reactTimer = 0f;
+            // a criminal knocked over by the player is caught when they get up
+            if (crime != Crime.None && crimeStage != 3 && crimeStage != 9) caughtOnGetUp = true;
             ragdoll.Activate(velocity, spin);
         }
+
+        bool caughtOnGetUp;
 
         void GetUp()
         {
@@ -710,8 +732,17 @@ namespace ViceCity
             if (weapon != null) weapon.SetActive(true);
             destination = transform.position;
             Home = transform.position;
-            // civilians run off after being knocked down
-            if (!hostile && !isPolice) OnGunshot(transform.position - transform.forward * 4f);
+            if (caughtOnGetUp) { caughtOnGetUp = false; Caught(); return; }
+            if (crime != Crime.None) return;
+            if (!hostile && !isPolice)
+            {
+                // shake it off; a hothead comes back swinging, everyone else runs off
+                Anim(rng.NextDouble() < 0.5 ? "shake_head" : "brush_off");
+                PlayerController pl = GameManager.I != null ? GameManager.I.Player : null;
+                if (Hothead && pl != null && pl.CurrentVehicle == null && (pl.transform.position - transform.position).sqrMagnitude < 15f * 15f && rng.NextDouble() < 0.6)
+                    StartBrawl("Sen ne yaptın lan!");
+                else OnGunshot(transform.position - transform.forward * 4f);
+            }
         }
 
         public void TakeDamage(float amount, Vector3 point, Vector3 normal, bool headshot, GameObject source)
@@ -719,6 +750,10 @@ namespace ViceCity
             if (dead) return;
             lastHitDir = -normal;
             lastHitBy = source != null ? source.name : "?";
+            bool byPlayer = source != null && source.GetComponentInParent<PlayerController>() != null;
+            bool melee = byPlayer && GameManager.I != null && GameManager.I.Player != null && GameManager.I.Player.Combat != null && !GameManager.I.Player.Combat.HasGunInHand;
+            bool fightsBack = !hostile && !isPolice && melee && OnMeleeHit(ref amount);
+            if (amount <= 0f) return;
             health -= amount;
             if (AudioManager.I != null) { AudioManager.I.PlaySfx(Sfx.Hit, point, 0.35f); if (health > 0f) AudioManager.I.PlaySfx(Sfx.PedHurt, point, 0.7f, UnityEngine.Random.Range(0.9f, 1.15f)); }
             if (health <= 0)
@@ -726,7 +761,12 @@ namespace ViceCity
                 Die();
                 return;
             }
-            if (!hostile && !isPolice)
+            if (crime != Crime.None)
+            {
+                if (byPlayer && crimeStage != 3 && crimeStage != 9 && health < maxHealth * 0.5f) Caught();
+                return;
+            }
+            if (!hostile && !isPolice && !fightsBack)
             {
                 OnGunshot(source != null ? source.transform.position : transform.position);
             }
@@ -744,7 +784,14 @@ namespace ViceCity
             if (!hostile) StreetEvents.OnPedDied(transform.position);
             Debug.Log("[PedDeath] " + (isPolice ? "police" : hostile ? "hostile" : "civilian") + " at " + transform.position.ToString("0")
                       + " by=" + lastHitBy + " traffic=" + killedByTraffic);
-            if (GameManager.I != null)
+            if (activity != Act.None) EndActivity(true);
+            if (crime != Crime.None)
+            {
+                // a criminal: no wanted level, the reward instead
+                if (!crimeCaught && !killedByTraffic && !remoteHit) Caught(false);
+                crime = Crime.None;
+            }
+            else if (GameManager.I != null)
             {
                 if (!killedByTraffic && !remoteHit) GameManager.I.OnNpcKilled(this);
                 // only deaths the player had a hand in are announced (no stream of "a civilian died" for background events)

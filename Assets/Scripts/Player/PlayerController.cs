@@ -614,6 +614,7 @@ namespace ViceCity
             }
             Vector3 exit = v.ExitPoint;
             CurrentVehicle = null;
+            if (v.driver == this) v.Exit();
             if (cc != null) cc.enabled = true;
             transform.position = exit;
             ResetRider();

@@ -98,6 +98,7 @@ namespace ViceCity
                 Vehicle v = traffic[i];
                 if (v == null || !v.IsAlive) { traffic.RemoveAt(i); continue; }
                 if (v.driver != null) continue;
+                if (v == Vehicle.LastPlayerCar && !mirror && NetSession.NearestPlayerDist(v.transform.position, pp) < 600f) continue;   // the player's parked car stays where they left it
                 if (mirror || (NetSession.NearestPlayerDist(v.transform.position, pp) > 280f && !v.missionTarget))
                 {
                     traffic.RemoveAt(i);

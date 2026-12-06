@@ -17,6 +17,9 @@ namespace ViceCity
         public static readonly List<Vehicle> All = new List<Vehicle>();
         /// <summary>QA-only input override used by the -vcDrive self test (0 = real input).</summary>
         public static float QaThrottle, QaSteer;
+        /// <summary>QA physics test: this car follows qaThr / qaSteerIn / qaBrk instead of a driver or the AI.</summary>
+        [NonSerialized] public bool qaDrive;
+        [NonSerialized] public float qaThr, qaSteerIn, qaBrk;
 
         public VehicleDef def;
         public Rigidbody rb;
@@ -228,6 +231,28 @@ namespace ViceCity
             return true;
         }
 
+        /// <summary>The car the local player last got out of (rare street thieves go for it; it is not despawned nearby).</summary>
+        public static Vehicle LastPlayerCar;
+        public static float LastExitTime;
+
+        /// <summary>
+        /// 4.10: the player got out. The driver used to stay set, so the empty car kept reading W / Shift and raced off
+        /// on nitro as soon as the player walked or sprinted away. Now it is released, handbraked and nobody else's.
+        /// </summary>
+        public void Exit()
+        {
+            driver = null;
+            NitroActive = false;
+            inputThrottle = 0f; inputSteer = 0f; smoothSteer = 0f; inputBrake = 1f;
+            isAI = false; cruise = false; roadChase = false; hasNext = false;
+            aiTarget = Vector3.zero;
+            hold = true;
+            claimed = true;
+            if (Rail != null) { Rail.Release(); Destroy(Rail); Rail = null; }
+            if (nitroVisual != null) nitroVisual.SetActive(false);
+            if (!def.boat) { LastPlayerCar = this; LastExitTime = Time.time; }
+        }
+
         /// <summary>Driver-side (left) exit; falls back to the right side when something blocks it.</summary>
         static int GroundMask { get { return ~((1 << 2) | (1 << Pedestrian.VehicleLayer) | (1 << Pedestrian.PedestrianLayer)); } }
 
@@ -280,7 +305,13 @@ namespace ViceCity
             float dt = Time.deltaTime;
             TickDamageFx(dt);
             if (!IsAlive) return;
-            if (driver != null)
+            if (qaDrive)
+            {
+                // QA physics test (-vcPhysTest): scripted inputs
+                inputThrottle = qaThr; inputSteer = qaSteerIn; inputBrake = qaBrk;
+                SpeedKmh = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z).magnitude * 3.6f;
+            }
+            else if (driver != null)
             {
                 bool canDrive = GameManager.I != null && GameManager.I.CanControl;
                 inputThrottle = canDrive ? GInput.GetAxisRaw("Vertical") : 0f;
@@ -748,6 +779,7 @@ namespace ViceCity
 
         public void Horn()
         {
+            if (driver != null) Pedestrian.OnHorn(transform.position);
             if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Horn, transform.position, 0.8f, def != null && def.cls == VehicleClass.Bike ? 1.35f : def != null && def.cls == VehicleClass.Truck ? 0.7f : 1f);
         }
 

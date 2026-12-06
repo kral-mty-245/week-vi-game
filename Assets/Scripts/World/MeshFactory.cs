@@ -489,6 +489,7 @@ namespace ViceCity
         public static GameObject BusStop(Transform parent, Vector3 pos, float rotY)
         {
             GameObject root = Empty(parent, "BusStop", pos);
+            StreetSpots.AddBusStop(pos, rotY);
             root.transform.rotation = Quaternion.Euler(0, rotY, 0);
             Box(root.transform, "Roof", new Vector3(0, 2.5f, 0), new Vector3(4.4f, 0.14f, 1.7f), MaterialLibrary.Metal);
             Box(root.transform, "Glass", new Vector3(0, 1.3f, 0.75f), new Vector3(4.2f, 2.2f, 0.08f), MaterialLibrary.Glass("BusGlass", new Color(0.4f, 0.7f, 0.8f, 0.35f), 0.95f));
@@ -564,6 +565,7 @@ namespace ViceCity
         public static GameObject Bench(Transform parent, Vector3 pos, float rotY)
         {
             GameObject root = Empty(parent, "Bench", pos);
+            StreetSpots.AddBench(pos, rotY);
             root.transform.rotation = Quaternion.Euler(0, rotY, 0);
             Box(root.transform, "Seat", new Vector3(0, 0.5f, 0), new Vector3(2f, 0.12f, 0.6f), MaterialLibrary.Wood);
             Box(root.transform, "Back", new Vector3(0, 0.85f, 0.28f), new Vector3(2f, 0.6f, 0.1f), MaterialLibrary.Wood);

@@ -34,6 +34,18 @@ namespace ViceCity
         bool wasGrounded = true;
         float airTime, idleTimer, nextIdleShot;
 
+        /// <summary>4.10: an activity loop (phone, lean on a wall, bus-stop wait, fight stance...) that replaces the idle while standing.</summary>
+        public string BaseOverride;
+        public float BaseOverrideRate = 1f;
+        Transform lookT; Vector3 lookP; float lookUntil, lookW;
+
+        /// <summary>Turn the head (and a little of the chest) towards a moving target for a while.</summary>
+        public void LookAt(Transform t, float secs) { lookT = t; lookUntil = Time.time + secs; }
+        /// <summary>Turn the head towards a point for a while.</summary>
+        public void LookAt(Vector3 p, float secs) { lookT = null; lookP = p; lookUntil = Time.time + secs; }
+        public void StopLook() { lookUntil = 0f; }
+        public bool Looking { get { return Time.time < lookUntil; } }
+
         static readonly string[] NpcIdles = { "look_around", "stretch", "check_watch", "phone_call", "shrug", "drink_coffee", "laugh" };
         static readonly string[] Punches = { "punch_jab", "punch_cross", "punch_hook", "uppercut" };
 
@@ -124,7 +136,9 @@ namespace ViceCity
 
             // ---- pick the base loop from the character's state
             float sp = a.Speed;
-            if (a.Seated) SetBase("sit_idle", 1f);
+            bool ov = !string.IsNullOrEmpty(BaseOverride) && sp < 0.6f && a.Grounded && lib.ContainsKey(BaseOverride);
+            if (ov) SetBase(BaseOverride, BaseOverrideRate);
+            else if (a.Seated) SetBase("sit_idle", 1f);
             else if (!a.Grounded && airTime > 0.45f) SetBase("fall_loop", 1f);
             else if (a.Crouching) { if (sp > 0.3f) SetBase("crouch_walk", Mathf.Clamp(sp / 1.4f, 0.6f, 1.6f)); else SetBase("cover_idle", 1f); }
             else if (sp < 0.25f) SetBase("idle", 1f);
@@ -135,7 +149,7 @@ namespace ViceCity
 
             // ---- jump / land
             if (!a.Grounded) airTime += dt;
-            else { if (airTime > 0.5f) Play("land"); airTime = 0f; }
+            else { if (airTime > 1.15f && lib.ContainsKey("land_hard")) Play("land_hard"); else if (airTime > 0.5f) Play("land"); airTime = 0f; }
             if (wasGrounded && !a.Grounded && !isNpc) Play("jump_start");
             wasGrounded = a.Grounded;
 
@@ -160,7 +174,7 @@ namespace ViceCity
             lastGesture = g;
 
             // ---- idle variety for people standing around
-            if (isNpc && sp < 0.2f && a.Grounded && !a.Aiming && shot == null)
+            if (isNpc && sp < 0.2f && a.Grounded && !a.Aiming && shot == null && string.IsNullOrEmpty(BaseOverride) && !a.Seated)
             {
                 idleTimer += dt;
                 if (idleTimer > nextIdleShot) { idleTimer = 0f; nextIdleShot = UnityEngine.Random.Range(8f, 20f); Play(NpcIdles[UnityEngine.Random.Range(0, NpcIdles.Length)]); }
@@ -204,9 +218,30 @@ namespace ViceCity
                 if (shot != null) off = Vector3.Lerp(off, SampleHips(shot, shotTime), shotW);
                 rig.hips.localPosition = hipsRest + off;
             }
+            HeadLook(a, dt);
             if (a.Swimming) SwimPose(a);
         }
 
+
+        void HeadLook(CharacterAnimator a, float dt)
+        {
+            if (rig.head == null || rig.torso == null) return;
+            bool on = Time.time < lookUntil && (lookT == null || lookT.gameObject.activeInHierarchy);
+            Vector3 p = lookT != null ? lookT.position : lookP;
+            if (!on && a.LookTarget != null) { on = true; p = a.LookTarget.position; }
+            lookW = Mathf.MoveTowards(lookW, on ? 1f : 0f, dt * (on ? 3.5f : 2.5f));
+            if (on) lookP = p;
+            if (lookW <= 0.001f) return;
+            Vector3 d = rig.torso.InverseTransformDirection((lookP - rig.head.position).normalized);
+            float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            if (Mathf.Abs(yaw) > 150f) return;   // straight behind: do not snap the neck around
+            float pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+            float hy = Mathf.Clamp(yaw, -70f, 70f), hp = Mathf.Clamp(pitch, -30f, 35f);
+            rig.head.localRotation = Quaternion.Slerp(rig.head.localRotation, Quaternion.Euler(hp, hy, 0f), lookW);
+            // past 50 degrees the chest helps
+            float extra = Mathf.Clamp(yaw - hy, -35f, 35f);
+            if (Mathf.Abs(extra) > 0.5f) rig.torso.localRotation = Quaternion.Slerp(rig.torso.localRotation, rig.torso.localRotation * Quaternion.Euler(0f, extra, 0f), lookW);
+        }
 
         float swimT;
         /// <summary>Front crawl: body tipped forward, arms windmill, legs flutter. Faster strokes when moving faster.</summary>
