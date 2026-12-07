@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -30,6 +30,8 @@ namespace ViceCity
         public bool OnlineMode;
         public bool MapOpen;
         public bool ChoiceOpen;
+        /// <summary>The ALT character-switch panel or its sky transition is up.</summary>
+        public bool SwitchOpen;
         public bool PhotoModeOpen;
         public bool RaceLock;
         public bool InCutscene;
@@ -76,10 +78,10 @@ namespace ViceCity
         {
             get
             {
-                return Phase == GamePhase.Playing && !PhoneOpen && !ShopOpen && !MapOpen && !ChoiceOpen && !ChatOpen && !PcOpen && !AdminOpen && !AdminPanel.Frozen && !InCutscene && !InMenu && !PhotoModeOpen && !RaceLock;
+                return Phase == GamePhase.Playing && !PhoneOpen && !ShopOpen && !MapOpen && !ChoiceOpen && !SwitchOpen && !ChatOpen && !PcOpen && !AdminOpen && !AdminPanel.Frozen && !InCutscene && !InMenu && !PhotoModeOpen && !RaceLock;
             }
         }
-        public bool IsModalOpen { get { return PhoneOpen || ShopOpen || MapOpen || ChoiceOpen || ChatOpen || PcOpen || AdminOpen; } }
+        public bool IsModalOpen { get { return SwitchOpen || PhoneOpen || ShopOpen || MapOpen || ChoiceOpen || ChatOpen || PcOpen || AdminOpen; } }
         public HudUI Hud { get { return UI != null ? UI.Hud : null; } }
         public PhoneUI Phone { get { return UI != null ? UI.Phone : null; } }
         public ShopUI Shop { get { return UI != null ? UI.Shop : null; } }
@@ -182,6 +184,7 @@ namespace ViceCity
                     return;
                 }
                 if (PhotoModeOpen) { if (Photos != null) Photos.Close(); return; }
+                if (SwitchOpen) { CharacterSwitch.CloseFromEscape(); return; }
                 if (ChoiceOpen) { if (InteriorManager.I != null) InteriorManager.I.CloseChoice(); return; }
                 if (AdminOpen) { AdminPanel.Ensure().Close(); return; }
                 if (ChatOpen) { if (ChatUI.I != null) ChatUI.I.Close(); else CloseModal(); return; }
@@ -400,6 +403,9 @@ namespace ViceCity
         // ---- GTA-style wanted level: the stars only fade while no cop can see you ("search" mode, stars blink);
         // staying out of sight long enough clears them all at once.
         public bool PoliceSearching { get; private set; }
+        /// <summary>A cop, cruiser or helicopter has the player in sight right now (checked a few times a second).</summary>
+        public bool PoliceSeesPlayer { get { return Wanted > 0 && policeSeesPlayer && Time.time >= PoliceEta; } }
+        public bool PoliceCanSeeNow() { return PoliceCanSeePlayer(); }
         public float SearchProgress { get { return PoliceSearching ? Mathf.Clamp01(wantedDecayTimer / SearchTime) : 0f; } }
         float SearchTime { get { return 9f + Wanted * 4f; } }
         private float seenCheckTimer;
@@ -480,7 +486,8 @@ namespace ViceCity
                 if (c != null && !c.IsDead && (c.transform.position - p).sqrMagnitude < 2.3f * 2.3f) { copClose = true; break; }
             }
             bool fighting = Player.IsAiming || GInput.GetMouseButton(0);
-            if (copClose && speed < 1.6f && !fighting) arrestTimer += dt;
+            if (Justice.PlayerLocked && copClose) arrestTimer += dt * 3f;   // tasered next to a cop: cuffed quickly
+            else if (copClose && speed < 1.6f && !fighting) arrestTimer += dt;
             else arrestTimer = Mathf.Max(0f, arrestTimer - dt * 2f);
             if (arrestTimer > 1.7f) Arrest();
         }
@@ -488,6 +495,8 @@ namespace ViceCity
         public void Arrest()
         {
             if (Phase == GamePhase.Dead) return;
+            // 4.11: no "busted" screen any more: cuffs, the police car, the station (and a cell for repeat offenders)
+            if (Justice.I != null && !OnlineMode) { arrestTimer = 0f; Justice.I.BeginArrest(Justice.I.ShouldJail(Wanted)); return; }
             arrestTimer = 0f;
             LastDeathWasArrest = true;
             SetPhase(GamePhase.Dead);
@@ -528,6 +537,7 @@ namespace ViceCity
         {
             if (Phase != GamePhase.Playing || Cheats.NeverWanted) return;
             TraceLog("[Crime] stars=" + stars + " reason=" + reason + " wanted=" + Wanted);
+            Justice.AddProfile(stars >= 2 ? -4f : -1.5f, null);
             // severity 1 = petty (heat 14), 2 = serious (heat 30): a second serious crime while wanted reaches 3 stars
             AddHeat(stars >= 2 ? 22f : 9f, reason);
         }
@@ -655,6 +665,7 @@ namespace ViceCity
             else if (npc != null && npc.isPolice)
             {
                 AddHeat(40f, "Bir polis memurunu vurdun!");
+                Justice.AddProfile(-10f, null);
             }
             if (Missions != null) Missions.OnKill(npc);
         }

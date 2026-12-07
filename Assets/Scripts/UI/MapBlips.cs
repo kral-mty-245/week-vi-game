@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace ViceCity
 {
-    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend, Thief }
+    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend, Thief, Other, Checkpoint }
 
     public struct Blip
     {
@@ -60,7 +60,11 @@ namespace ViceCity
                 foreach (RemotePlayer rp in NetSession.I.Remotes)
                     if (rp != null && rp.HasState) list.Add(new Blip { pos = MapPos(rp.transform.position), kind = BlipKind.Friend });
             }
-            // 4.10: the thief who failed to steal the player's car
+            // the other playable character (Kaan / Elif) standing somewhere in the city
+            Vector3 other;
+            if (CharacterSwitch.OtherVisible(out other)) list.Add(new Blip { pos = other, kind = BlipKind.Other });
+            if (PoliceCheckpoint.Active(out other)) list.Add(new Blip { pos = other, kind = BlipKind.Checkpoint });
+            // 4.10: the thief who failed to steal the player''s car
             Pedestrian thief = Pedestrian.MarkedThief;
             if (thief != null && !thief.IsDead) list.Add(new Blip { pos = thief.transform.position, kind = BlipKind.Thief });
             if (g.Missions != null)
@@ -149,6 +153,12 @@ namespace ViceCity
                         rt.sizeDelta = new Vector2(size * pulse, size * pulse);
                         break;
                     }
+                    case BlipKind.Other:
+                        img.sprite = UIFactory.Circle; img.color = CharacterSwitch.ActiveIndex == 0 ? new Color(1f, 0.35f, 0.65f, 1f) : new Color(0.2f, 0.85f, 1f, 1f); rt.sizeDelta = new Vector2(size * 1.5f, size * 1.5f);
+                        break;
+                    case BlipKind.Checkpoint:
+                        img.sprite = UIFactory.White; img.color = blink; rt.sizeDelta = new Vector2(size * 1.6f, size * 0.6f);
+                        break;
                     case BlipKind.Gang:
                         img.sprite = UIFactory.Circle; img.color = new Color(1f, 0.1f, 0.1f, 1f); rt.sizeDelta = new Vector2(size, size);
                         break;

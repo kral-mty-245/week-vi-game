@@ -919,8 +919,10 @@ namespace ViceCity
             if (MinimapCamera != null && GameManager.I != null && GameManager.I.Player != null)
             {
                 Vector3 p = MapBlips.MapPos(GameManager.I.Player.transform.position, true);   // inside a building: show its street
-                MinimapCamera.transform.position = new Vector3(p.x, 180f, p.z);
-                MinimapCamera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                float yaw = HudUI.MiniYaw;
+                Vector3 ahead = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * HudUI.MiniAhead;
+                MinimapCamera.transform.position = new Vector3(p.x + ahead.x, 180f, p.z + ahead.z);
+                MinimapCamera.transform.rotation = Quaternion.Euler(90f, yaw, 0f);
             }
         }
 

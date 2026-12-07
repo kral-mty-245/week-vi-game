@@ -35,6 +35,7 @@ namespace ViceCity
 
         static int Detect(out string why)
         {
+            if (Application.platform == RuntimePlatform.WebGLPlayer) { why = "Tarayıcı (kısıtlı mod)"; return 0; }
             string gpu = SystemInfo.graphicsDeviceName ?? "";
             int ramMb = SystemInfo.systemMemorySize;
             int vramMb = SystemInfo.graphicsMemorySize;
@@ -137,6 +138,8 @@ namespace ViceCity
         static Tier Settings(int q, bool mobile)
         {
             Tier t = new Tier();
+            // browser (lite mode): the phone tables, at most medium, so it runs smooth in a browser tab
+            if (Application.platform == RuntimePlatform.WebGLPlayer) { mobile = true; q = Mathf.Min(q, 1); }
             if (mobile)
             {
                 switch (q)

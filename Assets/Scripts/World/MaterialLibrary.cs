@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -75,12 +75,67 @@ namespace ViceCity
             w = Mathf.Clamp01(w);
             if (Mathf.Abs(w - wetness) < 0.01f || Asphalt == null) return;
             wetness = w;
-            Asphalt.SetFloat("_Smoothness", Mathf.Lerp(0.24f, 0.92f, w));
-            if (AsphaltPlain != null) { AsphaltPlain.SetFloat("_Smoothness", Mathf.Lerp(0.24f, 0.92f, w)); AsphaltPlain.SetColor("_BaseColor", Color.Lerp(new Color(0.2f, 0.21f, 0.23f), new Color(0.09f, 0.1f, 0.12f), w)); }
-            Asphalt.SetColor("_BaseColor", Color.Lerp(new Color(0.2f, 0.21f, 0.23f), new Color(0.09f, 0.1f, 0.12f), w));
-            Sidewalk.SetFloat("_Smoothness", Mathf.Lerp(0.2f, 0.78f, w));
-            Sidewalk.SetColor("_BaseColor", Color.Lerp(new Color(0.58f, 0.56f, 0.53f), new Color(0.32f, 0.31f, 0.31f), w));
+            ApplySurfaces();
+        }
+
+        private static float snowCover = 0f;
+        /// <summary>Winter: 0 = no snow, 1 = everything white (roads packed grey-white and icy-glossy).</summary>
+        public static void SetSnow(float s)
+        {
+            s = Mathf.Clamp01(s);
+            if (Mathf.Abs(s - snowCover) < 0.01f || Asphalt == null) return;
+            snowCover = s;
+            ApplySurfaces();
+        }
+
+        // the ground textures are tinted (green grass, grey asphalt), so a colour tint alone can't make them white:
+        // from half cover on, every ground material swaps to a white snow texture (and back when it melts)
+        static Texture2D snowTex, slushTex;
+        static readonly System.Collections.Generic.Dictionary<Material, Texture> origTex = new System.Collections.Generic.Dictionary<Material, Texture>();
+        static bool snowSwapped;
+        static void SwapSnowTextures(bool on)
+        {
+            if (on == snowSwapped) return;
+            snowSwapped = on;
+            if (snowTex == null) { snowTex = MakeNoiseTexture(256, new Color(0.93f, 0.95f, 0.99f), 0.07f, 91); slushTex = MakeNoiseTexture(256, new Color(0.62f, 0.64f, 0.68f), 0.16f, 92); }
+            Material[] ground = { Grass, Sand, Roof, Concrete, Sidewalk, Asphalt, AsphaltPlain };
+            foreach (Material m in ground)
+            {
+                if (m == null) continue;
+                if (on)
+                {
+                    if (!origTex.ContainsKey(m)) origTex[m] = m.GetTexture("_BaseMap");
+                    m.SetTexture("_BaseMap", m == Asphalt || m == AsphaltPlain ? slushTex : snowTex);
+                }
+                else if (origTex.ContainsKey(m)) m.SetTexture("_BaseMap", origTex[m]);
+            }
+        }
+
+        static void ApplySurfaces()
+        {
+            SwapSnowTextures(snowCover >= 0.5f);
+            if (snowSwapped)
+            {
+                // snow textures carry the colour; the tint only fades it in a little and adds the icy gloss on roads
+                float k = Mathf.InverseLerp(0.5f, 1f, snowCover);
+                Color white = Color.Lerp(new Color(0.8f, 0.82f, 0.85f), Color.white, k);
+                foreach (Material m in new[] { Grass, Sand, Roof, Concrete, Sidewalk, PalmLeaf }) if (m != null) m.SetColor("_BaseColor", white);
+                foreach (Material m in new[] { Asphalt, AsphaltPlain }) if (m != null) { m.SetColor("_BaseColor", white); m.SetFloat("_Smoothness", 0.55f + 0.2f * k); }
+                return;
+            }
+            float w = Mathf.Max(0f, wetness), s = snowCover;
+            Color road = Color.Lerp(Color.Lerp(new Color(0.2f, 0.21f, 0.23f), new Color(0.09f, 0.1f, 0.12f), w), new Color(0.72f, 0.75f, 0.8f), s * 0.85f);
+            float roadSmooth = Mathf.Max(Mathf.Lerp(0.24f, 0.92f, w), s * 0.7f);
+            Asphalt.SetFloat("_Smoothness", roadSmooth); Asphalt.SetColor("_BaseColor", road);
+            if (AsphaltPlain != null) { AsphaltPlain.SetFloat("_Smoothness", roadSmooth); AsphaltPlain.SetColor("_BaseColor", road); }
+            Sidewalk.SetFloat("_Smoothness", Mathf.Lerp(Mathf.Lerp(0.2f, 0.78f, w), 0.35f, s));
+            Sidewalk.SetColor("_BaseColor", Color.Lerp(Color.Lerp(new Color(0.58f, 0.56f, 0.53f), new Color(0.32f, 0.31f, 0.31f), w), new Color(0.93f, 0.95f, 1f), s));
             Concrete.SetFloat("_Smoothness", Mathf.Lerp(0.15f, 0.6f, w));
+            Concrete.SetColor("_BaseColor", Color.Lerp(new Color(0.38f, 0.39f, 0.42f), new Color(0.85f, 0.87f, 0.9f), s * 0.8f));
+            if (Grass != null) Grass.SetColor("_BaseColor", Color.Lerp(new Color(0.16f, 0.34f, 0.18f), new Color(0.95f, 0.97f, 1f), s));
+            if (Sand != null) Sand.SetColor("_BaseColor", Color.Lerp(new Color(0.92f, 0.77f, 0.53f), new Color(0.96f, 0.97f, 1f), s * 0.9f));
+            if (Roof != null) Roof.SetColor("_BaseColor", Color.Lerp(new Color(0.3f, 0.3f, 0.32f), new Color(0.95f, 0.96f, 1f), s));
+            if (PalmLeaf != null) PalmLeaf.SetColor("_BaseColor", Color.Lerp(new Color(0.1f, 0.4f, 0.18f), new Color(0.75f, 0.82f, 0.8f), s * 0.6f));
         }
 
         static Shader FindShader(params string[] names)

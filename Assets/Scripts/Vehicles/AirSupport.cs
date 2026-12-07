@@ -115,7 +115,9 @@ namespace ViceCity
             if (g == null || g.Player == null || h.go == null) return;
             h.t += dt;
 
-            Vector3 target = g.Player.transform.position;
+            bool inside = WeatherSystem.PlayerIndoors && InteriorManager.I != null;
+            // the player is in a shop/home: the helicopter circles the front door outside instead of the far-away room
+            Vector3 target = inside ? InteriorManager.I.ReturnPosition : g.Player.transform.position;
             float angle = h.angle + h.t * (0.5f + index * 0.05f);
             Vector3 orbit = new Vector3(Mathf.Cos(angle) * h.radius, h.height + Mathf.Sin(h.t * 0.9f + index) * 2.2f, Mathf.Sin(angle) * h.radius);
             Vector3 desired = target + orbit;
@@ -149,7 +151,7 @@ namespace ViceCity
             {
                 h.shootTimer = Random.Range(2.4f, 4.6f);
                 float dist = Vector3.Distance(tr.position, target);
-                if (dist < 85f) Shoot(h, target, dist);
+                if (dist < 85f && !inside) Shoot(h, target, dist);   // no shooting through a roof
             }
 
             if (index == 0 && AudioManager.I != null)
@@ -246,7 +248,7 @@ namespace ViceCity
         void Update()
         {
             GameManager g = GameManager.I;
-            if (g == null || g.Player == null || v == null || !v.IsAlive || g.Phase != GamePhase.Playing) return;
+            if (g == null || g.Player == null || v == null || !v.IsAlive || g.Phase != GamePhase.Playing || WeatherSystem.PlayerIndoors) return;
             timer -= Time.deltaTime;
             if (timer > 0f) return;
             Vector3 origin = transform.position + Vector3.up * 1.8f + transform.forward * 3.4f;

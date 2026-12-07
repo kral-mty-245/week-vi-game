@@ -15,6 +15,9 @@ namespace ViceCity
         public static bool Has { get { return I != null && I.has; } }
         public static Vector3 Target { get { return I != null ? I.target : Vector3.zero; } }
         public static List<Vector3> Route { get { return I != null ? I.route : null; } }
+        /// <summary>Metres left along the route (0 when there is no waypoint).</summary>
+        public static float Remaining;
+        public static bool HasTarget { get { return I != null && I.has; } }
 
         public const int MapOnlyLayer = 30;   // seen by the minimap / map cameras, not by the player's camera
 
@@ -71,7 +74,7 @@ namespace ViceCity
             line.numCornerVertices = 2;
             line.alignment = LineAlignment.TransformZ;
             lg.transform.rotation = Quaternion.Euler(90f, 0f, 0f);   // lie flat, seen from above
-            line.material = MaterialLibrary.Neon(new Color(0.72f, 0.35f, 1f), "route");
+            line.material = MaterialLibrary.Neon(new Color(1f, 0.3f, 0.68f), "route");
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
             flag = MeshFactory.Beacon(transform, "WaypointBeacon", new Color(0.72f, 0.35f, 1f), 2.2f, 22f);
@@ -145,6 +148,7 @@ namespace ViceCity
         {
             panel.gameObject.SetActive(true);
             float total = RouteLength(pp);
+            Remaining = total;
             // next turn: first route corner sharper than 35°
             string turn = "Düz devam et", arrow = "↑"; float toTurn = total;
             float acc = 0f; Vector3 prev = pp;

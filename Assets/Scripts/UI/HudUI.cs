@@ -102,9 +102,9 @@ namespace ViceCity
             panel.sizeDelta = new Vector2(380, 150);
 
             moneyText = UIFactory.Label(panel, "Money", "$5.000", 36, UITheme.Good, TextAnchor.UpperLeft, UITheme.Display);
-            SetRect(moneyText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -48), new Vector2(0, 0));
+            SetRect(moneyText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -78), new Vector2(0, -30));
             footAmmo = UIFactory.Label(panel, "Ammo", "", 22, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
-            SetRect(footAmmo.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -84), new Vector2(0, -50));
+            SetRect(footAmmo.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -112), new Vector2(0, -80));
 
             levelText = UIFactory.Label(panel, "Level", "SV 1", 18, UITheme.Cyan, TextAnchor.UpperRight, UITheme.Display);
             SetRect(levelText.rectTransform, new Vector2(0.62f, 1), new Vector2(1, 1), new Vector2(0, -64), new Vector2(-22, -38));
@@ -122,12 +122,12 @@ namespace ViceCity
             // level / xp are no longer shown on the HUD (kept as hidden objects so Tick() stays simple)
             levelText.gameObject.SetActive(false); xpText.gameObject.SetActive(false); xpBg.gameObject.SetActive(false);
 
-            BuildBar(panel, "Sağlık", 92, UITheme.Good, out healthFill, out healthText);
-            BuildBar(panel, "Zırh", 112, UITheme.Cyan, out armorFill, out armorText);
+            BuildBar(panel, "Sağlık", 0, UITheme.Good, out healthFill, out healthText);
+            BuildBar(panel, "Zırh", 14, UITheme.Cyan, out armorFill, out armorText);
 
             // wanted stars live in the top-right corner
             starsText = UIFactory.Label(root, "Wanted", "", 34, UITheme.Amber, TextAnchor.UpperRight, UITheme.Display);
-            SetRect(starsText.rectTransform, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -64), new Vector2(-28, -22));
+            SetRect(starsText.rectTransform, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -62), new Vector2(-28, -18));
         }
 
         void BuildBar(Transform parent, string label, float top, Color color, out RectTransform fill, out Text value)
@@ -150,16 +150,41 @@ namespace ViceCity
             SetRect(bg.rectTransform, new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(2, -top - 12), new Vector2(0, -top - 6));
         }
 
+        Image profileIcon; Text profileText; Image[] memIcons;
+        RectTransform minimapNorth; Text minimapDist;
+        public const float MiniAhead = 24f, MiniRange = 78f;
+
+        Image Icon(Transform parent, string name, string sprite, Vector2 pos, float size)
+        {
+            Image im = UIFactory.Img(parent, name, PixelIcons.Get(sprite), Color.white);
+            im.raycastTarget = false;
+            RectTransform r = im.rectTransform;
+            r.anchorMin = new Vector2(1, 1); r.anchorMax = new Vector2(1, 1); r.pivot = new Vector2(1, 1);
+            r.anchoredPosition = pos; r.sizeDelta = new Vector2(size, size * 12f / 14f);
+            return im;
+        }
+
         void BuildTopRight(Transform root)
         {
-            clockText = UIFactory.Label(root, "Clock", "17:30", 34, UITheme.White, TextAnchor.UpperRight, UITheme.Display);
-            SetRect(clockText.rectTransform, new Vector2(0.72f, 1), new Vector2(1, 1), new Vector2(0, -112), new Vector2(-28, -72));
+            // GTA-VI-style column: stars → profile (face + title) → three police-memory icons
+            profileIcon = Icon(root, "Profile", "neutral", new Vector2(-28, -70), 34);
+            profileText = UIFactory.Label(root, "ProfileName", "NORMAL", 15, UITheme.White, TextAnchor.MiddleRight, UITheme.Display);
+            SetRect(profileText.rectTransform, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -100), new Vector2(-70, -70));
+            memIcons = new[]
+            {
+                Icon(root, "MemFace", "face", new Vector2(-28, -112), 28),
+                Icon(root, "MemCar", "car", new Vector2(-66, -112), 28),
+                Icon(root, "MemClothes", "shirt", new Vector2(-104, -112), 28),
+            };
+
+            clockText = UIFactory.Label(root, "Clock", "17:30", 26, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
+            SetRect(clockText.rectTransform, new Vector2(0, 1), new Vector2(0.4f, 1), new Vector2(28, -172), new Vector2(0, -140));
             dayText = UIFactory.Label(root, "Day", "CUMA", 13, UITheme.Cyan, TextAnchor.UpperRight, UITheme.Display);
             SetRect(dayText.rectTransform, new Vector2(0.72f, 1), new Vector2(1, 1), new Vector2(0, -134), new Vector2(-28, -114));
             weatherText = UIFactory.Label(root, "Weather", "AÇIK  ·  27°C", 13, UITheme.Muted, TextAnchor.UpperRight);
             SetRect(weatherText.rectTransform, new Vector2(0.6f, 1), new Vector2(1, 1), new Vector2(0, -154), new Vector2(-28, -136));
-            zoneText = UIFactory.Label(root, "Zone", "VICE BEACH", 15, UITheme.White, TextAnchor.UpperRight, UITheme.Display);
-            SetRect(zoneText.rectTransform, new Vector2(0.55f, 1), new Vector2(1, 1), new Vector2(0, -136), new Vector2(-28, -114));
+            zoneText = UIFactory.Label(root, "Zone", "VICE BEACH", 13, UITheme.Muted, TextAnchor.UpperLeft, UITheme.Display);
+            SetRect(zoneText.rectTransform, new Vector2(0, 1), new Vector2(0.4f, 1), new Vector2(28, -192), new Vector2(0, -174));
             // clean screen: only the clock and the area name stay; day part and weather are in the phone
             dayText.gameObject.SetActive(false);
             weatherText.gameObject.SetActive(false);
@@ -187,11 +212,20 @@ namespace ViceCity
             border.rectTransform.offsetMin = Vector2.zero; border.rectTransform.offsetMax = Vector2.zero;
             border.color = new Color(1, 1, 1, 0.03f);
 
-            minimapArrow = UIFactory.Img(frame, "Arrow", UIFactory.Circle, UITheme.Cyan).rectTransform;
+            minimap.color = new Color(0.78f, 0.8f, 0.84f);   // greyed GPS look; the pink route still pops
+            minimapArrow = UIFactory.Img(map, "Arrow", PixelIcons.Get("arrow"), new Color(1f, 0.3f, 0.68f)).rectTransform;
             minimapArrow.anchorMin = new Vector2(0.5f, 0.5f); minimapArrow.anchorMax = new Vector2(0.5f, 0.5f);
-            minimapArrow.sizeDelta = new Vector2(13, 13);
-            Text n = UIFactory.Label(frame, "N", "N", 12, UITheme.Cyan, TextAnchor.UpperCenter, UITheme.Display);
-            SetRect(n.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -24), new Vector2(0, -6));
+            minimapArrow.sizeDelta = new Vector2(20, 18);
+            Image nBg = UIFactory.Img(map, "NorthBg", UIFactory.Circle, new Color(0.05f, 0.06f, 0.08f, 0.9f));
+            minimapNorth = nBg.rectTransform;
+            minimapNorth.anchorMin = new Vector2(0.5f, 0.5f); minimapNorth.anchorMax = new Vector2(0.5f, 0.5f);
+            minimapNorth.sizeDelta = new Vector2(22, 22);
+            Text n = UIFactory.Label(minimapNorth, "N", "N", 13, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display);
+            SetRect(n.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            minimapDist = UIFactory.Label(map, "Dist", "", 16, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
+            SetRect(minimapDist.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(10, -30), new Vector2(0, -6));
+            frame.sizeDelta = new Vector2(300, 250);
+            minimap.uvRect = new Rect(0f, 0.5f - 0.5f * 234f / 284f, 1f, 234f / 284f);   // square render, wide frame: crop top/bottom
 
             // phones: the bottom-left corner belongs to the joystick, so there is no minimap (HARİTA opens the full map)
             if (GInput.Mobile)
@@ -354,6 +388,19 @@ namespace ViceCity
             healthText.text = g.Health.ToString();
             armorText.text = g.Armor.ToString();
             starsText.text = UIFactory.Stars(g.Wanted);
+            if (profileIcon != null)
+            {
+                int lv = Justice.ProfileLevel;
+                profileIcon.sprite = PixelIcons.Get(lv == 0 ? "devil" : lv == 1 ? "frown" : lv == 2 ? "neutral" : "smile");
+                profileIcon.color = Justice.ProfileColor;
+                profileText.text = Justice.ProfileName;
+                profileText.color = Justice.ProfileColor;
+                Justice j = Justice.I;
+                bool[] on = { j != null && j.MemFace && !Justice.Masked, j != null && j.MemCar, j != null && j.MemClothes };
+                memIcons[0].sprite = PixelIcons.Get(Justice.Masked ? "mask" : "face");
+                for (int k = 0; k < 3; k++)
+                    memIcons[k].color = on[k] ? new Color(1f, 0.25f, 0.25f, 1f) : new Color(1f, 1f, 1f, 0.28f);
+            }
             RefreshWanted();
 
             if (g.DayNight != null)
@@ -373,9 +420,11 @@ namespace ViceCity
                     WeatherType.Rain => "🌧️",
                     WeatherType.Storm => "⛈️",
                     WeatherType.Fog => "🌫️",
+                    WeatherType.Snow => "❄️",
+                    WeatherType.Blizzard => "🌨️",
                     _ => "☀️"
                 };
-                weatherText.text = emoji + " " + WeatherSystem.I.CurrentName.ToUpperInvariant() + "  ·  27°C";
+                weatherText.text = emoji + " " + WeatherSystem.I.CurrentName.ToUpperInvariant() + (WeatherSystem.Winter ? "  ·  -3°C" : "  ·  27°C");
             }
             if (g.Player != null)
             {
@@ -565,20 +614,43 @@ namespace ViceCity
         void UpdateMinimapBlips(float dt)
         {
             if (minimapBlips == null || GameManager.I == null || GameManager.I.Player == null) return;
+            float yaw = MiniYaw;
+            float scale = minimapRect.rect.width * 0.5f / MiniRange;   // px per metre
+            float hw = minimapRect.rect.width * 0.5f - 8f, hh = minimapRect.rect.height * 0.5f - 8f;
+            Quaternion inv = Quaternion.Euler(0f, -yaw, 0f);
+            // player arrow: sits below centre, points where the player/car faces relative to the view
+            Transform pt = GameManager.I.Player.CurrentVehicle != null ? GameManager.I.Player.CurrentVehicle.transform : GameManager.I.Player.transform;
+            minimapArrow.anchoredPosition = new Vector2(0f, -MiniAhead * scale);
+            minimapArrow.localEulerAngles = new Vector3(0f, 0f, -(pt.eulerAngles.y - yaw));
+            // north marker orbits the edge
+            Vector3 nd = inv * Vector3.forward;
+            Vector2 nv = new Vector2(nd.x, nd.z);
+            nv *= Mathf.Min(hw / Mathf.Max(0.001f, Mathf.Abs(nv.x)), hh / Mathf.Max(0.001f, Mathf.Abs(nv.y)));
+            minimapNorth.anchoredPosition = nv;
+            if (minimapDist != null)
+            {
+                float km = Waypoint.Remaining / 1000f;
+                minimapDist.text = Waypoint.HasTarget ? (km >= 1f ? km.ToString("0.0") + " km" : Mathf.RoundToInt(Waypoint.Remaining) + " m") : "";
+            }
             blipTick -= dt;
             if (blipTick > 0f) return;
             blipTick = 0.1f;
             Vector3 pp = MapBlips.MapPos(GameManager.I.Player.transform.position, true);
-            float half = Mathf.Min(minimapRect.rect.width, minimapRect.rect.height) * 0.5f - 6f;
-            const float range = 78f;
             minimapBlips.Update(MapBlips.Gather(), wp =>
             {
-                Vector2 v = new Vector2(wp.x - pp.x, wp.z - pp.z) / range;
-                float m = Mathf.Max(Mathf.Abs(v.x), Mathf.Abs(v.y));
+                Vector3 d = inv * new Vector3(wp.x - pp.x, 0f, wp.z - pp.z);
+                Vector2 v = new Vector2(d.x, d.z - MiniAhead) * scale;
+                float m = Mathf.Max(Mathf.Abs(v.x) / hw, Mathf.Abs(v.y) / hh);
                 if (m > 2.4f) return null;   // far away: not shown
                 if (m > 1f) v /= m;
-                return (Vector2?)(v * half);
+                return (Vector2?)v;
             }, 11f);
+        }
+
+        /// <summary>View yaw the minimap follows (the gameplay camera's heading).</summary>
+        public static float MiniYaw
+        {
+            get { Camera c = Camera.main; return c != null ? c.transform.eulerAngles.y : 0f; }
         }
 
         void UpdateNotices(float dt)

@@ -79,6 +79,8 @@ namespace ViceCity
         public async void Connect()
         {
             if (busy || Status == State.Online) return;
+            // browser version (lite): no Relay/Vivox over WebSockets yet, it is single-player only
+            if (Application.platform == RuntimePlatform.WebGLPlayer) { SetStatus(State.Failed, "Tarayıcı sürümünde online yok"); return; }
             busy = true;
             string step = "auth";
             SetStatus(State.Connecting, "Bağlanıyor...");

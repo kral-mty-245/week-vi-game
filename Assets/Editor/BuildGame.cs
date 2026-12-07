@@ -133,6 +133,38 @@ namespace ViceCity.EditorTools
 
         // ------------------------------------------------------------------ Windows
 
+        /// <summary>
+        /// GitHub Actions (GameCI): the browser version (lite mode). Mobile render tables at low/medium, single-player,
+        /// gzip with a JS fallback so any static host (Vercel, GitHub Pages) can serve it without special headers.
+        /// </summary>
+        public static void BuildWebGLCI()
+        {
+            ProjectSetup.Apply();
+            ApplyBranding();
+            UseRenderPipeline("Assets/Settings/PC_RPAsset.asset");
+            string outDir = Path.Combine(WorkspaceRoot(), "Build", "WebGL");
+            Directory.CreateDirectory(outDir);
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.None;
+            PlayerSettings.WebGL.dataCaching = true;
+            PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
+            PlayerSettings.WebGL.maximumMemorySize = 4096;
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
+            PlayerSettings.runInBackground = true;
+            BuildPlayerOptions options = new BuildPlayerOptions
+            {
+                scenes = new[] { "Assets/Scenes/SampleScene.unity" },
+                locationPathName = outDir,
+                target = BuildTarget.WebGL,
+                targetGroup = BuildTargetGroup.WebGL,
+                options = BuildOptions.None
+            };
+            Debug.Log("[Build] WebGL " + outDir);
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            Finish(report, true);
+        }
+
         static void BuildWindows(bool quit)
         {
             ProjectSetup.Apply();

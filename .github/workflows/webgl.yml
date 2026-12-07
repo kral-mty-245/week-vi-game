@@ -1,0 +1,60 @@
+name: Tarayici (WebGL)
+
+on:
+  workflow_dispatch:        # Actions sekmesinden "Run workflow" ile elle başlat
+
+jobs:
+  webgl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Disk aç
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          tool-cache: true
+
+      - name: Takas alanı (RAM yetmiyor)
+        run: |
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile /swapfile
+          sudo fallocate -l 10G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -h; df -h / /mnt
+
+      - uses: actions/checkout@v4
+
+      - name: Library önbelleği
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-WebGL-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-WebGL-
+
+      - name: WebGL build
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: WebGL
+          unityVersion: auto
+          versioning: None
+          dockerMemoryLimit: 20g
+          buildMethod: ViceCity.EditorTools.BuildGame.BuildWebGLCI
+
+      - name: Boyutlar
+        run: du -ah Build/WebGL | sort -h | tail -20
+
+      - name: WebGL dosyalarını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: WeeK-VI-WebGL
+          path: Build/WebGL
+          retention-days: 7

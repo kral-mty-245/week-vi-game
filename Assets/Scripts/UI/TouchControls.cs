@@ -339,6 +339,8 @@ namespace ViceCity
             TopBtn("KAMERA", 50, () => GInput.Tap(KeyCode.B));
             chatLabel = TopBtn("SOHBET", 150, () => { if (ChatUI.I != null) ChatUI.I.Open(); });
             micTop = TopBtn("MİK", 250, () => OnlineService.Ensure().ToggleMic());
+            TopBtn("ALT", 350, () => CharacterSwitch.TogglePanel());
+            TopBtn("MASKE", 450, () => { if (Justice.I != null) Justice.I.ToggleMask(); });
             onlineButtons = new[] { chatLabel.transform.parent.gameObject, micTop.transform.parent.gameObject };
 
             // ---- context pills

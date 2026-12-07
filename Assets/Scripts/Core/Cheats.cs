@@ -214,6 +214,8 @@ namespace ViceCity
 
             // ---- world & time
             C = Categories[5];
+            Add(C, "Kış modu (kar) aç / kapat", () => { WeatherSystem.Winter = !WeatherSystem.Winter; Say(WeatherSystem.Winter ? "Kış modu açık: kar yağacak" : "Kış modu kapalı: normal hava"); }, () => WeatherSystem.Winter);
+            Add(C, "Kaygan yollar aç / kapat", () => { WeatherSystem.IcyRoads = !WeatherSystem.IcyRoads; Say(WeatherSystem.IcyRoads ? "Yollar kaygan" : "Yollar artık kaygan değil"); }, () => WeatherSystem.IcyRoads);
             for (int h = 0; h < 24; h++) { int hh = h; Add(C, "Saat " + h.ToString("00") + ":00", () => { if (G.DayNight != null) G.DayNight.SetTime(hh); }); }
             Add(C, "Zamanı dondur / başlat", () => { if (G.DayNight != null) G.DayNight.Running = !G.DayNight.Running; }, () => G.DayNight != null && !G.DayNight.Running);
             foreach (float len in new float[] { 60f, 180f, 450f, 900f, 1800f, 3600f }) { float ll = len; Add(C, "Gün uzunluğu " + (len / 60f) + " dk", () => { if (G.DayNight != null) G.DayNight.DayLengthSeconds = ll; }); }

@@ -199,7 +199,7 @@ namespace ViceCity
     public static partial class GameData
     {
         public const string GameTitle = "WeeK VI";
-        public const string Version = "4.10.0";
+        public const string Version = "4.11.0";
         public const int CityCells = 17;          // 17 x 17 blocks
         public const float CellSize = 60f;        // 46 m block + 14 m road
         /// <summary>The street grid runs -8..8 east-west and -8..GridMaxZ north-south (the city grew north in 3.5.0).</summary>

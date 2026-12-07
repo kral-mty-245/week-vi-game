@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace ViceCity
@@ -120,6 +120,8 @@ namespace ViceCity
 
         void Awareness(Vector3 playerPos, float dist, float dt)
         {
+            if (dist <= 14f && GrudgeCheck(playerPos, dist)) return;
+            if (dist <= 10f && ProfileReaction(playerPos)) return;
             if (Cube == null || dist > 14f) return;
             glanceCheck -= dt;
             if (glanceCheck > 0f) return;
@@ -141,6 +143,7 @@ namespace ViceCity
         {
             bumpCount = Time.time - lastBump < 9f ? bumpCount + 1 : 1;
             lastBump = Time.time;
+            Remember(0.4f);
             if (activity != Act.None) EndActivity(true);
             Vector3 push = transform.position - playerPos; push.y = 0f;
             if (push.sqrMagnitude < 0.001f) push = transform.forward;
@@ -239,6 +242,9 @@ namespace ViceCity
         void OfferReplies()
         {
             if (GameManager.I == null || GameManager.I.Player == null || GameManager.I.Player.CurrentVehicle != null) return;
+            // one choice per person: after it they either walk off or pick a fight, they never ask again
+            if (repliedOnce || isPolice || hostile || isGang) return;
+            repliedOnce = true;
             int k = Mathf.Clamp(reactKind, 0, 4);
             string a = k == 4 ? "Selam ver" : k == 2 ? "Sakinleştir" : "Özür dile";
             string b = k == 4 || k == 3 ? "Sataş" : "İt, sataş";
@@ -268,11 +274,14 @@ namespace ViceCity
             });
         }
 
+        bool repliedOnce;
+
         void AnswerReply()
         {
             int pick = replyPick;
             replyPick = -1;
             int k = Mathf.Clamp(reactKind, 0, 4);
+            Justice.AddProfile(pick == 0 ? 0.6f : pick == 1 ? -1.2f : 0f, null);
             if (pick == 0)
             {
                 if (k == 2 && Hothead && rng.NextDouble() < 0.35) { StartBrawl("Sakin mi? Gel bakalım!"); return; }
@@ -280,21 +289,22 @@ namespace ViceCity
                 Anim(k == 4 ? "wave" : rng.NextDouble() < 0.5 ? "shrug" : "laugh");
                 Say(k == 4 ? Pick(FriendlyLines) : Pick(CalmLines), null, 12f, true);
                 reactTimer = 1.4f;
+                WalkAway(transform.position - (GameManager.I.Player.transform.position - transform.position));
+                return;
             }
             else if (pick == 1)
             {
                 if (Hothead || (temper > 0.55f && rng.NextDouble() < 0.35 + temper * 0.4)) { StartBrawl(Pick(FightLines)); return; }
-                if (temper < 0.35f) { Say(Pick(TimidRunLines), UITheme.Amber, 12f, true); reactTimer = 0f; fleeTimer = 4f; return; }
-                Anim("angry_shout");
-                Say(Pick(ComebackLines), UITheme.Bad, 14f, true);
-                reactTimer = 1.6f;
-                Provoke(1.1f, true);
+                // after a jab there are only two outcomes: they run, or they come at you
+                if (temper < 0.45f) { Say(Pick(TimidRunLines), UITheme.Amber, 12f, true); reactTimer = 0f; fleeTimer = 4f; OnGunshot(GameManager.I.Player.transform.position); return; }
+                StartBrawl(Pick(FightLines));
             }
             else
             {
                 Anim(rng.NextDouble() < 0.5 ? "shake_head" : "shrug");
                 Say(Pick(IgnoredLines), null, 12f, true);
                 reactTimer = 1f;
+                WalkAway(transform.position - (GameManager.I.Player.transform.position - transform.position));
             }
         }
 
@@ -907,6 +917,7 @@ namespace ViceCity
         {
             if (crimeCaught) return;
             crimeCaught = true;
+            Justice.AddProfile(6f, "Hırsızı yakaladın: profilin iyileşti");
             if (MarkedThief == this) MarkedThief = null;
             int reward = crime == Crime.Robbery ? UnityEngine.Random.Range(180, 360) : UnityEngine.Random.Range(90, 170);
             GameManager.I.AddMoney(reward, true);

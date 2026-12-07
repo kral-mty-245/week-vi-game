@@ -90,12 +90,43 @@ namespace ViceCity
             if (GameManager.I != null) GameManager.I.Player = this;
         }
 
+        /// <summary>Character switch: wears another body and returns the old one (unparented).</summary>
+        public CharacterRig SwapAvatar(CharacterRig next)
+        {
+            CharacterRig old = Avatar;
+            if (old != null) old.transform.SetParent(null, true);
+            next.transform.SetParent(transform, false);
+            next.transform.localPosition = Vector3.zero;
+            next.transform.localRotation = Quaternion.identity;
+            Avatar = next;
+            if (Combat != null) Combat.SetHand(next.handR);
+            if (Cam != null) next.SetFirstPerson(Cam.FirstPerson);
+            return old;
+        }
+
+        public void TeleportTo(Vector3 pos, float yaw)
+        {
+            bool was = cc != null && cc.enabled;
+            if (cc != null) cc.enabled = false;
+            transform.position = pos;
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            verticalVelocity = 0f; lastFallSpeed = 0f;
+            if (cc != null) cc.enabled = was;
+        }
+
         void Update()
         {
             if (GameManager.I == null || cc == null || Scripted) return;
             if (GameManager.I.Phase == GamePhase.Dead)
             {
                 if (Avatar != null) Avatar.anim.SetMove(0, true, false, false);
+                return;
+            }
+            // tasered / handcuffed: no control
+            if (Justice.PlayerLocked && CurrentVehicle == null)
+            {
+                MoveCharacter(Vector3.zero, false);
+                if (Avatar != null) Avatar.anim.SetMove(0f, true);
                 return;
             }
             if (CurrentVehicle != null)

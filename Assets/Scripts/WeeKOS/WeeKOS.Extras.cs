@@ -400,7 +400,7 @@ namespace ViceCity
             UIFactory.Clear(w.body);
             WeatherType cur = GameManager.I != null && GameManager.I.Weather != null ? GameManager.I.Weather.Current : WeatherType.Clear;
             float h = GameManager.I != null && GameManager.I.DayNight != null ? GameManager.I.DayNight.TimeOfDay : 12f;
-            int temp = Mathf.RoundToInt(27 + Mathf.Sin((h - 9) / 24f * Mathf.PI * 2) * 5 - (cur == WeatherType.Rain || cur == WeatherType.Storm ? 4 : 0));
+            int temp = Mathf.RoundToInt((WeatherSystem.Winter ? -2 : 27) + Mathf.Sin((h - 9) / 24f * Mathf.PI * 2) * 5 - (cur == WeatherType.Rain || cur == WeatherType.Storm ? 4 : 0));
             Glass(w.body, "G", 0.8f, 22f);
             T(w.body, "<size=30>Vice City</size>\n<size=110><b>" + temp + "°</b></size>\n<size=34>" + WeatherName(cur) + "</size>\nNem %" + (cur == WeatherType.Rain ? 88 : 64) + "  ·  Rüzgâr " + (cur == WeatherType.Storm ? 42 : 12) + " km/s  ·  UV " + (h > 10 && h < 16 && cur == WeatherType.Clear ? 9 : 2) + "\n\n" +
                 "Sonraki saatler:  " + (Mathf.FloorToInt(h + 1) % 24) + ":00 " + (temp) + "°   " + (Mathf.FloorToInt(h + 3) % 24) + ":00 " + (temp - 1) + "°   " + (Mathf.FloorToInt(h + 6) % 24) + ":00 " + (temp - 3) + "°", 22, Fg, TextAnchor.MiddleCenter);

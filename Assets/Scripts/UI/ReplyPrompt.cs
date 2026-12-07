@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 namespace ViceCity
 {
     /// <summary>
-    /// 4.10: when someone in the street talks to the player, three small optional answers appear at the bottom right
-    /// (Y / U / I on the keyboard, tap on a phone). Ignoring them is fine: they fade out after a few seconds.
+    /// When someone in the street talks back, the game slows down and three answers appear in the middle of the screen
+    /// (Y / U / I on the keyboard, X-Y-B / square-triangle-circle on a pad, tap on a phone). Ignoring them is fine.
     /// </summary>
     public class ReplyPrompt : MonoBehaviour
     {
@@ -21,6 +21,43 @@ namespace ViceCity
         GUIStyle box, keyStyle;
         Texture2D bg;
 
+        float prevScale = 1f;
+        bool slowed;
+
+        // ------------------------------------------------------------------ gamepad glyphs (shared with CharacterSwitch)
+        /// <summary>Choice i on a pad: 0 = west (X / square), 1 = north (Y / triangle), 2 = east (B / circle).</summary>
+        public static string PadGlyph(int i)
+        {
+            PadSupport.Style st = PadSupport.Current;
+            if (st == PadSupport.Style.PS) return i == 0 ? "□" : i == 1 ? "△" : "○";
+            if (st == PadSupport.Style.Switch) return i == 0 ? "Y" : i == 1 ? "X" : "A";
+            return i == 0 ? "X" : i == 1 ? "Y" : "B";
+        }
+        public static Color PadColor(int i)
+        {
+            if (PadSupport.Current == PadSupport.Style.PS) return i == 0 ? new Color(0.95f, 0.5f, 0.8f) : i == 1 ? new Color(0.3f, 0.9f, 0.75f) : new Color(1f, 0.35f, 0.35f);
+            return i == 0 ? new Color(0.3f, 0.55f, 1f) : i == 1 ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 0.3f, 0.3f);
+        }
+        public static bool PadPressed(int i)
+        {
+            UnityEngine.InputSystem.Gamepad g = GInput.Mobile ? null : UnityEngine.InputSystem.Gamepad.current;
+            if (g == null) return false;
+            return (i == 0 ? g.buttonWest : i == 1 ? g.buttonNorth : g.buttonEast).wasPressedThisFrame;
+        }
+
+        void SlowDown()
+        {
+            if (slowed || GameManager.I == null || GameManager.I.OnlineMode || Time.timeScale <= 0.01f) return;
+            prevScale = Time.timeScale; slowed = true;
+            Time.timeScale = Mathf.Min(prevScale, 0.3f);
+        }
+        void Restore()
+        {
+            if (!slowed) return;
+            slowed = false;
+            if (GameManager.I != null && GameManager.I.Phase == GamePhase.Playing && !GameManager.I.IsModalOpen && Time.timeScale > 0.01f) Time.timeScale = prevScale < 0.31f ? 1f : prevScale;
+        }
+
         public static bool Open { get { return I != null && I.labels != null && Time.unscaledTime < I.until; } }
 
         /// <summary>Offers three answers; onPick(0..2) runs when the player picks one. owner: the speaker (the offer dies with it).</summary>
@@ -32,11 +69,12 @@ namespace ViceCity
                 DontDestroyOnLoad(go);
                 I = go.AddComponent<ReplyPrompt>();
             }
-            I.labels = new[] { a, b, c };
+            I.labels = c == null ? new[] { a, b } : new[] { a, b, c };
             I.onPick = onPick;
             I.owner = owner;
             I.shownAt = Time.unscaledTime;
             I.until = Time.unscaledTime + seconds;
+            I.SlowDown();
         }
 
         /// <summary>QA: picks an answer as if the player pressed its key.</summary>
@@ -46,21 +84,23 @@ namespace ViceCity
         {
             if (I == null || (owner != null && I.owner != owner)) return;
             I.labels = null; I.onPick = null;
+            I.Restore();
         }
 
         void Pick(int i)
         {
             Action<int> cb = onPick;
             labels = null; onPick = null;
+            Restore();
             if (cb != null) cb(i);
         }
 
         void Update()
         {
             if (labels == null) return;
-            if (Time.unscaledTime > until || owner == null || GameManager.I == null || GameManager.I.Phase != GamePhase.Playing) { labels = null; onPick = null; return; }
+            if (Time.unscaledTime > until || owner == null || GameManager.I == null || GameManager.I.Phase != GamePhase.Playing) { labels = null; onPick = null; Restore(); return; }
             if (Time.unscaledTime - shownAt < 0.15f) return;
-            for (int i = 0; i < 3; i++) if (GInput.GetKeyDown(Keys[i])) { Pick(i); return; }
+            for (int i = 0; i < labels.Length; i++) if (GInput.GetKeyDown(Keys[i]) || PadPressed(i)) { Pick(i); return; }
         }
 
         void OnGUI()
@@ -75,24 +115,27 @@ namespace ViceCity
                 keyStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             }
             bool touch = GInput.Mobile;
-            int fs = Mathf.Max(touch ? 15 : 12, Mathf.RoundToInt(Screen.height * (touch ? 0.026f : 0.019f)));
+            int fs = Mathf.Max(touch ? 16 : 14, Mathf.RoundToInt(Screen.height * (touch ? 0.03f : 0.024f)));
             box.fontSize = keyStyle.fontSize = fs;
-            float h = fs * 1.9f, w = Mathf.Max(fs * 13f, Screen.width * 0.17f), gap = fs * 0.3f;
-            float x = Screen.width - w - Screen.width * 0.015f;
-            float y0 = Screen.height * 0.86f - 3f * (h + gap);
+            // three answers side by side, low in the middle of the screen
+            float h = fs * 2.4f, gap = fs * 0.6f, w = Mathf.Min(Mathf.Max(fs * 11f, Screen.width * 0.2f), (Screen.width * 0.92f - 2f * gap) / 3f);
+            int n = labels.Length;
+            float x0 = (Screen.width - (n * w + (n - 1) * gap)) * 0.5f;
+            float y = Screen.height * 0.7f;
+            bool pad = !touch && GInput.PadConnected;
             float a = Mathf.Clamp01((until - Time.unscaledTime) * 2f) * Mathf.Clamp01((Time.unscaledTime - shownAt) * 6f);
             Color old = GUI.color;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < n; i++)
             {
-                Rect r = new Rect(x, y0 + i * (h + gap), w, h);
+                Rect r = new Rect(x0 + i * (w + gap), y, w, h);
                 GUI.color = new Color(1f, 1f, 1f, a);
-                string text = (touch ? "" : "      ") + labels[i];
+                string text = (touch ? "" : pad ? "         " : "      ") + labels[i];
                 if (GUI.Button(r, touch ? "  " + labels[i] : text, box)) { GUI.color = old; Pick(i); return; }
                 if (!touch)
                 {
-                    Color t = Tints[i]; t.a = a;
+                    Color t = pad ? PadColor(i) : Tints[i]; t.a = a;
                     GUI.color = t;
-                    GUI.Label(new Rect(r.x + 4f, r.y, fs * 1.6f, h), "[" + KeyNames[i] + "]", keyStyle);
+                    GUI.Label(new Rect(r.x + 4f, r.y, fs * (pad ? 2.6f : 1.6f), h), pad ? "(" + PadGlyph(i) + ")" : "[" + KeyNames[i] + "]", keyStyle);
                 }
                 // colour bar on the left edge
                 Color bar = Tints[i]; bar.a = a;

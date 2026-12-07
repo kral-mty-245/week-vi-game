@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.Collections;
 using UnityEngine;
 
 namespace ViceCity
 {
-    public enum WeatherType { Clear, Cloudy, Rain, Storm, Fog }
+    public enum WeatherType { Clear, Cloudy, Rain, Storm, Fog, Snow, Blizzard }
 
     public class WaterAnimator : MonoBehaviour
     {
@@ -103,10 +103,16 @@ namespace ViceCity
 
             Color sunColor = Color.Lerp(new Color(0.24f, 0.36f, 0.7f), new Color(1f, 0.92f, 0.74f), day);
             sunColor = Color.Lerp(sunColor, new Color(1f, 0.35f, 0.12f), twilight * 0.8f);
+            // winter / rain: a grey overcast sky, no sun disc, soft light and faint shadows
+            float ov = WeatherSystem.I != null ? WeatherSystem.I.Overcast : 0f;
+            Color grey = Color.Lerp(new Color(0.08f, 0.09f, 0.12f), new Color(0.66f, 0.69f, 0.74f), day);
+            top = Color.Lerp(top, grey * 0.92f, ov);
+            horizon = Color.Lerp(horizon, grey, ov);
+            sunColor = Color.Lerp(sunColor, new Color(0.85f, 0.88f, 0.95f), ov * day);
             Sun.color = sunColor;
-            Sun.intensity = 0.06f + day * 1.55f + FlashBoost;
+            Sun.intensity = (0.06f + day * 1.55f) * (1f - ov * 0.45f) + FlashBoost;
             // Soft shadows: pitch black shadow areas read as broken lighting.
-            Sun.shadowStrength = Mathf.Lerp(0.22f, 0.68f, day);
+            Sun.shadowStrength = Mathf.Lerp(0.22f, 0.68f, day) * (1f - ov * 0.6f);
 
             RenderSettings.ambientSkyColor = Color.Lerp(horizonNight * 0.7f, horizonDay * 0.92f, day);
             RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.04f, 0.05f, 0.08f), new Color(0.38f, 0.41f, 0.46f), day);
@@ -122,7 +128,7 @@ namespace ViceCity
                 Sky.SetColor("_TopColor", top);
                 Sky.SetColor("_HorizonColor", horizon);
                 Sky.SetColor("_GroundColor", Color.Lerp(new Color(0.02f, 0.03f, 0.06f), new Color(0.25f, 0.28f, 0.3f), day));
-                Sky.SetColor("_SunColor", sunColor);
+                Sky.SetColor("_SunColor", sunColor * (1f - ov * 0.9f));
                 Sky.SetVector("_SunDir", (-Sun.transform.forward).normalized);
                 Sky.SetFloat("_Night", NightAmount);
                 Sky.SetFloat("_StarIntensity", Mathf.Clamp01((NightAmount - 0.45f) * 2.2f));
@@ -143,11 +149,22 @@ namespace ViceCity
         public Light Sun;
         public WeatherType Current = WeatherType.Clear;
         public float CloudAmount = 0.35f;
+        float overcast;
+        /// <summary>0 = normal sky, 1 = fully grey (winter always; rain and storms partly). Eases in and out.</summary>
+        public float Overcast { get { return overcast; } }
         public float FogMultiplier = 1f;
         public float RainIntensity;
         public string CurrentName = "Açık";
 
-        private ParticleSystem rain;
+        private ParticleSystem rain, snow;
+        private float snowCover;
+        /// <summary>Winter mode (default on, December): no rain or sun, snow sometimes falls, the city is white.</summary>
+        public static bool Winter { get { return PlayerPrefs.GetInt("vcWinter", 1) == 1; } set { PlayerPrefs.SetInt("vcWinter", value ? 1 : 0); PlayerPrefs.Save(); if (I != null) I.lastSlot = -1; } }
+        /// <summary>Winter roads are slippery unless this is switched off in the cheats.</summary>
+        public static bool IcyRoads { get { return PlayerPrefs.GetInt("vcIcy", 1) == 1; } set { PlayerPrefs.SetInt("vcIcy", value ? 1 : 0); PlayerPrefs.Save(); } }
+        /// <summary>0..1 grip loss from packed snow (0 when winter or icy roads are off).</summary>
+        public float Icy { get { return Winter && IcyRoads ? snowCover : 0f; } }
+        public static bool PlayerIndoors { get { return InteriorManager.I != null && InteriorManager.I.Inside; } }
         private float wet;
         private float timer;
         private float nextChange = 150f;
@@ -158,12 +175,14 @@ namespace ViceCity
         /// <summary>Admin / cheats: hold this weather until the next slot.</summary>
         public void Force(WeatherType w) { manualOverride = true; SetWeather(w); }
         private float lightningTimer;
+        private bool wasIndoors;
         private System.Random rng = new System.Random(771);
 
         void Awake()
         {
             I = this;
             CreateRain();
+            CreateSnow();
             Apply(WeatherType.Clear);
         }
 
@@ -202,8 +221,70 @@ namespace ViceCity
             rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
+        void CreateSnow()
+        {
+            GameObject go = new GameObject("SnowSystem");
+            go.transform.SetParent(transform, false);
+            snow = go.AddComponent<ParticleSystem>();
+            var main = snow.main;
+            main.loop = true; main.startLifetime = 7f; main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.075f);
+            main.startColor = new Color(1f, 1f, 1f, 0.9f);
+            main.maxParticles = 2500;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = snow.emission; em.rateOverTime = 0f;
+            var shape = snow.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(50f, 1f, 50f);
+            var vel = snow.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            vel.y = new ParticleSystem.MinMaxCurve(-2.2f, -3.4f);
+            vel.x = new ParticleSystem.MinMaxCurve(-0.8f, 0.8f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
+            var noise = snow.noise; noise.enabled = true; noise.strength = 0.6f; noise.frequency = 0.4f; noise.quality = ParticleSystemNoiseQuality.Low;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (sh == null) sh = Shader.Find("Particles/Standard Unlit");
+            Material mat = new Material(sh);
+            mat.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.9f));
+            // a soft round flake (the default particle quad is a hard square)
+            Texture2D dot = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(15.5f, 15.5f)) / 15.5f;
+                dot.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(1f - d * d)));
+            }
+            dot.Apply();
+            mat.SetTexture("_BaseMap", dot);
+            mat.SetFloat("_Surface", 1f); mat.SetFloat("_Blend", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = 3000;
+            r.material = mat;
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+            snow.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        public float SnowFall { get { return Current == WeatherType.Blizzard ? 1f : Current == WeatherType.Snow ? 0.45f : 0f; } }
+
         void Update()
         {
+            bool indoors = PlayerIndoors;
+            float ovTarget = Winter ? 1f : Current == WeatherType.Storm ? 0.75f : Current == WeatherType.Rain ? 0.55f : 0f;
+            overcast = Mathf.MoveTowards(overcast, ovTarget, Time.deltaTime * 0.2f);
+            // winter: the snow cover builds up (or melts away when winter mode is switched off)
+            snowCover = Mathf.MoveTowards(snowCover, Winter ? 1f : 0f, Time.deltaTime * (Winter ? 0.25f : 0.05f));
+            MaterialLibrary.SetSnow(snowCover);
+            if (snow != null)
+            {
+                Vector3 c = GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.transform.position : Vector3.zero;
+                snow.transform.position = new Vector3(c.x, c.y + 16f, c.z);
+                float fall = indoors ? 0f : SnowFall;
+                var sem = snow.emission;
+                sem.rateOverTime = fall > 0f ? Mathf.Lerp(80f, 420f, fall) * (GInput.Mobile ? 0.6f : 1f) : 0f;
+                if (fall > 0f && !snow.isPlaying) snow.Play();
+                if (fall <= 0f && snow.isPlaying) snow.Stop(true, indoors ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting);
+            }
             // the ground dries slowly after the rain stops and gets wet quickly when it starts
             wet = Mathf.MoveTowards(wet, RainIntensity > 0.1f ? 1f : 0f, Time.deltaTime * (RainIntensity > 0.1f ? 0.12f : 0.03f));
             MaterialLibrary.SetWetness(wet);
@@ -212,7 +293,9 @@ namespace ViceCity
             if (slot != lastSlot)
             {
                 lastSlot = slot;
-                WeatherType[] pool = { WeatherType.Clear, WeatherType.Clear, WeatherType.Clear, WeatherType.Cloudy, WeatherType.Cloudy, WeatherType.Rain, WeatherType.Storm, WeatherType.Fog };
+                WeatherType[] pool = Winter
+                    ? new[] { WeatherType.Cloudy, WeatherType.Cloudy, WeatherType.Snow, WeatherType.Snow, WeatherType.Snow, WeatherType.Blizzard, WeatherType.Fog, WeatherType.Cloudy }
+                    : new[] { WeatherType.Clear, WeatherType.Clear, WeatherType.Clear, WeatherType.Cloudy, WeatherType.Cloudy, WeatherType.Rain, WeatherType.Storm, WeatherType.Fog };
                 uint h = (uint)(slot * 2654435761L) ^ 0x9E3779B9u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
                 if (!manualOverride) SetWeather(pool[h % (uint)pool.Length]);
                 manualOverride = false;
@@ -223,12 +306,19 @@ namespace ViceCity
                 Vector3 center = GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.transform.position : Vector3.zero;
                 rain.transform.position = new Vector3(center.x, 22f, center.z);
                 var emission = rain.emission;
-                emission.rateOverTime = RainIntensity > 0f ? Mathf.Lerp(120f, 1200f, RainIntensity) : 0f;
-                if (RainIntensity > 0f && !rain.isPlaying) rain.Play();
-                if (RainIntensity <= 0f && rain.isPlaying) rain.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                // inside a shop / home the rain stays outside (interiors are rooms built far from the city)
+                float ri = indoors ? 0f : RainIntensity;
+                emission.rateOverTime = ri > 0f ? Mathf.Lerp(120f, 1200f, ri) : 0f;
+                if (ri > 0f && !rain.isPlaying) rain.Play();
+                if (ri <= 0f && rain.isPlaying) rain.Stop(true, indoors ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting);
+            }
+            if (indoors != wasIndoors)
+            {
+                wasIndoors = indoors;
+                if (AudioManager.I != null) AudioManager.I.SetRain(!indoors && RainIntensity > 0.1f, indoors ? 0f : RainIntensity);
             }
 
-            if (Current == WeatherType.Storm)
+            if (Current == WeatherType.Storm && !indoors)
             {
                 lightningTimer -= Time.deltaTime;
                 if (lightningTimer <= 0f)
@@ -276,8 +366,12 @@ namespace ViceCity
                     CurrentName = "Fırtına"; CloudAmount = 1f; FogMultiplier = 2.4f; RainIntensity = 1f; break;
                 case WeatherType.Fog:
                     CurrentName = "Sisli"; CloudAmount = 0.55f; FogMultiplier = 4.5f; RainIntensity = 0f; break;
+                case WeatherType.Snow:
+                    CurrentName = "Karlı"; CloudAmount = 0.9f; FogMultiplier = 2.2f; RainIntensity = 0f; break;
+                case WeatherType.Blizzard:
+                    CurrentName = "Kar fırtınası"; CloudAmount = 1f; FogMultiplier = 3.4f; RainIntensity = 0f; break;
             }
-            if (AudioManager.I != null) AudioManager.I.SetRain(RainIntensity > 0.1f, RainIntensity);
+            if (AudioManager.I != null) AudioManager.I.SetRain(RainIntensity > 0.1f && !PlayerIndoors, RainIntensity);
             if (GameManager.I != null) GameManager.I.Notify("Hava durumu: " + CurrentName, UITheme.Muted);
         }
     }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -33,8 +33,13 @@ namespace ViceCity
         public float tune = 1f;
 
         /// <summary>Mod-garage respray: every body panel and the 3D model take the new colour.</summary>
+        /// <summary>The colour the body was last painted (clear = the factory colour def.color).</summary>
+        public Color CurrentPaint = Color.clear;
+        public Color PaintColor { get { return CurrentPaint.a > 0f ? CurrentPaint : def.color; } }
+
         public void Repaint(Color c)
         {
+            CurrentPaint = c;
             Material old = MaterialLibrary.CarPaint(def.color), neu = MaterialLibrary.CarPaint(c);
             foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
             {
@@ -655,6 +660,8 @@ namespace ViceCity
             // the player gets extra grip (unless on the handbrake) so cars go where they point instead of sliding out
             float gripMul = driver != null && inputBrake < 0.5f ? 1.7f : 1f;
             if (WeatherSystem.I != null && !def.boat) gripMul *= 1f - WeatherSystem.I.Wet * 0.32f;   // wet roads: the tail steps out
+            // winter: packed snow is slippery (traffic AI gets a milder version so it does not pile up at every corner)
+            if (WeatherSystem.I != null && !def.boat) gripMul *= 1f - WeatherSystem.I.Icy * (driver != null ? 0.5f : 0.18f);
             rb.AddForce(-transform.right * lateral * rb.mass * (3.2f * def.handling * gripMul), ForceMode.Force);
 
             // downforce keeps the arcade car planted

@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 
 namespace ViceCity
@@ -152,12 +152,40 @@ namespace ViceCity
                     MoveToward(Home, 3.6f, dt);
                 }
                 // officers used to only react within 38 m of the player and simply wandered off when they spawned further away
+                else if (shouldFight && !isPolice && !homeGang && health < maxHealth * 0.3f && dist < 40f)
+                {
+                    // badly hurt: a street thug breaks off and runs instead of fighting to the death
+                    rig.anim.SetAiming(false);
+                    Flee(playerPos, dt);
+                    fleeTimer = 2f;
+                }
                 else if (shouldFight && (dist < aggro || isPolice))
                 {
-                    Face(playerPos);
+                    bool sees = SightCheck(playerPos, dt);
+                    Face(sees ? playerPos : lastSeenPos);
                     rig.anim.SetAiming(true);
                     rig.anim.SetMove(0f, true);
-                    if (CanSee(playerPos) && dist < 28f)
+                    if (isPolice && !Justice.Lethal && GameManager.I.Player.CurrentVehicle == null)
+                    {
+                        // 1-3 stars: arrest, don't kill — close in, taser from a few metres, then cuff
+                        rig.anim.SetAiming(sees && dist < 10f);
+                        if (dist > 1.5f)
+                        {
+                            Vector3 dir = FreeDirection((playerPos - transform.position).normalized);
+                            if (dir.sqrMagnitude > 0.01f) { Move(dir, Justice.PlayerLocked ? 3f : 5f, dt); rig.anim.SetMove(5f, true); }
+                        }
+                        if (sees && dist < 9f && !Justice.PlayerLocked)
+                        {
+                            shootTimer -= dt;
+                            if (shootTimer <= 0f)
+                            {
+                                shootTimer = 2.6f + (float)rng.NextDouble() * 1.4f;
+                                if (rng.NextDouble() < 0.5 && Justice.I != null) Justice.I.Tase(transform.position);
+                                else if (rng.NextDouble() < 0.5) Say("Dur! Polis! Yere yat!", UITheme.Bad, 20f, true);
+                            }
+                        }
+                    }
+                    else if (sees && dist < 28f)
                     {
                         shootTimer -= dt;
                         if (shootTimer <= 0f)
@@ -166,11 +194,16 @@ namespace ViceCity
                             Shoot(playerPos);
                         }
                     }
+                    else if (sees)
+                    {
+                        MoveToward(FlankPoint(playerPos), isPolice ? 4.6f : 3.0f, dt);
+                    }
                     else
                     {
-                        MoveToward(playerPos, isPolice ? 4.6f : 3.0f, dt);
+                        // lost sight: go to where the player was last seen, then search around it (hiding works now)
+                        SearchLastSeen(isPolice ? 4.2f : 2.8f, dt);
                     }
-                    if (dist < 14f)
+                    if (dist < 14f && sees)
                     {
                         Vector3 side = Vector3.Cross(Vector3.up, (playerPos - transform.position).normalized) * strafeDir;
                         if (!Physics.Raycast(transform.position + Vector3.up * 0.9f, side, 0.8f, WallMask, QueryTriggerInteraction.Ignore)) transform.position += side * dt * 1.2f;
@@ -449,8 +482,9 @@ namespace ViceCity
                 }
                 else
                 {
-                    // heavy rain: everyone hurries for cover
-                    float walk = speed * (WeatherSystem.I != null && WeatherSystem.I.RainIntensity > 0.3f ? 1.8f : 1f);
+                    // heavy rain: everyone hurries for cover; snow: careful steps, a blizzard makes people hurry home
+                    float walk = speed * (WeatherSystem.I != null && WeatherSystem.I.RainIntensity > 0.3f ? 1.8f : 1f) * WinterPace();
+                    dir = Separate(dir);
                     Move(dir, walk, dt);
                     rig.anim.SetMove(walk, true);
                 }
@@ -753,6 +787,8 @@ namespace ViceCity
             bool byPlayer = source != null && source.GetComponentInParent<PlayerController>() != null;
             bool melee = byPlayer && GameManager.I != null && GameManager.I.Player != null && GameManager.I.Player.Combat != null && !GameManager.I.Player.Combat.HasGunInHand;
             bool fightsBack = !hostile && !isPolice && melee && OnMeleeHit(ref amount);
+            if (byPlayer) Remember(0.8f);
+            if (byPlayer && isPolice && Justice.I != null) Justice.I.OnCopProvoked(this, true);
             if (amount <= 0f) return;
             health -= amount;
             if (AudioManager.I != null) { AudioManager.I.PlaySfx(Sfx.Hit, point, 0.35f); if (health > 0f) AudioManager.I.PlaySfx(Sfx.PedHurt, point, 0.7f, UnityEngine.Random.Range(0.9f, 1.15f)); }

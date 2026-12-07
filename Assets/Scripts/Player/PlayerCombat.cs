@@ -41,6 +41,9 @@ namespace ViceCity
             Equip("fist");   // a new game starts bare-handed
         }
 
+        /// <summary>Character switch: the weapon moves into the new body's hand.</summary>
+        public void SetHand(Transform h) { hand = h; RefreshModel(); }
+
         public void AddWeapon(string id, int reserve = -1, bool equip = true)
         {
             WeaponDef def = GameData.Weapon(id);
