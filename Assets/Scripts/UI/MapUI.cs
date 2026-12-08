@@ -6,9 +6,10 @@ using UnityEngine.UI;
 namespace ViceCity
 {
     /// <summary>
-    /// The full map: the whole world (city, big beach, far island, the gang base in the west) with real zoom and panning.
-    /// Zoom: mouse wheel, + / -, pinch or the on-screen buttons. Pan: drag, WASD / arrows or the left stick. C or the
-    /// centre button jumps back to the player. Police, helicopters and gang members are live markers.
+    /// The full-screen pause map: a dark GPS-atlas render of the whole world with white place icons, and a legend in the
+    /// top-right (player, home, then one row per kind of place). The selected row turns white and shows ‹ 1/3 › to step
+    /// through every place of that kind; the map flies to it and Enter / a second click sets the route there.
+    /// Zoom: wheel, + / -, PageUp/Down, pinch. Pan: drag or WASD. C centres on the player.
     /// </summary>
     public class MapUI : MonoBehaviour
     {
@@ -22,47 +23,32 @@ namespace ViceCity
 
         private CanvasGroup group;
         private RawImage mapImage;
-        private RectTransform view;      // the square viewport (masked)
-        private RectTransform overlay;   // markers live here, positioned in viewport pixels
-        private RectTransform playerMarker;
-        private RectTransform missionMarker;
-        private RectTransform objectiveMarker;
-        private RectTransform gangMarker;
-        private Text info;
-        private Text zoneLabel;
-        private Text zoomLabel;
+        private RectTransform view;
+        private RectTransform overlay;
+        private RectTransform playerMarker, homeMarker, missionMarker, objectiveMarker, gangMarker, selRing;
+        private Text zoneLabel, scaleText;
+        private RectTransform scaleBar;
         private BlipPool blips;
         private readonly List<RectTransform> zoneRects = new List<RectTransform>();
         private readonly List<Vector2> zoneNorm = new List<Vector2>();
 
-        private const float ViewSize = 780f;
+        private const float ViewSize = 1080f;   // pixels the whole map spans at zoom 1
         private float zoom = 3f;
         private Vector2 focus = new Vector2(0.5f, 0.5f);
+        private Vector2 focusGoal; private bool flying;
         private float pinchPrev;
-        private const float MinZoom = 1f, MaxZoom = 12f;
+        private const float MinZoom = 0.9f, MaxZoom = 14f;
+
+        static readonly Color Ink = new Color(0.04f, 0.045f, 0.05f, 1f);
 
         public void Build(Transform canvas)
         {
             RectTransform root = UIFactory.Full(canvas, "Map");
             group = root.gameObject.AddComponent<CanvasGroup>();
             Image bg = root.gameObject.AddComponent<Image>();
-            bg.color = new Color(0.005f, 0.008f, 0.015f, 0.97f);
+            bg.color = new Color(13f / 255f, 16f / 255f, 20f / 255f, 1f);
 
-            Text title = UIFactory.Label(root, "Title", "WeeK VI  ·  HARİTA", 38, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
-            SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(56, -106), new Vector2(0, -44));
-            Text sub = UIFactory.Label(root, "Sub", GInput.Mobile
-                ? "yakınlaştır: iki parmak / + -     ·     kaydır: sürükle     ·     ● merkez"
-                : "M / ESC  kapat   ·   tekerlek / + -  yakınlaştır   ·   sürükle / WASD  kaydır   ·   C  merkez", 14, UITheme.Muted, TextAnchor.UpperLeft);
-            SetRect(sub.rectTransform, new Vector2(0, 1), new Vector2(0.8f, 1), new Vector2(58, -132), new Vector2(0, -108));
-
-            RectTransform frame = UIFactory.Panel(root, "Frame", new Color(0.02f, 0.03f, 0.05f, 1f), 10f);
-            frame.anchorMin = new Vector2(0.5f, 0.5f); frame.anchorMax = new Vector2(0.5f, 0.5f);
-            frame.sizeDelta = new Vector2(ViewSize + 20f, ViewSize + 20f);
-            frame.anchoredPosition = new Vector2(-130, -40);
-
-            view = UIFactory.Rect(frame, "View", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            view.sizeDelta = new Vector2(ViewSize, ViewSize);
-            view.anchoredPosition = Vector2.zero;
+            view = UIFactory.Rect(root, "View", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             mapImage = view.gameObject.AddComponent<RawImage>();
             mapImage.color = Color.white;
             view.gameObject.AddComponent<RectMask2D>();
@@ -70,198 +56,383 @@ namespace ViceCity
             mp.map = this;
 
             overlay = UIFactory.Rect(view, "Overlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            overlay.sizeDelta = new Vector2(ViewSize, ViewSize);
 
             for (int i = 0; i < GameData.Zones.Count; i++)
             {
                 ZoneDef z = GameData.Zones[i];
-                Text l = UIFactory.Label(overlay, "Zone", z.name.ToUpperInvariant(), 12, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleCenter, UITheme.Display);
+                Text l = UIFactory.Label(overlay, "Zone", z.name.ToUpperInvariant(), 13, new Color(1, 1, 1, 0.38f), TextAnchor.MiddleCenter, UITheme.Display);
                 l.raycastTarget = false;
                 RectTransform lr = l.rectTransform;
                 lr.anchorMin = lr.anchorMax = new Vector2(0.5f, 0.5f);
-                lr.sizeDelta = new Vector2(220, 22);
+                lr.sizeDelta = new Vector2(240, 22);
                 zoneRects.Add(lr);
                 zoneNorm.Add(WorldToMap(new Vector3(z.center.x, 0, z.center.y)));
             }
 
-            // fixed landmarks and live markers
-            gangMarker = MakeMarker("Gang", UIFactory.White, new Color(1f, 0.1f, 0.12f), 15f);
+            gangMarker = MakeIcon("Gang", "star", new Color(1f, 0.2f, 0.2f), 22f);
             blips = new BlipPool(overlay);
-            objectiveMarker = MakeMarker("Objective", UIFactory.Circle, UITheme.Amber, 16f);
-            missionMarker = MakeMarker("Mission", UIFactory.Circle, UITheme.Pink, 18f);
-            waypointMarker = MakeMarker("Waypoint", UIFactory.Circle, new Color(0.72f, 0.35f, 1f), 20f);
-            playerMarker = MakeMarker("Player", UIFactory.Circle, UITheme.Cyan, 17f);
+            objectiveMarker = MakeIcon("Objective", "dot", UITheme.Amber, 18f);
+            missionMarker = MakeIcon("Mission", "star", UITheme.Pink, 24f);
+            waypointMarker = MakeIcon("Waypoint", "dot", new Color(1f, 0.3f, 0.68f), 20f);
+            homeMarker = MakeIcon("Home", "house", new Color(0.45f, 1f, 0.55f), 26f);
+            Image ring = UIFactory.Img(overlay, "Sel", UIFactory.Circle, new Color(1f, 1f, 1f, 0.22f));
+            ring.raycastTarget = false;
+            selRing = ring.rectTransform;
+            selRing.anchorMin = selRing.anchorMax = new Vector2(0.5f, 0.5f);
+            playerMarker = MakeIcon("Player", "arrow", new Color(0.55f, 1f, 0.6f), 28f);
 
-            // zoom buttons
-            Button plus = UIFactory.Button(root, "ZoomIn", "+", () => ZoomBy(1.5f), UITheme.Cyan, 34);
-            PlaceButton(plus, new Vector2(-48, 250));
-            Button minus = UIFactory.Button(root, "ZoomOut", "-", () => ZoomBy(1f / 1.5f), UITheme.Cyan, 34);
-            PlaceButton(minus, new Vector2(-48, 170));
-            Button center = UIFactory.Button(root, "Center", "●", CenterOnPlayer, UITheme.Pink, 30);
-            PlaceButton(center, new Vector2(-48, 90));
-            // a real close button: on phones the touch layer's GERİ pill sits under this full-screen map, so the map
-            // could only be left by restarting the game
-            Button close = UIFactory.Button(root, "Close", "KAPAT", Close, UITheme.Bad, 24);
+            Button close = UIFactory.Button(root, "Close", "KAPAT", Close, UITheme.Bad, 22);
             RectTransform cr = close.GetComponent<RectTransform>();
-            cr.anchorMin = cr.anchorMax = new Vector2(1, 1); cr.pivot = new Vector2(1, 1);
-            cr.sizeDelta = new Vector2(170, 76); cr.anchoredPosition = new Vector2(-24, -24);
-            zoomLabel = UIFactory.Label(root, "ZoomLabel", "", 14, UITheme.Muted, TextAnchor.MiddleCenter);
-            zoomLabel.rectTransform.anchorMin = zoomLabel.rectTransform.anchorMax = new Vector2(1, 0.5f);
-            zoomLabel.rectTransform.sizeDelta = new Vector2(110, 24);
-            zoomLabel.rectTransform.anchoredPosition = new Vector2(-48, 30);
+            cr.anchorMin = cr.anchorMax = new Vector2(0, 1); cr.pivot = new Vector2(0, 1);
+            cr.sizeDelta = new Vector2(150, 62); cr.anchoredPosition = new Vector2(24, -24);
 
-            RectTransform legend = UIFactory.Panel(root, "Legend", new Color(0.02f, 0.03f, 0.05f, 0.9f), 12f);
-            legend.anchorMin = new Vector2(1, 0.5f); legend.anchorMax = new Vector2(1, 0.5f);
-            legend.pivot = new Vector2(1, 0.5f);
-            legend.anchoredPosition = new Vector2(-150, -40);
-            legend.sizeDelta = new Vector2(300, 600);
-            Text lt = UIFactory.Label(legend, "T", "HARİTA", 20, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
-            SetRect(lt.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -56), new Vector2(-24, -22));
-            Text body = UIFactory.Label(legend, "Body",
-                "<color=#00E5FF>●</color>  Sen\n\n<color=#4DFF73>●</color>  Arkadaş (online)\n\n<color=#FF2B80>●</color>  Görev\n\n<color=#FFBB40>●</color>  Hedef noktası\n\n" +
-                "<color=#FF2020>●</color><color=#2A66FF>●</color>  Polis arabası (yanıp söner)\n\n<color=#FF2020>▬</color><color=#2A66FF>▬</color>  Polis helikopteri\n\n" +
-                "<color=#FF1A1A>●</color>  Çete üyesi\n\n<color=#FF1A1A>■</color>  Kızıl Köpekler karargâhı",
-                15, UITheme.White, TextAnchor.UpperLeft);
-            SetRect(body.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(24, 150), new Vector2(-24, -70));
-            body.lineSpacing = 1.15f;
-            info = UIFactory.Label(legend, "Info", "", 14, UITheme.Muted, TextAnchor.LowerLeft);
-            SetRect(info.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(24, 18), new Vector2(-24, 130));
-            zoneLabel = UIFactory.Label(root, "Zone", "VICE BEACH", 22, UITheme.White, TextAnchor.LowerLeft, UITheme.Display);
-            SetRect(zoneLabel.rectTransform, new Vector2(0, 0), new Vector2(0.6f, 0), new Vector2(58, 44), new Vector2(0, 84));
+            scaleBar = UIFactory.Img(root, "Scale", UIFactory.White, Color.white).rectTransform;
+            scaleBar.anchorMin = scaleBar.anchorMax = new Vector2(0, 0); scaleBar.pivot = new Vector2(0, 0);
+            scaleBar.anchoredPosition = new Vector2(30, 112); scaleBar.sizeDelta = new Vector2(200, 3);
+            scaleText = UIFactory.Label(root, "ScaleT", "", 16, UITheme.White, TextAnchor.LowerLeft);
+            SetRect(scaleText.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(30, 118), new Vector2(330, 142));
+            RectTransform zb = UIFactory.Panel(root, "ZoneBox", new Color(0, 0, 0, 0.72f), 4f);
+            zb.anchorMin = zb.anchorMax = new Vector2(0, 0); zb.pivot = new Vector2(0, 0);
+            zb.anchoredPosition = new Vector2(30, 52); zb.sizeDelta = new Vector2(300, 44);
+            zoneLabel = UIFactory.Label(zb, "Zone", "VICE BEACH", 20, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display);
+            SetRect(zoneLabel.rectTransform, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-10, 0));
 
-            BuildVenuePicker(root);
+            RectTransform hb = UIFactory.Panel(root, "Hints", new Color(0, 0, 0, 0.72f), 4f);
+            hb.anchorMin = hb.anchorMax = new Vector2(1, 0); hb.pivot = new Vector2(1, 0);
+            hb.anchoredPosition = new Vector2(-30, 40); hb.sizeDelta = new Vector2(GInput.Mobile ? 560 : 1000, 44);
+            Text ht = UIFactory.Label(hb, "T", GInput.Mobile
+                ? "Yakınlaştır: iki parmak   ·   Kaydır: sürükle   ·   Listeye dokun"
+                : "Yakınlaştır  <b>Tekerlek</b>     Seç  <b>↑ ↓</b>     Değiştir  <b>← →</b>     Rota  <b>Enter</b>     Merkez  <b>C</b>     Kapat  <b>M</b>",
+                16, UITheme.White, TextAnchor.MiddleCenter);
+            SetRect(ht.rectTransform, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-10, 0));
+            if (GInput.Mobile)
+            {
+                Button plus = UIFactory.Button(root, "ZoomIn", "+", () => ZoomBy(1.5f), UITheme.Cyan, 34);
+                PlaceButton(plus, new Vector2(-70, 250));
+                Button minus = UIFactory.Button(root, "ZoomOut", "-", () => ZoomBy(1f / 1.5f), UITheme.Cyan, 34);
+                PlaceButton(minus, new Vector2(-70, 172));
+                Button center = UIFactory.Button(root, "Center", "●", CenterOnPlayer, UITheme.Pink, 30);
+                PlaceButton(center, new Vector2(-70, 94));
+                Button go = UIFactory.Button(root, "Go", "ROTA", () => RouteToSelection(), UITheme.Pink, 24);
+                PlaceButton(go, new Vector2(-170, 94));
+            }
+
+            legendRoot = UIFactory.Rect(root, "Legend", new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+            legendRoot.pivot = new Vector2(1, 1);
+            legendRoot.anchoredPosition = new Vector2(-28, -24);
             gameObject.SetActive(false);
         }
 
-        // ---- venues: a marker per shop on the map + a "find a venue" picker that sets the waypoint
-        readonly List<Image> shopDots = new List<Image>();
-        readonly List<ShopKind> venueKinds = new List<ShopKind>();
-        int venueIdx;
-        Text venueKindLabel, venueResult;
+        // ------------------------------------------------------------------ legend (places list)
 
-        void BuildVenuePicker(RectTransform root)
-        {
-            RectTransform p = UIFactory.Panel(root, "VenuePicker", new Color(0.02f, 0.03f, 0.05f, 0.92f), 12f);
-            p.anchorMin = p.anchorMax = new Vector2(0, 0.5f); p.pivot = new Vector2(0, 0.5f);
-            p.anchoredPosition = new Vector2(40, -40); p.sizeDelta = new Vector2(330, 330);
-            Text t = UIFactory.Label(p, "T", "MEKAN BUL", 20, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
-            SetRect(t.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -52), new Vector2(-20, -18));
-            venueKindLabel = UIFactory.Label(p, "Kind", "", 22, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display);
-            SetRect(venueKindLabel.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(70, -130), new Vector2(-70, -70));
-            Button prev = UIFactory.Button(p, "Prev", "◄", () => StepVenue(-1), UITheme.Cyan, 26);
-            RectTransform pr = prev.GetComponent<RectTransform>();
-            pr.anchorMin = pr.anchorMax = new Vector2(0, 1); pr.pivot = new Vector2(0, 1); pr.sizeDelta = new Vector2(56, 60); pr.anchoredPosition = new Vector2(12, -70);
-            Button next = UIFactory.Button(p, "Next", "►", () => StepVenue(1), UITheme.Cyan, 26);
-            RectTransform nr = next.GetComponent<RectTransform>();
-            nr.anchorMin = nr.anchorMax = new Vector2(1, 1); nr.pivot = new Vector2(1, 1); nr.sizeDelta = new Vector2(56, 60); nr.anchoredPosition = new Vector2(-12, -70);
-            Button go = UIFactory.Button(p, "Go", "EN YAKININA GİT", GoNearestVenue, UITheme.Pink, 20);
-            RectTransform gr = go.GetComponent<RectTransform>();
-            gr.anchorMin = gr.anchorMax = new Vector2(0.5f, 1); gr.pivot = new Vector2(0.5f, 1); gr.sizeDelta = new Vector2(290, 66); gr.anchoredPosition = new Vector2(0, -146);
-            venueResult = UIFactory.Label(p, "Res", "Haritadaki küçük kareler mekan. Birine dokun, rota çizilsin.", 14, UITheme.Muted, TextAnchor.UpperLeft);
-            SetRect(venueResult.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(20, 14), new Vector2(-20, -224));
-        }
+        class Entry { public string label; public string icon; public Color color; public ShopKind kind; public int type; public List<Vector3> pos = new List<Vector3>(); public List<string> names = new List<string>(); public int idx; }
+        class Row { public RectTransform rt; public Image bg; public Text text; public Text pager; public Image icon; public Button prev, next; }
 
-        void RefreshVenueKinds()
+        RectTransform legendRoot;
+        readonly List<Entry> entries = new List<Entry>();
+        readonly List<Row> rows = new List<Row>();
+        int sel;
+        const int RowsShown = 18;
+        const float RowH = 40f, RowGap = 4f;
+
+        public static string KindIcon(ShopKind k)
         {
-            if (venueKinds.Count > 0 || GameManager.I == null || GameManager.I.City == null) return;
-            foreach (ShopInstance s in GameManager.I.City.Shops) if (!venueKinds.Contains(s.kind)) venueKinds.Add(s.kind);
-            venueKinds.Sort((a, b) => string.Compare(KindName(a), KindName(b), System.StringComparison.CurrentCulture));
-            StepVenue(0);
+            switch (k)
+            {
+                case ShopKind.Gunshop: return "gun";
+                case ShopKind.Clothing: return "shirt";
+                case ShopKind.Bank: case ShopKind.RealEstate: return "dollar";
+                case ShopKind.Restaurant: case ShopKind.Cafe: case ShopKind.Burger: case ShopKind.Pizza: case ShopKind.Bar: case ShopKind.Market: case ShopKind.Greengrocer: return "fork";
+                case ShopKind.Hospital: case ShopKind.Pharmacy: return "cross";
+                case ShopKind.Police: return "badge";
+                case ShopKind.Apartment: return "house";
+                case ShopKind.Salon: return "scissors";
+                case ShopKind.Gas: return "fuel";
+                case ShopKind.Airport: return "plane";
+                case ShopKind.Marina: return "anchor";
+                case ShopKind.Mechanic: return "wrench";
+                case ShopKind.CarDealer: return "car";
+                case ShopKind.Jeweler: return "diamond";
+                case ShopKind.Music: case ShopKind.Casino: return "note";
+                case ShopKind.Gym: return "dumbbell";
+                case ShopKind.Hotel: return "bed";
+                case ShopKind.Library: case ShopKind.School: return "book";
+                case ShopKind.Tattoo: return "mask";
+                default: return "star";
+            }
         }
 
         static string KindName(ShopKind k) { string n; return GameData.ShopNames != null && GameData.ShopNames.TryGetValue(k, out n) ? n : k.ToString(); }
-        static Color KindColor(ShopKind k) { Color c; return GameData.ShopColors != null && GameData.ShopColors.TryGetValue(k, out c) ? c : Color.white; }
 
-        void StepVenue(int d)
+        void RebuildEntries()
         {
-            if (venueKinds.Count == 0) return;
-            venueIdx = (venueIdx + d + venueKinds.Count) % venueKinds.Count;
-            venueKindLabel.text = KindName(venueKinds[venueIdx]).ToUpperInvariant();
-            venueKindLabel.color = KindColor(venueKinds[venueIdx]);
-        }
-
-        void GoNearestVenue()
-        {
-            if (venueKinds.Count == 0 || GameManager.I.Player == null) return;
-            ShopKind k = venueKinds[venueIdx];
-            Vector3 pp = GameManager.I.Player.transform.position;
-            ShopInstance best = null; float bd = float.MaxValue;
-            foreach (ShopInstance s in GameManager.I.City.Shops)
+            entries.Clear();
+            GameManager g = GameManager.I;
+            Vector3 pp = g != null && g.Player != null ? g.Player.transform.position : Vector3.zero;
+            Entry pl = new Entry { label = CharacterSwitch.ActiveName, icon = "arrow", color = new Color(0.55f, 1f, 0.6f), type = 0 };
+            pl.pos.Add(pp); pl.names.Add(CharacterSwitch.ActiveName);
+            entries.Add(pl);
+            if (HomeManager.I != null && HomeManager.I.EntrancePos != Vector3.zero)
             {
-                if (s.kind != k) continue;
-                float d = (s.entrance - pp).sqrMagnitude;
-                if (d < bd) { bd = d; best = s; }
+                Entry h = new Entry { label = "Evim", icon = "house", color = new Color(0.45f, 1f, 0.55f), type = 1 };
+                h.pos.Add(HomeManager.I.EntrancePos); h.names.Add("Evim");
+                entries.Add(h);
             }
-            if (best != null) PickShop(best);
+            Vector3 other;
+            if (CharacterSwitch.OtherVisible(out other))
+            {
+                string on = CharacterSwitch.NameAt(1 - CharacterSwitch.ActiveIndex);
+                Entry o = new Entry { label = on, icon = "arrow", color = new Color(1f, 0.45f, 0.8f), type = 3 };
+                o.pos.Add(other); o.names.Add(on);
+                entries.Add(o);
+            }
+            if (g != null && g.City != null && !OrtakoyMap.PlayerInside)
+            {
+                Dictionary<ShopKind, Entry> byKind = new Dictionary<ShopKind, Entry>();
+                foreach (ShopInstance s in g.City.MapPlaces)
+                {
+                    Entry e;
+                    if (!byKind.TryGetValue(s.kind, out e))
+                    {
+                        e = new Entry { label = KindName(s.kind), icon = KindIcon(s.kind), color = Color.white, kind = s.kind, type = 2 };
+                        byKind[s.kind] = e;
+                    }
+                    e.pos.Add(s.entrance); e.names.Add(s.name);
+                }
+                List<Entry> list = new List<Entry>(byKind.Values);
+                list.Sort((a, b) => string.Compare(a.label, b.label, System.StringComparison.CurrentCulture));
+                foreach (Entry e in list)
+                {
+                    // nearest first, so "1/n" is always the closest one
+                    int[] order = new int[e.pos.Count];
+                    for (int i = 0; i < order.Length; i++) order[i] = i;
+                    Entry ce = e;
+                    System.Array.Sort(order, (a, b) => (ce.pos[a] - pp).sqrMagnitude.CompareTo((ce.pos[b] - pp).sqrMagnitude));
+                    List<Vector3> p2 = new List<Vector3>(); List<string> n2 = new List<string>();
+                    foreach (int i in order) { p2.Add(e.pos[i]); n2.Add(e.names[i]); }
+                    e.pos = p2; e.names = n2;
+                    entries.Add(e);
+                }
+            }
+            sel = Mathf.Clamp(sel, 0, entries.Count - 1);
         }
 
-        void PickShop(ShopInstance s)
+        Row MakeRow(int i)
         {
-            Waypoint.Set(s.entrance);
-            float m = Vector3.Distance(GameManager.I.Player.transform.position, s.entrance);
-            venueResult.text = "<color=#FFFFFF>" + s.name + "</color>\n" + KindName(s.kind) + "  ·  " + Mathf.RoundToInt(m) + " m\nRota çizildi.";
-            focus = WorldToMap(s.entrance); ClampFocus();
+            Row r = new Row();
+            r.rt = UIFactory.Rect(legendRoot, "Row" + i, new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+            r.rt.pivot = new Vector2(1, 1);
+            r.bg = r.rt.gameObject.AddComponent<Image>();
+            r.bg.sprite = UIFactory.White;
+            Button b = r.rt.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            int captured = i;
+            b.onClick.AddListener(() => ClickRow(captured));
+            r.icon = UIFactory.Img(r.rt, "Icon", PixelIcons.Get("dot"), Color.white);
+            r.icon.raycastTarget = false;
+            RectTransform ir = r.icon.rectTransform;
+            ir.anchorMin = ir.anchorMax = new Vector2(1, 0.5f); ir.pivot = new Vector2(1, 0.5f);
+            ir.sizeDelta = new Vector2(26, 22); ir.anchoredPosition = new Vector2(-10, 0);
+            r.text = UIFactory.Label(r.rt, "T", "", 20, Color.white, TextAnchor.MiddleRight);
+            r.text.raycastTarget = false;
+            r.text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            r.text.rectTransform.anchorMin = new Vector2(0, 0); r.text.rectTransform.anchorMax = new Vector2(1, 1);
+            r.pager = UIFactory.Label(r.rt, "P", "", 20, Ink, TextAnchor.MiddleCenter);
+            r.pager.raycastTarget = false;
+            r.pager.rectTransform.anchorMin = r.pager.rectTransform.anchorMax = new Vector2(1, 0.5f);
+            r.pager.rectTransform.pivot = new Vector2(1, 0.5f);
+            r.pager.rectTransform.sizeDelta = new Vector2(52, 30);
+            r.prev = ArrowBtn(r.rt, "‹", () => Step(-1));
+            r.next = ArrowBtn(r.rt, "›", () => Step(1));
+            return r;
         }
 
-        void UpdateShopDots()
+        Button ArrowBtn(RectTransform parent, string s, System.Action a)
+        {
+            RectTransform br = UIFactory.Rect(parent, "Arrow" + s, new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, Vector2.zero);
+            br.pivot = new Vector2(1, 0.5f); br.sizeDelta = new Vector2(26, 36);
+            Image hit = br.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0);
+            Button b = br.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            b.onClick.AddListener(() => a());
+            Text t = UIFactory.Label(br, "T", s, 30, Ink, TextAnchor.MiddleCenter, UITheme.Display);
+            t.raycastTarget = false;
+            SetRect(t.rectTransform, Vector2.zero, Vector2.one, new Vector2(0, 2), Vector2.zero);
+            return b;
+        }
+
+        int FirstShown() { return Mathf.Clamp(sel - RowsShown / 2, 0, Mathf.Max(0, entries.Count - RowsShown)); }
+
+        void LayoutRows()
+        {
+            int first = FirstShown();
+            int shown = Mathf.Min(RowsShown, entries.Count);
+            while (rows.Count < shown) rows.Add(MakeRow(rows.Count));
+            for (int k = 0; k < rows.Count; k++)
+            {
+                Row r = rows[k];
+                int ei = first + k;
+                bool on = k < shown && ei < entries.Count;
+                r.rt.gameObject.SetActive(on);
+                if (!on) continue;
+                Entry e = entries[ei];
+                bool s = ei == sel;
+                r.text.text = e.label;
+                r.text.color = s ? Ink : new Color(0.93f, 0.94f, 0.95f);
+                r.icon.sprite = PixelIcons.Get(e.icon);
+                r.icon.color = s ? Ink : e.color;
+                r.bg.color = s ? new Color(0.95f, 0.95f, 0.96f, 0.98f) : new Color(0.02f, 0.025f, 0.03f, 0.78f);
+                bool pager = s && e.pos.Count > 1;
+                r.pager.gameObject.SetActive(pager);
+                r.prev.gameObject.SetActive(pager);
+                r.next.gameObject.SetActive(pager);
+                float right = 46f;
+                if (pager)
+                {
+                    r.pager.text = (e.idx + 1) + "/" + e.pos.Count;
+                    r.next.GetComponent<RectTransform>().anchoredPosition = new Vector2(-right, 0); right += 26f;
+                    r.pager.rectTransform.anchoredPosition = new Vector2(-right, 0); right += 52f;
+                    r.prev.GetComponent<RectTransform>().anchoredPosition = new Vector2(-right, 0); right += 30f;
+                }
+                r.text.rectTransform.offsetMin = new Vector2(14, 0);
+                r.text.rectTransform.offsetMax = new Vector2(-right, 0);
+                float w = r.text.preferredWidth + right + 24f;
+                r.rt.sizeDelta = new Vector2(w, RowH);
+                r.rt.anchoredPosition = new Vector2(0, -k * (RowH + RowGap));
+            }
+        }
+
+        void ClickRow(int rowIndex)
+        {
+            int ei = FirstShown() + rowIndex;
+            if (ei == sel) { RouteToSelection(); return; }
+            Select(ei);
+        }
+
+        void Select(int i)
+        {
+            if (entries.Count == 0) return;
+            sel = (i + entries.Count) % entries.Count;
+            FlyToSelection();
+        }
+
+        void Step(int d)
+        {
+            if (entries.Count == 0) return;
+            Entry e = entries[sel];
+            if (e.pos.Count < 2) return;
+            e.idx = (e.idx + d + e.pos.Count) % e.pos.Count;
+            FlyToSelection();
+        }
+
+        Vector3 SelectedPos()
+        {
+            Entry e = entries[sel];
+            if (e.type == 0 && GameManager.I != null && GameManager.I.Player != null) return GameManager.I.Player.transform.position;
+            return e.pos[Mathf.Clamp(e.idx, 0, e.pos.Count - 1)];
+        }
+
+        void FlyToSelection()
+        {
+            if (entries.Count == 0) return;
+            focusGoal = WorldToMap(SelectedPos());
+            flying = true;
+            if (zoom < 3f) zoom = 3f;
+        }
+
+        void RouteToSelection()
+        {
+            if (entries.Count == 0) return;
+            Entry e = entries[sel];
+            if (e.type == 0) { CenterOnPlayer(); return; }
+            Vector3 target = SelectedPos();
+            Waypoint.Set(target);
+            if (GameManager.I != null)
+            {
+                float m = GameManager.I.Player != null ? Vector3.Distance(GameManager.I.Player.transform.position, target) : 0f;
+                GameManager.I.Notify("Rota: " + e.names[Mathf.Clamp(e.idx, 0, e.names.Count - 1)] + "  ·  " + (m >= 1000f ? (m / 1000f).ToString("0.0") + " km" : Mathf.RoundToInt(m) + " m"), new Color(1f, 0.3f, 0.68f));
+            }
+        }
+
+        // ------------------------------------------------------------------ place icons on the map
+
+        readonly List<Image> shopIcons = new List<Image>();
+
+        void UpdateShopIcons()
         {
             if (GameManager.I == null || GameManager.I.City == null) return;
-            List<ShopInstance> shops = GameManager.I.City.Shops;
+            List<ShopInstance> shops = GameManager.I.City.MapPlaces;
             bool hide = OrtakoyMap.PlayerInside;
-            float lim = ViewSize * 0.5f;
+            float limX = view.rect.width * 0.5f + 20f, limY = view.rect.height * 0.5f + 20f;
+            float sz = Mathf.Lerp(16f, 26f, Mathf.InverseLerp(1.5f, 8f, zoom));
+            bool hasKind = entries.Count > 0 && entries[sel].type == 2;
+            ShopKind selKind = hasKind ? entries[sel].kind : ShopKind.Market;
             for (int i = 0; i < shops.Count; i++)
             {
-                while (shopDots.Count <= i)
+                while (shopIcons.Count <= i)
                 {
-                    Image img = UIFactory.Img(overlay, "Shop", UIFactory.White, Color.white);
+                    Image img = UIFactory.Img(overlay, "Shop", PixelIcons.Get("dot"), Color.white);
                     img.raycastTarget = false;
                     img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-                    img.rectTransform.sizeDelta = new Vector2(9, 9);
+                    Outline o = img.gameObject.AddComponent<Outline>();
+                    o.effectColor = new Color(0, 0, 0, 0.9f); o.effectDistance = new Vector2(1.5f, -1.5f);
                     img.transform.SetSiblingIndex(0);
-                    shopDots.Add(img);
+                    shopIcons.Add(img);
                 }
                 Vector2 v = ToView(WorldToMap(shops[i].entrance));
-                bool on = !hide && Mathf.Abs(v.x) < lim && Mathf.Abs(v.y) < lim;
-                shopDots[i].gameObject.SetActive(on);
+                bool hl = hasKind && shops[i].kind == selKind;
+                // far out, only landmarks and the selected kind keep their icon so the city doesn't drown in symbols
+                bool show = zoom >= 2.2f || shops[i].landmark || hl;
+                bool on = !hide && show && Mathf.Abs(v.x) < limX && Mathf.Abs(v.y) < limY;
+                shopIcons[i].gameObject.SetActive(on);
                 if (!on) continue;
-                shopDots[i].rectTransform.anchoredPosition = v;
-                shopDots[i].color = KindColor(shops[i].kind);
-                float sz = zoom >= 4f ? 11f : 8f;
-                shopDots[i].rectTransform.sizeDelta = new Vector2(sz, sz);
+                shopIcons[i].sprite = PixelIcons.Get(KindIcon(shops[i].kind));
+                shopIcons[i].rectTransform.anchoredPosition = v;
+                shopIcons[i].color = hl ? Color.white : new Color(0.92f, 0.93f, 0.95f, hasKind ? 0.5f : 1f);
+                float s = hl ? sz * 1.2f : sz;
+                shopIcons[i].rectTransform.sizeDelta = new Vector2(s, s * 12f / 14f);
             }
-        }
-
-        /// <summary>A tap close to a venue's square picks that venue.</summary>
-        bool TryPickShopAt(Vector2 lp)
-        {
-            if (GameManager.I == null || GameManager.I.City == null || OrtakoyMap.PlayerInside) return false;
-            ShopInstance best = null; float bd = 14f;
-            foreach (ShopInstance s in GameManager.I.City.Shops)
-            {
-                float d = Vector2.Distance(ToView(WorldToMap(s.entrance)), lp);
-                if (d < bd) { bd = d; best = s; }
-            }
-            if (best == null) return false;
-            PickShop(best);
-            return true;
         }
 
         RectTransform waypointMarker;
         readonly List<RectTransform> routeSegs = new List<RectTransform>();
 
-        /// <summary>A click on the map sets the waypoint there (a click on the waypoint removes it).</summary>
+        /// <summary>A click on the map sets the waypoint there (on the waypoint: removes it; on an icon: picks that place).</summary>
         public void ClickAt(PointerEventData e)
         {
             Vector2 lp;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(view, e.position, e.pressEventCamera, out lp)) return;
-            Vector2 norm = focus + lp / (ViewSize * zoom);
+            lp -= view.rect.center;
             if (Waypoint.Has && Vector2.Distance(ToView(WorldToMap(Waypoint.Target)), lp) < 16f) { Waypoint.Clear(); return; }
             if (TryPickShopAt(lp)) return;
+            Vector2 norm = focus + lp / (ViewSize * zoom);
             float half = CityGenerator.MapHalfNow;
             Vector3 w = new Vector3(Mathf.Lerp(CityGenerator.MapCenterNow.x - half, CityGenerator.MapCenterNow.x + half, norm.x), 0f,
                                     Mathf.Lerp(CityGenerator.MapCenterNow.y - half, CityGenerator.MapCenterNow.y + half, norm.y));
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null) w.y = OrtakoyMap.I.WorldHeight(w);
             Waypoint.Set(w);
+        }
+
+        bool TryPickShopAt(Vector2 lp)
+        {
+            if (GameManager.I == null || GameManager.I.City == null || OrtakoyMap.PlayerInside) return false;
+            ShopInstance best = null; float bd = 16f;
+            foreach (ShopInstance s in GameManager.I.City.MapPlaces)
+            {
+                float d = Vector2.Distance(ToView(WorldToMap(s.entrance)), lp);
+                if (d < bd) { bd = d; best = s; }
+            }
+            if (best == null) return false;
+            for (int i = 0; i < entries.Count; i++)
+                if (entries[i].type == 2 && entries[i].kind == best.kind)
+                {
+                    sel = i;
+                    entries[i].idx = Mathf.Max(0, entries[i].names.IndexOf(best.name));
+                    RouteToSelection();
+                    return true;
+                }
+            Waypoint.Set(best.entrance);
+            return true;
         }
 
         void DrawRoute()
@@ -275,7 +446,7 @@ namespace ViceCity
                     float len = Vector2.Distance(a, b); if (len < 0.5f) continue;
                     while (routeSegs.Count <= used)
                     {
-                        Image img = UIFactory.Img(overlay, "RouteSeg", UIFactory.White, new Color(0.72f, 0.35f, 1f, 0.95f));
+                        Image img = UIFactory.Img(overlay, "RouteSeg", UIFactory.White, new Color(1f, 0.3f, 0.68f, 0.95f));
                         img.raycastTarget = false;
                         RectTransform rt = img.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.pivot = new Vector2(0f, 0.5f);
                         rt.SetSiblingIndex(0);
@@ -284,7 +455,7 @@ namespace ViceCity
                     RectTransform s = routeSegs[used++];
                     s.gameObject.SetActive(true);
                     s.anchoredPosition = a;
-                    s.sizeDelta = new Vector2(len, Mathf.Clamp(3f * zoom, 3f, 7f));
+                    s.sizeDelta = new Vector2(len + 2f, Mathf.Clamp(2.4f * zoom, 3f, 9f));
                     s.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
                 }
             for (int i = used; i < routeSegs.Count; i++) if (routeSegs[i].gameObject.activeSelf) routeSegs[i].gameObject.SetActive(false);
@@ -292,22 +463,24 @@ namespace ViceCity
             if (Waypoint.Has) waypointMarker.anchoredPosition = ToView(WorldToMap(Waypoint.Target));
         }
 
-        RectTransform MakeMarker(string name, Sprite sprite, Color color, float size)
+        RectTransform MakeIcon(string name, string icon, Color color, float size)
         {
-            Image img = UIFactory.Img(overlay, name, sprite, color);
+            Image img = UIFactory.Img(overlay, name, PixelIcons.Get(icon), color);
             img.raycastTarget = false;
+            Outline o = img.gameObject.AddComponent<Outline>();
+            o.effectColor = new Color(0, 0, 0, 0.9f); o.effectDistance = new Vector2(1.5f, -1.5f);
             RectTransform rt = img.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(size, size);
+            rt.sizeDelta = new Vector2(size, size * 12f / 14f);
             return rt;
         }
 
         static void PlaceButton(Button b, Vector2 pos)
         {
             RectTransform r = b.GetComponent<RectTransform>();
-            r.anchorMin = r.anchorMax = new Vector2(1, 0.5f);
+            r.anchorMin = r.anchorMax = new Vector2(1, 0);
             r.pivot = new Vector2(0.5f, 0.5f);
-            r.sizeDelta = new Vector2(78, 66);
+            r.sizeDelta = new Vector2(84, 66);
             r.anchoredPosition = pos;
         }
 
@@ -319,8 +492,10 @@ namespace ViceCity
             group.interactable = true;
             group.blocksRaycasts = true;
             if (GameManager.I != null && GameManager.I.City != null)
-                mapImage.texture = GameManager.I.City.MapRT;
+                mapImage.texture = GameManager.I.City.MapTex;
             zoom = 3f;
+            sel = 0;
+            RebuildEntries();
             CenterOnPlayer();
             Update();
         }
@@ -331,9 +506,8 @@ namespace ViceCity
             gameObject.SetActive(false);
         }
 
-        private readonly System.Collections.Generic.List<Text> friendNames = new System.Collections.Generic.List<Text>();
+        private readonly List<Text> friendNames = new List<Text>();
 
-        /// <summary>Online: each friend's name next to their green dot.</summary>
         void UpdateFriendNames()
         {
             int used = 0;
@@ -362,7 +536,6 @@ namespace ViceCity
 
         Vector2 WorldToMap(Vector3 p)
         {
-            // must match the area the map camera captures (CityGenerator.MapCenter / MapHalfExtent)
             p = MapBlips.MapPos(p, GameManager.I != null && GameManager.I.Player != null && (p - GameManager.I.Player.transform.position).sqrMagnitude < 0.01f);
             float half = CityGenerator.MapHalfNow;
             float x = Mathf.InverseLerp(CityGenerator.MapCenterNow.x - half, CityGenerator.MapCenterNow.x + half, p.x);
@@ -372,22 +545,27 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ zoom / pan
 
-        public void ZoomBy(float factor)
-        {
-            zoom = Mathf.Clamp(zoom * factor, MinZoom, MaxZoom);
-            ClampFocus();
-        }
+        public void ZoomBy(float factor) { zoom = Mathf.Clamp(zoom * factor, MinZoom, MaxZoom); ClampFocus(); }
 
         /// <summary>QA only: show a given world position at a given zoom.</summary>
         public void QaView(float z, Vector3 world)
         {
             zoom = Mathf.Clamp(z, MinZoom, MaxZoom);
             focus = WorldToMap(world);
+            flying = false;
             ClampFocus();
+        }
+
+        /// <summary>QA only: select a legend row and step its pager.</summary>
+        public void QaSelect(int row, int step)
+        {
+            Select(row);
+            for (int i = 0; i < step; i++) Step(1);
         }
 
         public void PanPixels(Vector2 delta)
         {
+            flying = false;
             focus -= delta / (ViewSize * zoom);
             ClampFocus();
         }
@@ -395,31 +573,37 @@ namespace ViceCity
         public void CenterOnPlayer()
         {
             if (GameManager.I != null && GameManager.I.Player != null) focus = WorldToMap(GameManager.I.Player.transform.position);
+            flying = false;
             ClampFocus();
         }
 
-        void ClampFocus()
-        {
-            float h = 0.5f / zoom;
-            focus.x = Mathf.Clamp(focus.x, h, 1f - h);
-            focus.y = Mathf.Clamp(focus.y, h, 1f - h);
-        }
+        void ClampFocus() { focus.x = Mathf.Clamp01(focus.x); focus.y = Mathf.Clamp01(focus.y); }
 
         Vector2 ToView(Vector2 norm) { return (norm - focus) * (ViewSize * zoom); }
 
         void HandleInput()
         {
             float dt = Time.unscaledDeltaTime;
-            if (GInput.GetKey(KeyCode.Equals) || GInput.GetKey(KeyCode.KeypadPlus)) ZoomBy(Mathf.Pow(2.2f, dt));
-            if (GInput.GetKey(KeyCode.Minus) || GInput.GetKey(KeyCode.KeypadMinus)) ZoomBy(Mathf.Pow(2.2f, -dt));
+            if (GInput.GetKey(KeyCode.Equals) || GInput.GetKey(KeyCode.KeypadPlus) || GInput.GetKey(KeyCode.PageUp)) ZoomBy(Mathf.Pow(2.2f, dt));
+            if (GInput.GetKey(KeyCode.Minus) || GInput.GetKey(KeyCode.KeypadMinus) || GInput.GetKey(KeyCode.PageDown)) ZoomBy(Mathf.Pow(2.2f, -dt));
             float scroll = GInput.mouseScrollDelta.y;
             if (Mathf.Abs(scroll) > 0.01f) ZoomBy(1f + scroll * 0.12f);
-            Vector2 pan = new Vector2(GInput.GetAxisRaw("Horizontal"), GInput.GetAxisRaw("Vertical"));
+            Vector2 pan = Vector2.zero;
+            if (GInput.GetKey(KeyCode.A)) pan.x -= 1f;
+            if (GInput.GetKey(KeyCode.D)) pan.x += 1f;
+            if (GInput.GetKey(KeyCode.W)) pan.y += 1f;
+            if (GInput.GetKey(KeyCode.S)) pan.y -= 1f;
             if (pan.sqrMagnitude > 0.01f)
             {
-                focus += pan * dt * 0.42f / zoom;
+                flying = false;
+                focus += pan.normalized * dt * 0.42f / zoom;
                 ClampFocus();
             }
+            if (GInput.GetKeyDown(KeyCode.UpArrow)) Select(sel - 1);
+            if (GInput.GetKeyDown(KeyCode.DownArrow)) Select(sel + 1);
+            if (GInput.GetKeyDown(KeyCode.LeftArrow)) Step(-1);
+            if (GInput.GetKeyDown(KeyCode.RightArrow)) Step(1);
+            if (GInput.GetKeyDown(KeyCode.Return) || GInput.GetKeyDown(KeyCode.KeypadEnter)) RouteToSelection();
             if (GInput.GetKeyDown(KeyCode.C)) CenterOnPlayer();
             if (Input.touchCount == 2)
             {
@@ -434,51 +618,59 @@ namespace ViceCity
         {
             if (GameManager.I == null) return;
             HandleInput();
+            float dt = Time.unscaledDeltaTime;
+            if (flying)
+            {
+                focus = Vector2.Lerp(focus, focusGoal, 1f - Mathf.Exp(-9f * dt));
+                if ((focus - focusGoal).sqrMagnitude < 1e-8f) flying = false;
+            }
 
-            float h = 0.5f / zoom;
-            mapImage.uvRect = new Rect(focus.x - h, focus.y - h, 2f * h, 2f * h);
-            if (zoomLabel != null) zoomLabel.text = "×" + zoom.ToString("0.0");
+            float W = view.rect.width, H = view.rect.height, S = ViewSize * zoom;
+            mapImage.uvRect = new Rect(focus.x - W / S * 0.5f, focus.y - H / S * 0.5f, W / S, H / S);
 
             bool ortakoy = OrtakoyMap.PlayerInside;
-            for (int i = 0; i < zoneRects.Count; i++) { zoneRects[i].gameObject.SetActive(!ortakoy); zoneRects[i].anchoredPosition = ToView(zoneNorm[i]); }
+            for (int i = 0; i < zoneRects.Count; i++) { zoneRects[i].gameObject.SetActive(!ortakoy && zoom < 6f); zoneRects[i].anchoredPosition = ToView(zoneNorm[i]); }
             gangMarker.gameObject.SetActive(!ortakoy);
             gangMarker.anchoredPosition = ToView(WorldToMap(CityGenerator.GangCenter));
             DrawRoute();
 
-            if (GameManager.I.Player != null)
+            GameManager g = GameManager.I;
+            if (g.Player != null)
             {
-                Vector2 p = WorldToMap(GameManager.I.Player.transform.position);
-                playerMarker.anchoredPosition = ToView(p);
-                playerMarker.localRotation = Quaternion.Euler(0, 0, -GameManager.I.Player.transform.eulerAngles.y);
-                ZoneDef z = GameData.ZoneAt(MapBlips.MapPos(GameManager.I.Player.transform.position, true));
+                playerMarker.anchoredPosition = ToView(WorldToMap(g.Player.transform.position));
+                Transform pt = g.Player.CurrentVehicle != null ? g.Player.CurrentVehicle.transform : g.Player.transform;
+                playerMarker.localRotation = Quaternion.Euler(0, 0, -pt.eulerAngles.y);
+                ZoneDef z = GameData.ZoneAt(MapBlips.MapPos(g.Player.transform.position, true));
                 if (ortakoy) zoneLabel.text = "ORTAKÖY  ·  İSTANBUL";
-                else if (z != null) zoneLabel.text = z.name.ToUpperInvariant() + "  ·  " + (z.danger > 0.6f ? "TEHLİKELİ" : "SAKİN");
+                else if (z != null) zoneLabel.text = z.name.ToUpperInvariant();
             }
-            MissionSystem ms = GameManager.I.Missions;
-            if (ms != null && ms.HasStartMarker)
-            {
-                missionMarker.gameObject.SetActive(true);
-                missionMarker.anchoredPosition = ToView(WorldToMap(ms.StartMarker));
-            }
-            else missionMarker.gameObject.SetActive(false);
-            if (ms != null && ms.HasObjectiveMarker)
-            {
-                objectiveMarker.gameObject.SetActive(true);
-                objectiveMarker.anchoredPosition = ToView(WorldToMap(ms.ObjectiveMarker));
-            }
-            else objectiveMarker.gameObject.SetActive(false);
+            bool home = HomeManager.I != null && HomeManager.I.EntrancePos != Vector3.zero && !ortakoy;
+            homeMarker.gameObject.SetActive(home);
+            if (home) homeMarker.anchoredPosition = ToView(WorldToMap(HomeManager.I.EntrancePos));
+            MissionSystem ms = g.Missions;
+            missionMarker.gameObject.SetActive(ms != null && ms.HasStartMarker);
+            if (ms != null && ms.HasStartMarker) missionMarker.anchoredPosition = ToView(WorldToMap(ms.StartMarker));
+            objectiveMarker.gameObject.SetActive(ms != null && ms.HasObjectiveMarker);
+            if (ms != null && ms.HasObjectiveMarker) objectiveMarker.anchoredPosition = ToView(WorldToMap(ms.ObjectiveMarker));
 
-            RefreshVenueKinds();
-            UpdateShopDots();
+            if (entries.Count == 0) RebuildEntries();
+            UpdateShopIcons();
             blips.Update(MapBlips.Gather(), wp => (Vector2?)ToView(WorldToMap(wp)), 13f);
             UpdateFriendNames();
+            LayoutRows();
 
-            if (info != null)
+            if (entries.Count > 0 && entries[sel].type != 0)
             {
-                info.text = "GÜN  ·  " + (GameManager.I.DayNight != null ? UIFactory.Clock(GameManager.I.DayNight.TimeOfDay) : "--:--") +
-                    "\nNAKİT  ·  " + UIFactory.Money(GameManager.I.Money) +
-                    "\nARANMA  ·  " + UIFactory.Stars(GameManager.I.Wanted);
+                selRing.gameObject.SetActive(true);
+                selRing.anchoredPosition = ToView(WorldToMap(SelectedPos()));
+                float s = 34f + Mathf.Sin(Time.unscaledTime * 5f) * 5f;
+                selRing.sizeDelta = new Vector2(s, s);
             }
+            else selRing.gameObject.SetActive(false);
+
+            float mPerPx = CityGenerator.MapHalfNow * 2f / S;
+            float metres = 200f * mPerPx;
+            scaleText.text = "0" + new string(' ', 50) + (metres >= 1000f ? (metres / 1000f).ToString("0.0") + " km" : Mathf.RoundToInt(metres) + " m");
         }
 
         static void SetRect(RectTransform rt, Vector2 amin, Vector2 amax, Vector2 omin, Vector2 omax)

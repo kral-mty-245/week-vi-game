@@ -300,6 +300,7 @@ namespace ViceCity
             }
             cam.allowHDR = t.hdr;
             cam.farClipPlane = t.farClip;
+            CityGenerator.ApplyCullDistances(cam, GInput.Mobile, current < 0 ? GameSettings.Quality : current);
         }
 
         /// <summary>Phones: pedestrians and traffic follow the tier.</summary>

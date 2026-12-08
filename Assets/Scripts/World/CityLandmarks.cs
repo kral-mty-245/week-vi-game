@@ -350,7 +350,7 @@ namespace ViceCity
             b.transform.SetParent(StaticRoot, false);
             float h = 80f;
             float north = 558f + (GameData.GridMaxZ - 8) * 60f;
-            AddWall(b.transform, new Vector3(0, h * 0.5f, north), new Vector3(1120, h, 2));
+            // (the old north wall is gone: the city continues into Kuzey Vice, CityNorth.cs)
             AddWall(b.transform, new Vector3(0, h * 0.5f, -558), new Vector3(1120, h, 2));
             // west side: two walls leave a 24 m gap for the road to the gang base
             AddWall(b.transform, new Vector3(-558, h * 0.5f, -285), new Vector3(2, h, 546));
@@ -440,11 +440,11 @@ namespace ViceCity
             MinimapCamera.allowHDR = false;
             MinimapCamera.allowMSAA = false;
             MinimapCamera.depth = -19;
-            MinimapRT = new RenderTexture(320, 320, 16, RenderTextureFormat.ARGB32);
+            MinimapRT = new RenderTexture(GInput.Mobile ? 256 : 320, GInput.Mobile ? 256 : 320, 16, RenderTextureFormat.ARGB32);
             MinimapRT.name = "ViceCityMinimapRT";
             MinimapRT.Create();
             MinimapCamera.targetTexture = MinimapRT;
-            if (GInput.Mobile) MinimapCamera.enabled = false;   // no minimap on phones: save the extra render pass
+            // phones get a smaller minimap too (top-left); a 256 texture keeps the extra pass cheap
         }
 
         void RenderFullMap()
@@ -453,6 +453,7 @@ namespace ViceCity
             MapCamera.enabled = true;
             MapCamera.Render();
             MapCamera.enabled = false;
+
         }
     }
 }

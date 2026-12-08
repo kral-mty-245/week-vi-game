@@ -158,9 +158,18 @@ namespace ViceCity
                 return;
             }
             if (GameManager.I.City == null) return;
+            // inside one of the big walk-in buildings: people on the player's floor
+            int zone = BigBuildingZones.ZoneAt(GameManager.I.Player.transform.position);
+            if (zone >= 0 && rng.NextDouble() < 0.7)
+            {
+                Bounds b = BigBuildingZones.Zones[zone];
+                Vector3 ip = new Vector3(Mathf.Lerp(b.min.x + 3f, b.max.x - 3f, (float)rng.NextDouble()), GameManager.I.Player.transform.position.y + 0.1f, Mathf.Lerp(b.min.z + 3f, b.max.z - 3f, (float)rng.NextDouble()));
+                if (Vector3.Distance(ip, GameManager.I.Player.transform.position) > 8f) SpawnAt(ip, false, false, null);
+                return;
+            }
             // the big beach and the far island are not on the street grid: they get their own crowd
             Vector3 zonePoint;
-            if (GameManager.I.City.TryZonePoint(GameManager.I.Player.transform.position, rng, out zonePoint))
+            if (GameManager.I.City.TryZonePoint(GameManager.I.Player.transform.position, rng, out zonePoint) || GameManager.I.City.TryNorthPoint(GameManager.I.Player.transform.position, rng, out zonePoint))
             {
                 SpawnAt(zonePoint, false, false, null);
                 return;
@@ -170,6 +179,12 @@ namespace ViceCity
             Vector3 pp = NetSession.SpawnFocus(GameManager.I.Player.transform.position);
             Vector3 basePos = GameManager.I.City.StreetPointAround(pp, 26f, 135f, rng);
             if (Vector3.Distance(basePos, pp) < 20f || Vector3.Distance(basePos, pp) > 150f) return;
+            // now and then someone steps out of a shop door instead of appearing on the pavement
+            if (rng.NextDouble() < 0.12)
+            {
+                ShopInstance s = GameManager.I.City.NearestShop(basePos, 45f);
+                if (s != null && s.entrance != Vector3.zero && Vector3.Distance(s.entrance, pp) > 20f) basePos = new Vector3(s.entrance.x, basePos.y, s.entrance.z);
+            }
             SpawnAt(basePos, false, false, null);
         }
 
@@ -185,7 +200,7 @@ namespace ViceCity
             // civilians never appear inside buildings or on the roadway
             if (!hostile && !police && styleOverride == null)
             {
-                for (int tries = 0; tries < 4 && Embedded(pos) && !OrtakoyMap.PlayerInside; tries++)
+                for (int tries = 0; tries < 4 && Embedded(pos) && !OrtakoyMap.PlayerInside && BigBuildingZones.ZoneAt(pos) < 0; tries++)
                 {
                     if (GameManager.I == null || GameManager.I.City == null) break;
                     pos = GameManager.I.City.StreetPointNear(pos);

@@ -199,7 +199,7 @@ namespace ViceCity
     public static partial class GameData
     {
         public const string GameTitle = "WeeK VI";
-        public const string Version = "4.11.0";
+        public const string Version = "4.12.0";
         public const int CityCells = 17;          // 17 x 17 blocks
         public const float CellSize = 60f;        // 46 m block + 14 m road
         /// <summary>The street grid runs -8..8 east-west and -8..GridMaxZ north-south (the city grew north in 3.5.0).</summary>
@@ -430,7 +430,14 @@ namespace ViceCity
                 Z("vice_heights", "Vice Heights", 300, 760, 200, "Yeni gökdelenler, çatı havuzları ve şehrin yeni zenginleri.", 0.2f, 0.95f, new Color(0.4f, 0.6f, 1f), "glass"),
                 Z("north_point", "Kuzey Burnu", -300, 740, 200, "Sessiz sokaklar, bahçeli evler ve deniz kenarında koşu yolu.", 0.15f, 0.55f, new Color(0.4f, 0.9f, 0.5f), "suburban"),
                 Z("old_docks", "Eski Rıhtım", 0, 860, 160, "Terk edilmiş depolar, gece yarısı buluşmaları ve kimsenin sormadığı sorular.", 0.6f, 0.2f, new Color(0.6f, 0.55f, 0.5f), "industrial"),
-                Z("vice_bay", "Vice Bay", 0, 1080, 300, "Şehrin açık denize bakan mavi sınırı.", 0.1f, 0.4f, new Color(0.1f, 0.55f, 0.8f), "water"),
+                // 4.12: Kuzey Vice, the big new district north of the old grid (CityNorth.cs)
+                Z("north_gate", "Kuzey Kapısı", 0, 1080, 190, "Eski şehirden kuzeye kıvrılan bulvarlar ve yeni yükselen kuleler.", 0.25f, 0.65f, new Color(0.35f, 0.8f, 1f), "glass"),
+                Z("roundabout", "Çeşme Meydanı", 0, 1250, 110, "Şehrin yeni göbeği: fıskiye, dikilitaş ve hiç bitmeyen trafik.", 0.2f, 0.75f, new Color(0.5f, 0.9f, 1f), "deco"),
+                Z("health_side", "Şifa Yakası", -470, 1440, 260, "Dev hastane, sakin sokaklar ve gece boyu ambulans sirenleri.", 0.15f, 0.6f, new Color(1f, 0.35f, 0.4f), "suburban"),
+                Z("justice_side", "Adalet Yakası", 470, 1440, 260, "Emniyet Müdürlüğü burada. Akıllı olan burada suç işlemez.", 0.1f, 0.6f, new Color(0.35f, 0.5f, 1f), "glass"),
+                Z("finance", "Finans Merkezi", 0, 1400, 170, "Merkez Bankası, lüks oteller ve takım elbiseli kalabalık.", 0.2f, 1f, new Color(0.3f, 1f, 0.7f), "glass"),
+                Z("harbor_road", "Sahil Yolu", 0, 1700, 260, "Okyanusa bakan oteller ve havalimanına uzanan sahil yolu.", 0.15f, 0.8f, new Color(0.3f, 0.9f, 1f), "deco"),
+                Z("airport", "Vice Havalimanı", 0, 1990, 760, "Pist, terminal ve adalara kalkan uçaklar.", 0.1f, 0.7f, new Color(0.6f, 0.85f, 1f), "glass"),
             };
         }
 

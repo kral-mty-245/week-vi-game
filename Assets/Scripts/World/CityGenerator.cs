@@ -22,13 +22,15 @@ namespace ViceCity
         public Vector3 PierPosition = new Vector3(870f, 0f, 320f);
         public float MainHalf = 533f;
         public RenderTexture MapRT;
+        public Texture MapStyled;
+        public Texture MapTex { get { return MapRT; } }   // the real top-down render (the dark GPS styling was rejected)
         public RenderTexture MinimapRT;
         public Camera MapCamera;
         public Camera MinimapCamera;
         /// <summary>World-space (x,z) centre and half size of the square area the full map camera captures (city grid + Starfish Island).</summary>
         // the full map now covers the gang base in the west and the far island in the east
-        public static readonly Vector2 MapCenter = new Vector2(340f, -60f);
-        public const float MapHalfExtent = 1400f;
+        public static readonly Vector2 MapCenter = new Vector2(340f, 335f);
+        public const float MapHalfExtent = 1800f;
         /// <summary>The area the big map shows now (Vice City, or Ortaköy in an Ortaköy game).</summary>
         public static Vector2 MapCenterNow = MapCenter;
         public static float MapHalfNow = MapHalfExtent;
@@ -117,6 +119,7 @@ namespace ViceCity
             yield return null;
             BuildFarIsland();
             BuildGangTerritory();
+            BuildNorth();          // CityNorth.cs: curved roads, odd buildings, the big walk-in landmarks
             BuildBoundaries();
             // BuildDistantSkyline(): the grey slabs stood in the open sea and read as a glitch
             yield return null;
@@ -124,6 +127,7 @@ namespace ViceCity
             progress?.Invoke(0.92f, "Sahne optimize ediliyor...");
             yield return null;
             yield return StartCoroutine(BatchStaticGeometry());
+            TagCullLayers();   // CityCulling.cs
 
             progress?.Invoke(0.94f, "Harita ve minimap hazırlanıyor...");
             CreateMapCameras();
@@ -540,6 +544,14 @@ namespace ViceCity
             {
                 float w = 28f + (float)rng.NextDouble() * 7f;
                 float d = 30f + (float)rng.NextDouble() * 5f;
+                // 4.12: the glass towers have no 3D model, so they were plain boxes: give the office blocks real shapes
+                if (!shop.HasValue && arch == "glass" && rng.NextDouble() < 0.6)
+                {
+                    if (nrng == null) nrng = new System.Random(777);
+                    int[] shapes = { 0, 1, 3, 4, 6, 1, 3 };
+                    OddBuilding(block, "Tower", block.InverseTransformPoint(new Vector3(center.x, 0.18f, center.z)), rng.NextDouble() < 0.5 ? 0f : 90f, shapes[rng.Next(shapes.Length)], Mathf.Min(w, d), Mathf.Min(w, d), height, MaterialLibrary.Facade(arch));
+                    return;
+                }
                 BuildBuilding(center, w, d, height, arch, block, shop, shopColor);
             }
         }
@@ -871,7 +883,12 @@ namespace ViceCity
         {
             int gx = Mathf.RoundToInt((pos.x - 30f) / 60f);
             int gz = Mathf.RoundToInt((pos.z - 30f) / 60f);
-            gx = Mathf.Clamp(gx, -8, 8); gz = Mathf.Clamp(gz, -8, 8);
+            if (InNorth(pos) && NorthRoads.Count > 0)
+            {
+                int nr, ni; float ns;
+                if (Pedestrian.NearestNorthRoad(pos, out nr, out ni, out ns)) return Pedestrian.NorthSidewalkPoint(nr, ni, rng.Next(2) == 0 ? 1f : -1f, 0.25f);
+            }
+            gx = Mathf.Clamp(gx, -8, 8); gz = Mathf.Clamp(gz, -8, GameData.GridMaxZ - 1);   // the grid runs to GridMaxZ since 3.5.0
             Vector3 c = new Vector3(30f + gx * 60f, 0.25f, 30f + gz * 60f);
             int side = rng.Next(4);
             if (side == 0) return new Vector3(c.x - 21f, 0.25f, c.z + (float)rng.NextDouble() * 30f - 15f);
@@ -888,7 +905,7 @@ namespace ViceCity
                 float a = (float)r.NextDouble() * Mathf.PI * 2f;
                 float d = minR + (float)r.NextDouble() * (maxR - minR);
                 Vector3 q = center + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d);
-                if (q.x < -470f || q.x > 530f || q.z < -470f || q.z > 530f) continue;   // off the street grid
+                if (q.x < -470f || q.x > 530f || q.z < -470f || q.z > GameData.CityMaxZ - 10f) continue;   // off the street grid
                 Vector3 sp = StreetPointNear(q);
                 float dist = Vector3.Distance(sp, center);
                 if (dist >= minR * 0.8f && dist <= maxR * 1.15f) return sp;

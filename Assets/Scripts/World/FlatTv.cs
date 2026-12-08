@@ -44,6 +44,17 @@ namespace ViceCity
         public void Apply(int channel, double start)
         {
             if (channel < 0 || channel >= ChannelFiles.Length) { TurnOff(); return; }
+            if (!MediaPack.Ready(MediaPack.Pack.Tv))
+            {
+                // 4.12: the TV videos are an optional download — ask when the player is close to this TV
+                GameManager g = GameManager.I;
+                if (g != null && g.Player != null && Screen != null && (Screen.transform.position - g.Player.transform.position).sqrMagnitude < 30f * 30f)
+                {
+                    int ch = channel; double st = start;
+                    MediaPack.Ask(MediaPack.Pack.Tv, () => Apply(ch, st));
+                }
+                return;
+            }
             startClock = start;
             if (channel == Channel && player != null) { seekPending = true; return; }
             Channel = channel;
@@ -115,15 +126,7 @@ namespace ViceCity
 
         }
 
-        static string Url(string file)
-        {
-            string path = Path.Combine(Path.Combine(Application.streamingAssetsPath, "Videos"), file);
-#if UNITY_ANDROID && !UNITY_EDITOR
-            return path;   // jar:file://... inside the APK
-#else
-            try { return new System.Uri(Path.GetFullPath(path)).AbsoluteUri; } catch (System.Exception) { return path; }
-#endif
-        }
+        static string Url(string file) { return MediaPack.Url(MediaPack.Pack.Tv, file); }   // downloaded copy, else the shipped one
 
         void OnDestroy()
         {

@@ -357,6 +357,7 @@ namespace ViceCity
 
         void FinishDrill()
         {
+            if (Justice.I != null) Justice.I.Witnessed();
             drilling = false;
             looted = true;
             robbedUntil[Key(current)] = Time.time + 600f;
@@ -380,6 +381,7 @@ namespace ViceCity
 
         void RobRegister()
         {
+            if (Justice.I != null) Justice.I.Witnessed();
             InteriorManager.I.CloseChoice();
             registerTaken = true;
             if (security <= 1) { looted = true; robbedUntil[Key(current)] = Time.time + 600f; }

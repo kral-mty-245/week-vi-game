@@ -169,6 +169,19 @@ namespace ViceCity
         {
             int k = dir > 0 ? Mathf.CeilToInt((along + JunctionEdge + 2f) / 60f) : Mathf.FloorToInt((along - JunctionEdge - 2f) / 60f);
             int kMax = axisZ ? GameData.GridMaxZ : 8, roadMax = axisZ ? 8 : GameData.GridMaxZ;
+            if (axisZ && dir > 0 && k >= GameData.GridMaxZ && CityGenerator.NorthRoads.Count > 0)
+            {
+                int nr = NorthTrafficRoute.StartRoadAt(road * 60f);
+                if (nr >= 0)
+                {
+                    // the street runs on past the last junction into Kuzey Vice
+                    path.Add(LanePoint(true, road, 1, GameData.GridMaxZ * 60f - JunctionEdge));
+                    path.Add(LanePoint(true, road, 1, GameData.GridMaxZ * 60f + JunctionEdge));
+                    Route = new NorthTrafficRoute(this, nr, 0, 1);
+                    Route.Extend(path, rng);
+                    return;
+                }
+            }
             if (k < -8 || k > kMax) k = Mathf.Clamp(k, -8, kMax);
             float jc = k * 60f;
             Vector3 entry = LanePoint(axisZ, road, dir, jc - dir * JunctionEdge);
@@ -215,6 +228,9 @@ namespace ViceCity
             axisZ = newAxis; road = newRoad; dir = newDir;
             path.Add(LanePoint(axisZ, road, dir, exitAlong + dir * 22f));
         }
+
+        /// <summary>From a north route back onto the grid (the next ExtendPath continues from the path end).</summary>
+        public void JoinGrid(bool zAxis, int roadIndex, int h) { Route = null; axisZ = zAxis; road = roadIndex; dir = h; }
 
         float AlongOf(Vector3 p) { return axisZ ? p.z : p.x; }
 

@@ -212,6 +212,7 @@ namespace ViceCity
 
         void Rob()
         {
+            if (Justice.I != null) Justice.I.Witnessed();
             robbed = true;
             int loot = UnityEngine.Random.Range(300, 900);
             GameManager.I.AddMoney(loot);

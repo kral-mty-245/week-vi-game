@@ -205,7 +205,7 @@ namespace ViceCity
 
             if (pauseMap != null && g.City != null)
             {
-                pauseMap.texture = g.City.MapRT;
+                pauseMap.texture = g.City.MapTex;
                 Vector2 c = CityGenerator.MapCenterNow; float half = CityGenerator.MapHalfNow;
                 Vector3 pp = g.Player != null ? g.Player.transform.position : Vector3.zero;
                 Vector2 n = new Vector2(Mathf.InverseLerp(c.x - half, c.x + half, pp.x), Mathf.InverseLerp(c.y - half, c.y + half, pp.z));

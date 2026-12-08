@@ -706,12 +706,12 @@ namespace ViceCity
             {
                 // the world now reaches far out to sea (the far island lies east of the city)
                 Vector3 pos = transform.position;
-                bool outside = pos.x > 2150f || pos.x < -1060f || pos.z > 1000f || pos.z < -1000f;
+                bool outside = pos.x > 2150f || pos.x < -1060f || pos.z > CityGenerator.NorthZ1 + 120f || pos.z < -1000f;   // Kuzey Vice runs to z 2120
                 if (outside && CurrentVehicle != null && CurrentVehicle.rb != null)
                 {
                     // turn a boat around at the edge of the playable sea instead of teleporting the player
                     Vector3 c = CurrentVehicle.transform.position;
-                    c.x = Mathf.Clamp(c.x, -1050f, 2140f); c.z = Mathf.Clamp(c.z, -990f, 990f);
+                    c.x = Mathf.Clamp(c.x, -1050f, 2140f); c.z = Mathf.Clamp(c.z, -990f, CityGenerator.NorthZ1 + 110f);
                     CurrentVehicle.transform.position = c;
                     CurrentVehicle.rb.linearVelocity = Vector3.zero;
                 }

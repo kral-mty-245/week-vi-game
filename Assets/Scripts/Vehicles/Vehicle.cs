@@ -37,6 +37,26 @@ namespace ViceCity
         public Color CurrentPaint = Color.clear;
         public Color PaintColor { get { return CurrentPaint.a > 0f ? CurrentPaint : def.color; } }
 
+        GameObject neon;
+        /// <summary>Underglow: a glowing strip and a soft light under the body (clear removes it).</summary>
+        public void SetNeon(Color c)
+        {
+            if (neon != null) Destroy(neon);
+            neon = null;
+            if (c.a <= 0f) return;
+            neon = new GameObject("Neon");
+            neon.transform.SetParent(transform, false);
+            neon.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+            GameObject strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(strip.GetComponent<Collider>());
+            strip.transform.SetParent(neon.transform, false);
+            float w = def != null ? def.width * 0.8f : 1.6f, l = def != null ? def.length * 0.8f : 3.6f;
+            strip.transform.localScale = new Vector3(w, 0.03f, l);
+            strip.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.Neon(c, "underglow");
+            Light li = neon.AddComponent<Light>();
+            li.type = LightType.Point; li.color = c; li.range = 6f; li.intensity = 3f; li.shadows = LightShadows.None;
+        }
+
         public void Repaint(Color c)
         {
             CurrentPaint = c;
@@ -752,11 +772,20 @@ namespace ViceCity
                 sirenOn = (isAI || driver != null) && (GameManager.I == null || GameManager.I.Wanted > 0 || driver != null);
                 sirenTimer += dt;
                 bool red = sirenTimer % 0.6f < 0.3f;
-                Transform lightA = transform.Find("SirenRed");
-                Transform lightB = transform.Find("SirenBlue");
+                if (sirenA == null) { sirenA = FindDeep(transform, "SirenRed"); sirenB = FindDeep(transform, "SirenBlue"); }
+                Transform lightA = sirenA, lightB = sirenB;
                 if (lightA != null) lightA.gameObject.SetActive(sirenOn && red);
                 if (lightB != null) lightB.gameObject.SetActive(sirenOn && !red);
             }
+        }
+
+        private Transform sirenA, sirenB;
+        static Transform FindDeep(Transform t, string n)
+        {
+            Transform f = t.Find(n);
+            if (f != null) return f;
+            for (int i = 0; i < t.childCount; i++) { f = FindDeep(t.GetChild(i), n); if (f != null) return f; }
+            return null;
         }
 
         private Light headlight;
@@ -1115,6 +1144,7 @@ namespace ViceCity
             VehicleWheelHolder holder = root.GetComponent<VehicleWheelHolder>();
             if (holder != null) v.RegisterWheels(holder.Wheels);
             if (ai && !parked && def.cls == VehicleClass.Bike && !def.boat) v.AddRider();
+            BodyLean.Attach(v);
             return v;
         }
 

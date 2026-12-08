@@ -98,7 +98,7 @@ namespace ViceCity.EditorTools
         {
             PlayerSettings.productName = ProductName;
             PlayerSettings.companyName = "WeeK";
-            PlayerSettings.bundleVersion = "4.10.0";
+            PlayerSettings.bundleVersion = "4.12.0";
             Texture2D icon = PrepareIcon();
             // The Windows exe is NOT patched with an icon: patching changes the file hash and Windows Smart App Control
             // then refuses to start it. The Windows icon is applied through the shortcut instead (see WeeK VI.lnk).
@@ -202,6 +202,7 @@ namespace ViceCity.EditorTools
         /// <summary>Copies ExternalAssets/Radio (verity.mp3, manifest.mp3) to the player's StreamingAssets/Radio.</summary>
         public static void CopyRadio(string dataFolder)
         {
+            return;   // 4.12: radio songs are an optional in-game download (MediaPack), not shipped with the game
             try
             {
                 string src = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "ExternalAssets", "Radio");
@@ -217,6 +218,7 @@ namespace ViceCity.EditorTools
         /// <summary>Android: the tracks must be inside the APK, so they are staged into Assets/StreamingAssets/Radio for the build only.</summary>
         static void StageRadioForAndroid(bool stage)
         {
+            if (stage) return;   // 4.12: not shipped any more (MediaPack downloads them); only clean up old staging
             string src = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "ExternalAssets", "Radio");
             string dst = Path.Combine(Application.dataPath, "StreamingAssets", "Radio");
             try
@@ -263,7 +265,7 @@ namespace ViceCity.EditorTools
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.week.vi");
-            PlayerSettings.Android.bundleVersionCode = 27;
+            PlayerSettings.Android.bundleVersionCode = 29;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

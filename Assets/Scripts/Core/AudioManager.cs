@@ -578,15 +578,18 @@ namespace ViceCity
         /// <summary>Loads the station's track from StreamingAssets/Radio and loops it from the live position.</summary>
         IEnumerator PlayStation(int station)
         {
+            if (!MediaPack.Ready(MediaPack.Pack.Radio))
+            {
+                // 4.12: the songs are an optional download — pause and ask
+                musicRequested = false;
+                MediaPack.Ask(MediaPack.Pack.Radio, () => ChooseStation(station));
+                yield break;
+            }
             AudioClip clip;
             if (!radioClips.TryGetValue(station, out clip))
             {
                 // StreamingAssets/Radio/<file> (inside the APK on Android)
-                string path = System.IO.Path.Combine(System.IO.Path.Combine(Application.streamingAssetsPath, "Radio"), RadioFiles[station]);
-                string url = path;
-#if !UNITY_ANDROID
-                try { url = new System.Uri(System.IO.Path.GetFullPath(path)).AbsoluteUri; } catch (System.Exception) { url = path; }
-#endif
+                string url = MediaPack.Url(MediaPack.Pack.Radio, RadioFiles[station]);   // downloaded copy, else the shipped one
                 using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.MPEG))
                 {
                     DownloadHandlerAudioClip dh = req.downloadHandler as DownloadHandlerAudioClip;

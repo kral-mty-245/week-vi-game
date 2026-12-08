@@ -113,6 +113,7 @@ namespace ViceCity
         {
             PadSupport.Ensure();
             StreetEvents.Ensure();
+            if (Phase == GamePhase.Playing) SocialFeed.Tick();
             VehicleJobs.Ensure();
             Business.Ensure();
             Tutorial.Ensure();
@@ -538,6 +539,7 @@ namespace ViceCity
             if (Phase != GamePhase.Playing || Cheats.NeverWanted) return;
             TraceLog("[Crime] stars=" + stars + " reason=" + reason + " wanted=" + Wanted);
             Justice.AddProfile(stars >= 2 ? -4f : -1.5f, null);
+            if (stars >= 2 && UnityEngine.Random.value < 0.5f) SocialFeed.AboutPlayer("Şu an sokakta olay var! " + (string.IsNullOrEmpty(reason) ? "Biri ortalığı karıştırdı" : reason) + " #vicecity");
             // severity 1 = petty (heat 14), 2 = serious (heat 30): a second serious crime while wanted reaches 3 stars
             AddHeat(stars >= 2 ? 22f : 9f, reason);
         }

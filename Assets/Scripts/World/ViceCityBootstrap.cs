@@ -15,8 +15,7 @@ namespace ViceCity
         [Header("Intro video (StreamingAssets/Videos)")]
         public bool PlayIntroVideo = true;
         public string IntroVideoFile = "1.mp4";        // plays once when the game opens
-        public string NewGameVideoFile = "2.mp4";      // plays when a new game starts
-        public string LoadingVideoFile = "3.mp4";      // plays behind the loading screen
+        public string LoadingVideoFile = "2.mp4";      // plays behind the loading screen
 
         public GameManager Game;
         public UIManager UI;
@@ -789,6 +788,8 @@ namespace ViceCity
                         float fx, fz; if (mfs.Length == 2 && float.TryParse(mfs[0], out fx) && float.TryParse(mfs[1], out fz)) mfp = new Vector3(fx, 0f, fz); }
                     UI.Map.QaView(mzv, mfp);
                 }
+                string msel = Arg("-vcMapSel");   // row,steps
+                if (!string.IsNullOrEmpty(msel)) { string[] ms2 = msel.Split(','); int r0, s0; if (ms2.Length == 2 && int.TryParse(ms2[0], out r0) && int.TryParse(ms2[1], out s0)) { yield return new WaitForSecondsRealtime(0.3f); UI.Map.QaSelect(r0, s0); } }
                 yield return new WaitForSecondsRealtime(0.8f);
             }
 

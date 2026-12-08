@@ -218,6 +218,7 @@ namespace ViceCity
             else
             {
                 if (crime != Crime.None && UpdateCrime(playerPos, dist, dt)) { }
+                else if (UpdateWitnessCall(playerPos, dt)) { }
                 else if (dist < 24f && HasGunshotRecently(playerPos))
                 {
                     if (activity != Act.None) EndActivity(true);
@@ -261,6 +262,7 @@ namespace ViceCity
         public void OnGunshot(Vector3 pos)
         {
             fleeTimer = 7f;
+            MaybeWitnessCall(pos);
             if (!hostile && !isPolice && AudioManager.I != null && Time.time > nextVoice && (transform.position - pos).sqrMagnitude < 32f * 32f && UnityEngine.Random.value < 0.22f)
             {
                 nextVoice = Time.time + UnityEngine.Random.Range(3f, 9f);
@@ -458,11 +460,14 @@ namespace ViceCity
             if (!hostile && !isPolice && UpdateActivity(playerPos, pd, dt)) return;
             if (UpdateCrossing(dt)) { rig.anim.SetAiming(false); return; }
             if (!hostile && !isPolice) Awareness(playerPos, pd, dt);
+            if (ErrandArrived()) return;
             if (stateTimer <= 0f || Vector3.Distance(transform.position, destination) < 1.5f)
             {
                 stateTimer = 3f + (float)rng.NextDouble() * 6f;
                 // 4.10: the daily routine — stop for the phone, a bench, the bus stop, a chat...
                 if (!hostile && !isPolice && TryStartActivity()) return;
+                errand = false;
+                if (!hostile && !isPolice && BigBuildingZones.ZoneAt(Home) < 0 && rng.NextDouble() < 0.04 && TryStartErrand()) return;
                 // now and then a civilian heads over to the next block at the crosswalk
                 if (!hostile && !isPolice && rng.NextDouble() < 0.035 && PlanCrossing()) return;
                 destination = PickWalkTarget();
@@ -503,6 +508,9 @@ namespace ViceCity
         Vector3 PickWalkTarget()
         {
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null) return OrtakoyMap.I.PedTarget(transform.position, rng, Home.y);
+            int bz = BigBuildingZones.ZoneAt(Home);
+            if (bz >= 0) return IndoorWalkTarget(bz);
+            if (CityGenerator.InNorth(Home) && CityGenerator.NorthRoads.Count > 0) return NorthWalkTarget();
             float cx = 30f + Mathf.Round((Home.x - 30f) / 60f) * 60f;
             float cz = 30f + Mathf.Round((Home.z - 30f) / 60f) * 60f;
             float dx = Home.x - cx, dz = Home.z - cz;
@@ -685,6 +693,7 @@ namespace ViceCity
                         if (brawlTimer > 0f) { brawlTimer = 0f; Loop(null); }
                         reactTimer = 0f;
                         kneel = rng.NextDouble() < 0.45;
+                        EndCall();
                         if (dist < 14f) Subtitles.Say("Yaya", SurrenderLines[rng.Next(SurrenderLines.Length)], UITheme.Amber);
                     }
                     surrenderTimer = 4.5f; brawlTimer = 0f;

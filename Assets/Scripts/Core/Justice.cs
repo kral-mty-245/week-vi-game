@@ -125,7 +125,7 @@ namespace ViceCity
             // fleeing in a car while wanted: one more star
             bool inCar = pl.CurrentVehicle != null;
             carStarCooldown -= Time.deltaTime;
-            if (inCar && !wasInVehicle && g.Wanted > 0 && g.Wanted < 5 && carStarCooldown <= 0f)
+            if (inCar && !wasInVehicle && g.Wanted > 0 && g.Wanted < 5 && carStarCooldown <= 0f && !CharacterSwitch.Busy)
             {
                 carStarCooldown = 40f;
                 g.SetWanted(g.Wanted + 1);
@@ -288,6 +288,19 @@ namespace ViceCity
             }
         }
 
+        /// <summary>A robbery on camera: the outfit is always on tape, the face only without a mask.</summary>
+        public void Witnessed()
+        {
+            GameManager g = GameManager.I;
+            if (g == null || g.Player == null) return;
+            int ch = Ch;
+            memClothes[ch] = true; clothesSig[ch] = OutfitSig(g.Player);
+            if (!Masked) { memFace[ch] = true; g.Notify("Güvenlik kamerası yüzünü kaydetti!", UITheme.Bad); }
+            else g.Notify("Maskeliydin: kamera yüzünü göremedi.", UITheme.Good);
+            SocialFeed.AboutPlayer(Masked ? "Maskeli biri dükkânı soydu! Kamera kaydı dolaşıyor" : "Soygun kamerada! Yüzü net görünüyor, tanıyan var mı?");
+            AddProfile(-3f, null);
+        }
+
         public void ForgetAll()
         {
             int ch = Ch;
@@ -335,6 +348,7 @@ namespace ViceCity
 
         public void BeginArrest(bool jail)
         {
+            SocialFeed.AboutPlayer(jail ? "Polis {N}'i kelepçeleyip götürdü. Bu sefer hapis kokuyor" : "{N} polise teslim oldu, karakola götürüyorlar");
             if (arresting) return;
             StartCoroutine(ArrestRoutine(jail));
         }

@@ -81,14 +81,13 @@ namespace ViceCity
         private bool ended;
         private bool backgroundActive;
 
-        /// <summary>Prefers an H.264 transcode (X_h264.mp4) when present: 2.mp4 is HEVC, which the Windows player cannot decode.</summary>
+        /// <summary>Prefers an H.264 transcode (X_h264.mp4) when present: old HEVC clips need it on Windows.</summary>
         string Resolve(string file)
         {
             string dir = Path.Combine(Application.streamingAssetsPath, "Videos");
             string alt = Path.Combine(dir, Path.GetFileNameWithoutExtension(file) + "_h264.mp4");
 #if UNITY_ANDROID
             // inside the APK there is no real file system path: use the H.264 clips directly
-            if (file == "2.mp4") return alt;
             return Path.Combine(dir, file);
 #else
             if (File.Exists(alt)) return alt;

@@ -137,6 +137,11 @@ namespace ViceCity
             if (GameManager.I == null || GameManager.I.Player == null) return;
             Vector3 pp = NetSession.SpawnFocus(GameManager.I.Player.transform.position);
             Vector3 pos = Vector3.zero; float yaw = 0f; Vector3 target = Vector3.zero;
+            if (pp.z > CityGenerator.NorthZ0 - 60f && CityGenerator.NorthRoads.Count > 0 && (pp.z > CityGenerator.NorthZ0 + 80f || rng.NextDouble() < 0.5))
+            {
+                SpawnNorthCar(pp, initial);
+                return;
+            }
             bool ok = false;
             for (int attempt = 0; attempt < 6 && !ok; attempt++)
             {
@@ -168,6 +173,39 @@ namespace ViceCity
             rail.Init(v, zAxis, roadIndex, h, rng.Next());
             v.netId = NetSession.NewNetId();
             traffic.Add(v);
+        }
+
+        /// <summary>A lane-locked car somewhere on the curved streets of Kuzey Vice around the player.</summary>
+        void SpawnNorthCar(Vector3 pp, bool initial)
+        {
+            List<List<Vector3>> roads = CityGenerator.NorthRoads;
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                int r = rng.Next(roads.Count);
+                List<Vector3> pts = roads[r];
+                if (pts.Count < 4) continue;
+                bool ring = (pts[0] - pts[pts.Count - 1]).sqrMagnitude < 4f;
+                int i = 1 + rng.Next(pts.Count - 2);
+                int d = ring || rng.NextDouble() < 0.5 ? 1 : -1;
+                Vector3 pos = NorthTrafficRoute.LanePoint(r, i, d);
+                float dist = Vector3.Distance(pos, pp);
+                if (dist < (initial ? 25f : 60f) || dist > 150f) continue;
+                Vector3 fwd = pts[Mathf.Clamp(i + d, 0, pts.Count - 1)] - pts[Mathf.Clamp(i - d, 0, pts.Count - 1)]; fwd.y = 0f;
+                if (fwd.sqrMagnitude < 0.01f) continue;
+                float yaw = Quaternion.LookRotation(fwd).eulerAngles.y;
+                if (Physics.CheckBox(pos + Vector3.up * 0.9f, new Vector3(1.4f, 0.8f, 9f), Quaternion.Euler(0f, yaw, 0f), 1 << Pedestrian.VehicleLayer, QueryTriggerInteraction.Ignore)) continue;
+                Vehicle v = VehicleFactory.Spawn(RandomTrafficId(), pos + Vector3.up * 0.1f, yaw, false, true);
+                if (v == null) return;
+                v.cruise = true;
+                v.aiSpeed = 11f + (float)rng.NextDouble() * 6f;
+                TrafficRail rail = v.gameObject.AddComponent<TrafficRail>();
+                rail.Cruise = v.def != null && v.def.cls == VehicleClass.Truck ? 10f : 11.5f + (float)rng.NextDouble() * 3f;
+                v.Rail = rail;
+                rail.InitRoute(v, new NorthTrafficRoute(rail, r, i, d), new List<Vector3> { pos }, rng.Next());
+                v.netId = NetSession.NewNetId();
+                traffic.Add(v);
+                return;
+            }
         }
 
         /// <summary>

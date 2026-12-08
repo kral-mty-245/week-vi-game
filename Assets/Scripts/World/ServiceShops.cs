@@ -463,6 +463,7 @@ namespace ViceCity
 
         void GrocerRob()
         {
+            if (Justice.I != null) Justice.I.Witnessed();
             robbed = true;
             int loot = UnityEngine.Random.Range(150, 500);
             GameManager.I.AddMoney(loot);

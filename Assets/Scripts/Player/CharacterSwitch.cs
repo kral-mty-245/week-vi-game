@@ -62,14 +62,20 @@ namespace ViceCity
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "sw1_panel.png"));
             yield return new WaitForSecondsRealtime(0.5f);
             Debug.Log("[QA] switch timescale while open=" + Time.timeScale);
-            if (GameManager.I.Player.CurrentVehicle != null) GameManager.I.Player.ExitCurrentVehicle(true);
-            GameManager.I.ClearWanted();
+            if (!GameManager.I.InVehicle) Cheats.SpawnVehicle("sedan", true);
+            yield return new WaitForSecondsRealtime(0.5f);
+            GameManager.I.SetWanted(2, false);
+            Debug.Log("[QA] before switch inCar=" + GameManager.I.InVehicle + " wanted=" + GameManager.I.Wanted + " money=" + GameManager.I.Money);
             Choose(1 - active);
             yield return new WaitForSecondsRealtime(1.3f);
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "sw2_sky.png"));
             yield return new WaitForSecondsRealtime(4f);
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "sw3_after.png"));
-            Debug.Log("[QA] switch active=" + active + " busy=" + busy + " pos=" + GameManager.I.Player.transform.position + " twin=" + (twin != null ? twin.transform.position.ToString() : "-"));
+            Debug.Log("[QA] switch active=" + active + " busy=" + busy + " inCar=" + GameManager.I.InVehicle + " wanted=" + GameManager.I.Wanted + " twinInCar=" + (twinCar != null) + " pos=" + GameManager.I.Player.transform.position + " twin=" + (twin != null ? twin.transform.position.ToString() : "-"));
+            Choose(1 - active);
+            yield return new WaitForSecondsRealtime(5.5f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "sw3b_back.png"));
+            Debug.Log("[QA] back active=" + active + " inCar=" + GameManager.I.InVehicle + " wanted=" + GameManager.I.Wanted + " twinInCar=" + (twinCar != null));
             yield return new WaitForSecondsRealtime(1f);
             ReplyPrompt.Offer(GameManager.I.Player, "Ne bakıyorsun?", "Kaybol", "Umursama", i => Debug.Log("[QA] reply pick " + i));
             yield return new WaitForSecondsRealtime(0.6f);
@@ -82,6 +88,7 @@ namespace ViceCity
         /// <summary>0 = Kaan (man), 1 = Elif (woman): the character being played (profiles are kept per character).</summary>
         public static int ActiveIndex { get { return I != null ? I.active : 0; } }
         public static string ActiveName { get { return I != null ? I.NameOf(I.active) : DefaultNames[0]; } }
+        public static string NameAt(int i) { return I != null ? I.NameOf(i) : DefaultNames[i]; }
         /// <summary>Where the character you are not playing stands (for the map / minimap).</summary>
         public static bool OtherVisible(out Vector3 pos)
         {
@@ -245,8 +252,7 @@ namespace ViceCity
         {
             GameManager g = GameManager.I;
             if (i == active) { Close(); return; }
-            if (g.InVehicle) { g.Notify("Araçtayken karakter değiştiremezsin, önce in.", UITheme.Amber); Close(); return; }
-            if (g.Wanted > 0) { g.Notify("Polis peşindeyken karakter değiştiremezsin.", UITheme.Bad); Close(); return; }
+            if (Justice.PlayerLocked) { g.Notify("Şu an karakter değiştiremezsin.", UITheme.Bad); Close(); return; }
             if (WeatherSystem.PlayerIndoors) { g.Notify("Önce dışarı çık.", UITheme.Amber); Close(); return; }
             open = false; sticky = false;
             GUIUtility.keyboardControl = 0;
@@ -260,8 +266,18 @@ namespace ViceCity
         {
             PlayerController p = bound;
             if (p == null || twin == null || twinRig == null) return;
-            Vector3 pPos = p.transform.position; float pYaw = p.transform.eulerAngles.y;
+            GameManager g = GameManager.I;
+            // the character you leave keeps sitting in their car; the one you take over gets back into theirs
+            Vehicle leftCar = p.CurrentVehicle;
+            Vehicle takeCar = twinCar != null && twinCar.IsAlive ? twinCar : null;
+            float carYaw = leftCar != null ? leftCar.transform.eulerAngles.y : 0f;
+            if (leftCar != null) p.ExitCurrentVehicle(true);
+            if (twin.transform.parent != null) twin.transform.SetParent(null, true);
+            Vector3 pPos = leftCar != null ? leftCar.transform.position : p.transform.position;
+            float pYaw = leftCar != null ? carYaw : p.transform.eulerAngles.y;
             Vector3 tPos = twin.transform.position; float tYaw = twin.transform.eulerAngles.y;
+            if (takeCar != null) { tPos = takeCar.ExitPoint; tYaw = takeCar.transform.eulerAngles.y; }
+            if (save && g != null) StoreState(active, g);
             CharacterRig incoming = twinRig;
             CharacterRig outgoing = p.SwapAvatar(incoming);
             if (outgoing != null)
@@ -276,6 +292,10 @@ namespace ViceCity
             twin.transform.rotation = Quaternion.Euler(0f, pYaw, 0f);
             p.TeleportTo(tPos, tYaw);
             active = 1 - active;
+            twinCar = leftCar;
+            SeatTwin();
+            if (takeCar != null) p.EnterVehicle(takeCar);
+            if (save && g != null) LoadState(active, g);
             if (save)
             {
                 PlayerPrefs.SetInt("vcSwActive", active);
@@ -283,6 +303,51 @@ namespace ViceCity
                 PlayerPrefs.SetFloat("vcSwYaw", pYaw);
                 PlayerPrefs.Save();
             }
+        }
+
+        Vehicle twinCar;   // the car the other character sits in (null: on foot)
+
+        /// <summary>Puts the idle character into the driver's seat of the car you left (or back on their feet).</summary>
+        void SeatTwin()
+        {
+            if (twin == null) return;
+            Collider col = twin.GetComponent<Collider>();
+            if (twinCar != null)
+            {
+                twin.transform.SetParent(twinCar.transform, false);
+                twin.transform.localPosition = new Vector3(-0.38f, twinCar.def != null && twinCar.def.cls == VehicleClass.Bike ? 0.55f : 0.18f, 0.05f);
+                twin.transform.localRotation = Quaternion.identity;
+                if (col != null) col.enabled = false;
+                if (twinRig != null && twinRig.anim != null) twinRig.anim.SetSeated(true);
+            }
+            else
+            {
+                if (col != null) col.enabled = true;
+                if (twinRig != null && twinRig.anim != null) twinRig.anim.SetSeated(false);
+            }
+        }
+
+        // every character keeps their own cash and wanted level; stars of the one you left cool down over time
+        static long Now { get { return System.DateTime.UtcNow.Ticks / System.TimeSpan.TicksPerSecond; } }
+
+        static void StoreState(int ch, GameManager g)
+        {
+            PlayerPrefs.SetFloat("vcSwMoney" + ch, g.Money);
+            PlayerPrefs.SetInt("vcSwWanted" + ch, g.Wanted);
+            PlayerPrefs.SetString("vcSwWantedT" + ch, Now.ToString());
+        }
+
+        static void LoadState(int ch, GameManager g)
+        {
+            if (PlayerPrefs.HasKey("vcSwMoney" + ch)) g.Money = PlayerPrefs.GetFloat("vcSwMoney" + ch);
+            else g.Money = 5000f;   // a fresh character starts with their own pocket money
+            g.AddMoney(0f, false);
+            int stars = PlayerPrefs.GetInt("vcSwWanted" + ch, 0);
+            long t; long.TryParse(PlayerPrefs.GetString("vcSwWantedT" + ch, "0"), out t);
+            stars -= (int)((Now - t) / 90);   // one star fades every 90 s you spend as the other one
+            g.ClearWanted();
+            if (stars > 0) g.SetWanted(stars, false);
+            if (g.Hud != null) g.Hud.RefreshWanted();
         }
 
         static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }

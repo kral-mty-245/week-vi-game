@@ -350,7 +350,15 @@ namespace ViceCity
                     list.Add(new ShopItemDef("paint_black", "Boya · Mat Siyah", 400, "paint", 2));
                     list.Add(new ShopItemDef("paint_pink", "Boya · Vice Pembe", 400, "paint", 3));
                     list.Add(new ShopItemDef("tune1", "Motor Tuning Sv.1 (+%12)", 2500, "tune", 112));
+                    list.Add(new ShopItemDef("paint_white", "Boya · İnci Beyazı", 450, "paint", 4));
+                    list.Add(new ShopItemDef("paint_gold", "Boya · Altın", 900, "paint", 5));
+                    list.Add(new ShopItemDef("paint_purple", "Boya · Gece Moru", 450, "paint", 6));
                     list.Add(new ShopItemDef("tune2", "Motor Tuning Sv.2 (+%25)", 6000, "tune", 125));
+                    list.Add(new ShopItemDef("tune3", "Motor Tuning Sv.3 (+%40)", 14000, "tune", 140));
+                    list.Add(new ShopItemDef("neon_pink", "Alt Neon · Pembe", 1500, "neon", 0));
+                    list.Add(new ShopItemDef("neon_cyan", "Alt Neon · Turkuaz", 1500, "neon", 1));
+                    list.Add(new ShopItemDef("neon_green", "Alt Neon · Yeşil", 1500, "neon", 2));
+                    list.Add(new ShopItemDef("neon_off", "Alt Neonu Sök", 100, "neon", -1));
                     break;
                 case ShopKind.Gym:
                     list.Add(new ShopItemDef("gym", "Antrenman (+40 HP, +stamina)", 80, "heal", 40));
@@ -435,14 +443,22 @@ namespace ViceCity
                     break;
                 case "paint":
                 case "tune":
+                case "neon":
                     {
                         Vehicle cv = GameManager.I.Player != null ? GameManager.I.Player.CurrentVehicle : null;
                         if (cv == null) { GameManager.I.Money += item.price; GameManager.I.Notify("Modifiye için aracınla garaja gel.", UITheme.Bad); break; }
                         if (item.kind == "paint")
                         {
-                            Color[] pc = { new Color(0.85f, 0.05f, 0.08f), new Color(0.05f, 0.85f, 0.85f), new Color(0.04f, 0.04f, 0.05f), new Color(1f, 0.3f, 0.65f) };
+                            Color[] pc = { new Color(0.85f, 0.05f, 0.08f), new Color(0.05f, 0.85f, 0.85f), new Color(0.04f, 0.04f, 0.05f), new Color(1f, 0.3f, 0.65f), new Color(0.95f, 0.95f, 0.92f), new Color(0.85f, 0.65f, 0.15f), new Color(0.3f, 0.1f, 0.5f) };
                             cv.Repaint(pc[Mathf.Clamp(Mathf.RoundToInt(item.value), 0, pc.Length - 1)]);
                             GameManager.I.Notify("Araç boyandı. Yepyeni görünüyor!", UITheme.Good);
+                        }
+                        else if (item.kind == "neon")
+                        {
+                            Color[] nc = { new Color(1f, 0.2f, 0.7f), new Color(0.1f, 0.95f, 1f), new Color(0.3f, 1f, 0.35f) };
+                            int ni = Mathf.RoundToInt(item.value);
+                            cv.SetNeon(ni < 0 ? Color.clear : nc[Mathf.Clamp(ni, 0, nc.Length - 1)]);
+                            GameManager.I.Notify(ni < 0 ? "Neon söküldü." : "Alt neon takıldı. Gece çok iyi görünecek!", UITheme.Good);
                         }
                         else { cv.tune = Mathf.Max(cv.tune, item.value / 100f); GameManager.I.Notify("Motor tuning yapıldı: +%" + Mathf.RoundToInt((cv.tune - 1f) * 100f) + " güç", UITheme.Good); }
                         break;

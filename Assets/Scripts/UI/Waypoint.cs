@@ -187,6 +187,8 @@ namespace ViceCity
         {
             route.Clear();
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null && OrtakoyMap.I.FindRoute(from, target, route)) return;
+            if (!OrtakoyMap.PlayerInside && RoadGraph.Route(from, target, route)) return;
+            route.Clear();
             if (!OrtakoyMap.PlayerInside && ViceRoute(from, target, route)) return;
             route.Add(from); route.Add(target);
         }

@@ -60,9 +60,10 @@ namespace ViceCity
         void SpawnRandomEvent()
         {
             double roll = rng.NextDouble();
-            if (roll < 0.42) StartRobbery();
-            else if (roll < 0.72) StartArmoredTruck();
-            else StartMugging();
+            if (roll < 0.32) StartRobbery();
+            else if (roll < 0.52) StartArmoredTruck();
+            else if (roll < 0.74) StartMugging();
+            else StartHelp();
         }
 
         Vector3 SpotNearPlayer(float min, float max)
@@ -117,6 +118,27 @@ namespace ViceCity
             GameManager.I.Notify("Birine saldırıyorlar! İşarete git.", UITheme.Amber);
         }
 
+        Pedestrian helpee; float helpHold;
+
+        /// <summary>Someone sits hurt on the pavement; hold E next to them to help (good deed: profile up).</summary>
+        void StartHelp()
+        {
+            Vector3 pos = SpotNearPlayer(40f, 95f);
+            kind = "help";
+            title = "YARDIM LAZIM";
+            reward = 150 + rng.Next(200);
+            xpReward = 50;
+            eventLimit = 120f;
+            eventTime = 0f;
+            helpHold = 0f;
+            helpee = NpcManager.I != null ? NpcManager.I.SpawnCivilian(pos) : null;
+            if (helpee == null) { Cleanup(); return; }
+            helpee.enabled = false;
+            if (helpee.rig != null && helpee.rig.anim != null) helpee.rig.anim.SetSeated(true);
+            marker = MissionMarker.Create(transform, pos + Vector3.up * 0.1f, title, new Color(0.45f, 1f, 0.55f));
+            GameManager.I.Notify("Yerde yaralı biri var. Yanına git, E basılı tut.", UITheme.Good);
+        }
+
         void StartArmoredTruck()
         {
             Vector3 pos = SpotNearPlayer(60f, 130f);
@@ -141,7 +163,26 @@ namespace ViceCity
         {
             eventTime += dt;
 
-            if (kind == "truck")
+            if (kind == "help")
+            {
+                if (helpee == null) { Cleanup(); return; }
+                if (helpee.rig != null && helpee.rig.anim != null) helpee.rig.anim.PlayGesture(CharacterAnimator.Gesture.Hurt, 0.5f);
+                PlayerController pl = GameManager.I.Player;
+                bool near = pl.CurrentVehicle == null && Vector3.Distance(pl.transform.position, helpee.transform.position) < 2.6f;
+                if (near && GameManager.I.Hud != null) GameManager.I.Hud.SetPrompt("[E] basılı tut: yardım et  " + Mathf.RoundToInt(helpHold / 2.5f * 100f) + "%");
+                if (near && GInput.GetKey(KeyCode.E)) helpHold += dt; else helpHold = Mathf.Max(0f, helpHold - dt);
+                if (helpHold >= 2.5f)
+                {
+                    if (GameManager.I.Hud != null) GameManager.I.Hud.SetPrompt("");
+                    Subtitles.Say("Yaralı", "Allah razı olsun, çok sağ ol!", UITheme.Good);
+                    helpee.enabled = true;
+                    if (helpee.rig != null && helpee.rig.anim != null) helpee.rig.anim.SetSeated(false);
+                    helpee = null;
+                    CompleteEvent("Yardım ettin");
+                    return;
+                }
+            }
+            else             if (kind == "truck")
             {
                 if (truck == null || !truck.IsAlive)
                 {
@@ -178,6 +219,8 @@ namespace ViceCity
                 GameManager.I.AddMoney(reward);
                 GameManager.I.AddXp(xpReward);
                 GameManager.I.Notify(label + " · +$" + reward.ToString("N0"), UITheme.Good);
+                if (kind != "truck") SocialFeed.AboutPlayer(kind == "help" ? "{N} yerde kalan birine yardım etti, helal olsun" : "{N} soyguncuları tek başına durdurdu! Kahraman");
+                if (kind != "truck") Justice.AddProfile(kind == "help" ? 4f : 3f, kind == "help" ? "Yardım ettin: profilin iyileşti" : "Şehri korudun: profilin iyileşti");
             }
             if (AudioManager.I != null)
             {
@@ -205,6 +248,8 @@ namespace ViceCity
             targets.Clear();
             if (truck != null) Destroy(truck.gameObject);
             truck = null;
+            if (helpee != null) { helpee.enabled = true; helpee.Despawn(); helpee = null; }
+            if (GameManager.I != null && GameManager.I.Hud != null && kind == "help") GameManager.I.Hud.SetPrompt("");
             kind = null;
         }
     }

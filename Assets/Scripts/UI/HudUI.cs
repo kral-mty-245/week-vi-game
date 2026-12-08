@@ -230,8 +230,11 @@ namespace ViceCity
             // phones: the bottom-left corner belongs to the joystick, so there is no minimap (HARİTA opens the full map)
             if (GInput.Mobile)
             {
-                frame.gameObject.SetActive(false);
-                minimapBlips = null;
+                // phones: the joystick owns the bottom-left, so a smaller map sits top-left under the clock
+                frame.anchorMin = frame.anchorMax = new Vector2(0, 1); frame.pivot = new Vector2(0, 1);
+                frame.anchoredPosition = new Vector2(26, -200);
+                frame.sizeDelta = new Vector2(230, 190);
+                minimap.uvRect = new Rect(0f, 0.5f - 0.5f * 174f / 214f, 1f, 174f / 214f);
             }
         }
 

@@ -30,6 +30,7 @@ namespace ViceCity
             new AppDef("bank", "$", "Banka", "BANK OF VICE", new Color(0.35f, 0.9f, 0.5f)),
             new AppDef("stocks", "%", "Borsa", "VICE BORSA", new Color(0.35f, 0.75f, 1f)),
             new AppDef("careers", "KRY", "Kariyer", "KARİYER MERKEZİ", new Color(1f, 0.7f, 0.25f)),
+            new AppDef("social", "♥", "Vibe", "VIBE", new Color(1f, 0.3f, 0.65f)),
             new AppDef("camera", "◉", "Kamera", "KAMERA", new Color(1f, 0.85f, 0.2f)),
             new AppDef("map", "HRT", "Harita", "HARİTA", new Color(0.3f, 0.9f, 0.9f)),
             new AppDef("settings", "AYR", "Ayarlar", "AYARLAR", new Color(0.85f, 0.85f, 0.88f)),
@@ -309,8 +310,23 @@ namespace ViceCity
             else if (app == "bank") BuildBank();
             else if (app == "careers") BuildCareers();
             else if (app == "camera") BuildCamera();
+            else if (app == "social") BuildSocial();
             else BuildSettings();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+        }
+
+        // ------------------------------------------------------------------ Vibe (social feed)
+
+        void BuildSocial()
+        {
+            Color pc = Justice.ProfileColor;
+            AddInfo("<b>" + CharacterSwitch.ActiveName + "</b>   <color=#" + ColorUtility.ToHtmlStringRGB(pc) + ">" + Justice.ProfileName + "</color>\n<color=#8A97AB>" + SocialFeed.Followers.ToString("N0") + " takipçi</color>");
+            if (SocialFeed.Posts.Count == 0) { AddInfo("Akış henüz boş. Şehirde biraz dolaş."); return; }
+            for (int i = 0; i < SocialFeed.Posts.Count; i++)
+            {
+                SocialFeed.Post p = SocialFeed.Posts[i];
+                AddInfo("<color=" + (p.aboutYou ? "#FF4DA6" : "#58B8FF") + ">" + p.author + "</color>  <color=#54657A>" + p.time + "</color>\n" + p.text + "\n<color=#FF4DA6>♥</color> <color=#8A97AB>" + p.likes + "</color>");
+            }
         }
 
         // ------------------------------------------------------------------ missions

@@ -37,10 +37,16 @@ $guid = [guid]::NewGuid().ToString('N')
 $boot = Get-Content (Join-Path $cache 'boot.config') | Where-Object { $_ -notmatch '^build-guid=' }
 Set-Content -Path (Join-Path $data 'boot.config') -Value ($boot + "build-guid=$guid") -Encoding ASCII
 
-if (Test-Path $radio) {
-    $dst = Join-Path $data 'StreamingAssets\Radio'
-    New-Item -ItemType Directory -Force -Path $dst | Out-Null
-    Copy-Item -Path (Join-Path $radio '*') -Destination $dst -Force
+# 4.12: radio/TV are an in-game download (MediaPack), so they are not shipped. Mirror the intro videos instead
+# (the blocked final step would normally copy StreamingAssets).
+$oldRadio = Join-Path $data 'StreamingAssets\Radio'
+if (Test-Path $oldRadio) { Remove-Item -Recurse -Force $oldRadio }
+$vidSrc = Join-Path $project 'Assets\StreamingAssets\Videos'
+$vidDst = Join-Path $data 'StreamingAssets\Videos'
+if (Test-Path $vidSrc) {
+    if (Test-Path $vidDst) { Remove-Item -Recurse -Force $vidDst }
+    New-Item -ItemType Directory -Force -Path $vidDst | Out-Null
+    Copy-Item -Path (Join-Path $vidSrc '*.mp4') -Destination $vidDst -Force
 }
 
 # Unity Gaming Services settings (Vivox server, environment...) are written at build time next to the project and normally
