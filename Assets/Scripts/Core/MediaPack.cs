@@ -145,35 +145,30 @@ namespace ViceCity
             for (int i = 0; i < files.Length; i++)
             {
                 string dst = Path.Combine(dir, files[i]), tmp = dst + ".part";
-                // fast path: a background HttpClient (UnityWebRequest crawled at ~50 KB/s in-game while curl got 4 MB/s)
-                BgJob job = new BgJob();
+                // UnityWebRequest only: a background HttpClient hung the whole game (4.12.0 zip)
                 string url = BaseUrl + files[i];
-                System.Threading.Tasks.Task.Run(() => job.Run(url, tmp));
-                while (!job.done)
-                {
-                    float frac = job.total > 0 ? (float)((double)job.got / job.total) : 0f;
-                    bar.fillAmount = (i + frac) / files.Length;
-                    status.text = "İndiriliyor... " + Mathf.RoundToInt(bar.fillAmount * 100f) + "%  (" + (i + 1) + "/" + files.Length + ")";
-                    yield return null;
-                }
-                if (job.error == null)
-                {
-                    if (File.Exists(dst)) File.Delete(dst);
-                    File.Move(tmp, dst);
-                    continue;
-                }
-                Debug.LogWarning("[MediaPack] HttpClient failed (" + job.error + "), trying UnityWebRequest");
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception) { }
                 using (UnityWebRequest req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET))
                 {
                     req.downloadHandler = new DownloadHandlerFile(tmp) { removeFileOnAbort = true };
                     UnityWebRequestAsyncOperation op = req.SendWebRequest();
+                    float t0 = Time.realtimeSinceStartup, nextLog = t0 + 2f;
+                    int f0 = Time.frameCount;
                     while (!op.isDone)
                     {
                         bar.fillAmount = (i + req.downloadProgress) / files.Length;
-                        status.text = "İndiriliyor... " + Mathf.RoundToInt(bar.fillAmount * 100f) + "%  (" + (i + 1) + "/" + files.Length + ")";
+                        status.text = "İndiriliyor... " + Mathf.RoundToInt(bar.fillAmount * 100f) + "%  (" + (i + 1) + "/" + files.Length + ")  "
+                                      + (req.downloadedBytes / 1048576f).ToString("0.0") + " MB";
+                        if (Time.realtimeSinceStartup > nextLog)
+                        {
+                            nextLog += 2f;
+                            float el = Time.realtimeSinceStartup - t0;
+                            Debug.Log("[MediaPack] " + files[i] + " " + (req.downloadedBytes / 1048576f).ToString("0.0") + " MB in " + el.ToString("0.0")
+                                      + " s, fps " + ((Time.frameCount - f0) / el).ToString("0"));
+                        }
                         yield return null;
                     }
+                    Debug.Log("[MediaPack] " + files[i] + " done: " + req.result + " " + (req.downloadedBytes / 1048576f).ToString("0.0") + " MB in "
+                              + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s");
                     if (req.result != UnityWebRequest.Result.Success)
                     {
                         status.text = "İndirilemedi: " + req.error + ". İnternet bağlantını kontrol et.";
@@ -194,41 +189,6 @@ namespace ViceCity
             yield return new WaitForSecondsRealtime(0.6f);
             Close();
             if (onReady != null) onReady();
-        }
-
-        /// <summary>One file download on a worker thread; the dialog polls got/total/done.</summary>
-        sealed class BgJob
-        {
-            public volatile bool done;
-            public long got, total;
-            public string error;
-
-            public void Run(string url, string path)
-            {
-                try
-                {
-                    using (var http = new System.Net.Http.HttpClient())
-                    {
-                        http.Timeout = TimeSpan.FromMinutes(10);
-                        http.DefaultRequestHeaders.UserAgent.ParseAdd("WeeK-VI-Game");
-                        using (var resp = http.GetAsync(url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead).Result)
-                        {
-                            resp.EnsureSuccessStatusCode();
-                            total = resp.Content.Headers.ContentLength ?? 0;
-                            using (Stream src = resp.Content.ReadAsStreamAsync().Result)
-                            using (FileStream dst = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
-                            {
-                                byte[] buf = new byte[1 << 16];
-                                int n;
-                                while ((n = src.Read(buf, 0, buf.Length)) > 0) { dst.Write(buf, 0, n); got += n; }
-                            }
-                        }
-                    }
-                    if (total > 0 && got != total) error = "eksik indi (" + got + "/" + total + ")";
-                }
-                catch (Exception e) { error = e.GetBaseException().Message; }
-                done = true;
-            }
         }
 
         void Close()
