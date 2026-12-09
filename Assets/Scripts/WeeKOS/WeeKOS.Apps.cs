@@ -126,7 +126,7 @@ namespace ViceCity
             browserUrl.onEndEdit.AddListener(v => { if (GInput.Mobile || Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter)) Navigate(v); });
             RectTransform go = R(bar, "Go", 1, 0, 1, 1, -244, 4, 186, 4); Btn(go, "Git", () => Navigate(browserUrl.text), Accent, 20, Color.white);
             RectTransform star = R(bar, "Star", 1, 0, 1, 1, -180, 4, 124, 4); Btn(star, "☆", () => { if (!st.D.bookmarks.Contains(browserCur)) { st.D.bookmarks.Add(browserCur); Notify("Yer imlerine eklendi."); } else { st.D.bookmarks.Remove(browserCur); Notify("Yer iminden çıkarıldı."); } }, null, 22);
-            RectTransform ext = R(bar, "Ext", 1, 0, 1, 1, -118, 4, 0, 4); Btn(ext, "⇱ Sistem", () => { if (browserCur.StartsWith("http")) Application.OpenURL(browserCur); }, null, 16);
+            RectTransform ext = R(bar, "Ext", 1, 0, 1, 1, -118, 4, 0, 4); Btn(ext, "⇱ WeeK Browser", () => { if (browserCur.StartsWith("http")) WeekBrowser.Open(browserCur); }, null, 16);
             browserTitle = T(w.body, "", 18, Sub); SetA(browserTitle.rectTransform, 0, 1, 1, 1); browserTitle.rectTransform.offsetMin = new Vector2(8, -92); browserTitle.rectTransform.offsetMax = new Vector2(-8, -60);
             RectTransform page = R(w.body, "Page", 0, 0, 1, 1, 0, 0, 0, 96);
             Fill(page, "Bg", Dark ? new Color(0, 0, 0, 0.3f) : new Color(1, 1, 1, 0.75f), 14);

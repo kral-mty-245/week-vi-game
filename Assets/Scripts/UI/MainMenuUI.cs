@@ -397,6 +397,14 @@ namespace ViceCity
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
 
+        /// <summary>The invite link created the profile: update the label and drop the first-run login card.</summary>
+        public void ProfileSetExternally(string n)
+        {
+            if (profileLabel != null) profileLabel.text = "PROFİL · " + n.ToUpperInvariant();
+            if (nameInput != null) nameInput.text = n;
+            if (profileModal != null) profileModal.SetActive(false);
+        }
+
         void OnGuest()
         {
             if (string.IsNullOrEmpty(GameSettings.ProfileName)) GameSettings.ProfileName = "Leo";

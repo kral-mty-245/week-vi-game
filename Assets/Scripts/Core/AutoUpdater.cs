@@ -94,7 +94,7 @@ namespace ViceCity
         {
             if (Application.platform == RuntimePlatform.Android)
             {
-                Application.OpenURL(apkUrl);
+                WeekBrowser.Open(apkUrl);
                 stage = Stage.Idle;
                 return;
             }

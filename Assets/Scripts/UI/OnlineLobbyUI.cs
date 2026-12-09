@@ -14,6 +14,7 @@ namespace ViceCity
     {
         GameObject root;
         Text status, players, codeText, inviteText;
+        Button linkBtn;
         InputField codeInput;
         Button startBtn, inviteJoinBtn;
         RectTransform friendsList;
@@ -47,6 +48,7 @@ namespace ViceCity
             RectTransform joinBox = UIFactory.Rect(root.transform, "JoinBox", new Vector2(0, 1), new Vector2(0, 1), new Vector2(392, y - 62), new Vector2(700, y));
             UIFactory.Button(joinBox, "Join", "KODLA KATIL", () => NetSession.Ensure().JoinCode(codeInput.text), UITheme.Amber, 22);
             y -= 76;
+            linkBtn = Btn("DAVET LİNKİ  ·  kopyala / paylaş", () => { NetSession n = NetSession.Ensure(); if (n.Status == NetSession.State.InSession) InviteLinks.Share(n.Code); }, UITheme.Pink, y); y -= 76;
             Btn("ARKADAŞINI DAVET ET", ToggleFriends, UITheme.Pink, y); y -= 76;
             startBtn = Btn("BAŞLAT", () => NetSession.Ensure().BeginGame(), UITheme.Good, y); y -= 76;
             Btn("OYUNDAN AYRIL", () => NetSession.Ensure().Leave(), UITheme.Bad, y); y -= 76;
@@ -119,7 +121,7 @@ namespace ViceCity
                 OnlinePlayer pp = p;
                 Row("►  " + p.Name, () =>
                 {
-                    svc.SendPrivate(pp.Id, pp.Name, "[DAVET] Online oyuna gel! KOD: " + net.Code + "  (Menü > ONLINE)");
+                    svc.SendPrivate(pp.Id, pp.Name, "[DAVET] Online oyuna gel! KOD: " + net.Code + "  " + InviteLinks.LinkFor(net.Code));
                     svc.AddSystem(pp.Name + " davet edildi.");
                     friendsPanel.SetActive(false);
                 });
@@ -152,6 +154,7 @@ namespace ViceCity
             status.text = online ? (inGame ? net.StatusText : "Bağlı · " + svc.MyName + "  ·  bir oyun kur ya da katıl") : svc.StatusText;
             codeText.text = inGame ? "OYUN KODU:  " + net.Code + (net.IsHost ? "   (kurucu sensin)" : "") : "";
             startBtn.interactable = inGame && net.IsHost;
+            if (linkBtn != null) linkBtn.interactable = inGame;
             UIFactory.ButtonText(startBtn).text = !inGame ? "BAŞLAT" : net.IsHost ? "BAŞLAT  ·  herkes evde başlar" : "BAŞLAT  ·  kurucu başlatacak";
 
             string list = "<color=#00E5FF>OYUNCULAR</color>  " + (inGame ? net.PlayerCount + "/" + NetSession.MaxPlayers : "") + "\n\n";
