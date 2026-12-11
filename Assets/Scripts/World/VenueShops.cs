@@ -487,7 +487,7 @@ namespace ViceCity
             B(b, "Keys", new Vector3(-0.8f, 0.97f, 6.7f), new Vector3(0.2f, 0.03f, 0.1f), MaterialLibrary.Neon(new Color(1f, 0.8f, 0.2f), "realtykeys"));
             B(b, "ClientChairA", new Vector3(-0.8f, 0.45f, 5.4f), new Vector3(0.6f, 0.08f, 0.6f), MaterialLibrary.Cloth(new Color(0.2f, 0.3f, 0.45f)), true);
             B(b, "ClientChairB", new Vector3(0.8f, 0.45f, 5.4f), new Vector3(0.6f, 0.08f, 0.6f), MaterialLibrary.Cloth(new Color(0.2f, 0.3f, 0.45f)), true);
-            string[] names = { "VILLA VEGA", "VICE TOWER", "MARINA", "BEACH HOUSE" };
+            string[] names = { "VILLA VEGA", "L.A. TOWER", "MARINA", "BEACH HOUSE" };
             for (int i = 0; i < 4; i++)
             {
                 float x = -6f + i * 4f;

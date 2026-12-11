@@ -59,7 +59,7 @@ namespace ViceCity
             MeshFactory.Box(block, "MarketAwning", new Vector3(c.x, 4.9f, c.z - 17.2f), new Vector3(28f, 0.2f, 4f), MaterialLibrary.Cloth(new Color(0.25f, 0.78f, 0.42f)));
             MeshFactory.NeonSign(block, "MarketSign", "ÇOK MARKET", new Color(0.25f, 1f, 0.5f), new Vector3(c.x, 7f, c.z - 17.5f), 13f, 2f);
             BuildStorefront(block, c, 32f, 31f, new Color(0.25f, 1f, 0.5f), "ÇOK MARKET", false);
-            AddShop(ShopKind.Market, "Vice Mart 24/7", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
+            AddShop(ShopKind.Market, "L.A. Mart 24/7", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
             for (int i = 0; i < 4; i++)
             {
                 MeshFactory.Box(block, "Crate", new Vector3(c.x - 12f + i * 1.3f, 0.65f, c.z - 20f), new Vector3(1f, 1f, 1f), MaterialLibrary.Wood);
@@ -98,9 +98,9 @@ namespace ViceCity
             Material facade = MaterialLibrary.Facade("luxury");
             MeshFactory.Building(block, "ClubBody", new Vector3(c.x, 0.18f, c.z), 36f, 32f, 14f, facade, MaterialLibrary.Roof);
             MeshFactory.Box(block, "ClubBand", new Vector3(c.x, 9f, c.z - 16.2f), new Vector3(34f, 0.25f, 0.1f), MaterialLibrary.Neon(new Color(1f, 0.18f, 0.62f)));
-            MeshFactory.NeonSign(block, "ClubSign", "MALIBU CLUB", new Color(1f, 0.18f, 0.62f), new Vector3(c.x, 11.5f, c.z - 16.5f), 17f, 2.5f);
-            BuildStorefront(block, c, 36f, 32f, new Color(1f, 0.18f, 0.62f), "MALIBU CLUB", false);
-            AddShop(ShopKind.Bar, "Malibu Club", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
+            MeshFactory.NeonSign(block, "ClubSign", "SUNSET CLUB", new Color(1f, 0.18f, 0.62f), new Vector3(c.x, 11.5f, c.z - 16.5f), 17f, 2.5f);
+            BuildStorefront(block, c, 36f, 32f, new Color(1f, 0.18f, 0.62f), "SUNSET CLUB", false);
+            AddShop(ShopKind.Bar, "Sunset Club", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
             for (int i = 0; i < 6; i++)
             {
                 MeshFactory.Cylinder(block, "Bollard", new Vector3(c.x - 12f + i * 4.8f, 0.55f, c.z - 20.5f), 0.18f, 1.1f, MaterialLibrary.Metal, 8);
@@ -126,9 +126,9 @@ namespace ViceCity
             LandmarkPoints.Add(c);
             Material facade = MaterialLibrary.Facade("suburban");
             MeshFactory.Building(block, "RealtyBody", new Vector3(c.x, 0.18f, c.z), 25f, 25f, 10f, facade, MaterialLibrary.Roof);
-            MeshFactory.NeonSign(block, "RealtySign", "VICE REALTY", new Color(0.55f, 1f, 0.4f), new Vector3(c.x, 6f, c.z - 13f), 11f, 1.8f);
-            BuildStorefront(block, c, 25f, 25f, new Color(0.55f, 1f, 0.4f), "VICE REALTY", false);
-            AddShop(ShopKind.RealEstate, "Vice Realty", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
+            MeshFactory.NeonSign(block, "RealtySign", "L.A. REALTY", new Color(0.55f, 1f, 0.4f), new Vector3(c.x, 6f, c.z - 13f), 11f, 1.8f);
+            BuildStorefront(block, c, 25f, 25f, new Color(0.55f, 1f, 0.4f), "L.A. REALTY", false);
+            AddShop(ShopKind.RealEstate, "L.A. Realty", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
         }
 
         void BuildClothing(Transform block, Vector3 c)
@@ -152,7 +152,7 @@ namespace ViceCity
             MeshFactory.Building(block, "MarinaBody", new Vector3(c.x, 0.18f, c.z), 28f, 26f, 8f, facade, MaterialLibrary.Roof);
             MeshFactory.NeonSign(block, "MarinaSign", "STARFISH MARINA", new Color(0.18f, 0.75f, 1f), new Vector3(c.x, 6f, c.z - 13.5f), 14f, 1.9f);
             BuildStorefront(block, c, 28f, 26f, new Color(0.18f, 0.75f, 1f), "STARFISH MARINA", false);
-            AddShop(ShopKind.Marina, "Starfish Marina", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
+            AddShop(ShopKind.Marina, "Catalina Marina", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
             MeshFactory.Box(block, "BoatHull", new Vector3(c.x + 8f, 0.8f, c.z - 17f), new Vector3(6f, 1f, 2f), MaterialLibrary.CarPaint(new Color(0.9f, 0.95f, 1f)));
             MeshFactory.Box(block, "BoatCabin", new Vector3(c.x + 8f, 1.5f, c.z - 17f), new Vector3(2f, 1f, 1.4f), MaterialLibrary.DarkGlass);
         }
@@ -163,7 +163,7 @@ namespace ViceCity
             Material facade = MaterialLibrary.Facade("industrial");
             MeshFactory.Building(block, "PortOffice", new Vector3(c.x - 8f, 0.18f, c.z + 6f), 18f, 16f, 7f, facade, MaterialLibrary.Roof);
             MeshFactory.Building(block, "PortWarehouse", new Vector3(c.x + 6f, 0.18f, c.z + 4f), 22f, 20f, 10f, facade, MaterialLibrary.Roof);
-            MeshFactory.NeonSign(block, "PortSign", "VICE PORT", new Color(0.9f, 0.7f, 0.3f), new Vector3(c.x, 8f, c.z - 16f), 12f, 1.8f);
+            MeshFactory.NeonSign(block, "PortSign", "L.A. PORT", new Color(0.9f, 0.7f, 0.3f), new Vector3(c.x, 8f, c.z - 16f), 12f, 1.8f);
             AddShop(ShopKind.Mechanic, "Port Garage", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
             Color[] cols = { new Color(0.75f, 0.25f, 0.15f), new Color(0.15f, 0.45f, 0.65f), new Color(0.25f, 0.6f, 0.35f), new Color(0.65f, 0.55f, 0.15f) };
             for (int i = 0; i < 9; i++)
@@ -185,11 +185,11 @@ namespace ViceCity
             LandmarkPoints.Add(c);
             Material facade = MaterialLibrary.Facade("suburban");
             MeshFactory.Building(block, "HospitalBody", new Vector3(c.x, 0.18f, c.z), 30f, 27f, 22f, facade, MaterialLibrary.Roof);
-            MeshFactory.NeonSign(block, "HospitalSign", "VICE GENERAL", new Color(1f, 0.3f, 0.3f), new Vector3(c.x, 7f, c.z - 14f), 13f, 1.9f);
+            MeshFactory.NeonSign(block, "HospitalSign", "L.A. GENERAL", new Color(1f, 0.3f, 0.3f), new Vector3(c.x, 7f, c.z - 14f), 13f, 1.9f);
             MeshFactory.Box(block, "CrossV", new Vector3(c.x, 16f, c.z - 13.55f), new Vector3(1f, 4f, 0.08f), MaterialLibrary.LampRed);
             MeshFactory.Box(block, "CrossH", new Vector3(c.x, 16f, c.z - 13.55f), new Vector3(4f, 1f, 0.08f), MaterialLibrary.LampRed);
-            BuildStorefront(block, c, 30f, 27f, new Color(1f, 0.3f, 0.3f), "VICE GENERAL", false);
-            AddShop(ShopKind.Hospital, "Vice General Hospital", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
+            BuildStorefront(block, c, 30f, 27f, new Color(1f, 0.3f, 0.3f), "L.A. GENERAL", false);
+            AddShop(ShopKind.Hospital, "L.A. General Hospital", new Vector3(c.x, 0.24f, c.z - 22.5f), c, block.gameObject, true);
             ParkingSpots.Add(new Vector3(c.x - 12f, 0.1f, c.z - 24.3f)); ParkingRotations.Add(90f);
         }
 
@@ -237,7 +237,7 @@ namespace ViceCity
             Material facade = MaterialLibrary.Facade("glass");
             MeshFactory.Building(block, "ViceTower", new Vector3(c.x, 0.18f, c.z), 36f, 34f, 115f, facade, MaterialLibrary.Roof);
             MeshFactory.Building(block, "ViceTowerTop", new Vector3(c.x, 115.2f, c.z), 22f, 20f, 14f, facade, MaterialLibrary.Roof);
-            MeshFactory.NeonSign(block, "TowerSign", "VICE TOWER", new Color(0.3f, 0.65f, 1f), new Vector3(c.x, 22f, c.z - 17.2f), 16f, 2.4f);
+            MeshFactory.NeonSign(block, "TowerSign", "L.A. TOWER", new Color(0.3f, 0.65f, 1f), new Vector3(c.x, 22f, c.z - 17.2f), 16f, 2.4f);
             AddAntenna(block, new Vector3(c.x, 129.3f, c.z), 18f);
         }
 

@@ -156,6 +156,8 @@ namespace ViceCity
         public static float PadCursor { get { return PlayerPrefs.GetFloat("vc_padcursor", 1f); } set { PlayerPrefs.SetFloat("vc_padcursor", value); } }
         public static bool PadInvertY { get { return PlayerPrefs.GetInt("vc_padinv", 0) == 1; } set { PlayerPrefs.SetInt("vc_padinv", value ? 1 : 0); } }
         public static bool PadLightBar { get { return PlayerPrefs.GetInt("vc_padlight", 1) == 1; } set { PlayerPrefs.SetInt("vc_padlight", value ? 1 : 0); } }
+        /// <summary>4.15: the new curved city (true) or the classic 60 m grid (false). Takes effect when the world is built.</summary>
+        public static bool NewCity { get { return PlayerPrefs.GetInt("vc_new_city", 1) == 1; } set { PlayerPrefs.SetInt("vc_new_city", value ? 1 : 0); PlayerPrefs.Save(); } }
         public static bool Notifications { get { return PlayerPrefs.GetInt("vc_notify", 1) == 1; } set { PlayerPrefs.SetInt("vc_notify", value ? 1 : 0); } }
         public static bool Subtitles { get { return PlayerPrefs.GetInt(KeySubtitles, 1) == 1; } set { PlayerPrefs.SetInt(KeySubtitles, value ? 1 : 0); } }
         public static float FieldOfView { get { return PlayerPrefs.GetFloat(KeyFov, 62f); } set { PlayerPrefs.SetFloat(KeyFov, value); } }

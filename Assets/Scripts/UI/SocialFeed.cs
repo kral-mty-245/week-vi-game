@@ -18,7 +18,7 @@ namespace ViceCity
         static readonly string[] Users = { "@vicegunluk", "@palm_kizi", "@sahilci_mert", "@neonbeach", "@okyanus_haber", "@gece_kusu", "@taksici_rifat", "@little_havana", "@kahve_bagimlisi", "@surfcu_deniz" };
         static readonly string[] Chatter =
         {
-            "Bugün sahil çok kalabalık, park yeri yok", "Ocean Drive'da yeni burgerci açılmış, efsane!", "Bu kar Vice City'de normal mi ya?",
+            "Bugün sahil çok kalabalık, park yeri yok", "Ocean Avenue'da yeni burgerci açılmış, efsane!", "Bu kar Los Angeles'ta normal mi ya?",
             "Trafik yine kilit. Taksi 40 dakikadır gelmedi.", "Gün batımı manzarası bugün bambaşka", "Bowling'de rekor kırdım, kimse inanmıyor.",
             "Marinada biri yeni tekne almış, kıskandım.", "Kaldırımda kayan adamı izlerken çayımı döktüm", "Atari salonunda turnuva var, gelen?",
             "Polis yine her köşede, bir şey mi oldu?", "Kuaför bu sefer güzel kesti sonunda.", "Gece kulübünde müzik harikaydı",

@@ -97,8 +97,8 @@ namespace ViceCity
             Races.Add(new StreetRaceDef
             {
                 id = "ocean",
-                name = "OCEAN DRIVE SPRINT",
-                district = "Vice Beach",
+                name = "OCEAN AVENUE SPRINT",
+                district = "Venice Beach",
                 start = new Vector3(0f, 0.2f, 96f),
                 startYaw = 0f,
                 route = new[]
@@ -124,7 +124,7 @@ namespace ViceCity
             {
                 id = "downtown",
                 name = "DOWNTOWN LOOP",
-                district = "Vice City Center",
+                district = "Los Angeles Center",
                 start = new Vector3(-240f, 0.2f, -96f),
                 startYaw = 180f,
                 route = new[]
@@ -168,6 +168,21 @@ namespace ViceCity
                 rivalCars = new[] { "super", "sport", "luxury" },
                 color = new Color(1f, 0.72f, 0.2f)
             });
+            // 4.15: in the new city the street races follow the curved streets (the karting track stays)
+            if (CityGenerator.UsingNew)
+                for (int i = 0; i < Races.Count; i++)
+                {
+                    if (Races[i].id == "kart") continue;
+                    List<Vector3> pts = CityGenerator.RouteAlongStreets(1000 + i * 77, 1500f + i * 350f);
+                    if (pts.Count < 4) continue;
+                    Vector3 f = pts[1] - pts[0];
+                    Races[i].start = pts[0] + Vector3.up * 0.3f;
+                    Races[i].startYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+                    Vector3[] r = new Vector3[pts.Count - 1];
+                    for (int k = 1; k < pts.Count; k++) r[k - 1] = pts[k] + Vector3.up * 0.3f;
+                    Races[i].route = r;
+                    Races[i].district = "Yeni L.A. sokakları";
+                }
         }
 
         void BuildMarkers()
@@ -225,7 +240,7 @@ namespace ViceCity
             panel.anchoredPosition = new Vector2(0, 138);
             panel.sizeDelta = new Vector2(430, 104);
 
-            nameText = UIFactory.Label(panel, "RaceName", "OCEAN DRIVE SPRINT", 18, UITheme.Cyan, TextAnchor.UpperCenter, UITheme.Display);
+            nameText = UIFactory.Label(panel, "RaceName", "OCEAN AVENUE SPRINT", 18, UITheme.Cyan, TextAnchor.UpperCenter, UITheme.Display);
             Stretch(nameText.rectTransform, 12, 38, 12, 8);
 
             timerText = UIFactory.Label(panel, "RaceTime", "00:00.0", 34, UITheme.White, TextAnchor.UpperCenter, UITheme.Display);

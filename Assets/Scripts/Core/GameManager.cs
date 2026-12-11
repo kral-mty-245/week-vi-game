@@ -214,13 +214,14 @@ namespace ViceCity
             if (ctrlHeld && Phase == GamePhase.Playing && GInput.GetKey(KeyCode.A) && GInput.GetKey(KeyCode.Q) && GInput.GetKey(KeyCode.O)
                 && (GInput.GetKeyDown(KeyCode.A) || GInput.GetKeyDown(KeyCode.Q) || GInput.GetKeyDown(KeyCode.O)) && !ChatOpen)
             {
-                if (OnlineMode) { if (PhoneOpen) Phone.Close(); AdminPanel.Ensure().Toggle(); }
+                if (OnlineMode && AdminAccess.IsMe) { if (PhoneOpen) Phone.Close(); AdminPanel.Ensure().Toggle(); }
                 return;
             }
             // secret cheat screen on PC: hold Ctrl + Ö + M
             if (ctrlHeld && Phase == GamePhase.Playing && GInput.GetKey(KeyCode.M) && GInput.KeyOe()
                 && (GInput.GetKeyDown(KeyCode.M) || GInput.KeyOeDown()) && !ChatOpen && !ChoiceOpen && !AdminOpen)
             {
+                if (Cheats.Blocked) { Notify("Hileler online oyunda kapalı. Sadece tek oyunculu modda çalışır.", UITheme.Muted); return; }
                 if (MapOpen) MapScreen.Close();
                 if (ShopOpen) Shop.Close();
                 Phone.OpenCheats();
@@ -638,9 +639,18 @@ namespace ViceCity
             if (Cine != null) Cine.ResetEffects();
             SetPhase(GamePhase.Playing);
             if (Missions != null) Missions.OnPlayerRespawn();
-            Notify(LastDeathWasArrest ? "Kefaletle serbest bırakıldın. Polisten uzak dur." : "Vice City seni geri aldı. Biraz daha dikkatli ol.", UITheme.Amber);
+            Notify(LastDeathWasArrest ? "Kefaletle serbest bırakıldın. Polisten uzak dur." : "Los Angeles seni geri aldı. Biraz daha dikkatli ol.", UITheme.Amber);
             lastHurtTime = -99f;
             if (OnStatsChanged != null) OnStatsChanged();
+        }
+
+        /// <summary>A help tip shown once per profile (4.14 top-left tip box). Keys in [..] are highlighted. Null text = skip on that platform.</summary>
+        public void TipOnce(string id, string pcText, string mobileText = null)
+        {
+            string text = GInput.Mobile ? mobileText : pcText;
+            if (string.IsNullOrEmpty(text) || PlayerPrefs.GetInt("vc_tip_" + id, 0) == 1) return;
+            PlayerPrefs.SetInt("vc_tip_" + id, 1);
+            Notify(text);
         }
 
         public void Notify(string text, Color color = default(Color))
@@ -686,6 +696,7 @@ namespace ViceCity
             Money = 5000f;
             Xp = 0; Level = 1; Health = 100; Armor = 0; Wanted = 0;
             TotalKills = 0; TotalMissions = 0; PlayTime = 0;
+            Justice.ResetProfile();   // 4.15: a new game starts NORMAL, the old game's personality no longer carries over
             if (ServiceShops.I != null) { ServiceShops.I.HairStyle = 0; ServiceShops.I.HairColor = 0; }
             PlayerPrefs.SetString("vc_profile", ProfileName);
             PlayerPrefs.Save();
@@ -703,7 +714,7 @@ namespace ViceCity
             if (loadedFromSave)
             {
                 if (Missions != null) Missions.ResumeFromSave();
-                Notify("Vice City'ye geri döndün, " + ProfileName + ".", UITheme.Cyan);
+                Notify("Los Angeles'a geri döndün, " + ProfileName + ".", UITheme.Cyan);
             }
             else if (OnlineMode)
             {
@@ -849,7 +860,7 @@ namespace ViceCity
         {
             if (PauseScreen != null) PauseScreen.Hide();
             SetPhase(GamePhase.Loading);
-            if (UI != null) UI.ShowLoadingSimple("KAYIT YÜKLENİYOR", "Vice City'ye dönülüyor...");
+            if (UI != null) UI.ShowLoadingSimple("KAYIT YÜKLENİYOR", "Los Angeles'a dönülüyor...");
             yield return null;
             yield return new WaitForSecondsRealtime(0.3f);
             ApplySave(s);

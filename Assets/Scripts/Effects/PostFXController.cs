@@ -28,6 +28,7 @@ namespace ViceCity
 
         void Awake()
         {
+            if (GetComponent<CityReflections>() == null) gameObject.AddComponent<CityReflections>();   // 4.15
             Setup();
         }
 

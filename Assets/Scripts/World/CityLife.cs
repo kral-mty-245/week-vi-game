@@ -461,7 +461,7 @@ namespace ViceCity
             Add("drift25", "Lastik Yakıcı", "25 drift", () => Drifts >= 25);
             Add("fire1", "Gece Kuşu", "Havai fişekleri izle", () => Fireworks >= 1);
             Add("play30", "Isınma Turu", "30 dakika oyna", () => PlayMinutes >= 30);
-            Add("play180", "Vice City Sakini", "3 saat oyna", () => PlayMinutes >= 180);
+            Add("play180", "Los Angeles Sakini", "3 saat oyna", () => PlayMinutes >= 180);
             Add("play600", "Bağımlı", "10 saat oyna", () => PlayMinutes >= 600);
             Add("online", "Ekip", "Arkadaşlarla online oyna", () => G.OnlineMode);
             Add("pc", "Bilgisayar Kurdu", "WeeKOS bilgisayarını aç", () => PlayerPrefs.GetInt("life.pc", 0) == 1);

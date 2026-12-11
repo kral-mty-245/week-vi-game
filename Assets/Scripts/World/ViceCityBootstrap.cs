@@ -91,7 +91,7 @@ namespace ViceCity
             ApplyMobileProfile();
             SetupUI();
 
-            Debug.Log("[Bootstrap] Vice City çekirdeği hazır.");
+            Debug.Log("[Bootstrap] Los Angeles çekirdeği hazır.");
         }
 
         void Start()
@@ -266,7 +266,7 @@ namespace ViceCity
         IEnumerator BootRoutine()
         {
             Game.SetPhase(GamePhase.Loading);
-            UI.Loading.Show("WeeK VI", "Vice City uyanıyor...", false);
+            UI.Loading.Show("WeeK VI", "Los Angeles uyanıyor...", false);
             UI.Loading.SetProgress(0.5f, "Motor ısınıyor");
             yield return new WaitForSecondsRealtime(0.2f);
             UI.Loading.HideImmediate();
@@ -318,6 +318,7 @@ namespace ViceCity
                     if (v.SpeedKmh > 5f) moving++; else { stopped++; if (v.OnRail) why[Mathf.Clamp(v.Rail.Limiter, 0, 4)]++; }
                     float rx = Mathf.Abs(p.x - Mathf.Round(p.x / 60f) * 60f), rz = Mathf.Abs(p.z - Mathf.Round(p.z / 60f) * 60f);
                     bool onRoad = rx < 6.2f || rz < 6.2f;
+                    if (CityGenerator.UsingNew || CityGenerator.InNorth(p)) { int qr, qi; Vector3 qp, qt; CityGenerator.NearestRoadPoint(p, out qr, out qi, out qp, out qt); float dd = new Vector2(qp.x - p.x, qp.z - p.z).magnitude; onRoad = dd < 9f; rx = rz = dd < 9f ? 0f : 99f; }
                     if (!onRoad) offRoad++;
                     if (v.OnRail && rx > 9f && rz > 9f) offLane++;
                     for (int j = i + 1; j < all.Count; j++)
@@ -385,7 +386,7 @@ namespace ViceCity
             progress(0.94f, "Trafik, vatandaşlar ve hayvanlar");
             yield return null;
             Traffic.Initialize();
-            progress(1f, "Vice City hazır");
+            progress(1f, "Los Angeles hazır");
         }
 
         static Vector3 ParseVec(string raw, Vector3 fallback)
@@ -464,7 +465,7 @@ namespace ViceCity
                 {
                     Cheats.Cheat found = Cheats.All.Find(c2 => c2.name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0);
                     Debug.Log("[QA] cheat '" + part + "' -> " + (found != null ? found.cat + " / " + found.name : "NOT FOUND"));
-                    if (found != null) { found.run(); yield return WaitRunning(1.2f); }
+                    if (found != null) { Cheats.Run(found); yield return WaitRunning(1.2f); }
                 }
             }
 
@@ -640,6 +641,10 @@ namespace ViceCity
                 }
                 else yield return new WaitForSecondsRealtime(1f);
             }
+
+            // -vcGun=id : equip a weapon (5.0 gun-model QA)
+            string gArg = Arg("-vcGun");
+            if (!string.IsNullOrEmpty(gArg) && Game.Player != null && Game.Player.Combat != null) Game.Player.Combat.AddWeapon(gArg, 60, true);
 
             // -vcWanted=N : set the wanted level and log how many police units show up
             string wArg = Arg("-vcWanted");
@@ -827,6 +832,7 @@ namespace ViceCity
                 UI.Shop.gameObject.activeSelf, UI.Death.gameObject.activeSelf, Game.Player != null,
                 Photos != null && Photos.Active, Races != null && Races.Racing, Game.InVehicle,
                 Npcs != null ? Npcs.pedestrians.Count : 0, Animal.All.Count, Traffic != null ? Traffic.traffic.Count + Traffic.parked.Count : 0, Traffic != null ? Traffic.boats.Count : 0));
+            { float qh; if (float.TryParse(Arg("-vcTime"), out qh) && Game.DayNight != null) { Game.DayNight.SetTime(qh); yield return new WaitForSecondsRealtime(0.4f); } }   // the wake-up scene resets the clock
             ScreenCapture.CaptureScreenshot(path);
             Debug.Log("[QA] Screenshot: " + path);
             yield return new WaitForSecondsRealtime(1.5f);
@@ -920,7 +926,7 @@ namespace ViceCity
             // (the 2.mp4 new-game cinematic was removed in 3.1.1)
 
             // 3) 3.mp4 plays behind the loading screen for as long as the world is loading
-            UI.Loading.Show("WeeK VI", load ? "Kayıt yükleniyor..." : "Vice City'ye giriliyor...", true);
+            UI.Loading.Show("WeeK VI", load ? "Kayıt yükleniyor..." : "Los Angeles'a giriliyor...", true);
             UI.Loading.SetProgress(0.02f, "Hazırlanıyor");
             if (!SkipVideos) yield return StartCoroutine(UI.Video.StartBackground(LoadingVideoFile));
             float loadStart = Time.realtimeSinceStartup;
@@ -964,13 +970,13 @@ namespace ViceCity
                 yield return null;
                 if (!load) { OrtakoyMap.Activate(false); StartCoroutine(EnterOrtakoyLater()); }
             }
-            UI.Loading.SetProgress(1f, ortakoy ? "Ortaköy hazır" : "Vice City hazır");
+            UI.Loading.SetProgress(1f, ortakoy ? "Ortaköy hazır" : "Los Angeles hazır");
             yield return new WaitForSecondsRealtime(0.3f);
             // loading is over: the clip stops and the game appears
             if (UI.Video != null) UI.Video.StopBackground();
             UI.Loading.Hide();
             UI.Hud.Show();
-            Game.Notify("İpucu: Ocean Drive'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
+            Game.Notify("İpucu: Ocean Avenue'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
             starting = false;
             Debug.Log("[Bootstrap] Oyun başladı. Kayıt: " + load);
         }

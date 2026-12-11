@@ -105,7 +105,7 @@ namespace ViceCity
             if (skip) { Finish(); yield break; }
 
             // --- Aerial establishing shot over the bay -------------------------
-            if (UI != null) UI.SetSubtitle("Vice City. Güneş batarken şehir uyanır; borçlar ise asla uyumaz.");
+            if (UI != null) UI.SetSubtitle("Los Angeles. Güneş batarken şehir uyanır; borçlar ise asla uyumaz.");
             yield return MoveCam(new Vector3(430f, 150f, 520f), new Vector3(250f, 96f, 320f), new Vector3(0f, 12f, 0f), 6.5f, 55f);
             if (skip) { Finish(); yield break; }
 
@@ -118,7 +118,7 @@ namespace ViceCity
             g.Player.Avatar.anim.PlayGesture(CharacterAnimator.Gesture.Talk, 3.2f);
             yield return Say("VEGA", "Leo. Sonunda geldin. Bu şehir seni bekliyordu... ama sabrı kısa.", UITheme.Pink, 2.8f);
             yield return Say("LEO", "Beni buraya para için çağırdın, Vega. Hikâye dinlemek için değil.", UITheme.White, 2.6f);
-            yield return Say("VEGA", "Para, sadakat ister. Ocean Drive'da bir dostun seni bekliyor. Ona güven, ama sırtını dönme.", UITheme.Pink, 3.2f);
+            yield return Say("VEGA", "Para, sadakat ister. Ocean Avenue'da bir dostun seni bekliyor. Ona güven, ama sırtını dönme.", UITheme.Pink, 3.2f);
             if (skip) { Finish(); yield break; }
 
             // --- Club exterior: Marco -----------------------------------------
@@ -130,7 +130,7 @@ namespace ViceCity
 
             Vector3 clubCam = club + new Vector3(-7f, 3.4f, -10f);
             yield return MoveCam(clubCam, clubCam + new Vector3(2f, 0.4f, 1.5f), marco.transform.position + Vector3.up * 1.4f, 3.0f, 46f);
-            if (UI != null) UI.SetSubtitle("Ocean Drive · 23:48");
+            if (UI != null) UI.SetSubtitle("Ocean Avenue · 23:48");
             yield return WalkTo(marco, club + new Vector3(1.4f, 0f, 0.6f), 1.8f);
             marco.anim.PlayGesture(CharacterAnimator.Gesture.Wave, 1.6f);
             yield return Say("MARCO", "Leo Reyes! Efsane geri döndü. Şehir değişti dostum; artık kimin kime borçlu olduğu önemli.", UITheme.Cyan, 2.8f);
@@ -163,7 +163,7 @@ namespace ViceCity
             Shake(0.4f);
             yield return Say("???", "Marco. Patron seninle konuşmak istiyor. Silahları bırakın.", UITheme.Bad, 2.8f);
             marco.anim.PlayGesture(CharacterAnimator.Gesture.Lean, 2f);
-            yield return Say("MARCO", "Leo... bu geceyi hatırla. Çünkü Vice City'de ilk dersini almak üzeresin.", UITheme.Cyan, 3.2f);
+            yield return Say("MARCO", "Leo... bu geceyi hatırla. Çünkü Los Angeles'ta ilk dersini almak üzeresin.", UITheme.Cyan, 3.2f);
             g.Player.Avatar.anim.SetAiming(true);
             g.Player.Avatar.anim.PlayGesture(CharacterAnimator.Gesture.Aim, 3f);
             if (g.Player.Combat != null) g.Player.Combat.SetVisible(true);

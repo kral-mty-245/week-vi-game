@@ -322,6 +322,7 @@ namespace ViceCity
                 w.WriteValueSafe(h.name ?? "");
                 w.WriteValueSafe(Pack(h.shirt));
                 w.WriteValueSafe((byte)Mathf.Clamp(h.flat, 0, 7));
+                w.WriteValueSafe((byte)(CityLayoutNew() ? 2 : 1));   // 4.15: which city the host plays in
                 nm.CustomMessagingManager.SendNamedMessage(MsgRoster, to, w, NetworkDelivery.Reliable);
             }
         }
@@ -333,11 +334,31 @@ namespace ViceCity
             r.ReadValueSafe(out uint shirt);
             byte flat = 0;
             if (r.TryBeginRead(1)) r.ReadValueSafe(out flat);
+            byte city = 0;
+            if (r.TryBeginRead(1)) r.ReadValueSafe(out city);
+            if (city != 0 && sender == NetworkManager.ServerClientId) MatchHostCity(city == 2);
             flatOf[who] = flat;
             if (who == Me) { MyFlat = flat; Changed?.Invoke(); return; }
             bool isNew = !remotes.ContainsKey(who);
             Remote(who).SetIdentity(Trim(name), Unpack(shirt));
             if (isNew) Announce(Trim(name));
+        }
+
+        static bool CityLayoutNew() { return CityGenerator.I != null && CityGenerator.I.Built ? CityGenerator.UsingNew : GameSettings.NewCity; }
+
+        bool cityWarned;
+
+        /// <summary>4.15: everybody in a session must play in the same city (new curved one or the classic grid).</summary>
+        void MatchHostCity(bool hostNew)
+        {
+            if (CityLayoutNew() == hostNew) return;
+            GameSettings.NewCity = hostNew;
+            bool built = CityGenerator.I != null && CityGenerator.I.Built;
+            if (built && !cityWarned && GameManager.I != null)
+            {
+                cityWarned = true;
+                GameManager.I.Notify("Host " + (hostNew ? "YENİ L.A." : "KLASİK") + " şehrinde oynuyor. Şehir ayarın buna çevrildi: aynı haritada olmak için oyunu yeniden başlat.", UITheme.Amber);
+            }
         }
 
         void OnBye(ulong sender, FastBufferReader r)
@@ -618,8 +639,8 @@ namespace ViceCity
 
         void RouteAdmin(ulong from, ulong to, byte kind, string text)
         {
-            // panel commands are accepted only from the host itself: a client cannot kick/kill others
-            if (kind == 3 && from != Me) { Debug.LogWarning("[Admin] dropped a command from non-host " + from); return; }
+            // panel commands are relayed only from the owner's devices (4.14: not "the host", the owner's account)
+            if (kind == 3 && !AdminAccess.IsTrusted(from) && !(from == Me && AdminAccess.IsMe)) { Debug.LogWarning("[Admin] dropped a command from non-owner " + from); return; }
             if (to == Everyone || to == Me) { try { AdminReceived?.Invoke(from, to, kind, text); } catch (Exception e) { Debug.LogWarning("[Admin] " + e.Message); } }
             foreach (ulong c in nm.ConnectedClientsIds)
             {
@@ -636,7 +657,7 @@ namespace ViceCity
         void OnAdmFwd(ulong sender, FastBufferReader r)
         {
             r.ReadValueSafe(out ulong from); r.ReadValueSafe(out ulong to); r.ReadValueSafe(out byte kind); r.ReadValueSafe(out string text, true);
-            if (kind == 3 && (sender != NetworkManager.ServerClientId || from != NetworkManager.ServerClientId)) return;   // commands only from the host
+            if (kind == 3 && (sender != NetworkManager.ServerClientId || !AdminAccess.IsTrusted(from))) return;   // commands only from the owner's devices
             try { AdminReceived?.Invoke(from, to, kind, text); } catch (Exception e) { Debug.LogWarning("[Admin] " + e.Message); }
         }
 

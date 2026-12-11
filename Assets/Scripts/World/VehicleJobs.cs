@@ -33,7 +33,8 @@ namespace ViceCity
                 float a = Random.Range(0f, Mathf.PI * 2f), d = Random.Range(minD, maxD);
                 Vector3 p = from + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * d;
                 // snap to a street (multiples of 60 m) and step to the kerb
-                if (Random.value < 0.5f) p.x = Mathf.Round(p.x / 60f) * 60f + 7f; else p.z = Mathf.Round(p.z / 60f) * 60f + 7f;
+                if (CityGenerator.UsingNew) { Vector3 k; float ky; if (!CityGenerator.KerbNear(p, out k, out ky)) continue; p = k; }
+                else if (Random.value < 0.5f) p.x = Mathf.Round(p.x / 60f) * 60f + 7f; else p.z = Mathf.Round(p.z / 60f) * 60f + 7f;
                 RaycastHit hit;
                 if (!Physics.Raycast(p + Vector3.up * 40f, Vector3.down, out hit, 60f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 if (hit.point.y < -0.2f || hit.point.y > 1.2f) continue;

@@ -21,8 +21,9 @@ namespace ViceCity
             nodes.Clear(); adj.Clear();
             const int iMin = -8, iMax = 8, jMin = -8, jMax = GameData.GridMaxZ;
             int W = iMax - iMin + 1;
-            for (int j = jMin; j <= jMax; j++) for (int i = iMin; i <= iMax; i++) Add(new Vector3(i * 60f, 0f, j * 60f));
-            for (int j = jMin; j <= jMax; j++) for (int i = iMin; i <= iMax; i++)
+            bool grid = !CityGenerator.UsingNew;   // 4.15: the new city has no grid streets
+            if (grid) for (int j = jMin; j <= jMax; j++) for (int i = iMin; i <= iMax; i++) Add(new Vector3(i * 60f, 0f, j * 60f));
+            if (grid) for (int j = jMin; j <= jMax; j++) for (int i = iMin; i <= iMax; i++)
             {
                 int id = (j - jMin) * W + (i - iMin);
                 if (i < iMax) Link(id, id + 1);
@@ -41,7 +42,7 @@ namespace ViceCity
                 if (first < 0) continue;
                 // a road that starts or ends at the old city's edge plugs into the top grid row
                 foreach (int e in new[] { first, prev })
-                    if (nodes[e].z < 975f)
+                    if (grid && nodes[e].z < 975f)
                     {
                         int i = Mathf.Clamp(Mathf.RoundToInt(nodes[e].x / 60f), iMin, iMax);
                         Link(e, (jMax - jMin) * W + (i - iMin));

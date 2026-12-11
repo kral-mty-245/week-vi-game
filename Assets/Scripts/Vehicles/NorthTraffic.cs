@@ -56,7 +56,7 @@ namespace ViceCity
                 if (next >= 0 && next < pts.Count) { idx = next; path.Add(LanePoint(road, idx, dir)); continue; }
                 // end of this road
                 Vector3 end = pts[idx];
-                if (end.z < 975f)
+                if (end.z < 975f && !CityGenerator.UsingNew)
                 {
                     // back onto the old city's street grid, southbound
                     int gr = Mathf.RoundToInt(end.x / 60f);

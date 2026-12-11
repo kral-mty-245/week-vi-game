@@ -400,8 +400,53 @@ namespace ViceCity
         public void UiClick() { PlaySfx2D(Sfx.Click, 0.55f); }
         public void UiHover() { PlaySfx2D(Sfx.Hover, 0.35f); }
 
+        // 5.0: recorded sound files (CC0, Resources/Audio/Sfx/<Sfx>_N) replace the synthesized ones when present
+        System.Collections.Generic.Dictionary<Sfx, AudioClip[]> recorded;
+        AudioClip Recorded(Sfx sfx)
+        {
+            if (recorded == null)
+            {
+                recorded = new System.Collections.Generic.Dictionary<Sfx, AudioClip[]>();
+                // stored as raw .wav bytes: Unity's audio importer (FMOD) fails on this project's non-ASCII path
+                var all = new System.Collections.Generic.List<AudioClip>();
+                foreach (TextAsset t in Resources.LoadAll<TextAsset>("Audio/Sfx")) { AudioClip w = WavToClip(t.name, t.bytes); if (w != null) all.Add(w); }
+                foreach (Sfx s in System.Enum.GetValues(typeof(Sfx)))
+                {
+                    var list = new System.Collections.Generic.List<AudioClip>();
+                    foreach (AudioClip c in all) if (c.name == s.ToString() || c.name.StartsWith(s.ToString() + "_")) list.Add(c);
+                    if (list.Count > 0) recorded[s] = list.ToArray();
+                }
+                Debug.Log("[Audio] recorded sfx: " + recorded.Count + " kinds, " + all.Count + " files");
+            }
+            AudioClip[] arr;
+            return recorded.TryGetValue(sfx, out arr) ? arr[rng.Next(arr.Length)] : null;
+        }
+
+        static AudioClip WavToClip(string name, byte[] b)
+        {
+            if (b == null || b.Length < 44 || b[0] != (byte)'R' || b[8] != (byte)'W') return null;
+            int ch = 1, rate = 44100, bits = 16, p = 12;
+            while (p + 8 <= b.Length)
+            {
+                string id = System.Text.Encoding.ASCII.GetString(b, p, 4); int size = System.BitConverter.ToInt32(b, p + 4);
+                if (id == "fmt ") { ch = System.BitConverter.ToInt16(b, p + 10); rate = System.BitConverter.ToInt32(b, p + 12); bits = System.BitConverter.ToInt16(b, p + 22); }
+                else if (id == "data")
+                {
+                    if (bits != 16) return null;
+                    size = Mathf.Min(size, b.Length - p - 8);
+                    int frames = size / 2 / ch; float[] data = new float[frames];
+                    for (int i = 0; i < frames; i++) { float s = 0f; for (int c = 0; c < ch; c++) s += System.BitConverter.ToInt16(b, p + 8 + (i * ch + c) * 2) / 32768f; data[i] = s / ch; }
+                    AudioClip clip = AudioClip.Create(name, Mathf.Max(1, frames), 1, rate, false); clip.SetData(data, 0); return clip;
+                }
+                p += 8 + size + (size & 1);
+            }
+            return null;
+        }
+
         AudioClip ClipFor(Sfx sfx)
         {
+            AudioClip rec = Recorded(sfx);
+            if (rec != null) return rec;
             switch (sfx)
             {
                 case Sfx.Click: return click;

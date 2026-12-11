@@ -199,7 +199,7 @@ namespace ViceCity
     public static partial class GameData
     {
         public const string GameTitle = "WeeK VI";
-        public const string Version = "4.13.0";
+        public const string Version = "5.0.0";
         public const int CityCells = 17;          // 17 x 17 blocks
         public const float CellSize = 60f;        // 46 m block + 14 m road
         /// <summary>The street grid runs -8..8 east-west and -8..GridMaxZ north-south (the city grew north in 3.5.0).</summary>
@@ -285,7 +285,7 @@ namespace ViceCity
                 W("fist", "Yumruk", WeaponClass.Melee, 0, 22, 2.4f, 2.2f, 0f, false, 0, 0, 1, "Sokak dövüşü. Sessiz ve bedava."),
                 W("knife", "Sustalı", WeaponClass.Melee, 250, 42, 2.8f, 1.8f, 0f, false, 0, 0, 1, "Yakın mesafe için ölümcül."),
                 W("bat", "Beyzbol Sopası", WeaponClass.Melee, 350, 55, 3.1f, 1.5f, 0f, false, 0, 0, 1, "Ağır ve yavaş, ama ikna edici."),
-                W("pistol", "Tabanca", WeaponClass.Pistol, 700, 26, 90f, 2.1f, 0.018f, false, 12, 96, 1, "Vice City'nin klasiği. Her zaman işe yarar."),
+                W("pistol", "Tabanca", WeaponClass.Pistol, 700, 26, 90f, 2.1f, 0.018f, false, 12, 96, 1, "Los Angeles'ın klasiği. Her zaman işe yarar."),
                 W("glock", "Glock 17", WeaponClass.Pistol, 950, 23, 85f, 2.8f, 0.014f, false, 17, 102, 1, "Hızlı, hafif ve güvenilir."),
                 W("smg", "SMG", WeaponClass.SMG, 1800, 15, 75f, 11.5f, 0.036f, true, 30, 210, 1, "Yakın mesafe temizliği."),
                 W("uzi", "Uzi", WeaponClass.SMG, 1500, 13, 68f, 14f, 0.045f, true, 25, 200, 1, "Sokakların en gürültülü dostu."),
@@ -322,18 +322,18 @@ namespace ViceCity
             Vehicles = new List<VehicleDef>
             {
                 V("sedan", "Ocean Sedan", VehicleClass.Sedan, 18000, 165, 8.5f, 1.0f, 1500, 2.0f, 1.4f, 4.5f, new Color(0.82f, 0.84f, 0.86f), 4),
-                V("sport", "Vice GT", VehicleClass.Sport, 68000, 232, 12.5f, 1.25f, 1280, 2.0f, 1.1f, 4.3f, new Color(0.95f, 0.15f, 0.2f), 2),
-                V("super", "Stingray X", VehicleClass.Super, 145000, 295, 15.5f, 1.38f, 1180, 2.05f, 1.0f, 4.5f, new Color(1f, 0.55f, 0.08f), 2),
+                V("sport", "L.A. GT", VehicleClass.Sport, 68000, 232, 12.5f, 1.25f, 1280, 2.0f, 1.1f, 4.3f, new Color(0.95f, 0.15f, 0.2f), 2),
+                V("super", "Lamborghini Huracán", VehicleClass.Super, 145000, 295, 15.5f, 1.38f, 1180, 2.05f, 1.0f, 4.5f, new Color(1f, 0.55f, 0.08f), 2),
                 V("suv", "Beach Rover", VehicleClass.SUV, 32000, 148, 7.2f, 0.82f, 2150, 2.15f, 1.85f, 4.9f, new Color(0.2f, 0.42f, 0.32f), 4),
-                V("pickup", "Dockside 4x4", VehicleClass.SUV, 26000, 140, 6.8f, 0.78f, 2300, 2.2f, 1.8f, 5.2f, new Color(0.36f, 0.3f, 0.24f), 2),
+                V("pickup", "Ford F-150", VehicleClass.SUV, 26000, 140, 6.8f, 0.78f, 2300, 2.2f, 1.8f, 5.2f, new Color(0.36f, 0.3f, 0.24f), 2),
                 V("truck", "Hauler", VehicleClass.Truck, 44000, 112, 4.5f, 0.55f, 5200, 2.5f, 2.4f, 6.6f, new Color(0.28f, 0.32f, 0.36f), 2),
-                V("taxi", "Vice Cab", VehicleClass.Service, 20000, 170, 8.8f, 1.0f, 1550, 2.0f, 1.45f, 4.5f, new Color(1f, 0.76f, 0.1f), 4),
+                V("taxi", "Toyota Camry Taksi", VehicleClass.Service, 20000, 170, 8.8f, 1.0f, 1550, 2.0f, 1.45f, 4.5f, new Color(1f, 0.76f, 0.1f), 4),
                 V("police", "VCPD Cruiser", VehicleClass.Emergency, 0, 205, 11.5f, 1.15f, 1800, 2.1f, 1.5f, 4.7f, new Color(0.06f, 0.1f, 0.18f), 4, true),
-                V("ambulance", "Ambulans", VehicleClass.Service, 0, 145, 5.8f, 0.7f, 3100, 2.2f, 2.0f, 5.5f, new Color(0.92f, 0.94f, 0.95f), 4, true),
-                V("firetruck", "İtfaiye", VehicleClass.Service, 0, 125, 4.2f, 0.6f, 4300, 2.45f, 2.2f, 6.1f, new Color(0.78f, 0.06f, 0.05f), 4, true),
-                V("luxury", "Bayshore Coupe", VehicleClass.Sedan, 92000, 205, 11f, 1.18f, 1760, 2.1f, 1.5f, 5.0f, new Color(0.13f, 0.13f, 0.16f), 4),
-                V("coupe", "Sunset Coupe", VehicleClass.Sport, 54000, 210, 11.8f, 1.2f, 1390, 1.95f, 1.2f, 4.35f, new Color(0.25f, 0.5f, 0.95f), 2),
-                V("minivan", "Family Van", VehicleClass.Sedan, 21000, 140, 6.4f, 0.72f, 1950, 2.1f, 1.8f, 4.9f, new Color(0.55f, 0.58f, 0.6f), 5),
+                V("ambulance", "Ford E-450 Ambulans", VehicleClass.Service, 0, 145, 5.8f, 0.7f, 3100, 2.2f, 2.0f, 5.5f, new Color(0.92f, 0.94f, 0.95f), 4, true),
+                V("firetruck", "Pierce İtfaiye", VehicleClass.Service, 0, 125, 4.2f, 0.6f, 4300, 2.45f, 2.2f, 6.1f, new Color(0.78f, 0.06f, 0.05f), 4, true),
+                V("luxury", "Mercedes-Benz S-Class", VehicleClass.Sedan, 92000, 205, 11f, 1.18f, 1760, 2.1f, 1.5f, 5.0f, new Color(0.13f, 0.13f, 0.16f), 4),
+                V("coupe", "BMW M4", VehicleClass.Sport, 54000, 210, 11.8f, 1.2f, 1390, 1.95f, 1.2f, 4.35f, new Color(0.25f, 0.5f, 0.95f), 2),
+                V("minivan", "Honda Odyssey", VehicleClass.Sedan, 21000, 140, 6.4f, 0.72f, 1950, 2.1f, 1.8f, 4.9f, new Color(0.55f, 0.58f, 0.6f), 5),
                 V("motorcycle", "Nightblade", VehicleClass.Bike, 24000, 195, 14f, 1.3f, 290, 0.8f, 1.15f, 2.2f, new Color(0.1f, 0.1f, 0.12f), 1),
                 V("sportbike", "Neon Fang", VehicleClass.Bike, 58000, 255, 17f, 1.42f, 215, 0.75f, 1.1f, 2.05f, new Color(0.1f, 0.85f, 0.9f), 1),
                 V("chopper", "Coast Chopper", VehicleClass.Bike, 31000, 175, 11f, 1.05f, 340, 0.9f, 1.25f, 2.45f, new Color(0.35f, 0.12f, 0.08f), 1),
@@ -356,7 +356,7 @@ namespace ViceCity
                 id = id, name = name, cls = cls, price = price, maxSpeed = speed, acceleration = accel,
                 handling = handling, mass = mass, width = width, height = height, length = length,
                 color = color, seats = seats, siren = siren, boat = boat,
-                description = "Vice City sokaklarında adı olan bir makine."
+                description = "Los Angeles sokaklarında adı olan bir makine."
             };
         }
 
@@ -374,7 +374,7 @@ namespace ViceCity
                     new CareerAction("pickup", "Paketi Al", 18, 10), new CareerAction("drive", "Teslim Et", 45, 25), new CareerAction("rush", "Acil Teslim", 75, 40)),
                 C("taxi_driver", "Taksi Şoförü", "Turistleri ve gece kuşlarını istedikleri yere götür.", "Taksi Durağı", 42, 26, 2, new Color(1f, 0.78f, 0.1f),
                     new CareerAction("pickup", "Müşteri Al", 15, 10), new CareerAction("drive", "Sür", 50, 24), new CareerAction("vip", "VIP Yolculuk", 95, 45)),
-                C("security", "Gece Güvenliği", "Kulüplerde ve otellerde gölge ol. Kavga çıkarma.", "Malibu Club", 48, 28, 3, new Color(0.5f, 0.4f, 0.9f),
+                C("security", "Gece Güvenliği", "Kulüplerde ve otellerde gölge ol. Kavga çıkarma.", "Sunset Club", 48, 28, 3, new Color(0.5f, 0.4f, 0.9f),
                     new CareerAction("patrol", "Devriye", 35, 20), new CareerAction("check", "Kimlik Kontrol", 28, 14), new CareerAction("eject", "Kapı Dışarı", 55, 32)),
                 C("chef", "Şef", "Mutfağın patronu ol. Menüyü sen yaz.", "Restoran", 55, 30, 3, new Color(0.9f, 0.35f, 0.2f),
                     new CareerAction("cook", "Yemek Pişir", 45, 26), new CareerAction("plate", "Tabakla", 30, 18), new CareerAction("special", "Özel Menü", 80, 38)),
@@ -382,7 +382,7 @@ namespace ViceCity
                     new CareerAction("treat", "Tedavi Et", 45, 25), new CareerAction("stabilize", "Stabilize", 60, 32), new CareerAction("rescue", "Kurtar", 85, 45)),
                 C("firefighter", "İtfaiyeci", "Alevlerin arasına gir, şehri koru.", "İtfaiye", 58, 34, 4, new Color(0.85f, 0.18f, 0.12f),
                     new CareerAction("extinguish", "Söndür", 55, 30), new CareerAction("rescue", "Kurtar", 70, 40), new CareerAction("inspect", "Denetle", 30, 18)),
-                C("programmer", "Yazılımcı", "Vice City'nin dijital altyapısını hackle.", "Tech Hub", 75, 38, 5, new Color(0.1f, 0.9f, 0.8f),
+                C("programmer", "Yazılımcı", "Los Angeles'ın dijital altyapısını hackle.", "Tech Hub", 75, 38, 5, new Color(0.1f, 0.9f, 0.8f),
                     new CareerAction("code", "Kod Yaz", 60, 35), new CareerAction("debug", "Hata Ayıkla", 50, 28), new CareerAction("hack", "Sız", 110, 55)),
                 C("lawyer", "Avukat", "Mahkemede, sokakta kazandığını savun.", "Adliye", 85, 42, 5, new Color(0.75f, 0.62f, 0.35f),
                     new CareerAction("defend", "Savun", 90, 45), new CareerAction("negotiate", "Anlaş", 65, 30), new CareerAction("research", "Araştır", 40, 22)),
@@ -390,7 +390,7 @@ namespace ViceCity
                     new CareerAction("invest", "Yatırım", 80, 42), new CareerAction("advise", "Danışmanlık", 65, 32), new CareerAction("audit", "Denetim", 120, 60)),
                 C("police_officer", "Polis Memuru", "Devriye, tutuklama, kovalamaca. Rozet ağır.", "Emniyet", 95, 46, 6, new Color(0.15f, 0.35f, 0.8f),
                     new CareerAction("patrol", "Devriye", 50, 28), new CareerAction("arrest", "Tutukla", 90, 45), new CareerAction("chase", "Kovala", 80, 40)),
-                C("promoter", "Kulüp Promotörü", "VIP listesi, sahneler, gece hayatı.", "Malibu Club", 110, 52, 7, new Color(1f, 0.2f, 0.65f),
+                C("promoter", "Kulüp Promotörü", "VIP listesi, sahneler, gece hayatı.", "Sunset Club", 110, 52, 7, new Color(1f, 0.2f, 0.65f),
                     new CareerAction("guestlist", "Liste Yap", 70, 35), new CareerAction("vip", "VIP Ağırla", 100, 50), new CareerAction("afterparty", "After Party", 160, 80)),
                 C("fixer", "Fixer", "Kimsenin konuşmadığı işleri ayarla. En karanlık kariyer.", "Liman", 150, 65, 8, new Color(0.1f, 0.1f, 0.12f),
                     new CareerAction("arrange", "İş Ayarla", 120, 55), new CareerAction("cleanup", "Temizlik", 180, 90), new CareerAction("broker", "Aracılık", 250, 120)),
@@ -412,22 +412,22 @@ namespace ViceCity
         {
             Zones = new List<ZoneDef>
             {
-                Z("vice_beach", "Vice Beach", 0, 60, 150, "Palmiyeler, neon oteller ve sonsuz yaz. Şehrin kalbi.", 0.2f, 0.7f, new Color(0.2f, 0.85f, 1f), "deco"),
+                Z("vice_beach", "Venice Beach", 0, 60, 150, "Palmiyeler, neon oteller ve sonsuz yaz. Şehrin kalbi.", 0.2f, 0.7f, new Color(0.2f, 0.85f, 1f), "deco"),
                 Z("downtown", "Downtown", 0, -180, 190, "Cam kuleler, bankalar ve gece boyunca sönmeyen ofisler.", 0.3f, 0.9f, new Color(0.25f, 0.35f, 0.95f), "glass"),
-                Z("little_havana", "Little Havana", -260, -20, 145, "Salsa, puro ve arka sokaklarda dönen para.", 0.45f, 0.35f, new Color(1f, 0.38f, 0.2f), "latin"),
-                Z("washington_beach", "Washington Beach", -220, 200, 150, "Daha sakin bir sahil. Aileler, koşucular ve küçük kafeler.", 0.12f, 0.5f, new Color(0.35f, 0.85f, 0.55f), "suburban"),
-                Z("escobar_hills", "Escobar Hills", -380, 320, 130, "Tepenin üstünde malikaneler. Zenginlerin sessiz savaşı.", 0.28f, 0.95f, new Color(0.7f, 0.3f, 0.95f), "mansion"),
-                Z("little_haiti", "Little Haiti", -380, -300, 135, "Fabrikalar, terk edilmiş evler ve kimsenin karışmadığı sokaklar.", 0.72f, 0.15f, new Color(0.9f, 0.2f, 0.25f), "latin"),
-                Z("ocean_beach", "Ocean Beach", 260, -70, 140, "Sörfçüler, plaj barları ve gün batımının en iyi manzarası.", 0.18f, 0.45f, new Color(0.25f, 0.85f, 0.9f), "suburban"),
-                Z("vice_port", "Vice Port", 330, -280, 160, "Konteynerler, vinçler ve gece vardiyasında kaybolan kargolar.", 0.55f, 0.2f, new Color(0.45f, 0.55f, 0.6f), "industrial"),
+                Z("little_havana", "Koreatown", -260, -20, 145, "Salsa, puro ve arka sokaklarda dönen para.", 0.45f, 0.35f, new Color(1f, 0.38f, 0.2f), "latin"),
+                Z("washington_beach", "Marina del Rey", -220, 200, 150, "Daha sakin bir sahil. Aileler, koşucular ve küçük kafeler.", 0.12f, 0.5f, new Color(0.35f, 0.85f, 0.55f), "suburban"),
+                Z("escobar_hills", "Hollywood Hills", -380, 320, 130, "Tepenin üstünde malikaneler. Zenginlerin sessiz savaşı.", 0.28f, 0.95f, new Color(0.7f, 0.3f, 0.95f), "mansion"),
+                Z("little_haiti", "Boyle Heights", -380, -300, 135, "Fabrikalar, terk edilmiş evler ve kimsenin karışmadığı sokaklar.", 0.72f, 0.15f, new Color(0.9f, 0.2f, 0.25f), "latin"),
+                Z("ocean_beach", "Santa Monica", 260, -70, 140, "Sörfçüler, plaj barları ve gün batımının en iyi manzarası.", 0.18f, 0.45f, new Color(0.25f, 0.85f, 0.9f), "suburban"),
+                Z("vice_port", "San Pedro Limanı", 330, -280, 160, "Konteynerler, vinçler ve gece vardiyasında kaybolan kargolar.", 0.55f, 0.2f, new Color(0.45f, 0.55f, 0.6f), "industrial"),
                 Z("industrial", "Industrial Zone", 350, -430, 145, "Baca dumanı, pas ve ucuz iş gücü.", 0.48f, 0.2f, new Color(0.5f, 0.5f, 0.5f), "industrial"),
-                Z("starfish_island", "Starfish Island", 700, 320, 150, "Özel iskeleler, villalar ve şehrin en pahalı sessizliği.", 0.12f, 1f, new Color(0.2f, 0.9f, 0.8f), "island"),
+                Z("starfish_island", "Catalina Island", 700, 320, 150, "Özel iskeleler, villalar ve şehrin en pahalı sessizliği.", 0.12f, 1f, new Color(0.2f, 0.9f, 0.8f), "island"),
                 Z("red_dogs", "Kızıl Köpekler Kampı", -860, 0, 210, "Şehrin batısında, çitlerle çevrili çete karargâhı. İçeri girenin vay haline.", 0.98f, 0.1f, new Color(1f, 0.15f, 0.2f), "industrial"),
                 Z("grand_beach", "Büyük Sahil", 615, -210, 280, "Kilometrelerce kum, tekne kiralama iskelesi ve gün batımı.", 0.1f, 0.5f, new Color(1f, 0.8f, 0.4f), "suburban"),
                 Z("far_island", "Ada Kasabası", 1500, -200, 220, "Denizin ortasında küçük, sakin bir kasaba.", 0.1f, 0.6f, new Color(0.3f, 0.9f, 0.7f), "island"),
                 // the northern districts added in 3.5.0 (the city grew seven blocks north)
                 Z("neon_strip", "Neon Bulvarı", 0, 620, 190, "Kulüpler, kumarhaneler ve sabaha kadar yanan tabelalar. Şehrin yeni gece kalbi.", 0.35f, 0.75f, new Color(1f, 0.25f, 0.7f), "deco"),
-                Z("vice_heights", "Vice Heights", 300, 760, 200, "Yeni gökdelenler, çatı havuzları ve şehrin yeni zenginleri.", 0.2f, 0.95f, new Color(0.4f, 0.6f, 1f), "glass"),
+                Z("vice_heights", "Beverly Hills", 300, 760, 200, "Yeni gökdelenler, çatı havuzları ve şehrin yeni zenginleri.", 0.2f, 0.95f, new Color(0.4f, 0.6f, 1f), "glass"),
                 Z("north_point", "Kuzey Burnu", -300, 740, 200, "Sessiz sokaklar, bahçeli evler ve deniz kenarında koşu yolu.", 0.15f, 0.55f, new Color(0.4f, 0.9f, 0.5f), "suburban"),
                 Z("old_docks", "Eski Rıhtım", 0, 860, 160, "Terk edilmiş depolar, gece yarısı buluşmaları ve kimsenin sormadığı sorular.", 0.6f, 0.2f, new Color(0.6f, 0.55f, 0.5f), "industrial"),
                 // 4.12: Kuzey Vice, the big new district north of the old grid (CityNorth.cs)
@@ -437,7 +437,7 @@ namespace ViceCity
                 Z("justice_side", "Adalet Yakası", 470, 1440, 260, "Emniyet Müdürlüğü burada. Akıllı olan burada suç işlemez.", 0.1f, 0.6f, new Color(0.35f, 0.5f, 1f), "glass"),
                 Z("finance", "Finans Merkezi", 0, 1400, 170, "Merkez Bankası, lüks oteller ve takım elbiseli kalabalık.", 0.2f, 1f, new Color(0.3f, 1f, 0.7f), "glass"),
                 Z("harbor_road", "Sahil Yolu", 0, 1700, 260, "Okyanusa bakan oteller ve havalimanına uzanan sahil yolu.", 0.15f, 0.8f, new Color(0.3f, 0.9f, 1f), "deco"),
-                Z("airport", "Vice Havalimanı", 0, 1990, 760, "Pist, terminal ve adalara kalkan uçaklar.", 0.1f, 0.7f, new Color(0.6f, 0.85f, 1f), "glass"),
+                Z("airport", "LAX Havalimanı", 0, 1990, 760, "Pist, terminal ve adalara kalkan uçaklar.", 0.1f, 0.7f, new Color(0.6f, 0.85f, 1f), "glass"),
             };
         }
 
@@ -451,16 +451,16 @@ namespace ViceCity
             Properties = new List<PropertyDef>
             {
                 P("motel_room", "Ocean View Motel · 12 Numara", "Küçük ama deniz manzaralı. Hikâyenin başladığı yer.", 0, 0, PropertyKind.Safehouse, V(30, 30), new Color(1f, 0.5f, 0.65f)),
-                P("malibu_club", "Malibu Club", "Sahilde ikonik bir gece kulübü. Nakit akışı yüksek.", 35000, 850, PropertyKind.Club, V(30, 90), new Color(1f, 0.2f, 0.65f)),
-                P("havana_bar", "El Dorado Bar", "Little Havana'nın en eski barı. Müşterisi sadık.", 45000, 700, PropertyKind.Business, V(-260, -20), new Color(1f, 0.45f, 0.15f)),
+                P("malibu_club", "Sunset Club", "Sahilde ikonik bir gece kulübü. Nakit akışı yüksek.", 35000, 850, PropertyKind.Club, V(30, 90), new Color(1f, 0.2f, 0.65f)),
+                P("havana_bar", "El Dorado Bar", "Koreatown'nın en eski barı. Müşterisi sadık.", 45000, 700, PropertyKind.Business, V(-260, -20), new Color(1f, 0.45f, 0.15f)),
                 P("port_warehouse", "Liman Deposu 7", "Konteyner sahasının kalbinde bir depo. Kirli işler için ideal.", 65000, 1200, PropertyKind.Warehouse, V(330, -270), new Color(0.5f, 0.6f, 0.65f)),
                 P("sunset_strip", "Sunset Strip Dükkanları", "Turistlerin cüzdanına açılan üç vitrin.", 80000, 1350, PropertyKind.Business, V(260, -70), new Color(1f, 0.65f, 0.2f)),
-                P("beach_house", "Washington Beach Evi", "Küçük bir bahçe, büyük bir huzur.", 150000, 1600, PropertyKind.Safehouse, V(-220, 200), new Color(0.4f, 0.9f, 0.6f)),
-                P("marina", "Starfish Marina", "Yatlar, tekneler ve sessiz ortaklar.", 180000, 2200, PropertyKind.Marina, V(700, 250), new Color(0.2f, 0.8f, 0.95f)),
-                P("downtown_office", "Vice Tower · 41. Kat", "Şehrin en yüksek katında bir ofis. Oradan her şey küçük görünür.", 200000, 2600, PropertyKind.Office, V(0, -180), new Color(0.35f, 0.45f, 1f)),
+                P("beach_house", "Marina del Rey Evi", "Küçük bir bahçe, büyük bir huzur.", 150000, 1600, PropertyKind.Safehouse, V(-220, 200), new Color(0.4f, 0.9f, 0.6f)),
+                P("marina", "Catalina Marina", "Yatlar, tekneler ve sessiz ortaklar.", 180000, 2200, PropertyKind.Marina, V(700, 250), new Color(0.2f, 0.8f, 0.95f)),
+                P("downtown_office", "L.A. Tower · 41. Kat", "Şehrin en yüksek katında bir ofis. Oradan her şey küçük görünür.", 200000, 2600, PropertyKind.Office, V(0, -180), new Color(0.35f, 0.45f, 1f)),
                 P("starfish_villa", "Villa Vega", "Vega'nın malikanesi. Bir gün kapısı sana açılacak.", 500000, 4200, PropertyKind.Villa, V(700, 320), new Color(0.75f, 0.35f, 1f)),
                 P("casino", "The Golden Palm", "Kumar, şans ve şehrin en pahalı akşam yemekleri.", 750000, 6500, PropertyKind.Casino, V(-380, 320), new Color(1f, 0.78f, 0.2f)),
-                P("port_terminal", "Vice Port Terminali", "Şehrin denize açılan kapısı. Gerçek güç burada tartılır.", 1200000, 9000, PropertyKind.Warehouse, V(330, -430), new Color(0.65f, 0.7f, 0.75f)),
+                P("port_terminal", "San Pedro Liman Terminali", "Şehrin denize açılan kapısı. Gerçek güç burada tartılır.", 1200000, 9000, PropertyKind.Warehouse, V(330, -430), new Color(0.65f, 0.7f, 0.75f)),
             };
         }
 
@@ -473,7 +473,7 @@ namespace ViceCity
         {
             Stocks = new List<StockDef>
             {
-                S("vice_tech", "Vice Tech", "VTC", 42f, 0.035f, "Teknoloji", new Color(0.1f, 0.85f, 0.9f)),
+                S("vice_tech", "L.A. Tech", "VTC", 42f, 0.035f, "Teknoloji", new Color(0.1f, 0.85f, 0.9f)),
                 S("ocean_bank", "Ocean Bank", "OBN", 88f, 0.018f, "Finans", new Color(0.2f, 0.6f, 0.95f)),
                 S("sunset_media", "Sunset Media", "SUN", 31f, 0.045f, "Medya", new Color(1f, 0.45f, 0.2f)),
                 S("palm_hotels", "Palm Hotels", "PLM", 67f, 0.026f, "Turizm", new Color(1f, 0.7f, 0.2f)),
@@ -481,7 +481,7 @@ namespace ViceCity
                 S("starfish_realty", "Starfish Realty", "SFR", 212f, 0.022f, "Gayrimenkul", new Color(0.7f, 0.3f, 1f)),
                 S("portline", "PortLine Logistics", "PRT", 58f, 0.028f, "Lojistik", new Color(0.5f, 0.7f, 0.75f)),
                 S("havana_sugar", "Havana Sugar Co.", "HSC", 17f, 0.055f, "Tarım", new Color(0.9f, 0.5f, 0.2f)),
-                S("vice_energy", "Vice Energy", "VCE", 96f, 0.024f, "Enerji", new Color(0.95f, 0.8f, 0.2f)),
+                S("vice_energy", "L.A. Energy", "VCE", 96f, 0.024f, "Enerji", new Color(0.95f, 0.8f, 0.2f)),
                 S("club_royale", "Club Royale", "CLR", 74f, 0.04f, "Eğlence", new Color(1f, 0.25f, 0.7f)),
                 S("beachwear", "Beachwear Intl.", "BWI", 23f, 0.03f, "Perakende", new Color(0.3f, 0.85f, 0.6f)),
                 S("vega_holdings", "Vega Holdings", "VGA", 310f, 0.015f, "Holding", new Color(0.6f, 0.6f, 0.65f)),
@@ -536,13 +536,13 @@ namespace ViceCity
             const string P = "{AD}";
 
             // ================= BÖLÜM 1 · EVE DÖNÜŞ =================
-            var m1 = M("m01_arrival", 1, "Gece Otobüsü", "Dört yıl sonra Vice City", 500, 100, V(30, 11));
-            m1.description = "Dört yıl sonra cezaevinden çıktın ve tek bilet aldın: Vice City. Seni bekleyen tek kişi Mira.";
+            var m1 = M("m01_arrival", 1, "Gece Otobüsü", "Dört yıl sonra Los Angeles", 500, 100, V(30, 11));
+            m1.description = "Dört yıl sonra cezaevinden çıktın ve tek bilet aldın: Los Angeles. Seni bekleyen tek kişi Mira.";
             m1.objectives.Add(O(ObjectiveType.Goto, "Ramos Market'e git, Mira orada", V(90, 11), 4.5f));
             m1.objectives.Add(O(ObjectiveType.Interact, "Mira ile konuş", V(90, 11), 4f));
             m1.objectives.Add(O(ObjectiveType.Goto, "Silah dükkânına uğra", V(-30, 11), 4.5f));
             m1.objectives.Add(O(ObjectiveType.Goto, "Motel'e dön", V(30, 11), 4.5f));
-            m1.intro.Add(new DialogueLine("ŞOFÖR", "Son durak, Vice City. Güneş, kum, borç. Hepsi bir arada."));
+            m1.intro.Add(new DialogueLine("ŞOFÖR", "Son durak, Los Angeles. Güneş, kum, borç. Hepsi bir arada."));
             m1.intro.Add(new DialogueLine(P, "Dört yıl... Şehir hâlâ aynı kokuyor. Benzin ve hindistan cevizi."));
             m1.intro.Add(new DialogueLine("MİRA", "Hâlâ o ucuz ceketi giyiyorsun. Gel buraya, " + P + "."));
             m1.intro.Add(new DialogueLine(P, "Mira. Gelmeyeceğini sanmıştım."));
@@ -582,11 +582,11 @@ namespace ViceCity
             m3.outro.Add(new DialogueLine("RICO", "Bu şehirde herkes öyle der. Sonra hepsi geri gelir."));
             Missions.Add(m3);
 
-            var m4 = M("m04_neon_nights", 1, "Neon ve Kurşun", "Malibu Club'da bir gece", 2600, 400, V(30, 71));
-            m4.description = "Rico faizi istedi: kulübün önündeki Vice GT. Mira içeride bekliyor ve içeride biri seni tanıyor.";
-            m4.objectives.Add(O(ObjectiveType.Goto, "Malibu Club'a git", V(30, 71), 4.5f));
+            var m4 = M("m04_neon_nights", 1, "Neon ve Kurşun", "Sunset Club'da bir gece", 2600, 400, V(30, 71));
+            m4.description = "Rico faizi istedi: kulübün önündeki L.A. GT. Mira içeride bekliyor ve içeride biri seni tanıyor.";
+            m4.objectives.Add(O(ObjectiveType.Goto, "Sunset Club'a git", V(30, 71), 4.5f));
             m4.objectives.Add(O(ObjectiveType.Interact, "Barda Mira'yı bul", V(30, 71), 3.5f));
-            m4.objectives.Add(new ObjectiveDef(ObjectiveType.StealVehicle, "Kulüp önündeki Vice GT'yi al", V(30, 66), 5f, 1) { vehicle = "sport" });
+            m4.objectives.Add(new ObjectiveDef(ObjectiveType.StealVehicle, "Kulüp önündeki L.A. GT'yi al", V(30, 66), 5f, 1) { vehicle = "sport" });
             m4.objectives.Add(O(ObjectiveType.Goto, "Arabayı garaja bırak", V(-90, 11), 5f));
             m4.intro.Add(new DialogueLine("MİRA", "Bara yaslan, gülümse, kimseye bakma. Arabanın sahibi Vega'nın muhasebecisi."));
             m4.intro.Add(new DialogueLine("NİA", "Pardon, ateşin var mı? Yok mu? O zaman sana bedava bir bilgi: o arabanın alarmı ben istemedikçe çalmaz."));
@@ -625,10 +625,10 @@ namespace ViceCity
             Missions.Add(m6);
 
             var m7 = M("m07_old_master", 2, "Teo'nun Sırrı", "Otuz yıl önceki en büyük soygun", 3000, 800, V(90, 11));
-            m7.description = "Teo Ramos seni arka odaya çağırıyor. Duvarda eski bir gazete: 'Vice Bank soygunu çözülemedi.'";
+            m7.description = "Teo Ramos seni arka odaya çağırıyor. Duvarda eski bir gazete: 'L.A. Bank soygunu çözülemedi.'";
             m7.objectives.Add(O(ObjectiveType.Goto, "Ramos Market'e git", V(90, 11), 4.5f));
             m7.objectives.Add(O(ObjectiveType.Interact, "Teo ile arka odada konuş", V(90, 11), 4f));
-            m7.objectives.Add(O(ObjectiveType.Goto, "Nia'yı almak için Malibu Club'a git", V(30, 71), 5f));
+            m7.objectives.Add(O(ObjectiveType.Goto, "Nia'yı almak için Sunset Club'a git", V(30, 71), 5f));
             m7.objectives.Add(O(ObjectiveType.Interact, "Nia'yı ekibe kat", V(30, 71), 3.5f));
             m7.objectives.Add(O(ObjectiveType.Goto, "Ekiple markete dön", V(90, 11), 4.5f));
             m7.intro.Add(new DialogueLine("TEO", "Seksen dokuzda bu şehrin en büyük bankası soyuldu. Kimse yakalanmadı. Çünkü planı ben yaptım."));
@@ -681,15 +681,15 @@ namespace ViceCity
             Missions.Add(m10);
 
             var m11 = M("m11_empire", 2, "Kara Para, Beyaz Kulüp", "Parayı temize çıkar", 0, 900, V(30, -169));
-            m11.description = "Pırlanta parasını harcayamazsın. Teo'nun önerisi: Malibu Club'ı satın al ve parayı kulüpten geçir.";
+            m11.description = "Pırlanta parasını harcayamazsın. Teo'nun önerisi: Sunset Club'ı satın al ve parayı kulüpten geçir.";
             m11.objectives.Add(O(ObjectiveType.Goto, "Bankaya git", V(30, -169), 4.5f));
             m11.objectives.Add(O(ObjectiveType.Interact, "Bankacıyla konuş", V(30, -169), 3.5f));
             m11.objectives.Add(new ObjectiveDef(ObjectiveType.PhoneApp, "Bankadan kredi al (Telefon > Banka)", V(30, -169), 0f) { appId = "bank" });
-            m11.objectives.Add(O(ObjectiveType.BuyProperty, "Malibu Club'ı satın al (Telefon > Emlak)", V(30, 71), 6f));
+            m11.objectives.Add(O(ObjectiveType.BuyProperty, "Sunset Club'ı satın al (Telefon > Emlak)", V(30, 71), 6f));
             m11.objectives.Add(O(ObjectiveType.Goto, "Kulübünün önüne git", V(30, 71), 5f));
             m11.intro.Add(new DialogueLine("BANKACI", "Kredi notunuz... ilginç. Sıfırın altında bir sayı görmemiştim. Ama kefiliniz Bay Ramos. Eski bir müşterimiz."));
             m11.intro.Add(new DialogueLine(P, "Ne kadar alabilirim?"));
-            m11.intro.Add(new DialogueLine("BANKACI", "Elli bin. Vice City'de her şeyin bir faizi var, " + P + " Bey."));
+            m11.intro.Add(new DialogueLine("BANKACI", "Elli bin. Los Angeles'ta her şeyin bir faizi var, " + P + " Bey."));
             m11.outro.Add(new DialogueLine("MİRA", "Yıllarca bu barda bardak sildim. Şimdi bar benim. Yani... bizim."));
             m11.outro.Add(new DialogueLine(P, "Bardakları yine sen silersin ama."));
             m11.outro.Add(new DialogueLine("MİRA", "Rüyanda!"));
@@ -709,8 +709,8 @@ namespace ViceCity
 
             // ================= BÖLÜM 3 · BÜYÜK VURGUN =================
             var m13 = M("m13_betrayal", 3, "İhanet", "Açılış gecesi", 20000, 2200, V(30, 71));
-            m13.description = "Malibu Club'ın açılış gecesi. Salgado davetsiz geliyor. Yanında Vega'nın adamları var.";
-            m13.objectives.Add(O(ObjectiveType.Goto, "Malibu Club'a git", V(30, 71), 4.5f));
+            m13.description = "Sunset Club'ın açılış gecesi. Salgado davetsiz geliyor. Yanında Vega'nın adamları var.";
+            m13.objectives.Add(O(ObjectiveType.Goto, "Sunset Club'a git", V(30, 71), 4.5f));
             m13.objectives.Add(O(ObjectiveType.Interact, "Salgado ile konuş", V(30, 71), 3.5f));
             m13.objectives.Add(O(ObjectiveType.Kill, "Pusu kuranları etkisiz hale getir", V(30, 90), 0f, 8));
             m13.objectives.Add(new ObjectiveDef(ObjectiveType.EscapeWanted, "Polisten kurtul", V(30, 90), 0f, 0) { wanted = 3 });
@@ -725,8 +725,8 @@ namespace ViceCity
             Missions.Add(m13);
 
             var m14 = M("m14_blood_beach", 3, "Kanlı Sahil", "Villa Vega'ya baskın", 30000, 3200, V(270, 11));
-            m14.description = "Vega'nın villası Starfish Island'da. Salgado'nun ona sattığı defter kopyası villadaki kasada.";
-            m14.objectives.Add(O(ObjectiveType.Goto, "Starfish Island'a git", V(700, 300), 7f));
+            m14.description = "Vega'nın villası Catalina Island'da. Salgado'nun ona sattığı defter kopyası villadaki kasada.";
+            m14.objectives.Add(O(ObjectiveType.Goto, "Catalina Island'a git", V(700, 300), 7f));
             m14.objectives.Add(O(ObjectiveType.Kill, "Villanın korumalarını etkisiz hale getir", V(700, 320), 0f, 10));
             m14.objectives.Add(O(ObjectiveType.Interact, "Vega ile yüzleş", V(700, 320), 5f));
             m14.intro.Add(new DialogueLine("NİA", "Köprüyü geçince sinyal kesilecek. Benden sonrası sende."));
@@ -736,7 +736,7 @@ namespace ViceCity
             m14.outro.Add(new DialogueLine("VEGA", "Teo Ramos mu? Seksen dokuz... Demek oymuş. Salgado yatımda, paramla birlikte. Gidin, birbirinizi yiyin."));
             Missions.Add(m14);
 
-            var m15 = M("m15_last_wave", 3, "Son Dalga", "Vice City'de gün batımı", 120000, 5000, V(700, 300));
+            var m15 = M("m15_last_wave", 3, "Son Dalga", "Los Angeles'ta gün batımı", 120000, 5000, V(700, 300));
             m15.description = "Salgado, Vega'nın yatıyla bütün parayı alıp kaçıyor. Bu ekibin son işi.";
             m15.finale = true;
             m15.rewardWeapon = "super";

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ViceCity
 {
     /// <summary>
-    /// Two playable characters (a man and a woman) living in the same city. Hold ALT (tap the ALT button on a phone,
+    /// Two playable characters (Kaan and NOMI, both male) living in the same city. Hold ALT (tap the ALT button on a phone,
     /// D-pad down on a pad): the game slows down and two cards appear; pick the other character and the camera
     /// pulls up into the sky, sweeps across the city and drops down onto them. The one you leave keeps standing there.
     /// A quick ALT tap keeps the cards open so the names can be typed.
@@ -14,7 +14,7 @@ namespace ViceCity
         static CharacterSwitch I;
         static readonly string[] Titles = { "ERKEK", "KIZ" };
 
-        int active;                       // 0 = man, 1 = woman (the body the player wears)
+        int active;                       // 0 = Kaan, 1 = NOMI (the body the player wears)
         PlayerController bound;
         GameObject twin;                  // the character you are not playing, standing in the city
         CharacterRig twinRig;
@@ -43,6 +43,7 @@ namespace ViceCity
         {
             names[0] = PlayerPrefs.GetString("vcSwName0", "");
             names[1] = PlayerPrefs.GetString("vcSwName1", "");
+            if (names[1] == "Elif") names[1] = "";   // 5.0: the second character is NOMI now
             string[] args = System.Environment.GetCommandLineArgs();
             foreach (string a in args) if (a.StartsWith("-vcSwitch=")) StartCoroutine(Qa(a.Substring(10)));
         }
@@ -84,8 +85,8 @@ namespace ViceCity
         }
 
         string NameOf(int i) { return string.IsNullOrEmpty(names[i]) ? DefaultNames[i] : names[i]; }
-        static readonly string[] DefaultNames = { "Kaan", "Elif" };
-        /// <summary>0 = Kaan (man), 1 = Elif (woman): the character being played (profiles are kept per character).</summary>
+        static readonly string[] DefaultNames = { "Kaan", NomiSkin.Name };
+        /// <summary>0 = Kaan (man), 1 = NOMI (5.0: replaced Elif): the character being played (profiles are kept per character).</summary>
         public static int ActiveIndex { get { return I != null ? I.active : 0; } }
         public static string ActiveName { get { return I != null ? I.NameOf(I.active) : DefaultNames[0]; } }
         public static string NameAt(int i) { return I != null ? I.NameOf(i) : DefaultNames[i]; }
@@ -119,7 +120,8 @@ namespace ViceCity
             twin = new GameObject("SwitchTwin");
             CapsuleCollider col = twin.AddComponent<CapsuleCollider>();
             col.center = new Vector3(0f, 0.92f, 0f); col.height = 1.85f; col.radius = 0.3f;
-            twinRig = CharacterBuilder.Build(twin.transform, WomanStyle(), false, "Mia");
+            twinRig = CharacterBuilder.Build(twin.transform, NomiStyle(), false, "NOMI");
+            NomiSkin.Apply(twinRig);   // 5.0: NOMI instead of Elif
             twinRig.transform.localPosition = Vector3.zero;
 
             Vector3 pos; float yaw;
@@ -134,7 +136,15 @@ namespace ViceCity
 
             active = 0;
             // the save remembers who you were playing: wear that body again
-            if (PlayerPrefs.GetInt("vcSwActive", 0) == 1) SwapBodies(false);
+            if (PlayerPrefs.GetInt("vcSwActive", 0) == 1 || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcNomi") >= 0) SwapBodies(false);
+        }
+
+        /// <summary>A plain, normal-height rig that only serves as NOMI's skeleton.</summary>
+        static CharacterStyle NomiStyle()
+        {
+            CharacterStyle s = new CharacterStyle();
+            s.height = 1f;
+            return s;
         }
 
         static CharacterStyle WomanStyle()

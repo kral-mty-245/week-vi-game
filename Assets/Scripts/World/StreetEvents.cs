@@ -36,6 +36,7 @@ namespace ViceCity
 
         static Vector3 RoadNear(Vector3 p)
         {
+            if (CityGenerator.UsingNew) { Vector3 k; float ky; if (CityGenerator.KerbNear(p, out k, out ky)) return k; }
             // streets run along multiples of 60 m: park on the nearer one
             float rx = Mathf.Round(p.x / 60f) * 60f, rz = Mathf.Round(p.z / 60f) * 60f;
             Vector3 a = new Vector3(rx + 4f, 0.3f, p.z), b = new Vector3(p.x, 0.3f, rz + 4f);

@@ -57,7 +57,7 @@ namespace ViceCity
             group.interactable = true;
             group.blocksRaycasts = true;
             title.text = s != null ? s.name : "DÜKKÂN";
-            subtitle.text = s != null ? ShopKindName(s.kind) + "  ·  " + (string.IsNullOrEmpty(s.zone) ? "VICE CITY" : s.zone) : "";
+            subtitle.text = s != null ? ShopKindName(s.kind) + "  ·  " + (string.IsNullOrEmpty(s.zone) ? "LOS ANGELES" : s.zone) : "";
             footer.text = "E / ESC  kapat     ·     Tüm alışverişler anında hesabına işlenir.";
             Refresh();
         }

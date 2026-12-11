@@ -112,7 +112,7 @@ namespace ViceCity
             Sun.color = sunColor;
             Sun.intensity = (0.06f + day * 1.55f) * (1f - ov * 0.45f) + FlashBoost;
             // Soft shadows: pitch black shadow areas read as broken lighting.
-            Sun.shadowStrength = Mathf.Lerp(0.22f, 0.68f, day) * (1f - ov * 0.6f);
+            Sun.shadowStrength = Mathf.Lerp(0.22f, 0.78f, day) * (1f - ov * 0.6f);
 
             RenderSettings.ambientSkyColor = Color.Lerp(horizonNight * 0.7f, horizonDay * 0.92f, day);
             RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.04f, 0.05f, 0.08f), new Color(0.38f, 0.41f, 0.46f), day);
@@ -130,6 +130,7 @@ namespace ViceCity
                 Sky.SetColor("_GroundColor", Color.Lerp(new Color(0.02f, 0.03f, 0.06f), new Color(0.25f, 0.28f, 0.3f), day));
                 Sky.SetColor("_SunColor", sunColor * (1f - ov * 0.9f));
                 Sky.SetVector("_SunDir", (-Sun.transform.forward).normalized);
+                Sky.SetFloat("_SunSize", 0.0045f);   // 4.15: a real sun, not the menu's huge sunset disc
                 Sky.SetFloat("_Night", NightAmount);
                 Sky.SetFloat("_StarIntensity", Mathf.Clamp01((NightAmount - 0.45f) * 2.2f));
                 Sky.SetFloat("_Cloud", WeatherSystem.I != null ? WeatherSystem.I.CloudAmount : 0.35f);
@@ -159,7 +160,8 @@ namespace ViceCity
         private ParticleSystem rain, snow;
         private float snowCover;
         /// <summary>Winter mode (default on, December): no rain or sun, snow sometimes falls, the city is white.</summary>
-        public static bool Winter { get { return PlayerPrefs.GetInt("vcWinter", 1) == 1; } set { PlayerPrefs.SetInt("vcWinter", value ? 1 : 0); PlayerPrefs.Save(); if (I != null) I.lastSlot = -1; } }
+        static int noWinterQA = -1;
+        public static bool Winter { get { if (noWinterQA < 0) noWinterQA = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcNoWinter") >= 0 ? 1 : 0; return noWinterQA == 0 && PlayerPrefs.GetInt("vcWinter", 1) == 1; } set { PlayerPrefs.SetInt("vcWinter", value ? 1 : 0); PlayerPrefs.Save(); if (I != null) I.lastSlot = -1; } }
         /// <summary>Winter roads are slippery unless this is switched off in the cheats.</summary>
         public static bool IcyRoads { get { return PlayerPrefs.GetInt("vcIcy", 1) == 1; } set { PlayerPrefs.SetInt("vcIcy", value ? 1 : 0); PlayerPrefs.Save(); } }
         /// <summary>0..1 grip loss from packed snow (0 when winter or icy roads are off).</summary>

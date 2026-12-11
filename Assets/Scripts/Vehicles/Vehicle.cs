@@ -435,6 +435,9 @@ namespace ViceCity
         }
 
         /// <summary>Next waypoint for a pursuit vehicle: stays on the street grid (roads every 60 m) instead of driving into buildings.</summary>
+        System.Collections.Generic.List<Vector3> chaseRoute;
+        float chaseRouteAt;
+
         Vector3 ChaseWaypoint()
         {
             Vector3 c = transform.position;
@@ -443,6 +446,21 @@ namespace ViceCity
             if ((new Vector2(pp.x - c.x, pp.z - c.z)).magnitude < 40f
                 && !Physics.Linecast(c + Vector3.up * 0.9f, pp + Vector3.up * 0.9f, solid, QueryTriggerInteraction.Ignore))
                 return pp;
+
+            if (CityGenerator.UsingNew)
+            {
+                // 4.15: curved streets: follow the GPS street graph, re-planned about once a second
+                if (chaseRoute == null) chaseRoute = new System.Collections.Generic.List<Vector3>();
+                if (Time.time > chaseRouteAt || chaseRoute.Count == 0)
+                {
+                    chaseRouteAt = Time.time + 1.2f + UnityEngine.Random.value * 0.4f;
+                    chaseRoute.Clear();
+                    if (!RoadGraph.Route(c, pp, chaseRoute)) chaseRoute.Clear();
+                }
+                while (chaseRoute.Count > 1 && new Vector2(chaseRoute[0].x - c.x, chaseRoute[0].z - c.z).sqrMagnitude < 144f) chaseRoute.RemoveAt(0);
+                if (chaseRoute.Count > 0) return new Vector3(chaseRoute[0].x, 0.14f, chaseRoute[0].z);
+                return pp;
+            }
 
             const float half = 480f;
             float rx = Mathf.Clamp(Mathf.Round(c.x / 60f) * 60f, -half, half);

@@ -80,7 +80,7 @@ namespace ViceCity
         {
             if (!hooked && NetSession.I != null) { NetSession.I.AdminReceived += OnAdmin; hooked = true; }
             if (Frozen && Time.unscaledTime > frozenUntil) Frozen = false;
-            if (!OnlineLive || !NetSession.I.IsHost) { if (IsOpen) Close(); if (!OnlineLive) return; }
+            if (!OnlineLive || !AdminAccess.IsMe) { if (IsOpen) Close(); if (!OnlineLive) { AdminAccess.Forget(); return; } }
             infoTimer -= Time.unscaledDeltaTime;
             if (infoTimer <= 0f) { infoTimer = 2f; BroadcastInfo(); }
             if (IsOpen && Time.unscaledTime > refreshAt) { refreshAt = Time.unscaledTime + 1f; RefreshDetail(); if (tab == "kayit") DrawLog(); }
@@ -107,6 +107,8 @@ namespace ViceCity
                 { "surum", GameData.Version }, { "fps", Mathf.RoundToInt(1f / Mathf.Max(0.001f, Time.smoothDeltaTime)).ToString() },
                 { "bilgisayar", WeeKOS.IsOpen ? "1" : "0" }, { "donmus", Frozen ? "1" : "0" },
                 { "hile", myCheats.Count.ToString() }, { "durum", g.Phase.ToString() },
+                { "pid", OnlineService.I != null ? OnlineService.I.MyId ?? "" : "" }, { "key", AdminAccess.MyKey }, { "yetki", AdminAccess.IsMe ? "1" : "0" },
+                { "silah", g.Player.Combat != null ? g.Player.Combat.Owned.Count.ToString() : "0" },
             };
             List<string> parts = new List<string>();
             foreach (var kv in d) parts.Add(kv.Key + "=" + kv.Value.Replace("|", "/").Replace("=", "-"));
@@ -121,6 +123,7 @@ namespace ViceCity
             if (!infos.TryGetValue(id, out inf)) { inf = new Info(); infos[id] = inf; }
             foreach (string part in text.Split('|')) { int e = part.IndexOf('='); if (e > 0) inf.f[part.Substring(0, e)] = part.Substring(e + 1); }
             string n; if (inf.f.TryGetValue("ad", out n)) inf.name = n;
+            if (id != Me) { string pid, key; inf.f.TryGetValue("pid", out pid); inf.f.TryGetValue("key", out key); AdminAccess.Report(id, pid, key); }
             inf.seen = Time.unscaledTime;
         }
 
@@ -159,14 +162,14 @@ namespace ViceCity
                     }
                     break;
                 case 2: Store(from, text); break;
-                case 3: if (from == 0) RunCommand(text, NameOf(from)); break;   // host's client id is always 0
+                case 3: if (AdminAccess.IsTrusted(from)) RunCommand(text, NameOf(from)); break;   // only the owner's devices
             }
         }
 
         /// <summary>Sends a command to a player (or Everyone); runs it locally when it targets me.</summary>
         void Send(ulong target, string cmd)
         {
-            if (!OnlineLive || !NetSession.I.IsHost) return;
+            if (!OnlineLive || !AdminAccess.IsMe) return;
             if (target == Me) { RunCommand(cmd, MyName()); return; }
             NetSession.I.SendAdmin(target, 3, cmd);
             if (target == NetSession.Everyone) RunCommand(cmd, MyName());
@@ -217,6 +220,27 @@ namespace ViceCity
                 case "radio": if (AudioManager.I != null) AudioManager.I.RadioOff(); label = "Radyon kapatıldı"; break;
                 case "car": Cheats.SpawnVehicle(arg, true); label = "Araç verildi: " + arg; break;
                 case "sound": if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Horn, 1f); label = "Korna!"; break;
+                case "weapons": if (pl != null && pl.Combat != null) foreach (WeaponDef w in GameData.Weapons) pl.Combat.AddWeapon(w.id, 300, false); label = "Tüm silahlar verildi"; break;
+                case "disarm": if (pl != null && pl.Combat != null) pl.Combat.TakeAll(); label = "Silahların alındı"; break;
+                case "ammo": if (pl != null && pl.Combat != null) foreach (WeaponDef w in GameData.Weapons) if (w.cls != WeaponClass.Melee && pl.Combat.Owned.Contains(w.id)) pl.Combat.AddAmmo(w.id, 500); label = "+500 mermi"; break;
+                case "repair": if (pl != null && pl.CurrentVehicle != null) pl.CurrentVehicle.Repair(9999f); label = "Aracın onarıldı"; break;
+                case "nitro": if (pl != null && pl.CurrentVehicle != null) pl.CurrentVehicle.Nitro = pl.CurrentVehicle.NitroMax; label = "Nitro doldu"; break;
+                case "boost": if (pl != null && pl.CurrentVehicle != null && pl.CurrentVehicle.rb != null) pl.CurrentVehicle.rb.AddForce(pl.CurrentVehicle.transform.forward * pl.CurrentVehicle.rb.mass * 25f, ForceMode.Impulse); label = "Aracın ileri fırlatıldı"; break;
+                case "stop": if (pl != null && pl.CurrentVehicle != null && pl.CurrentVehicle.rb != null) pl.CurrentVehicle.rb.linearVelocity = Vector3.zero; label = "Aracın durduruldu"; break;
+                case "flip": if (pl != null && pl.CurrentVehicle != null) pl.CurrentVehicle.transform.rotation = Quaternion.Euler(0, pl.CurrentVehicle.transform.eulerAngles.y, 180f); label = "Aracın ters çevrildi"; break;
+                case "carrain": { string[] land = { "sedan", "sport", "super", "suv", "taxi", "minivan", "pickup" }; Vehicle v = Cheats.SpawnVehicle(land[UnityEngine.Random.Range(0, land.Length)], false); if (v != null && pl != null) { v.transform.position = pl.transform.position + Vector3.up * 18f + pl.transform.forward * 4f; if (v.rb != null) v.rb.linearVelocity = Vector3.down * 5f; } label = "Gökten araba düştü!"; } break;
+                case "weather": { WeatherType w; if (System.Enum.TryParse(arg, out w) && g.Weather != null) g.Weather.SetWeather(w); label = "Hava: " + arg; } break;
+                case "time": { int h; if (int.TryParse(arg, out h) && g.DayNight != null) g.DayNight.SetTime(h); label = "Saat " + arg + ":00"; } break;
+                case "winter": WeatherSystem.Winter = !WeatherSystem.Winter; label = WeatherSystem.Winter ? "Kar yağıyor" : "Kar bitti"; break;
+                case "jump": Cheats.JumpMul = Cheats.JumpMul > 1.5f ? 1f : 3f; label = "Süper zıplama " + (Cheats.JumpMul > 1.5f ? "açık" : "kapalı"); break;
+                case "fast": Cheats.SpeedMul = Cheats.SpeedMul > 1.5f ? 1f : 2.5f; label = "Hızlı koşu " + (Cheats.SpeedMul > 1.5f ? "açık" : "kapalı"); break;
+                case "slow": Cheats.SpeedMul = Cheats.SpeedMul < 0.9f ? 1f : 0.4f; label = "Yavaşlatma " + (Cheats.SpeedMul < 0.9f ? "açık" : "kapalı"); break;
+                case "moon": Cheats.Gravity = Cheats.Gravity < 0.9f ? 1f : 0.3f; label = "Ay yerçekimi " + (Cheats.Gravity < 0.9f ? "açık" : "kapalı"); break;
+                case "reset": Cheats.SpeedMul = Cheats.JumpMul = Cheats.Gravity = Cheats.CarSpeed = 1f; g.GodMode = false; Frozen = false; label = "Her şey normale döndü"; break;
+                case "xp": { int x; if (int.TryParse(arg, out x)) g.AddXp(x); label = "+" + arg + " XP"; } break;
+                case "spin": if (pl != null) pl.transform.rotation = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360), 0); label = "Döndürüldün"; break;
+                case "owner": AdminAccess.GrantThisDevice(); label = "Bu cihaza PANEL yetkisi verildi"; break;
+                case "unowner": AdminAccess.RevokeThisDevice(); label = "Panel yetkin kaldırıldı"; break;
                 default: return;
             }
             g.Notify(by + ": " + label, UITheme.Violet);
@@ -242,7 +266,7 @@ namespace ViceCity
         public void Open()
         {
             if (!OnlineLive) { if (GameManager.I != null) GameManager.I.Notify("Panel sadece online oyunda açılır.", UITheme.Muted); return; }
-            if (!NetSession.I.IsHost) { GameManager.I.Notify("Paneli sadece oyunu kuran kişi (host) açabilir.", UITheme.Muted); return; }
+            if (!AdminAccess.IsMe) { GameManager.I.Notify("Panel bu hesapta kapalı.", UITheme.Muted); return; }
             if (GameManager.I.Phone != null && GameManager.I.PhoneOpen) GameManager.I.Phone.Close();
             if (root == null) Build();
             root.SetActive(true);
@@ -322,42 +346,114 @@ namespace ViceCity
         void DrawDetail()
         {
             UIFactory.Panel(detailRt, "Bg", new Color(1, 1, 1, 0.04f), 12);
-            RectTransform top = UIFactory.Rect(detailRt, "Top", new Vector2(0, 0.52f), Vector2.one, new Vector2(16, 0), new Vector2(-16, -12));
+            RectTransform top = UIFactory.Rect(detailRt, "Top", new Vector2(0, 0.56f), Vector2.one, new Vector2(16, 0), new Vector2(-16, -12));
             detailText = UIFactory.Label(top, "D", "", 19, UITheme.White, TextAnchor.UpperLeft);
             RefreshDetail();
-            RectTransform acts = UIFactory.Rect(detailRt, "Acts", Vector2.zero, new Vector2(1, 0.52f), new Vector2(10, 10), new Vector2(-10, -4));
-            GridLayoutGroup gl = acts.gameObject.AddComponent<GridLayoutGroup>(); gl.cellSize = new Vector2(GInput.Mobile ? 200 : 196, 56); gl.spacing = new Vector2(8, 8);
+            RectTransform area = UIFactory.Rect(detailRt, "Acts", Vector2.zero, new Vector2(1, 0.56f), new Vector2(6, 6), new Vector2(-6, -2));
+            ScrollRect sr; RectTransform content = UIFactory.ScrollList(area, "S", out sr);
+            sr.horizontal = false; sr.scrollSensitivity = 30f;
             ulong t = selected;
-            Action<string, string, Color> A = (label, cmd, col) => UIFactory.Button(acts, "A", label, () => Send(t, cmd), col, 17);
+            bool other = t != NetSession.Everyone && t != Me;
+            RectTransform grid = null;
+            Action<string> Head = title =>
+            {
+                RectTransform h = Row(content, 30);
+                UIFactory.Label(h, "H", "<b>" + title + "</b>", 16, UITheme.Muted, TextAnchor.MiddleLeft, UITheme.Display);
+                grid = UIFactory.Rect(content, "G", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                GridLayoutGroup gl = grid.gameObject.AddComponent<GridLayoutGroup>(); gl.cellSize = new Vector2(GInput.Mobile ? 200 : 190, 52); gl.spacing = new Vector2(8, 8);
+                ContentSizeFitter cf = grid.gameObject.AddComponent<ContentSizeFitter>(); cf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                LayoutElement le = grid.gameObject.AddComponent<LayoutElement>(); le.flexibleWidth = 1;
+            };
+            Action<string, string, Color> A = (label, cmd, col) => UIFactory.Button(grid, "A", label, () => Send(t, cmd), col, 16);
+            Action<string, Action, Color> B = (label, act, col) => UIFactory.Button(grid, "A", label, () => act(), col, 16);
+
+            Head("CAN & KONTROL");
             A("❤ İyileştir", "heal", UITheme.Good);
             A("☠ Öldür", "kill", UITheme.Bad);
+            A("∞ Ölümsüzlük aç/kapa", "god", UITheme.Violet);
             A("❄ Dondur 15 sn", "freeze", UITheme.Cyan);
             A("☀ Çöz", "unfreeze", UITheme.Cyan);
             A("↑ Havaya fırlat", "slap", UITheme.Amber);
-            A("⇩ Araçtan indir", "exitcar", UITheme.Amber);
-            A("✹ Aracını patlat", "explode", UITheme.Bad);
-            A("∞ Ölümsüzlük aç/kapa", "god", UITheme.Violet);
-            A("+10.000$ ver", "money:10000", UITheme.Good);
-            A("-5.000$ al", "money:-5000", UITheme.Bad);
-            A("★★★ 3 yıldız", "wanted:3", UITheme.Amber);
-            A("Aranmayı sil", "wanted:0", UITheme.Good);
-            A("Radyosunu kapat", "radio", UITheme.Muted);
-            A("Bilgisayardan kaldır", "pc", UITheme.Muted);
-            A("Tank ver", "car:tank", UITheme.Violet);
-            A("Korna çal", "sound", UITheme.Muted);
-            if (t != NetSession.Everyone && t != Me)
+            A("↻ Döndür", "spin", UITheme.Amber);
+            A("↺ Her şeyi normale al", "reset", UITheme.Muted);
+
+            Head("HAREKET");
+            A("⇑ Süper zıplama aç/kapa", "jump", UITheme.Violet);
+            A("» Hızlı koşu aç/kapa", "fast", UITheme.Violet);
+            A("« Yavaşlat aç/kapa", "slow", UITheme.Amber);
+            A("☾ Ay yerçekimi aç/kapa", "moon", UITheme.Violet);
+            if (other)
             {
-                UIFactory.Button(acts, "A", "➜ Yanına ışınlan", () => { Info inf; if (infos.TryGetValue(t, out inf)) { Vector3 p; if (ParseVec(Get(inf, "pos", ""), out p)) Cheats.TeleportTo(p + Vector3.right * 3f); } }, UITheme.Cyan, 17);
-                UIFactory.Button(acts, "A", "⇦ Yanıma getir", () => { if (GameManager.I.Player != null) Send(t, "tp:" + Vec(GameManager.I.Player.transform.position + Vector3.right * 3f)); }, UITheme.Cyan, 17);
-                UIFactory.Button(acts, "A", "✉ Mesaj gönder", () => Send(t, "msg:Panelden selam! 👋"), UITheme.Violet, 17);
-                UIFactory.Button(acts, "A", "⛔ Oyundan at", () => Send(t, "kick"), UITheme.Bad, 17);
+                B("➜ Yanına ışınlan", () => { Info inf; if (infos.TryGetValue(t, out inf)) { Vector3 p; if (ParseVec(Get(inf, "pos", ""), out p)) Cheats.TeleportTo(p + Vector3.right * 3f); } }, UITheme.Cyan);
+                B("⇦ Yanıma getir", () => { if (GameManager.I.Player != null) Send(t, "tp:" + Vec(GameManager.I.Player.transform.position + Vector3.right * 3f)); }, UITheme.Cyan);
             }
             else if (t == NetSession.Everyone)
+                B("⇦ Herkesi yanıma getir", () => { if (GameManager.I.Player != null) Send(t, "tp:" + Vec(GameManager.I.Player.transform.position + Vector3.right * 4f)); }, UITheme.Cyan);
+
+            Head("SİLAH");
+            A("🔫 Tüm silahları ver", "weapons", UITheme.Good);
+            A("+500 mermi", "ammo", UITheme.Good);
+            A("✋ Silahlarını al", "disarm", UITheme.Bad);
+
+            Head("ARAÇ");
+            A("Tank ver", "car:tank", UITheme.Violet);
+            A("Süper araba ver", "car:super", UITheme.Violet);
+            A("Helikopter ver", "car:helicopter", UITheme.Violet);
+            A("🔧 Aracını onar", "repair", UITheme.Good);
+            A("Nitro doldur", "nitro", UITheme.Good);
+            A("⇒ İleri fırlat", "boost", UITheme.Amber);
+            A("■ Aracını durdur", "stop", UITheme.Amber);
+            A("⇩ Araçtan indir", "exitcar", UITheme.Amber);
+            A("⟲ Aracını ters çevir", "flip", UITheme.Amber);
+            A("✹ Aracını patlat", "explode", UITheme.Bad);
+            A("☄ Gökten araba düşür", "carrain", UITheme.Bad);
+
+            Head("PARA, SEVİYE, ARANMA");
+            A("+10.000$ ver", "money:10000", UITheme.Good);
+            A("+100.000$ ver", "money:100000", UITheme.Good);
+            A("-5.000$ al", "money:-5000", UITheme.Bad);
+            A("+1.000 XP", "xp:1000", UITheme.Good);
+            A("★★★ 3 yıldız", "wanted:3", UITheme.Amber);
+            A("★★★★★ 5 yıldız", "wanted:5", UITheme.Bad);
+            A("Aranmayı sil", "wanted:0", UITheme.Good);
+
+            Head("HAVA & SAAT");
+            A("☀ Açık hava", "weather:Clear", UITheme.Cyan);
+            A("☂ Yağmur", "weather:Rain", UITheme.Cyan);
+            A("⚡ Fırtına", "weather:Storm", UITheme.Cyan);
+            A("▒ Sis", "weather:Fog", UITheme.Cyan);
+            A("❄ Kar aç/kapa", "winter", UITheme.Cyan);
+            A("Saat 12:00 (öğle)", "time:12", UITheme.Amber);
+            A("Saat 19:00 (akşam)", "time:19", UITheme.Amber);
+            A("Saat 00:00 (gece)", "time:0", UITheme.Amber);
+
+            Head("DİĞER");
+            A("Radyosunu kapat", "radio", UITheme.Muted);
+            A("Bilgisayardan kaldır", "pc", UITheme.Muted);
+            A("Korna çal", "sound", UITheme.Muted);
+            if (other)
             {
-                UIFactory.Button(acts, "A", "⇦ Herkesi yanıma getir", () => { if (GameManager.I.Player != null) Send(t, "tp:" + Vec(GameManager.I.Player.transform.position + Vector3.right * 4f)); }, UITheme.Cyan, 17);
-                UIFactory.Button(acts, "A", "✉ Herkese mesaj", () => Send(t, "msg:Herkese selam! 👋"), UITheme.Violet, 17);
+                A("⛔ Oyundan at", "kick", UITheme.Bad);
+                A("👑 Panel yetkisi ver", "owner", UITheme.Pink);
+                A("Panel yetkisini al", "unowner", UITheme.Muted);
             }
+
+            // custom message and money amount
+            Head(t == NetSession.Everyone ? "HERKESE MESAJ / PARA" : "MESAJ / PARA");
+            RectTransform mr = Row(content, 56);
+            InputField msg = UIFactory.Input(mr, "Msg", "Mesajını yaz...", "", 80);
+            SetR(msg.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(0.72f, 1), new Vector2(0, 0), new Vector2(-4, 0));
+            SetR(UIFactory.Button(mr, "Go", "✉ GÖNDER", () => { string s = (msg.text ?? "").Trim(); if (s.Length > 0) { Send(t, "msg:" + s); msg.text = ""; } }, UITheme.Violet, 16).GetComponent<RectTransform>(),
+                new Vector2(0.72f, 0), Vector2.one, new Vector2(4, 0), Vector2.zero);
+            RectTransform pr = Row(content, 56);
+            InputField amt = UIFactory.Input(pr, "Amt", "Tutar (ör. 25000 ya da -1000)", "", 9);
+            amt.contentType = InputField.ContentType.IntegerNumber;
+            SetR(amt.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(0.72f, 1), new Vector2(0, 0), new Vector2(-4, 0));
+            SetR(UIFactory.Button(pr, "Pay", "$ PARA", () => { int m; if (int.TryParse(amt.text, out m) && m != 0) { Send(t, "money:" + m); amt.text = ""; } }, UITheme.Good, 16).GetComponent<RectTransform>(),
+                new Vector2(0.72f, 0), Vector2.one, new Vector2(4, 0), Vector2.zero);
         }
+
+        static void SetR(RectTransform rt, Vector2 amin, Vector2 amax, Vector2 omin, Vector2 omax) { rt.anchorMin = amin; rt.anchorMax = amax; rt.offsetMin = omin; rt.offsetMax = omax; }
 
         void RefreshDetail()
         {
@@ -374,7 +470,8 @@ namespace ViceCity
             float ago = inf != null ? Time.unscaledTime - inf.seen : 999f;
             detailText.text = "<size=30><b>" + NameOf(selected) + "</b></size>" + (selected == Me ? "  (sen)" : "") + "   <size=16><color=#" + (ago < 5 ? "4EE38E>● bağlı" : "FF4A5C>● bilgi gelmiyor") + "</color></size>\n" +
                 "📍 Konum: <b>" + Get(inf, "konum") + "</b>   <size=15>(" + Get(inf, "pos") + ")</size>\n" +
-                "❤ Can " + Get(inf, "can") + "   🛡 Zırh " + Get(inf, "zirh") + "   $ " + Get(inf, "para") + "   ★ " + Get(inf, "yildiz") + "   Sv " + Get(inf, "seviye") + "\n" +
+                "❤ Can " + Get(inf, "can") + "   🛡 Zırh " + Get(inf, "zirh") + "   $ " + Get(inf, "para") + "   ★ " + Get(inf, "yildiz") + "   Sv " + Get(inf, "seviye") + "   🔫 " + Get(inf, "silah") + " silah" +
+                (Get(inf, "yetki") == "1" ? "   <color=#FF6EC7>👑 panel yetkili</color>" : "") + "\n" +
                 "🚗 " + Get(inf, "arac") + "  ·  " + Get(inf, "hiz") + " km/s   " + (Get(inf, "olumsuz") == "1" ? "<color=#C080FF>∞ ölümsüz</color>   " : "") + (Get(inf, "donmus") == "1" ? "<color=#58B8FF>❄ donmuş</color>   " : "") + (Get(inf, "bilgisayar") == "1" ? "💻 bilgisayarda" : "") + "\n" +
                 "📱 " + Get(inf, "platform") + "  ·  sürüm " + Get(inf, "surum") + "  ·  " + Get(inf, "fps") + " FPS\n" +
                 "<color=#FFBB40>Kullandığı hileler: " + cl.Count + "</color>" + (last.Length > 0 ? last : "\n   (henüz yok)");

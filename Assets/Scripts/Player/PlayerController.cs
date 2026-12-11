@@ -469,6 +469,7 @@ namespace ViceCity
                     {
                         prompt = "[E]  Sahil Apartmanı  ·  eve gir";
                         if (GInput.GetKeyDown(KeyCode.E)) { HomeManager.I.EnterLobby(); return; }
+                        if (DoorPush.Pushing(this, HomeManager.I.EntrancePos)) { DoorPush.Swing(HomeManager.I.EntrancePos); HomeManager.I.EnterLobby(); return; }   // 5.0: walk into the door
                     }
                     ShopInstance shop = GameManager.I.City.NearestShop(transform.position, 3.8f);
                     if (shop != null)
@@ -479,6 +480,7 @@ namespace ViceCity
                             int sec = WalkIns.Security(shop);
                             prompt = "[E]  " + shop.name + "  ·  içeri gir" + (sec > 0 ? "   ·   Güvenlik " + WalkIns.Stars(sec) : "");
                             if (GInput.GetKeyDown(KeyCode.E)) { InteriorManager.I.EnterAny(shop); return; }
+                            if (DoorPush.Pushing(this, shop.entrance, shop.center)) { DoorPush.Swing(shop.entrance); InteriorManager.I.EnterAny(shop); return; }   // 5.0: walk into the door
                         }
                         else if (GInput.GetKeyDown(KeyCode.E)) { GameManager.I.Shop.Open(shop); return; }
                     }
@@ -618,6 +620,7 @@ namespace ViceCity
             if (!v.Enter(this)) return;
             CurrentVehicle = v;
             enteredAt = Time.realtimeSinceStartup;
+            if (GameManager.I != null) GameManager.I.TipOnce("car", "Radyo istasyonunu değiştirmek için [Q] tuşuna bas. Araçtan inmek için [E].");
             if (cc != null) cc.enabled = false;
             if (Avatar != null) Avatar.gameObject.SetActive(false);
             if (Combat != null) Combat.SetVisible(false);

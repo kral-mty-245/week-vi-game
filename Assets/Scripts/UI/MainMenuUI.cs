@@ -143,16 +143,16 @@ namespace ViceCity
 
             profileLabel = UIFactory.Label(panel, "Profile", "PROFİL · MİSAFİR", 22, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(profileLabel.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -120), new Vector2(-26, -82));
-            saveInfo = UIFactory.Label(panel, "SaveInfo", "KAYIT YOK\nVice City seni bekliyor.", 18, UITheme.Muted, TextAnchor.UpperLeft);
+            saveInfo = UIFactory.Label(panel, "SaveInfo", "KAYIT YOK\nLos Angeles seni bekliyor.", 18, UITheme.Muted, TextAnchor.UpperLeft);
             SetRect(saveInfo.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -218), new Vector2(-26, -128));
 
             Text newsHeader = UIFactory.Label(panel, "NewsHeader", "SON HABERLER", 18, UITheme.Pink, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(newsHeader.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -270), new Vector2(-26, -236));
             Text news = UIFactory.Label(panel, "News",
-                "<color=#00E5FF>●</color>  Starfish Island'da yeni bir gece kulübü açıldı.\n\n" +
+                "<color=#00E5FF>●</color>  Catalina Island'da yeni bir gece kulübü açıldı.\n\n" +
                 "<color=#FF2B80>●</color>  VCPD, liman bölgesinde denetimlerini artırdı.\n\n" +
                 "<color=#FFBB40>●</color>  Vega Holdings hisseleri rekor seviyede.\n\n" +
-                "<color=#A948FF>●</color>  Ocean Drive'da neon festivali bu hafta sonu.",
+                "<color=#A948FF>●</color>  Ocean Avenue'da neon festivali bu hafta sonu.",
                 16, UITheme.White, TextAnchor.UpperLeft);
             SetRect(news.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -470), new Vector2(-26, -280));
             news.lineSpacing = 1.1f;
@@ -174,13 +174,14 @@ namespace ViceCity
             SetRect(hint.rectTransform, new Vector2(0.3f, 0), new Vector2(1, 0), new Vector2(0, 28), new Vector2(-64, 62));
         }
 
+        Text resetText; string resetNote;
         void BuildProfileModal(Transform root)
         {
             profileModal = UIFactory.Full(root, "ProfileModal").gameObject;
             UIFactory.Panel(profileModal.transform, "Dim", new Color(0, 0, 0, 0.72f), 0f);
             RectTransform card = UIFactory.Panel(profileModal.transform, "Card", new Color(0.025f, 0.035f, 0.055f, 0.98f), 20f);
             card.anchorMin = new Vector2(0.5f, 0.5f); card.anchorMax = new Vector2(0.5f, 0.5f);
-            card.sizeDelta = new Vector2(700, 460);
+            card.sizeDelta = new Vector2(700, 520);
             Text title = UIFactory.Label(card, "Title", "WeeK VI GİRİŞ", 32, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(42, -90), new Vector2(-42, -40));
             Text sub = UIFactory.Label(card, "Sub", "Bu profil yalnızca bu cihazda saklanır. Gerçek bir çevrimiçi hesap oluşturulmaz.", 17, UITheme.Muted, TextAnchor.UpperLeft);
@@ -191,6 +192,10 @@ namespace ViceCity
             SetRect(login.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(0.5f, 0), new Vector2(42, 44), new Vector2(-12, 108));
             Button guest = UIFactory.Button(card, "Guest", "MİSAFİR OLARAK DEVAM", OnGuest, UITheme.Muted, 20);
             SetRect(guest.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(1, 0), new Vector2(12, 44), new Vector2(-42, 108));
+            Button resetP = UIFactory.Button(card, "ResetProfile", "↺ KİŞİLİĞİ SIFIRLA (psikopat / saygın → NORMAL)", () => { Justice.ResetProfile(); if (profileLabel != null) profileLabel.text = profileLabel.text; resetNote = "Kişilik sıfırlandı: NORMAL"; if (resetText != null) resetText.text = resetNote; }, UITheme.Amber, 18);
+            SetRect(resetP.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(1, 0), new Vector2(42, 124), new Vector2(-42, 176));
+            resetText = UIFactory.Label(card, "ResetNote", "", 15, UITheme.Good, TextAnchor.MiddleLeft);
+            SetRect(resetText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(42, -262), new Vector2(-42, -230));
             Text note = UIFactory.Label(card, "Note", "Profil adı diyaloglarda ve kayıt dosyasında görünür.", 14, UITheme.Dim, TextAnchor.MiddleLeft);
             SetRect(note.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(42, 12), new Vector2(-42, 40));
             profileModal.SetActive(false);
@@ -216,6 +221,9 @@ namespace ViceCity
             subtitleLabel = AddSettingButton(card, "ALTYAZILAR", 0.24f, ToggleSubtitles);
             Button gfx = UIFactory.Button(card, "Gfx", "GRAFİK AYARLARI ►", GraphicsMenu.Show, UITheme.Pink, 20);
             SetRect(gfx.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -330 - 0.02f * 400), new Vector2(-44, -280 - 0.02f * 400));
+            Button city = UIFactory.Button(card, "City", "ŞEHİR", ToggleCity, UITheme.Amber, 20);
+            SetRect(city.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -330 - 0.13f * 400), new Vector2(-44, -280 - 0.13f * 400));
+            cityLabel = UIFactory.ButtonText(city);
             RefreshSettingsLabels();
 
             Button close = UIFactory.Button(card, "Close", "KAPAT", () => settingsModal.SetActive(false), UITheme.Cyan, 24);
@@ -231,6 +239,17 @@ namespace ViceCity
             SetRect(s.GetComponent<RectTransform>(), new Vector2(0.3f, 1), new Vector2(0.85f, 1), new Vector2(0, -218 - y * 400), new Vector2(0, -192 - y * 400));
         }
 
+        Text cityLabel;
+
+        /// <summary>4.15: one click between the new curved city and the classic grid (applies when the world is built).</summary>
+        void ToggleCity()
+        {
+            GameSettings.NewCity = !GameSettings.NewCity;
+            RefreshSettingsLabels();
+            bool built = CityGenerator.I != null && CityGenerator.I.Built;
+            if (built && GameManager.I != null) GameManager.I.Notify("Şehir değişikliği oyunu yeniden başlatınca geçerli olur.", UITheme.Amber);
+        }
+
         Text AddSettingButton(Transform card, string label, float y, Action action)
         {
             Button b = UIFactory.Button(card, "Btn" + label, label, action, UITheme.Violet, 20);
@@ -243,6 +262,7 @@ namespace ViceCity
             if (fullscreenLabel != null) fullscreenLabel.text = GInput.Mobile ? "FPS · " + Application.targetFrameRate : "TAM EKRAN · " + (GameSettings.Fullscreen ? "AÇIK" : "KAPALI");
             if (qualityLabel != null) qualityLabel.text = "KALİTE · " + GameSettings.QualityLabel;
             if (subtitleLabel != null) subtitleLabel.text = "ALTYAZILAR · " + (GameSettings.Subtitles ? "AÇIK" : "KAPALI");
+            if (cityLabel != null) cityLabel.text = "ŞEHİR · " + (GameSettings.NewCity ? "YENİ L.A." : "KLASİK");
         }
 
         string QualityName(int q)
@@ -300,7 +320,7 @@ namespace ViceCity
             SetRect(head.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -90));
             Text note = UIFactory.Label(cityModal.transform, "Note", "Kayıt bu şehre bağlı kalır. Devam Et seni hep seçtiğin şehre götürür.", 17, UITheme.Muted, TextAnchor.UpperCenter);
             SetRect(note.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -190), new Vector2(0, -152));
-            CityCard(cityModal.transform, 0.06f, 0.49f, "VICE CITY", "Neon, sahil ve gökdelenler. 15 görevlik hikâye, kulüpler, soygunlar.", UITheme.Cyan, () => { cityModal.SetActive(false); StartGame(false); });
+            CityCard(cityModal.transform, 0.06f, 0.49f, "LOS ANGELES", "Neon, sahil ve gökdelenler. 15 görevlik hikâye, kulüpler, soygunlar.", UITheme.Cyan, () => { cityModal.SetActive(false); StartGame(false); });
             CityCard(cityModal.transform, 0.51f, 0.94f, "ORTAKÖY", "İstanbul, Beşiktaş. Gerçek sokaklar, cami, köprü ve Boğaz. Kumpir, taksi ve Boğaz yarışı işleri.", UITheme.Amber, () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnOrtakoy != null) OnOrtakoy(); });
             Button back = UIFactory.Button(cityModal.transform, "Back", "VAZGEÇ", () => cityModal.SetActive(false), UITheme.Muted, 22);
             SetRect(back.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-140, 50), new Vector2(140, 110));
@@ -342,7 +362,7 @@ namespace ViceCity
             }
             else
             {
-                saveInfo.text = "KAYIT YOK\n<color=#A3A9B9>Vice City seni bekliyor.</color>";
+                saveInfo.text = "KAYIT YOK\n<color=#A3A9B9>Los Angeles seni bekliyor.</color>";
             }
             if (firstRunBadge != null) firstRunBadge.SetActive(!has);
             if (string.IsNullOrEmpty(GameSettings.ProfileName)) ShowProfile(true);

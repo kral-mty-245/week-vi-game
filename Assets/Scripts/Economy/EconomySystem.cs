@@ -284,6 +284,7 @@ namespace ViceCity
         public List<ShopItemDef> GetShopItems(ShopInstance shop)
         {
             List<ShopItemDef> list = new List<ShopItemDef>();
+            if (CityGenerator.FastFoodMenu(shop, list)) return list;   // 5.0: MFC / Tom Pearls
             switch (shop.kind)
             {
                 case ShopKind.Market:
@@ -348,7 +349,7 @@ namespace ViceCity
                     list.Add(new ShopItemDef("paint_red", "Boya · Ateş Kırmızısı", 400, "paint", 0));
                     list.Add(new ShopItemDef("paint_cyan", "Boya · Neon Turkuaz", 400, "paint", 1));
                     list.Add(new ShopItemDef("paint_black", "Boya · Mat Siyah", 400, "paint", 2));
-                    list.Add(new ShopItemDef("paint_pink", "Boya · Vice Pembe", 400, "paint", 3));
+                    list.Add(new ShopItemDef("paint_pink", "Boya · L.A. Pembe", 400, "paint", 3));
                     list.Add(new ShopItemDef("tune1", "Motor Tuning Sv.1 (+%12)", 2500, "tune", 112));
                     list.Add(new ShopItemDef("paint_white", "Boya · İnci Beyazı", 450, "paint", 4));
                     list.Add(new ShopItemDef("paint_gold", "Boya · Altın", 900, "paint", 5));

@@ -40,7 +40,7 @@ namespace ViceCity
         private float grain = 0.25f;
         private float warmth = 0.55f;
         private int preset = 1;
-        private static readonly string[] PresetNames = { "NEON", "VICE", "NOIR", "SICAK", "TEMIZ" };
+        private static readonly string[] PresetNames = { "NEON", "L.A.", "NOIR", "SICAK", "TEMIZ" };
 
         public void Init(Camera camera, PostFXController postFx, Transform hudTransform, Transform canvas)
         {
@@ -80,7 +80,7 @@ namespace ViceCity
             tag.rectTransform.offsetMin = Vector2.zero;
             tag.rectTransform.offsetMax = Vector2.zero;
 
-            presetText = UIFactory.Label(root, "Preset", "VICE", 15, UITheme.White, TextAnchor.LowerLeft, UITheme.Display);
+            presetText = UIFactory.Label(root, "Preset", "L.A.", 15, UITheme.White, TextAnchor.LowerLeft, UITheme.Display);
             presetText.rectTransform.anchorMin = new Vector2(0.03f, 0.02f);
             presetText.rectTransform.anchorMax = new Vector2(0.3f, 0.06f);
             presetText.rectTransform.offsetMin = Vector2.zero;

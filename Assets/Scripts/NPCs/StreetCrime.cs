@@ -149,6 +149,7 @@ namespace ViceCity
             }
             if (best != null) return best;
             // none around: someone parked here a minute ago (a kerb spot of the thief's block, out of the player's sight line)
+            if (CityGenerator.UsingNew) return null;   // 4.15: no grid kerbs in the new city
             float cx = 30f + Mathf.Round((near.x - 30f) / 60f) * 60f, cz = 30f + Mathf.Round((near.z - 30f) / 60f) * 60f;
             if (Mathf.Abs(cx) > 450f || cz < -450f || cz > GameData.CityMaxZ) return null;
             for (int k = 0; k < 4; k++)

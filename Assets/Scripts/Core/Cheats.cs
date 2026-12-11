@@ -21,9 +21,13 @@ namespace ViceCity
         public static event Action<string, string> Used;
 
         /// <summary>Runs a cheat and reports it (admin panel log).</summary>
+        /// <summary>4.14: cheats are single-player only. In an online game only the owner's panel may apply them (by != null).</summary>
+        public static bool Blocked { get { return GameManager.I != null && GameManager.I.OnlineMode; } }
+
         public static void Run(Cheat ch, string by = null)
         {
             if (ch == null) return;
+            if (by == null && Blocked) { Say("Hileler online oyunda kapalı."); return; }
             try { ch.run(); } catch (Exception e) { Debug.LogWarning("[Cheat] " + ch.name + ": " + e.Message); }
             if (Used != null) { try { Used(ch.name, by); } catch (Exception) { } }
         }
@@ -277,7 +281,7 @@ namespace ViceCity
             Add(C, "Büyük sahil (kuzey)", () => TeleportTo(new Vector3(615f, 0f, 100f)));
             Add(C, "Büyük sahil (güney)", () => TeleportTo(new Vector3(615f, 0f, -520f)));
             Add(C, "Tekne kiralama iskelesi", () => TeleportTo(new Vector3(660f, 0f, -200f)));
-            Add(C, "Starfish Island", () => { if (G.City != null) TeleportTo(G.City.IslandCenter); });
+            Add(C, "Catalina Island", () => { if (G.City != null) TeleportTo(G.City.IslandCenter); });
             Add(C, "Villa", () => { if (G.City != null) TeleportTo(G.City.VillaPosition + new Vector3(0f, 0f, -12f)); });
             Add(C, "Starfish iskelesi", () => { if (G.City != null) TeleportTo(G.City.PierPosition); });
             Add(C, "Sahil Apartmanı girişi", () => { if (G.City != null && G.City.ApartmentBuilt) TeleportTo(G.City.ApartmentEntrance); });

@@ -47,7 +47,36 @@ namespace ViceCity
             CharacterRig avatar = pl.Avatar;
             float groundY = pt.position.y;
 
-            // 1) walk to the driver's door
+            // 1) walk to the driver's door — 5.0: round the car's corners instead of straight through the body
+            {
+                Vector3 lp = vt.InverseTransformPoint(pt.position);
+                Vector3 doorL = vt.InverseTransformPoint(DoorSpot(vt, w, l, groundY));
+                float sx = w * 0.5f + 0.7f, sz = l * 0.5f + 0.7f;
+                var path = new System.Collections.Generic.List<Vector3>();
+                bool blocked = Mathf.Sign(lp.x) != Mathf.Sign(doorL.x) && Mathf.Abs(lp.z) < sz;
+                if (blocked)
+                {
+                    float zc = Mathf.Sign(lp.z == 0f ? 1f : lp.z) * sz;
+                    if (Mathf.Abs(lp.x) > w * 0.5f) path.Add(new Vector3(Mathf.Sign(lp.x) * sx, 0f, zc));
+                    path.Add(new Vector3(Mathf.Sign(doorL.x) * sx, 0f, zc));
+                }
+                foreach (Vector3 wp in path)
+                {
+                    float guard = 0f;
+                    while (guard < 2.5f)
+                    {
+                        if (v == null) { Abort(); yield break; }
+                        guard += Time.deltaTime;
+                        Vector3 target = vt.TransformPoint(wp); target.y = groundY;
+                        Vector3 d = target - pt.position; d.y = 0f;
+                        if (d.magnitude < 0.15f) break;
+                        pt.position += d.normalized * Mathf.Min(d.magnitude, 3.6f * Time.deltaTime);
+                        pt.rotation = Quaternion.LookRotation(d.normalized);
+                        if (avatar != null) avatar.anim.SetMove(3.6f, true, false, false);
+                        yield return null;
+                    }
+                }
+            }
             float t = 0f;
             Vector3 from = pt.position;
             float dur = Mathf.Clamp(Vector3.Distance(from, DoorSpot(vt, w, l, groundY)) / 3.6f, 0.25f, 1.1f);

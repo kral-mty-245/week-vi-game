@@ -15,6 +15,13 @@ namespace ViceCity
         {
             if (signTextMat == null && font != null && font.material != null)
             {
+                Shader own = Resources.Load<Shader>("SignText");   // 5.0: a real depth test (and no mirrored back side)
+                if (own != null && own.isSupported)
+                {
+                    signTextMat = new Material(own) { name = "SignTextDepth", mainTexture = font.material.mainTexture };
+                    Font.textureRebuilt += f => { if (signTextMat != null && f == font) signTextMat.mainTexture = f.material.mainTexture; };
+                    return signTextMat;
+                }
                 signTextMat = new Material(font.material) { name = "SignTextDepth" };
                 signTextMat.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
                 signTextMat.renderQueue = 3000;

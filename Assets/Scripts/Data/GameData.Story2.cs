@@ -31,7 +31,7 @@ namespace ViceCity
             var a = M("m01b_old_block", 1, "Eski Mahalle", "Herkes seni unutmuş. Biri hariç.", 700, 140, V(30, 11));
             a.description = "Mira seni eski mahalleye götürüyor. Dört yılda şehir büyümüş, kuzeyde yepyeni bir bulvar açılmış.";
             a.objectives.Add(new ObjectiveDef(ObjectiveType.StealVehicle, "Mira'nın arabasına bin", V(30, 11), 40f, 1) { vehicle = "coupe" });
-            a.objectives.Add(O(ObjectiveType.Goto, "Little Havana'ya, eski mahalleye sür", V(-270, 11), 6f));
+            a.objectives.Add(O(ObjectiveType.Goto, "Koreatown'ya, eski mahalleye sür", V(-270, 11), 6f));
             a.objectives.Add(O(ObjectiveType.Interact, "Eski dostun Paco ile konuş", V(-270, 11), 4f));
             a.objectives.Add(O(ObjectiveType.Goto, "Kuzeydeki yeni Neon Bulvarı'nı gör", V(30, 611), 8f));
             a.objectives.Add(O(ObjectiveType.Goto, "Motel'e dön", V(30, 11), 5f));
@@ -55,14 +55,14 @@ namespace ViceCity
             InsertAfter("m02_first_shift", b);
 
             var c = M("m02c_delivery", 1, "Teslimat Turu", "Dört adres, tek araba, az zaman", 1200, 220, V(90, 11));
-            c.description = "Teo'nun müşterileri şehrin dört bir yanında. Siparişler sıcakken yetişmeli; biri yeni Vice Heights'ta.";
+            c.description = "Teo'nun müşterileri şehrin dört bir yanında. Siparişler sıcakken yetişmeli; biri yeni Beverly Hills'ta.";
             c.objectives.Add(new ObjectiveDef(ObjectiveType.StealVehicle, "Teslimat minibüsüne bin", V(90, 11), 40f, 1) { vehicle = "minivan" });
-            c.objectives.Add(new ObjectiveDef(ObjectiveType.Goto, "Washington Beach'e teslimat", V(-210, 191), 6f) { timeLimit = 90f });
-            c.objectives.Add(new ObjectiveDef(ObjectiveType.Goto, "Ocean Beach'e teslimat", V(270, -49), 6f) { timeLimit = 110f });
-            c.objectives.Add(new ObjectiveDef(ObjectiveType.Goto, "Vice Heights'taki gökdelene teslimat", V(330, 731), 7f) { timeLimit = 150f });
+            c.objectives.Add(new ObjectiveDef(ObjectiveType.Goto, "Marina del Rey'e teslimat", V(-210, 191), 6f) { timeLimit = 90f });
+            c.objectives.Add(new ObjectiveDef(ObjectiveType.Goto, "Santa Monica'e teslimat", V(270, -49), 6f) { timeLimit = 110f });
+            c.objectives.Add(new ObjectiveDef(ObjectiveType.Goto, "Beverly Hills'taki gökdelene teslimat", V(330, 731), 7f) { timeLimit = 150f });
             c.objectives.Add(O(ObjectiveType.Goto, "Markete dön", V(90, 11), 5f));
-            c.intro.Add(new DialogueLine("TEO", "Dört sipariş. Biri Vice Heights'ta, o yeni zengin mahallesinde. Bahşiş vermezler ama şikâyet ederler."));
-            c.outro.Add(new DialogueLine("TEO", "Vice Heights'taki adam ne dedi? 'Vega Bey de buradan alışveriş yapsın mı?' diye sormuş. Şehirde herkes onun adını anıyor."));
+            c.intro.Add(new DialogueLine("TEO", "Dört sipariş. Biri Beverly Hills'ta, o yeni zengin mahallesinde. Bahşiş vermezler ama şikâyet ederler."));
+            c.outro.Add(new DialogueLine("TEO", "Beverly Hills'taki adam ne dedi? 'Vega Bey de buradan alışveriş yapsın mı?' diye sormuş. Şehirde herkes onun adını anıyor."));
             InsertAfter("m02b_thief", c);
 
             // ---------------------------------------------------------------- after "Küçük Bir İş"

@@ -40,14 +40,14 @@ namespace ViceCity
             A("xox", "XOX", "#", new Color(0.9f, 0.35f, 0.6f), "Bilgisayara karşı", BuildXox);
             A("paint", "WeeK Paint", "✿", new Color(1f, 0.45f, 0.3f), "Çizim yap, kaydet", BuildPaint);
             A("photos", "Fotoğraflar", "▦", new Color(0.95f, 0.75f, 0.3f), "Resimlerin", BuildPhotos);
-            A("weather", "Hava Durumu", "☀", new Color(0.35f, 0.7f, 1f), "Vice City havası", BuildWeather);
+            A("weather", "Hava Durumu", "☀", new Color(0.35f, 0.7f, 1f), "Los Angeles havası", BuildWeather);
             A("clock", "Saat", "◷", new Color(0.3f, 0.3f, 0.35f), "Kronometre, zamanlayıcı", BuildClockApp);
             A("calendar", "Takvim", "▥", new Color(1f, 0.35f, 0.35f), "Bu ay", BuildCalendar);
             A("notes2", "Yapışkan Notlar", "▢", new Color(1f, 0.85f, 0.3f), "Hızlı notlar", BuildSticky);
             A("dice", "Zar & Yazı-Tura", "⚀", new Color(0.5f, 0.8f, 0.6f), "Şansını dene", BuildDice);
             A("piano", "Piyano", "♫", new Color(0.2f, 0.2f, 0.25f), "Çal", BuildPiano);
             A("stats", "Başarımlar", "★", new Color(1f, 0.75f, 0.2f), "İstatistik ve başarımlar", BuildStats);
-            A("stocks", "Borsa Takip", "↗", new Color(0.3f, 0.85f, 0.6f), "Vice Borsa", BuildStocks);
+            A("stocks", "Borsa Takip", "↗", new Color(0.3f, 0.85f, 0.6f), "L.A. Borsa", BuildStocks);
         }
 
         public void OpenFile(string path)

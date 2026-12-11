@@ -927,7 +927,7 @@ namespace ViceCity
                     for (int k = 0; k < 4; k++) Shelf(r, -7f + k * 4.6f, 11.5f, 3f, true, books);
                     CounterAt(r, 5f, 5f, 3f, new Color(0.55f, 0.4f, 0.25f));
                     TableSet(r, -5f, 6f, new Color(0.55f, 0.4f, 0.25f), true); TableSet(r, -1f, 6f, new Color(0.55f, 0.4f, 0.25f), true);
-                    SpotAt(r, new Vector3(-2.4f, 0f, 10.4f), 1.6f, "Bir kitap oku", () => { string[] f = { "Kitap: \"Ahtapotların üç kalbi var.\"", "Kitap: \"Bal asla bozulmaz.\"", "Kitap: \"Muz teknik olarak bir meyve-ot.\"", "Kitap: \"Vice City'nin ilk trafik ışığı 1954'te kuruldu.\" (uydurma)" }; GameManager.I.Notify(f[UnityEngine.Random.Range(0, f.Length)], UITheme.Cyan); });
+                    SpotAt(r, new Vector3(-2.4f, 0f, 10.4f), 1.6f, "Bir kitap oku", () => { string[] f = { "Kitap: \"Ahtapotların üç kalbi var.\"", "Kitap: \"Bal asla bozulmaz.\"", "Kitap: \"Muz teknik olarak bir meyve-ot.\"", "Kitap: \"Los Angeles'ın ilk trafik ışığı 1954'te kuruldu.\" (uydurma)" }; GameManager.I.Notify(f[UnityEngine.Random.Range(0, f.Length)], UITheme.Cyan); });
                     break;
                 case VType.Museum:
                     r.W = 22f; r.D = 18f; r.H = 5f;

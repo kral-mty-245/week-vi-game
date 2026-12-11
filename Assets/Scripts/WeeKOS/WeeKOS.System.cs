@@ -12,7 +12,7 @@ namespace ViceCity
     {
         // ------------------------------------------------------------------ terminal commands
 
-        static readonly string[] Fortunes = { "Bugün şanslı günün. Belki.", "Kod derlenirse mutlu ol.", "Vice City'de güneş hep doğar.", "Mimbus seni izliyor.", "Yedek almayan ağlar.", "rm -rf / yazma. Ciddiyim." };
+        static readonly string[] Fortunes = { "Bugün şanslı günün. Belki.", "Kod derlenirse mutlu ol.", "Los Angeles'ta güneş hep doğar.", "Mimbus seni izliyor.", "Yedek almayan ağlar.", "rm -rf / yazma. Ciddiyim." };
 
         string Exec(string line, string cwd, Action<string> p, Win w, bool rec)
         {
@@ -197,7 +197,7 @@ namespace ViceCity
                 case "cowsay": { string s = arg.Length > 0 ? arg : "Muu."; p(" " + new string('_', s.Length + 2) + "\n< " + s + " >\n " + new string('-', s.Length + 2) + "\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||"); } break;
                 case "matrix": { StringBuilder sb = new StringBuilder(); for (int r = 0; r < 14; r++) { for (int c = 0; c < 60; c++) sb.Append(UnityEngine.Random.value < 0.5f ? (char)UnityEngine.Random.Range(0x30, 0x5A) : ' '); sb.Append('\n'); } p(sb.ToString() + "Uyan, " + User + "..."); } break;
                 case "money": p(GameManager.I != null ? "Nakit: " + UIFactory.Money(GameManager.I.Money) : "?"); break;
-                case "weather": p(GameManager.I != null && GameManager.I.Weather != null ? "Vice City: " + WeatherName(GameManager.I.Weather.Current) + ", " + Clock() : "?"); break;
+                case "weather": p(GameManager.I != null && GameManager.I.Weather != null ? "Los Angeles: " + WeatherName(GameManager.I.Weather.Current) + ", " + Clock() : "?"); break;
                 case "set": if (a.Length < 3) p("kullanım: set <anahtar> <değer>"); else { st.Set(a[1], line.Substring(line.IndexOf(a[1]) + a[1].Length).Trim()); st.Save(); p(a[1] + " = " + st.Get(a[1])); } break;
                 case "get": if (a1.Length == 0) { foreach (var kv in st.AllSettings) p(kv.Key + " = " + kv.Value); } else p(a1 + " = " + st.Get(a1, "(yok)")); break;
                 case "history": for (int i = 0; i < st.D.termHistory.Count; i++) p((i + 1).ToString().PadLeft(3) + "  " + st.D.termHistory[i]); break;
@@ -430,11 +430,11 @@ namespace ViceCity
             c = "Tarih & Saat";
             Tg(c, "clock.24", "24 saat biçimi", true);
             Tg(c, "clock.sync", "Oyun saatiyle senkron", true);
-            Ch(c, "tz", "Saat dilimi", new[] { "UTC-5 Vice City", "UTC+3 İstanbul", "UTC+0 Londra", "UTC+9 Tokyo" }, "UTC-5 Vice City");
+            Ch(c, "tz", "Saat dilimi", new[] { "UTC-8 Los Angeles", "UTC+3 İstanbul", "UTC+0 Londra", "UTC+9 Tokyo" }, "UTC-8 Los Angeles");
             Ch(c, "week.start", "Haftanın ilk günü", new[] { "Pazartesi", "Pazar" }, "Pazartesi");
             c = "Dil & Bölge";
             Ch(c, "lang", "Görüntüleme dili", new[] { "Türkçe", "English" }, "Türkçe");
-            Ch(c, "region", "Bölge", new[] { "Türkiye", "ABD", "Vice City" }, "Türkiye");
+            Ch(c, "region", "Bölge", new[] { "Türkiye", "ABD", "Los Angeles" }, "Türkiye");
             Ch(c, "currency", "Para birimi", new[] { "$", "₺", "€" }, "$");
             c = "Erişilebilirlik";
             Sl(c, "a11y.text", "Yazı boyutu", 0.8f, 1.5f, 1f, true);
@@ -588,7 +588,7 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ store
 
-        static readonly string[] StoreDesc = { "Klasik yılan oyunu", "Mayın tarlası, 9×9", "Bilgisayara karşı XOX", "Çiz, kaydet", "Resim görüntüleyici", "Vice City hava durumu", "Kronometre ve zamanlayıcı", "Aylık takvim", "Yapışkan notlar", "Zar at, yazı-tura", "Sanal piyano", "Borsa takibi" };
+        static readonly string[] StoreDesc = { "Klasik yılan oyunu", "Mayın tarlası, 9×9", "Bilgisayara karşı XOX", "Çiz, kaydet", "Resim görüntüleyici", "Los Angeles hava durumu", "Kronometre ve zamanlayıcı", "Aylık takvim", "Yapışkan notlar", "Zar at, yazı-tura", "Sanal piyano", "Borsa takibi" };
 
         void BuildStore(Win w)
         {

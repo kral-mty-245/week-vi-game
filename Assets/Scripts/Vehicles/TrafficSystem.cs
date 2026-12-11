@@ -137,6 +137,7 @@ namespace ViceCity
             if (GameManager.I == null || GameManager.I.Player == null) return;
             Vector3 pp = NetSession.SpawnFocus(GameManager.I.Player.transform.position);
             Vector3 pos = Vector3.zero; float yaw = 0f; Vector3 target = Vector3.zero;
+            if (CityGenerator.UsingNew && CityGenerator.NorthRoads.Count > 0) { SpawnNorthCar(pp, initial); return; }
             if (pp.z > CityGenerator.NorthZ0 - 60f && CityGenerator.NorthRoads.Count > 0 && (pp.z > CityGenerator.NorthZ0 + 80f || rng.NextDouble() < 0.5))
             {
                 SpawnNorthCar(pp, initial);
@@ -175,11 +176,26 @@ namespace ViceCity
             traffic.Add(v);
         }
 
+        /// <summary>4.15: puts a car (e.g. a mission fugitive) on the nearest curved street as lane-locked traffic.</summary>
+        public bool PutOnStreets(Vehicle v, float cruise)
+        {
+            if (!CityGenerator.UsingNew || v == null) return false;
+            int r, i; Vector3 pt, t;
+            if (!CityGenerator.NearestRoadPoint(v.transform.position, out r, out i, out pt, out t)) return false;
+            int d = Vector3.Dot(t, v.transform.forward) >= 0f ? 1 : -1;
+            Vector3 pos = NorthTrafficRoute.LanePoint(r, i, d);
+            TrafficRail rail = v.gameObject.AddComponent<TrafficRail>();
+            rail.Cruise = cruise;
+            v.Rail = rail;
+            rail.InitRoute(v, new NorthTrafficRoute(rail, r, i, d), new List<Vector3> { pos }, rng.Next());
+            return true;
+        }
+
         /// <summary>A lane-locked car somewhere on the curved streets of Kuzey Vice around the player.</summary>
         void SpawnNorthCar(Vector3 pp, bool initial)
         {
             List<List<Vector3>> roads = CityGenerator.NorthRoads;
-            for (int attempt = 0; attempt < 10; attempt++)
+            for (int attempt = 0; attempt < (CityGenerator.UsingNew ? 40 : 10); attempt++)
             {
                 int r = rng.Next(roads.Count);
                 List<Vector3> pts = roads[r];

@@ -50,6 +50,7 @@ namespace ViceCity
             if (def == null) return;
             if (!owned.Contains(id))
             {
+                if (id != "fist" && owned.Count >= 2 && GameManager.I != null) GameManager.I.TipOnce("weapons", "Birden fazla silahın var. Silahlar arasında geçmek için [Fare tekerleği]ni çevir, ateş etmek için [Sol tık].");
                 owned.Add(id);
                 mags[id] = def.magazine;
                 reserves[id] = reserve >= 0 ? reserve : def.reserve;
@@ -353,6 +354,13 @@ namespace ViceCity
             Equip(!string.IsNullOrEmpty(equipped) && owned.Contains(equipped) ? equipped : owned[owned.Count - 1]);
         }
 
+        /// <summary>Admin panel: takes every weapon away (fists only).</summary>
+        public void TakeAll()
+        {
+            owned.Clear(); mags.Clear(); reserves.Clear();
+            AddWeapon("fist", 0, true);
+        }
+
         int CurrentMagFor(string id) { int v; return mags.TryGetValue(id, out v) ? v : 0; }
         int CurrentReserveFor(string id) { int v; return reserves.TryGetValue(id, out v) ? v : 0; }
     }
@@ -367,6 +375,7 @@ namespace ViceCity
             root.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             Material metal = MaterialLibrary.Metal;
             Material dark = MaterialLibrary.Plastic;
+            if (WeaponModels.TryBuild(def, root.transform)) return root;   // 5.0: real low-poly gun models (Sketchfab, CC-BY r2detta)
 
             float len = def.cls == WeaponClass.Sniper ? 0.95f : def.cls == WeaponClass.Rifle ? 0.75f : def.cls == WeaponClass.Shotgun ? 0.8f : def.cls == WeaponClass.Heavy ? 0.85f : 0.36f;
             float bodyH = def.cls == WeaponClass.Pistol ? 0.12f : 0.14f;

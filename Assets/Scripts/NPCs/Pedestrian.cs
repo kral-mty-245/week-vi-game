@@ -346,7 +346,7 @@ namespace ViceCity
         {
             cx = 30f + Mathf.Round((p.x - 30f) / 60f) * 60f;
             cz = 30f + Mathf.Round((p.z - 30f) / 60f) * 60f;
-            bool inGrid = p.x > -480f && p.x < 540f && p.z > -480f && p.z < GameData.CityMaxZ + 60f;
+            bool inGrid = !CityGenerator.UsingNew && p.x > -480f && p.x < 540f && p.z > -480f && p.z < GameData.CityMaxZ + 60f;
             float edge = Mathf.Max(Mathf.Abs(p.x - cx), Mathf.Abs(p.z - cz));
             return inGrid && edge > 15f && edge < 26f;
         }
@@ -633,6 +633,7 @@ namespace ViceCity
                 else if (pl.IsCrouching) chance *= 0.7f;
             }
             if (isPolice) chance *= 0.85f;
+            if (homeGang) chance = Mathf.Min(0.8f, chance * 1.6f);   // 5.0: gang crews shoot straight
             bool hit = UnityEngine.Random.value < chance;
             Vector3 aim = target + Vector3.up * 1.1f;
             if (!hit) aim += UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(0.9f, 2.4f);

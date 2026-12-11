@@ -13,6 +13,7 @@ namespace ViceCity
             public Text text;
             public float life;
             public float y;
+            public float h = 50f, total = 4f;
         }
 
         private CanvasGroup group;
@@ -183,7 +184,7 @@ namespace ViceCity
             SetRect(dayText.rectTransform, new Vector2(0.72f, 1), new Vector2(1, 1), new Vector2(0, -134), new Vector2(-28, -114));
             weatherText = UIFactory.Label(root, "Weather", "AÇIK  ·  27°C", 13, UITheme.Muted, TextAnchor.UpperRight);
             SetRect(weatherText.rectTransform, new Vector2(0.6f, 1), new Vector2(1, 1), new Vector2(0, -154), new Vector2(-28, -136));
-            zoneText = UIFactory.Label(root, "Zone", "VICE BEACH", 13, UITheme.Muted, TextAnchor.UpperLeft, UITheme.Display);
+            zoneText = UIFactory.Label(root, "Zone", "VENICE BEACH", 13, UITheme.Muted, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(zoneText.rectTransform, new Vector2(0, 1), new Vector2(0.4f, 1), new Vector2(28, -192), new Vector2(0, -174));
             // clean screen: only the clock and the area name stay; day part and weather are in the phone
             dayText.gameObject.SetActive(false);
@@ -341,7 +342,7 @@ namespace ViceCity
 
         void BuildNotices(Transform root)
         {
-            RectTransform nroot = UIFactory.Rect(root, "Notices", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-340, -300), new Vector2(340, -110));
+            RectTransform nroot = UIFactory.Rect(root, "Notices", new Vector2(0f, 1), new Vector2(0f, 1), new Vector2(40, -560), new Vector2(620, -200));   // top-left, under money / clock / zone
             noticeRoot = nroot;
         }
 
@@ -431,7 +432,7 @@ namespace ViceCity
             }
             if (g.Player != null)
             {
-                ZoneDef z = GameData.ZoneAt(MapBlips.MapPos(g.Player.transform.position, true));   // "Starfish Island" was shown inside flats
+                ZoneDef z = GameData.ZoneAt(MapBlips.MapPos(g.Player.transform.position, true));   // "Catalina Island" was shown inside flats
                 if (OrtakoyMap.PlayerInside) zoneText.text = "ORTAKÖY · İSTANBUL";
                 else if (z != null) zoneText.text = z.name.ToUpperInvariant();
                 if (g.Player.CurrentVehicle != null)
@@ -520,28 +521,50 @@ namespace ViceCity
             }
         }
 
+        /// <summary>
+        /// Top-left help box (4.14): a dark see-through box with plain white text that grows with the text; the newest
+        /// box sits on top, older ones slide down. Keys written as [E] / [Sağ tık] get a bright key highlight.
+        /// </summary>
         public void Notify(string text, Color color)
         {
-            if (noticeRoot == null) return;
-            RectTransform panel = UIFactory.Panel(noticeRoot, "Notice", new Color(0.02f, 0.03f, 0.05f, 0.94f), 10f);
-            panel.anchorMin = new Vector2(0.5f, 1); panel.anchorMax = new Vector2(0.5f, 1);
-            panel.pivot = new Vector2(0.5f, 1);
-            panel.sizeDelta = new Vector2(560, 50);
-            Text t = UIFactory.Label(panel, "Text", text, 18, color, TextAnchor.MiddleLeft, UITheme.Display);
-            t.rectTransform.offsetMin = new Vector2(18, 0); t.rectTransform.offsetMax = new Vector2(-12, 0);
-            Image accent = UIFactory.Img(panel, "Accent", UIFactory.White, color);
-            accent.rectTransform.anchorMin = new Vector2(0, 0); accent.rectTransform.anchorMax = new Vector2(0, 1);
-            accent.rectTransform.sizeDelta = new Vector2(4, 0);
-            Notice n = new Notice { go = panel.gameObject, group = UIFactory.Group(panel.gameObject), text = t, life = 4.2f, y = -notices.Count * 58f };
+            if (noticeRoot == null || string.IsNullOrEmpty(text)) return;
+            const float W = 540f, padX = 20f, padY = 14f;
+            RectTransform panel = UIFactory.Panel(noticeRoot, "Notice", new Color(0f, 0f, 0f, 0.74f), 4f);
+            panel.anchorMin = new Vector2(0, 1); panel.anchorMax = new Vector2(0, 1);
+            panel.pivot = new Vector2(0, 1);
+            string rich = KeyCaps(text);
+            Text t = UIFactory.Label(panel, "Text", rich, 22, Color.white, TextAnchor.UpperLeft);
+            t.supportRichText = true;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.lineSpacing = 1.05f;
+            t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one;
+            t.rectTransform.offsetMin = new Vector2(padX, padY); t.rectTransform.offsetMax = new Vector2(-padX, -padY);
+            TextGenerationSettings gs = t.GetGenerationSettings(new Vector2(W - padX * 2f, 0f));
+            float textW = Mathf.Min(W - padX * 2f, t.cachedTextGeneratorForLayout.GetPreferredWidth(rich, t.GetGenerationSettings(Vector2.zero)) / t.pixelsPerUnit + 2f);
+            gs = t.GetGenerationSettings(new Vector2(textW, 0f));
+            float textH = t.cachedTextGeneratorForLayout.GetPreferredHeight(rich, gs) / t.pixelsPerUnit;
+            float h = Mathf.Max(48f, textH + padY * 2f);
+            panel.sizeDelta = new Vector2(textW + padX * 2f, h);
+            float life = Mathf.Clamp(3.6f + text.Length * 0.035f, 4f, 8f);
+            Notice n = new Notice { go = panel.gameObject, group = UIFactory.Group(panel.gameObject), text = t, life = life, total = life, y = 12f, h = h };
             panel.anchoredPosition = new Vector2(0, n.y);
-            UI3D.Play(panel.gameObject, new Vector3(0f, 75f, 0f), 0.45f);
+            n.group.alpha = 0f;
             notices.Add(n);
-            if (notices.Count > 6)
+            if (notices.Count > 4)
             {
                 Notice old = notices[0];
                 notices.RemoveAt(0);
                 if (old.go != null) Destroy(old.go);
             }
+        }
+
+        static readonly System.Text.RegularExpressions.Regex KeyToken = new System.Text.RegularExpressions.Regex(@"\[([^\[\]<>]{1,14})\]");
+
+        /// <summary>[E] → a bright key cap; everything else stays plain white.</summary>
+        static string KeyCaps(string s)
+        {
+            return KeyToken.Replace(s, m => "<b><color=#FFD84A>[" + m.Groups[1].Value + "]</color></b>");
         }
 
         public void PulseMoney(bool gain)
@@ -663,17 +686,19 @@ namespace ViceCity
                 Notice n = notices[i];
                 if (n.go == null) { notices.RemoveAt(i); continue; }
                 n.life -= dt;
-                if (n.life <= 0f)
-                {
-                    Destroy(n.go);
-                    notices.RemoveAt(i);
-                    continue;
-                }
-                float targetY = -i * 58f;
-                n.y = Mathf.Lerp(n.y, targetY, 1f - Mathf.Exp(-10f * dt));
+                if (n.life <= 0f) { Destroy(n.go); notices.RemoveAt(i); }
+            }
+            // newest on top: walk from the newest down, stacking by each box's own height
+            float y = 0f;
+            for (int i = notices.Count - 1; i >= 0; i--)
+            {
+                Notice n = notices[i];
+                n.y = Mathf.Lerp(n.y, -y, 1f - Mathf.Exp(-12f * dt));
                 RectTransform rt = n.go.GetComponent<RectTransform>();
                 rt.anchoredPosition = new Vector2(0, n.y);
-                n.group.alpha = Mathf.Clamp01(n.life / 0.5f);
+                float fadeIn = Mathf.Clamp01((n.total - n.life) / 0.18f);
+                n.group.alpha = Mathf.Min(fadeIn, Mathf.Clamp01(n.life / 0.4f));
+                y += n.h + 8f;
             }
         }
 

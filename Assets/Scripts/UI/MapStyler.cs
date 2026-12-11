@@ -44,7 +44,7 @@ namespace ViceCity
             }
 
             // the real Vice street grid, only when the map shows the main world
-            if ((center - CityGenerator.MapCenter).sqrMagnitude < 1f)
+            if ((center - CityGenerator.MapCenter).sqrMagnitude < 1f && !CityGenerator.UsingNew)
             {
                 float mPerPx = half * 2f / n;
                 float zLen = 1070f + (GameData.GridMaxZ - 8) * 60f, zMid = (GameData.GridMaxZ - 8) * 30f;

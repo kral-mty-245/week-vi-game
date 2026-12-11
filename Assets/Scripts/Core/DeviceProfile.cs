@@ -176,11 +176,11 @@ namespace ViceCity
                         t.hdr = true; t.farClip = 2600; t.lodBias = 1.5f;
                         t.aa = AntialiasingMode.SubpixelMorphologicalAntiAliasing; t.aaQuality = AntialiasingQuality.Medium; break;
                     case 2:
-                        t.shadowDistance = 150; t.cascades = 4; t.shadowRes = 2048; t.msaa = 1; t.maxLights = 8;
+                        t.shadowDistance = 170; t.cascades = 4; t.shadowRes = 2048; t.msaa = 1; t.maxLights = 8;
                         t.hdr = true; t.farClip = 3200; t.lodBias = 2f;
                         t.aa = AntialiasingMode.SubpixelMorphologicalAntiAliasing; t.aaQuality = AntialiasingQuality.High; break;
                     default:   // the original PC look
-                        t.shadowDistance = 190; t.cascades = 4; t.shadowRes = 2048; t.msaa = 1; t.maxLights = 8;
+                        t.shadowDistance = 230; t.cascades = 4; t.shadowRes = 4096; t.msaa = 1; t.maxLights = 8;
                         t.hdr = true; t.farClip = 3200; t.lodBias = 2f;
                         t.aa = AntialiasingMode.SubpixelMorphologicalAntiAliasing; t.aaQuality = AntialiasingQuality.High; break;
                 }

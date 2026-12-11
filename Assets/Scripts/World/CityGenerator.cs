@@ -79,7 +79,7 @@ namespace ViceCity
             shopRoot = new GameObject("Shops").transform; shopRoot.SetParent(CityRoot, false);
             propRoot = new GameObject("Props").transform; propRoot.SetParent(StaticRoot, false);
 
-            progress?.Invoke(0.02f, "Vice City silüeti oluşturuluyor...");
+            progress?.Invoke(0.02f, "Los Angeles silüeti oluşturuluyor...");
             yield return null;
             SetupEnvironment();
             yield return null;
@@ -89,6 +89,10 @@ namespace ViceCity
             BuildBridge();
             yield return null;
 
+            UsingNew = GameSettings.NewCity && Array.IndexOf(Environment.GetCommandLineArgs(), "-vcClassicCity") < 0;
+            if (UsingNew) yield return StartCoroutine(BuildNewCity(progress));
+            else
+            {
             progress?.Invoke(0.2f, "Yollar döşeniyor...");
             BuildRoads();
             yield return null;
@@ -109,8 +113,9 @@ namespace ViceCity
                     }
                 }
             }
+            }
 
-            progress?.Invoke(0.89f, "Starfish Island hazırlanıyor...");
+            progress?.Invoke(0.89f, "Catalina Island hazırlanıyor...");
             yield return null;
             BuildIsland();
             progress?.Invoke(0.9f, "Plaj ve uzak ada hazırlanıyor...");
@@ -135,7 +140,7 @@ namespace ViceCity
             RenderFullMap();
             yield return null;
 
-            progress?.Invoke(1f, "Vice City hazır.");
+            progress?.Invoke(1f, "Los Angeles hazır.");
             Built = true;
             Debug.Log("[City] Built in " + (Time.realtimeSinceStartup - buildStart).ToString("0.0") + "s, shops: " + Shops.Count);
         }
@@ -491,7 +496,7 @@ namespace ViceCity
                 if (rng.NextDouble() < 0.16 && Mathf.Abs(gx) < 7 && Mathf.Abs(gz) < 7)
                 {
                     Color adColor = rng.NextDouble() < 0.5f ? new Color(1f, 0.3f, 0.62f) : new Color(0.25f, 0.85f, 1f);
-                    string[] ads = { "VICE FM 101", "PALM COLA", "OCEAN DRIVE", "NEON NIGHTS" };
+                    string[] ads = { "L.A. FM 101", "PALM COLA", "OCEAN AVENUE", "NEON NIGHTS" };
                     MeshFactory.Billboard(propRoot, new Vector3(center.x - 6f, 0.18f, center.z + 12f), 180f, adColor, ads[rng.Next(ads.Length)]);
                 }
             }
@@ -716,7 +721,7 @@ namespace ViceCity
         {
             float z = center.z - depth * 0.5f - 0.1f;
             MeshFactory.Box(block, "StoreFront", new Vector3(center.x, 2.6f, z), new Vector3(width * 0.86f, 3.2f, 0.12f), MaterialLibrary.DarkGlass);
-            MeshFactory.Box(block, "Door", new Vector3(center.x + width * 0.25f, 1.8f, z - 0.08f), new Vector3(1.2f, 2.8f, 0.08f), MaterialLibrary.Glass("Door", new Color(0.35f, 0.75f, 1f, 0.55f), 0.9f));
+            StreetDoors.Build(block, new Vector3(center.x + width * 0.25f, 0.4f, z - 0.1f), 1.2f, 2.8f);   // 5.0: framed door that opens
             MeshFactory.Awning(block, "Awning", new Vector3(center.x, 4.35f, z - 1.1f), width * 0.8f, color);
             if (withSign) MeshFactory.NeonSign(block, "ShopSign", shopName, color, new Vector3(center.x, 5.45f, z - 0.14f), Mathf.Min(width * 0.72f, 10f), 1.35f);
             MeshFactory.Box(block, "LightBar", new Vector3(center.x, 3.95f, z - 0.18f), new Vector3(width * 0.52f, 0.06f, 0.06f), MaterialLibrary.Neon(color));
@@ -727,7 +732,7 @@ namespace ViceCity
             float z = center.z - depth * 0.5f - 0.1f;
             MeshFactory.Box(block, "ShopGlass", new Vector3(center.x, 2.2f, z), new Vector3(width * 0.7f, 2.6f, 0.1f), MaterialLibrary.DarkGlass);
             MeshFactory.Box(block, "ShopTrim", new Vector3(center.x, 3.65f, z - 0.12f), new Vector3(width * 0.74f, 0.14f, 0.12f), MaterialLibrary.Concrete);
-        }
+            StreetDoors.Build(block, new Vector3(center.x + width * 0.25f, 0.24f, z - 0.12f), 1.1f, 2.5f);        }
 
         void AddShop(ShopKind kind, string name, Vector3 entrance, Vector3 center, GameObject building, bool landmark)
         {
@@ -738,7 +743,7 @@ namespace ViceCity
             s.center = center;
             s.seed = rng.Next();
             s.landmark = landmark;
-            s.zone = GameData.ZoneAt(center) != null ? GameData.ZoneAt(center).name : "Vice City";
+            s.zone = GameData.ZoneAt(center) != null ? GameData.ZoneAt(center).name : "Los Angeles";
             s.building = building;
             Shops.Add(s);
         }
@@ -749,29 +754,29 @@ namespace ViceCity
             switch (kind)
             {
                 case ShopKind.Market: names = new[] { "ÇOK MARKET" }; break;
-                case ShopKind.Gunshop: names = new[] { "IRON & LEAD", "VICE ARMS", "THE LOCKER", "SILENT SHOT" }; break;
+                case ShopKind.Gunshop: names = new[] { "IRON & LEAD", "L.A. ARMS", "THE LOCKER", "SILENT SHOT" }; break;
                 case ShopKind.Restaurant: names = new[] { "CASA DEL SOL", "NEON GRILL", "PIER 66", "SALT & LIME", "EL TROPICO" }; break;
-                case ShopKind.Pharmacy: names = new[] { "VICE PHARMACY", "PALM CARE", "24H MEDS" }; break;
-                case ShopKind.Clothing: names = new[] { "NEON THREADS", "MIAMI VICE", "SALTWATER", "GOLDEN HANGER" }; break;
+                case ShopKind.Pharmacy: names = new[] { "L.A. PHARMACY", "PALM CARE", "24H MEDS" }; break;
+                case ShopKind.Clothing: names = new[] { "NEON THREADS", "MIAMI L.A.", "SALTWATER", "GOLDEN HANGER" }; break;
                 case ShopKind.Mechanic: names = new[] { "SUNSET GARAGE", "NITRO CITY", "PALM AUTO" }; break;
                 case ShopKind.Bar: names = new[] { "JUICE ANCHOR", "NEON SMOOTHIE", "HAVANA JUICE", "SILVER SHAKE" }; break;
-                case ShopKind.Cafe: names = new[] { "CAFE SOL", "VICE BEAN", "OCEAN BREW", "LA TERRAZA" }; break;
-                case ShopKind.Airport: names = new[] { "VICE AIR", "SKYLINE TERMINAL" }; break;
-                case ShopKind.Hospital: names = new[] { "VICE GENERAL", "ST. PALM HOSPITAL" }; break;
-                case ShopKind.School: names = new[] { "VICE HIGH", "PALM GROVE SCHOOL" }; break;
-                case ShopKind.Bank: names = new[] { "OCEAN BANK", "VICE CREDIT", "STARFISH BANK" }; break;
+                case ShopKind.Cafe: names = new[] { "CAFE SOL", "L.A. BEAN", "OCEAN BREW", "LA TERRAZA" }; break;
+                case ShopKind.Airport: names = new[] { "L.A. AIR", "SKYLINE TERMINAL" }; break;
+                case ShopKind.Hospital: names = new[] { "L.A. GENERAL", "ST. PALM HOSPITAL" }; break;
+                case ShopKind.School: names = new[] { "L.A. HIGH", "PALM GROVE SCHOOL" }; break;
+                case ShopKind.Bank: names = new[] { "OCEAN BANK", "L.A. CREDIT", "STARFISH BANK" }; break;
                 case ShopKind.Gym: names = new[] { "IRON BEACH", "PALM FITNESS", "THE RING" }; break;
-                case ShopKind.Salon: names = new[] { "BERBER KEMAL", "VICE BARBER", "MAKAS & USTURA" }; break;
+                case ShopKind.Salon: names = new[] { "BERBER KEMAL", "L.A. BARBER", "MAKAS & USTURA" }; break;
                 case ShopKind.Greengrocer: names = new[] { "MANAV HASAN", "TAZE MEYVE", "YEŞİL MANAV" }; break;
-                case ShopKind.Gas: names = new[] { "PALM GAS", "VICE FUEL", "LAST STOP" }; break;
-                case ShopKind.Library: names = new[] { "VICE LIBRARY", "OLD HARBOR BOOKS" }; break;
-                case ShopKind.Cinema: names = new[] { "STARLIGHT CINEMA", "VICE SCREEN" }; break;
-                case ShopKind.Museum: names = new[] { "VICE MUSEUM", "NEON ART HOUSE" }; break;
+                case ShopKind.Gas: names = new[] { "PALM GAS", "L.A. FUEL", "LAST STOP" }; break;
+                case ShopKind.Library: names = new[] { "L.A. LIBRARY", "OLD HARBOR BOOKS" }; break;
+                case ShopKind.Cinema: names = new[] { "STARLIGHT CINEMA", "L.A. SCREEN" }; break;
+                case ShopKind.Museum: names = new[] { "L.A. MUSEUM", "NEON ART HOUSE" }; break;
                 case ShopKind.Hotel: names = new[] { "OCEAN VIEW HOTEL", "PALM ROYALE", "STARFISH INN", "THE BREEZE" }; break;
-                case ShopKind.Marina: names = new[] { "STARFISH MARINA", "VICE BOAT CLUB", "BLUE CURRENT" }; break;
-                case ShopKind.RealEstate: names = new[] { "VICE REALTY", "PALM & KEY", "STARFISH PROPERTIES" }; break;
-                case ShopKind.Tech: names = new[] { "NEON TECH", "BYTE HOUSE", "VICE DIGITAL" }; break;
-                case ShopKind.Music: names = new[] { "VINYL VICE", "SALSA RECORDS", "THE AMP" }; break;
+                case ShopKind.Marina: names = new[] { "STARFISH MARINA", "L.A. BOAT CLUB", "BLUE CURRENT" }; break;
+                case ShopKind.RealEstate: names = new[] { "L.A. REALTY", "PALM & KEY", "STARFISH PROPERTIES" }; break;
+                case ShopKind.Tech: names = new[] { "NEON TECH", "BYTE HOUSE", "L.A. DIGITAL" }; break;
+                case ShopKind.Music: names = new[] { "VINYL L.A.", "SALSA RECORDS", "THE AMP" }; break;
                 case ShopKind.Casino: names = new[] { "GOLDEN PALM", "LUCKY 7", "THE HIGH ROLLER" }; break;
                 case ShopKind.Jeweler: names = new[] { "DIAMOND COAST", "GOLD & GLOW", "PEARL BAY JEWELS" }; break;
                 case ShopKind.Police: names = new[] { "VCPD MERKEZ", "VCPD SAHİL KARAKOLU" }; break;
@@ -782,8 +787,8 @@ namespace ViceCity
                 case ShopKind.Tattoo: names = new[] { "INK ISLAND", "IĞNE & MÜREKKEP", "NEON INK" }; break;
                 case ShopKind.Burger: names = new[] { "BURGER BAY", "KÖFTE KING", "DOUBLE CHEESE" }; break;
                 case ShopKind.Pizza: names = new[] { "PIZZA PORTO", "NAPOLI SLICE", "FIRIN USTA" }; break;
-                case ShopKind.CarDealer: names = new[] { "VICE MOTORS", "PREMIUM CARS", "SUNSET AUTO GALERİ" }; break;
-                default: names = new[] { "VICE SHOP" }; break;
+                case ShopKind.CarDealer: names = new[] { "L.A. MOTORS", "PREMIUM CARS", "SUNSET AUTO GALERİ" }; break;
+                default: names = new[] { "L.A. SHOP" }; break;
             }
             return names[Mathf.Abs(seed) % names.Length];
         }
@@ -900,6 +905,20 @@ namespace ViceCity
         /// <summary>A pavement point somewhere in a ring (minR..maxR) around a position, anywhere on the street grid.</summary>
         public Vector3 StreetPointAround(Vector3 center, float minR, float maxR, System.Random r)
         {
+            if (UsingNew && NorthRoads.Count > 0 && InNorth(center))
+            {
+                // 4.15: the pavement of the nearest curved street to a random point of the ring
+                for (int i = 0; i < 10; i++)
+                {
+                    float a = (float)r.NextDouble() * Mathf.PI * 2f, d = minR + (float)r.NextDouble() * (maxR - minR);
+                    Vector3 q = center + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d);
+                    int road, idx; Vector3 pt, t;
+                    if (!NearestRoadPoint(q, out road, out idx, out pt, out t)) break;
+                    Vector3 s = Pedestrian.NorthSidewalkPoint(road, idx, r.Next(2) == 0 ? 1f : -1f, 0.25f);
+                    float sd = Vector2.Distance(new Vector2(s.x, s.z), new Vector2(center.x, center.z));
+                    if (sd >= minR && sd <= maxR) return s;
+                }
+            }
             for (int i = 0; i < 14; i++)
             {
                 float a = (float)r.NextDouble() * Mathf.PI * 2f;

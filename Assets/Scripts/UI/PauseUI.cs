@@ -201,7 +201,7 @@ namespace ViceCity
             statsGrid.text = "SEVİYE\nNAKİT\nTAMAMLANAN GÖREV\nETKİSİZ HALE GETİRİLEN\nOYUN SÜRESİ\nARANMA\nŞEHİR";
             statsVals.text = g.Level + "  (" + g.Xp + " XP)\n" + UIFactory.Money(g.Money) + "\n" + g.TotalMissions + "\n" + g.TotalKills + "\n" +
                 Mathf.FloorToInt(g.PlayTime / 3600f) + " sa " + (Mathf.FloorToInt(g.PlayTime / 60f) % 60) + " dk\n" +
-                (g.Wanted > 0 ? UIFactory.Stars(g.Wanted) : "—") + "\n" + (ortakoy ? "Ortaköy" : "Vice City");
+                (g.Wanted > 0 ? UIFactory.Stars(g.Wanted) : "—") + "\n" + (ortakoy ? "Ortaköy" : "Los Angeles");
 
             if (pauseMap != null && g.City != null)
             {

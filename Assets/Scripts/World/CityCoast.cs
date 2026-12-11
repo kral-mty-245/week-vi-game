@@ -200,7 +200,7 @@ namespace ViceCity
             // gateway sign
             MeshFactory.Cylinder(t, "GatePostA", new Vector3(548f, 3.5f, -206f), 0.25f, 7f, MaterialLibrary.Metal, 8);
             MeshFactory.Cylinder(t, "GatePostB", new Vector3(548f, 3.5f, -194f), 0.25f, 7f, MaterialLibrary.Metal, 8);
-            MeshFactory.NeonSign(t, "BeachSign", "VICE BEACH", new Color(1f, 0.55f, 0.2f), new Vector3(548f, 7.4f, PierZ), 11.5f, 2.2f, 90f);
+            MeshFactory.NeonSign(t, "BeachSign", "VENICE BEACH", new Color(1f, 0.55f, 0.2f), new Vector3(548f, 7.4f, PierZ), 11.5f, 2.2f, 90f);
 
             // kiosks and the two real shops
             string[] kioskNames = { "DONDURMA", "SÖRF", "LİMONATA", "PLAJ BURGER", "SİMİT" };

@@ -33,6 +33,17 @@ namespace ViceCity
                 if (after != before) GameManager.I.Notify(CharacterSwitch.ActiveName + " profili: " + ProfileName, ProfileColor);
             }
         }
+        /// <summary>4.15: clears the personality (and police memory counters) of one character, or all when ch < 0.</summary>
+        public static void ResetProfile(int ch = -1)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                if (ch >= 0 && i != ch) continue;
+                PlayerPrefs.DeleteKey("vcProf" + i); PlayerPrefs.DeleteKey("vcArrests" + i); PlayerPrefs.DeleteKey("vcProvoke" + i);
+            }
+            PlayerPrefs.Save();
+        }
+
         /// <summary>0 psychopath, 1 dangerous, 2 normal, 3 respected, 4 model citizen.</summary>
         public static int ProfileLevel
         {
@@ -603,6 +614,19 @@ namespace ViceCity
         {
             Vector3 p = pl.transform.position;
             Vector3 f = pl.CurrentVehicle != null ? pl.CurrentVehicle.transform.forward : pl.transform.forward;
+            if (CityGenerator.UsingNew)
+            {
+                // 4.15: curved streets: the player must be on a street; the block goes on the street 150 m ahead
+                int r0, i0, r1, i1; Vector3 rp, rt, ap, at;
+                if (!CityGenerator.NearestRoadPoint(p, out r0, out i0, out rp, out rt)) return;
+                if (new Vector2(rp.x - p.x, rp.z - p.z).magnitude > 8f || !CityGenerator.InNorth(p)) return;
+                f.y = 0f;
+                if (!CityGenerator.NearestRoadPoint(p + f.normalized * 150f, out r1, out i1, out ap, out at)) return;
+                axis = Vector3.Dot(at, f) >= 0f ? at : -at;
+                center = new Vector3(ap.x, 0f, ap.z);
+            }
+            else
+            {
             bool zRoad = Mathf.Abs(f.z) > Mathf.Abs(f.x);
             float lineX = Mathf.Round(p.x / 60f) * 60f, lineZ = Mathf.Round(p.z / 60f) * 60f;
             // only on the city grid, when the player is actually driving on a road
@@ -614,6 +638,7 @@ namespace ViceCity
             float ahead = (zRoad ? p.z : p.x) + s * 150f;
             float mid = Mathf.Floor(ahead / 60f) * 60f + 30f;   // middle of a block, away from crossings
             center = zRoad ? new Vector3(lineX, 0f, mid) : new Vector3(mid, 0f, lineZ);
+            }
             RaycastHit hit;
             if (Physics.Raycast(center + Vector3.up * 40f, Vector3.down, out hit, 80f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)) center.y = hit.point.y;
             Vector3 side = Vector3.Cross(Vector3.up, axis);

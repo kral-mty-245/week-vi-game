@@ -42,7 +42,7 @@ namespace ViceCity
             AsphaltPlain = Lit("AsphaltPlain", new Color(0.2f, 0.21f, 0.23f), 0.24f, 0f, MakeAsphaltTexture(false));
             Sidewalk = Lit("Sidewalk", new Color(0.58f, 0.56f, 0.53f), 0.2f, 0f, MakeSidewalkTexture());
             Sand = Lit("Sand", new Color(0.92f, 0.77f, 0.53f), 0.12f, 0f, MakeNoiseTexture(256, new Color(0.86f, 0.7f, 0.46f), 0.24f, 38));
-            Grass = Lit("Grass", new Color(0.16f, 0.34f, 0.18f), 0.08f, 0f, MakeNoiseTexture(256, new Color(0.13f, 0.3f, 0.16f), 0.32f, 23));
+            Grass = Lit("Grass", new Color(0.36f, 0.62f, 0.30f), 0.08f, 0f, MakeNoiseTexture(256, new Color(0.13f, 0.3f, 0.16f), 0.32f, 23));
             Concrete = Lit("Concrete", new Color(0.38f, 0.39f, 0.42f), 0.15f, 0f, MakeNoiseTexture(256, new Color(0.4f, 0.4f, 0.42f), 0.18f, 71));
             PaintWhite = Lit("PaintWhite", new Color(0.78f, 0.78f, 0.74f), 0.28f, 0f);
             PaintYellow = Lit("PaintYellow", new Color(0.78f, 0.62f, 0.16f), 0.3f, 0f);
@@ -132,7 +132,7 @@ namespace ViceCity
             Sidewalk.SetColor("_BaseColor", Color.Lerp(Color.Lerp(new Color(0.58f, 0.56f, 0.53f), new Color(0.32f, 0.31f, 0.31f), w), new Color(0.93f, 0.95f, 1f), s));
             Concrete.SetFloat("_Smoothness", Mathf.Lerp(0.15f, 0.6f, w));
             Concrete.SetColor("_BaseColor", Color.Lerp(new Color(0.38f, 0.39f, 0.42f), new Color(0.85f, 0.87f, 0.9f), s * 0.8f));
-            if (Grass != null) Grass.SetColor("_BaseColor", Color.Lerp(new Color(0.16f, 0.34f, 0.18f), new Color(0.95f, 0.97f, 1f), s));
+            if (Grass != null) Grass.SetColor("_BaseColor", Color.Lerp(new Color(0.36f, 0.62f, 0.30f), new Color(0.95f, 0.97f, 1f), s));
             if (Sand != null) Sand.SetColor("_BaseColor", Color.Lerp(new Color(0.92f, 0.77f, 0.53f), new Color(0.96f, 0.97f, 1f), s * 0.9f));
             if (Roof != null) Roof.SetColor("_BaseColor", Color.Lerp(new Color(0.3f, 0.3f, 0.32f), new Color(0.95f, 0.96f, 1f), s));
             if (PalmLeaf != null) PalmLeaf.SetColor("_BaseColor", Color.Lerp(new Color(0.1f, 0.4f, 0.18f), new Color(0.75f, 0.82f, 0.8f), s * 0.6f));

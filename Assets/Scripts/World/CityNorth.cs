@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ViceCity
 {
     /// <summary>
-    /// "Kuzey Vice" (4.12): a new district north of the old grid with GTA-style streets: curved avenues, diagonals,
+    /// "Kuzey L.A." (4.12): a new district north of the old grid with GTA-style streets: curved avenues, diagonals,
     /// a roundabout, a fork, a coastal ring road, an airport and irregular buildings (L shapes, stepped towers,
     /// round and hexagonal towers, wide malls) instead of square blocks. The whole area sits on one thick ground
     /// collider, so nothing can fall through between road pieces.
@@ -27,14 +27,17 @@ namespace ViceCity
         public static readonly Vector3 Roundabout = new Vector3(0f, 0f, 1250f);
         const float RoundR = 38f;
 
-        public static bool InNorth(Vector3 p) { return p.z > NorthZ0 && p.z < NorthZ1 && Mathf.Abs(p.x) < NorthX; }
+        public static bool InNorth(Vector3 p)
+        {
+            // 4.15: in the new city every street is a curved one, so the whole mainland counts
+            if (UsingNew) return p.z > -560f && p.z < NorthZ1 && p.x > -NorthX && p.x < (p.z < NorthZ0 ? 560f : NorthX);
+            return p.z > NorthZ0 && p.z < NorthZ1 && Mathf.Abs(p.x) < NorthX;
+        }
 
         void BuildNorth()
         {
             BigPlaces.Clear();
-            NorthRoads.Clear();
-            northSegs.Clear();
-            northReserved.Clear();
+            if (!UsingNew) { NorthRoads.Clear(); northSegs.Clear(); northReserved.Clear(); }   // the new city already put its streets in
             nrng = new System.Random(20261208);
             northRoot = new GameObject("Block_North").transform;
             northRoot.SetParent(StaticRoot, false);
@@ -351,9 +354,10 @@ namespace ViceCity
         public bool TryNorthPoint(Vector3 playerPos, System.Random r, out Vector3 point)
         {
             point = Vector3.zero;
-            if (NorthRoads.Count == 0 || playerPos.z < NorthZ0 - 120f || playerPos.z > NorthZ1 || Mathf.Abs(playerPos.x) > NorthX + 40f) return false;
-            if (playerPos.z < NorthZ0 && r.NextDouble() < 0.5) return false;   // at the seam: half the crowd from the old grid
-            for (int t = 0; t < 24; t++)
+            if (UsingNew) { if (NorthRoads.Count == 0 || !InNorth(playerPos)) return false; }
+            else if (NorthRoads.Count == 0 || playerPos.z < NorthZ0 - 120f || playerPos.z > NorthZ1 || Mathf.Abs(playerPos.x) > NorthX + 40f) return false;
+            if (!UsingNew && playerPos.z < NorthZ0 && r.NextDouble() < 0.5) return false;   // at the seam: half the crowd from the old grid
+            for (int t = 0; t < (UsingNew ? 60 : 24); t++)
             {
                 int road = r.Next(NorthRoads.Count);
                 int idx = r.Next(NorthRoads[road].Count);

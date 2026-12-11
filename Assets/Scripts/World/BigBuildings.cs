@@ -107,7 +107,7 @@ namespace ViceCity
             BuildHospital();
             BuildPoliceHQ();
             BuildBankHQ();
-            BuildHotel("Grand Vice Otel", HotelRect, 10, new Color(1f, 0.75f, 0.3f));
+            BuildHotel("Grand L.A. Otel", HotelRect, 10, new Color(1f, 0.75f, 0.3f));
             BuildHotel("Ocean Palm Otel", Hotel2Rect, 7, new Color(0.3f, 0.95f, 1f));
             BuildAirport();
         }
@@ -263,7 +263,7 @@ namespace ViceCity
         {
             Big b = Shell("Hospital", HospitalRect, 4, 5f, MaterialLibrary.Facade("suburban"), new Color(1f, 0.2f, 0.25f), 1, 9f, 6f);
             Transform t = b.root;
-            Sign(t, "VICE GENEL HASTANESİ", new Color(1f, 0.25f, 0.3f), new Vector3(0f, b.y[b.floors - 1] + 5.4f, -b.d * 0.5f - 0.6f), 30f);
+            Sign(t, "L.A. GENEL HASTANESİ", new Color(1f, 0.25f, 0.3f), new Vector3(0f, b.y[b.floors - 1] + 5.4f, -b.d * 0.5f - 0.6f), 30f);
             MeshFactory.Box(t, "CrossV", new Vector3(-b.w * 0.5f + 8f, b.y[b.floors - 1] + 7f, -b.d * 0.5f - 0.6f), new Vector3(1.4f, 4.4f, 0.3f), MaterialLibrary.Neon(new Color(1f, 0.15f, 0.2f), "cross"));
             MeshFactory.Box(t, "CrossH", new Vector3(-b.w * 0.5f + 8f, b.y[b.floors - 1] + 7f, -b.d * 0.5f - 0.6f), new Vector3(4.4f, 1.4f, 0.3f), MaterialLibrary.Neon(new Color(1f, 0.15f, 0.2f), "cross"));
             // lobby: reception, waiting chairs; wards upstairs
@@ -280,7 +280,7 @@ namespace ViceCity
                 g.HealPlayer(100);
                 g.Notify("Doktor seni iyileştirdi.", UITheme.Good);
             }, 0f, 3f);
-            Register(ShopKind.Hospital, "Vice Genel Hastanesi", b.c + new Vector3(0f, 0.2f, -b.d * 0.5f - 3f), b.c);
+            Register(ShopKind.Hospital, "L.A. Genel Hastanesi", b.c + new Vector3(0f, 0.2f, -b.d * 0.5f - 3f), b.c);
             // ambulance bay
             for (int i = 0; i < 2; i++) VehicleFactory.Spawn("sedan", b.c + new Vector3(30f + i * 6f, 0.5f, -b.d * 0.5f - 10f), 0f, true, false);
         }
@@ -289,7 +289,7 @@ namespace ViceCity
         {
             Big b = Shell("PoliceHQ", PoliceRect, 3, 5f, MaterialLibrary.Facade("glass"), new Color(0.3f, 0.5f, 1f), 1, 8f, 6f);
             Transform t = b.root;
-            Sign(t, "VICE EMNİYET MÜDÜRLÜĞÜ", new Color(0.3f, 0.55f, 1f), new Vector3(0f, b.y[b.floors - 1] + 5.4f, -b.d * 0.5f - 0.6f), 30f);
+            Sign(t, "L.A. EMNİYET MÜDÜRLÜĞÜ", new Color(0.3f, 0.55f, 1f), new Vector3(0f, b.y[b.floors - 1] + 5.4f, -b.d * 0.5f - 0.6f), 30f);
             Prop(t, "FrontDesk", new Vector3(0f, 0.75f, -b.d * 0.5f + 12f), new Vector3(12f, 1.2f, 1.4f), MaterialLibrary.Wood);
             // holding cells along the back of the lobby: bars you can see through
             for (int c = 0; c < 5; c++)
@@ -313,7 +313,7 @@ namespace ViceCity
                 if (g.Wanted > 0 && Justice.I != null) { Justice.I.BeginArrest(Justice.I.ShouldJail(g.Wanted)); return; }
                 g.Notify("Memur: \"Kaydına göre profilin " + Justice.ProfileName + ". Temiz kal.\"", UITheme.Cyan);
             }, 0f, 3f);
-            Register(ShopKind.Police, "Vice Emniyet Müdürlüğü", b.c + new Vector3(0f, 0.2f, -b.d * 0.5f - 3f), b.c);
+            Register(ShopKind.Police, "L.A. Emniyet Müdürlüğü", b.c + new Vector3(0f, 0.2f, -b.d * 0.5f - 3f), b.c);
             for (int i = 0; i < 4; i++) VehicleFactory.Spawn("police", b.c + new Vector3(-30f + i * 7f, 0.5f, -b.d * 0.5f - 11f), 0f, true, false);
         }
 
@@ -321,7 +321,7 @@ namespace ViceCity
         {
             Big b = Shell("BankHQ", BankRect, 3, 5f, MaterialLibrary.Facade("deco"), new Color(0.2f, 1f, 0.7f), 1, 10f, 7f);
             Transform t = b.root;
-            Sign(t, "VICE MERKEZ BANKASI", new Color(0.25f, 1f, 0.75f), new Vector3(0f, b.y[b.floors - 1] + 5.4f, -b.d * 0.5f - 0.6f), 26f);
+            Sign(t, "L.A. MERKEZ BANKASI", new Color(0.25f, 1f, 0.75f), new Vector3(0f, b.y[b.floors - 1] + 5.4f, -b.d * 0.5f - 0.6f), 26f);
             for (int i = 0; i < 6; i++)
             {
                 Prop(t, "Counter", new Vector3(-15f + i * 6f, 0.7f, 2f), new Vector3(4.6f, 1.2f, 1.2f), MaterialLibrary.Wood);
@@ -357,7 +357,7 @@ namespace ViceCity
                 g.Notify("MERKEZ BANKASI SOYGUNU: +" + UIFactory.Money(loot) + "  ·  Kaç!", UITheme.Good);
                 g.SetWanted(Mathf.Max(g.Wanted, 4));
             }, 7f, 3f);
-            Register(ShopKind.Bank, "Vice Merkez Bankası", b.c + new Vector3(0f, 0.2f, -b.d * 0.5f - 3f), b.c);
+            Register(ShopKind.Bank, "L.A. Merkez Bankası", b.c + new Vector3(0f, 0.2f, -b.d * 0.5f - 3f), b.c);
         }
 
         void BuildHotel(string name, Vector4 rect, int floors, Color accent)
@@ -404,7 +404,7 @@ namespace ViceCity
             Vector4 r = TerminalRect;
             Big b = Shell("Terminal", r, 2, 7f, MaterialLibrary.Facade("glass"), new Color(0.3f, 0.9f, 1f), 99, 0f, 9f);
             Transform t = b.root;
-            Sign(t, "VICE ULUSLARARASI HAVALİMANI", new Color(0.3f, 0.9f, 1f), new Vector3(0f, b.y[1] + 7.4f, -b.d * 0.5f - 0.6f), 60f);
+            Sign(t, "L.A. ULUSLARARASI HAVALİMANI", new Color(0.3f, 0.9f, 1f), new Vector3(0f, b.y[1] + 7.4f, -b.d * 0.5f - 0.6f), 60f);
             for (int i = 0; i < 10; i++)
             {
                 Prop(t, "CheckIn", new Vector3(-100f + i * 22f, 0.7f, -4f), new Vector3(8f, 1.2f, 1.6f), MaterialLibrary.Cloth(new Color(0.2f, 0.25f, 0.3f)));
@@ -414,7 +414,7 @@ namespace ViceCity
             for (int row = 0; row < 3; row++) for (int i = 0; i < 24; i++)
                 Prop(t, "Seat", new Vector3(-100f + i * 8.5f, 0.45f, 9f + row * 3f), new Vector3(5f, 0.9f, 1f), MaterialLibrary.Cloth(new Color(0.2f, 0.6f, 0.8f)));
             // gates on the airside wall: E flies you somewhere
-            string[] dest = { "Uzak Ada", "Starfish Island" };
+            string[] dest = { "Uzak Ada", "Catalina Island" };
             Vector3[] to = { FarIslandCenter + new Vector3(0f, 0.6f, -60f), IslandCenter + new Vector3(0f, 0.6f, -40f) };
             int[] price = { 400, 250 };
             for (int g = 0; g < dest.Length; g++)
@@ -435,12 +435,12 @@ namespace ViceCity
             // a return kiosk on the far island
             Vector3 kiosk = FarIslandCenter + new Vector3(8f, 0.3f, -60f);
             MeshFactory.Box(root, "IslandKiosk", kiosk + new Vector3(0f, 1f, 0f), new Vector3(3f, 2f, 1.5f), MaterialLibrary.Neon(new Color(0.3f, 0.9f, 1f), "kiosk"), true);
-            Interactions.Add(kiosk, () => "[E] Vice Havalimanı'na uç  ·  $400", () =>
+            Interactions.Add(kiosk, () => "[E] LAX Havalimanı'na uç  ·  $400", () =>
             {
                 GameManager gm = GameManager.I;
                 if (!gm.SpendMoney(400f)) { gm.Notify("Bilet için paran yetmiyor.", UITheme.Bad); return; }
                 Cheats.TeleportTo(b.c + new Vector3(0f, 0.6f, 6f));
-                gm.Notify("Vice Havalimanı'na indin.", UITheme.Cyan);
+                gm.Notify("LAX Havalimanı'na indin.", UITheme.Cyan);
             }, 0f, 3f);
 
             // control tower and parked airliners
@@ -448,7 +448,7 @@ namespace ViceCity
             MeshFactory.Cylinder(root, "TowerCab", new Vector3(150f, 47f, 1890f), 8f, 6f, MaterialLibrary.DarkGlass, 16);
             for (int i = 0; i < 3; i++) Airliner(root, new Vector3(-280f + i * 110f, 0f, 1950f), 180f);
             Airliner(root, new Vector3(380f, 0f, 2040f), 90f);
-            Register(ShopKind.Airport, "Vice Uluslararası Havalimanı", b.c + new Vector3(0f, 0.2f, -b.d * 0.5f - 3f), b.c);
+            Register(ShopKind.Airport, "Los Angeles Uluslararası Havalimanı (LAX)", b.c + new Vector3(0f, 0.2f, -b.d * 0.5f - 3f), b.c);
         }
 
         static void Airliner(Transform root, Vector3 p, float yaw)

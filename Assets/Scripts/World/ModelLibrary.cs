@@ -16,18 +16,18 @@ namespace ViceCity
         static readonly Dictionary<string, Entry> Vehicles = new Dictionary<string, Entry>
         {
             { "sedan", new Entry { file = "sedan", yaw = 180f, tint = true } },
-            { "taxi", new Entry { file = "sedan", yaw = 180f, tint = true } },
-            { "luxury", new Entry { file = "sedan", yaw = 180f, tint = true } },
-            { "minivan", new Entry { file = "suv", tint = true } },
+            { "taxi", new Entry { file = "veh_taxi", tint = false } },   // 5.0 own Tripo model
+            { "luxury", new Entry { file = "veh_luxury", tint = false } },   // 5.0 own Tripo model
+            { "minivan", new Entry { file = "veh_minivan", yaw = 180f, tint = false } },   // 5.0 own Tripo model
             { "sport", new Entry { file = "sport", tint = true } },
-            { "super", new Entry { file = "sport", tint = true } },
-            { "coupe", new Entry { file = "sport", tint = true } },
+            { "super", new Entry { file = "veh_super", yaw = 180f, tint = false } },   // 5.0 own Tripo model
+            { "coupe", new Entry { file = "sport", tint = true } },   // the Tripo BMW came out broken (two fused bodies)
             { "suv", new Entry { file = "suv", tint = true } },
-            { "pickup", new Entry { file = "suv", tint = true } },
+            { "pickup", new Entry { file = "veh_pickup", tint = false } },   // 5.0 own Tripo model
             { "police", new Entry { file = "police", tint = false } },
             { "truck", new Entry { file = "truck", tint = true } },
-            { "ambulance", new Entry { file = "truck", tint = true } },
-            { "firetruck", new Entry { file = "truck", tint = true } },
+            { "ambulance", new Entry { file = "veh_ambulance", tint = false } },   // 5.0 own Tripo model
+            { "firetruck", new Entry { file = "veh_firetruck", yaw = 180f, tint = false } },   // 5.0 own Tripo model
             { "motorcycle", new Entry { file = "motorcycle", tint = true } },
             { "sportbike", new Entry { file = "motorcycle", tint = true } },
             { "chopper", new Entry { file = "motorcycle", tint = true } },

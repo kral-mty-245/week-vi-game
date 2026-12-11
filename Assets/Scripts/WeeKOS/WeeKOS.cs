@@ -323,6 +323,7 @@ namespace ViceCity
         void BootFrom(string dev)
         {
             if (dev == "WeeK SSD") { ShowBoot(); return; }
+            if (dev == "USB Bellek") { ShowUsbInstaller(); return; }   // 5.0: OS installer on the stick
             ShowNoBoot(dev == "USB Bellek" ? "USB bellekte önyüklenebilir bir sistem yok." : dev == "Ağ (PXE)" ? "PXE-E61: Ağ önyükleme sunucusu bulunamadı. Kablo bağlı mı?" : "Sürücüde disk yok.");
         }
 
@@ -364,10 +365,11 @@ namespace ViceCity
         {
             ClearScreen();
             screen = OSScreen.Boot;
-            Fill(screenRt, "Black", Color.black);
-            Text logo = T(screenRt, "<b>WeeK</b>OS", 110, Color.white, TextAnchor.MiddleCenter);
+            OsInfo os = UsbSystems[InstalledOs];   // 5.0: whatever was installed from USB
+            Fill(screenRt, "Black", os.bg);
+            Text logo = T(screenRt, os.logo, 110, Color.white, TextAnchor.MiddleCenter);
             logo.rectTransform.anchorMin = new Vector2(0, 0.45f); logo.rectTransform.anchorMax = new Vector2(1, 0.75f);
-            Text ver = T(screenRt, "WeeKOS 2.1  ·  Liquid", 22, new Color(1, 1, 1, 0.55f), TextAnchor.MiddleCenter);
+            Text ver = T(screenRt, os.ver, 22, new Color(1, 1, 1, 0.55f), TextAnchor.MiddleCenter);
             ver.rectTransform.anchorMin = new Vector2(0, 0.38f); ver.rectTransform.anchorMax = new Vector2(1, 0.46f);
             Text dots = T(screenRt, "", 46, Color.white, TextAnchor.MiddleCenter);
             dots.rectTransform.anchorMin = new Vector2(0, 0.2f); dots.rectTransform.anchorMax = new Vector2(1, 0.32f);
@@ -535,7 +537,7 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ wallpaper
 
-        static readonly string[] WallNames = { "Okyanus Camı", "Gün Batımı", "Vice Neon", "Aurora", "Gece Yarısı", "Pastel", "Orman", "Lav" };
+        static readonly string[] WallNames = { "Okyanus Camı", "Gün Batımı", "L.A. Neon", "Aurora", "Gece Yarısı", "Pastel", "Orman", "Lav" };
         static readonly Color[][] Walls =
         {
             new[] { new Color(0.1f, 0.45f, 0.95f), new Color(0.02f, 0.12f, 0.35f), new Color(0.3f, 0.9f, 1f), new Color(0.5f, 0.3f, 1f) },

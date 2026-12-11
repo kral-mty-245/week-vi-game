@@ -27,8 +27,8 @@ namespace ViceCity
         private readonly AppDef[] apps =
         {
             new AppDef("messages", "MSJ", "Mesajlar", "MESAJLAR", new Color(0.7f, 0.75f, 0.8f)),
-            new AppDef("bank", "$", "Banka", "BANK OF VICE", new Color(0.35f, 0.9f, 0.5f)),
-            new AppDef("stocks", "%", "Borsa", "VICE BORSA", new Color(0.35f, 0.75f, 1f)),
+            new AppDef("bank", "$", "Banka", "BANK OF L.A.", new Color(0.35f, 0.9f, 0.5f)),
+            new AppDef("stocks", "%", "Borsa", "L.A. BORSA", new Color(0.35f, 0.75f, 1f)),
             new AppDef("careers", "KRY", "Kariyer", "KARİYER MERKEZİ", new Color(1f, 0.7f, 0.25f)),
             new AppDef("social", "♥", "Vibe", "VIBE", new Color(1f, 0.3f, 0.65f)),
             new AppDef("camera", "◉", "Kamera", "KAMERA", new Color(1f, 0.85f, 0.2f)),
@@ -174,10 +174,10 @@ namespace ViceCity
         void seedMessages()
         {
             messages.Clear();
-            messages.Add(new MessageEntry("VEGA", "Hoş geldin Leo. Ocean Drive'daki kulüpte Marco'yu bul. Bu şehirde ilk kural: kimseye sırtını dönme.", "23:48"));
+            messages.Add(new MessageEntry("VEGA", "Hoş geldin Leo. Ocean Avenue'daki kulüpte Marco'yu bul. Bu şehirde ilk kural: kimseye sırtını dönme.", "23:48"));
             messages.Add(new MessageEntry("MARCO", "Kulübün arkasındayım. Gelirken gözünü dört aç; Vega'nın adamları her yerde.", "23:51"));
             messages.Add(new MessageEntry("BANKA", "Hesabına 5.000$ hoş geldin bonusu tanımlandı. Krediler 24 saat içinde onaylanır.", "09:00"));
-            messages.Add(new MessageEntry("BORSA", "VICE endeksi %2,4 yükseldi. Vega Holdings yatırımcıların gözdesi.", "17:20"));
+            messages.Add(new MessageEntry("BORSA", "L.A. endeksi %2,4 yükseldi. Vega Holdings yatırımcıların gözdesi.", "17:20"));
         }
 
         private RectTransform body;
@@ -276,6 +276,7 @@ namespace ViceCity
 
         void SetApp(string id)
         {
+            if (id == "cheats" && Cheats.Blocked) { if (GameManager.I != null) GameManager.I.Notify("Hileler online oyunda kapalı. Sadece tek oyunculu modda çalışır.", UITheme.Muted); id = "home"; }
             app = id;
             if (id != "home") LastOpenedApp = id;
             if (id != "cheats") cheatCat = null;
@@ -321,6 +322,7 @@ namespace ViceCity
         {
             Color pc = Justice.ProfileColor;
             AddInfo("<b>" + CharacterSwitch.ActiveName + "</b>   <color=#" + ColorUtility.ToHtmlStringRGB(pc) + ">" + Justice.ProfileName + "</color>\n<color=#8A97AB>" + SocialFeed.Followers.ToString("N0") + " takipçi</color>");
+            AddAction("↺ KİŞİLİĞİ SIFIRLA (NORMAL'e dön)", () => { Justice.ResetProfile(CharacterSwitch.ActiveIndex); if (GameManager.I != null) GameManager.I.Notify(CharacterSwitch.ActiveName + " profili sıfırlandı: " + Justice.ProfileName, Justice.ProfileColor); Rebuild(); }, UITheme.Amber);
             if (SocialFeed.Posts.Count == 0) { AddInfo("Akış henüz boş. Şehirde biraz dolaş."); return; }
             for (int i = 0; i < SocialFeed.Posts.Count; i++)
             {
@@ -444,13 +446,21 @@ namespace ViceCity
                 RectTransform row = UIFactory.Panel(content, "MimbusMenu", new Color(0.09f, 0.05f, 0.14f, 0.97f), 12f);
                 LayoutElement le = row.gameObject.AddComponent<LayoutElement>();
                 le.preferredHeight = 70; le.minHeight = 70;
-                bool online = OnlineSession && NetSession.I.IsHost;   // the panel belongs to the host only
-                Button ch = UIFactory.Button(row, "Cheats", "HİLELER", () => { mimbusUnlocked = false; SetApp("cheats"); }, UITheme.Violet, 16);
-                SetRect(ch.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(online ? 0.5f : 1f, 1), new Vector2(10, 10), new Vector2(online ? -4 : -10, -10));
-                if (online)
+                // offline: cheats only. online: no cheats; the panel only for the owner's accounts
+                if (!OnlineSession)
+                {
+                    Button ch = UIFactory.Button(row, "Cheats", "HİLELER", () => { mimbusUnlocked = false; SetApp("cheats"); }, UITheme.Violet, 16);
+                    SetRect(ch.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(1f, 1), new Vector2(10, 10), new Vector2(-10, -10));
+                }
+                else if (AdminAccess.IsMe)
                 {
                     Button pn = UIFactory.Button(row, "Panel", "PANEL", () => { mimbusUnlocked = false; Close(); AdminPanel.Ensure().Open(); }, UITheme.Pink, 16);
-                    SetRect(pn.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(4, 10), new Vector2(-10, -10));
+                    SetRect(pn.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(1, 1), new Vector2(10, 10), new Vector2(-10, -10));
+                }
+                else
+                {
+                    Text no = UIFactory.Label(row, "No", "Online oyunda hile yok. Tek oyunculu moda dön.", 15, UITheme.Muted, TextAnchor.MiddleCenter);
+                    SetRect(no.rectTransform, Vector2.zero, Vector2.one, new Vector2(10, 6), new Vector2(-10, -6));
                 }
             }
             for (int i = messages.Count - 1; i >= 0; i--)
@@ -594,11 +604,11 @@ namespace ViceCity
 
         void BuildCamera()
         {
-            AddInfo("Vice City'yi yakala. Fotoğraflar Belgeler\\ViceCity klasörüne kaydedilir.");
+            AddInfo("Los Angeles'ı yakala. Fotoğraflar Belgeler\\ViceCity klasörüne kaydedilir.");
             RectTransform view = UIFactory.Panel(content, "View", new Color(0.02f, 0.05f, 0.07f, 1f), 14f);
             LayoutElement le = view.gameObject.AddComponent<LayoutElement>();
             le.preferredHeight = 240; le.minHeight = 240;
-            Text v = UIFactory.Label(view, "ViewText", "◉\n\nVICE CITY\n\n1/125  ·  f/2.8  ·  ISO 100", 18, UITheme.Cyan, TextAnchor.MiddleCenter);
+            Text v = UIFactory.Label(view, "ViewText", "◉\n\nLOS ANGELES\n\n1/125  ·  f/2.8  ·  ISO 100", 18, UITheme.Cyan, TextAnchor.MiddleCenter);
             SetRect(v.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             AddAction("FOTOĞRAF ÇEK", TakePhoto, UITheme.Pink);
         }
@@ -615,7 +625,7 @@ namespace ViceCity
 
         void BuildSettings()
         {
-            AddInfo(GameData.GameTitle + "  ·  v" + GameData.Version + "\n\n" + GInput.HelpText());
+            AddInfo(GameData.GameTitle + "  ·  v" + GameData.Version + "\n\n" + GInput.HelpText() + "\n\n" + WeaponModels.Credit);
             AddAction("MÜZİK: " + (GameSettings.MusicVolume > 0.4f ? "AÇIK" : "KISIK"), () => { GameSettings.MusicVolume = GameSettings.MusicVolume > 0.4f ? 0.15f : 0.7f; if (AudioManager.I != null) AudioManager.I.SetVolumes(); Rebuild(); }, UITheme.Violet);
             AddAction("ALTYAZI: " + (GameSettings.Subtitles ? "AÇIK" : "KAPALI"), () => { GameSettings.Subtitles = !GameSettings.Subtitles; Rebuild(); }, UITheme.Cyan);
         }

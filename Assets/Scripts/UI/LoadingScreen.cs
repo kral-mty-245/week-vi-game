@@ -24,16 +24,16 @@ namespace ViceCity
         private bool simpleMode;
         private readonly string[] tips =
         {
-            "Vice City'de kimse bedava bir şey vermez.",
+            "Los Angeles'ta kimse bedava bir şey vermez.",
             "Araç çalarken polis sirenlerine dikkat et.",
             "Telefonundan (Ctrl+O) borsayı takip edebilirsin.",
             "Sağlık ve zırhını mağazalarda yenile.",
             "Görev işaretlerine E ile etkileşime geç.",
             "Gece, neon ışıkların ve tehlikenin zamanıdır.",
             "Banka kredisi hayallerini hızlandırır, borcunu unutma.",
-            "Vice City'nin her köşesinde bir hikâye var.",
+            "Los Angeles'ın her köşesinde bir hikâye var.",
             "Araçta Shift nitro gibi çalışır; hız göstergesini izle.",
-            "Starfish Island'a köprüden ulaşabilirsin."
+            "Catalina Island'a köprüden ulaşabilirsin."
         };
 
         public void Build(Transform canvas)

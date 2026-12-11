@@ -402,7 +402,7 @@ namespace ViceCity
             float h = GameManager.I != null && GameManager.I.DayNight != null ? GameManager.I.DayNight.TimeOfDay : 12f;
             int temp = Mathf.RoundToInt((WeatherSystem.Winter ? -2 : 27) + Mathf.Sin((h - 9) / 24f * Mathf.PI * 2) * 5 - (cur == WeatherType.Rain || cur == WeatherType.Storm ? 4 : 0));
             Glass(w.body, "G", 0.8f, 22f);
-            T(w.body, "<size=30>Vice City</size>\n<size=110><b>" + temp + "°</b></size>\n<size=34>" + WeatherName(cur) + "</size>\nNem %" + (cur == WeatherType.Rain ? 88 : 64) + "  ·  Rüzgâr " + (cur == WeatherType.Storm ? 42 : 12) + " km/s  ·  UV " + (h > 10 && h < 16 && cur == WeatherType.Clear ? 9 : 2) + "\n\n" +
+            T(w.body, "<size=30>Los Angeles</size>\n<size=110><b>" + temp + "°</b></size>\n<size=34>" + WeatherName(cur) + "</size>\nNem %" + (cur == WeatherType.Rain ? 88 : 64) + "  ·  Rüzgâr " + (cur == WeatherType.Storm ? 42 : 12) + " km/s  ·  UV " + (h > 10 && h < 16 && cur == WeatherType.Clear ? 9 : 2) + "\n\n" +
                 "Sonraki saatler:  " + (Mathf.FloorToInt(h + 1) % 24) + ":00 " + (temp) + "°   " + (Mathf.FloorToInt(h + 3) % 24) + ":00 " + (temp - 1) + "°   " + (Mathf.FloorToInt(h + 6) % 24) + ":00 " + (temp - 3) + "°", 22, Fg, TextAnchor.MiddleCenter);
             RectTransform b = R(w.body, "Real", 0.3f, 0.03f, 0.7f, 0.12f);
             Btn(b, "Gerçek hava (internet)", () => { Win bw = OpenApp("browser"); if (bw != null) Navigate("https://wttr.in/?format=4"); }, null, 17);
@@ -519,7 +519,7 @@ namespace ViceCity
         {
             UIFactory.Clear(w.body);
             ScrollRect sr; RectTransform content = Scroll(w.body, out sr);
-            RectTransform h = Row(content, 60); T(h, "<b>Vice Borsa</b>  ·  canlı (oyun içi)", 26, Fg, TextAnchor.MiddleLeft);
+            RectTransform h = Row(content, 60); T(h, "<b>L.A. Borsa</b>  ·  canlı (oyun içi)", 26, Fg, TextAnchor.MiddleLeft);
             List<Text> labels = new List<Text>();
             if (GameData.Stocks != null)
                 foreach (StockDef s in GameData.Stocks) { RectTransform r = Row(content, 52); Glass(r, "G", 0.6f, 12f); Text t = T(r, "", 19, Fg, TextAnchor.MiddleLeft); t.rectTransform.offsetMin = new Vector2(14, 0); labels.Add(t); }

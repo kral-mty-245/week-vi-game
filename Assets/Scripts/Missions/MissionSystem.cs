@@ -264,6 +264,23 @@ namespace ViceCity
         {
             if (GameManager.I == null || GameManager.I.Traffic == null || GameManager.I.Player == null) return;
             Vector3 p = GameManager.I.Player.transform.position;
+            if (CityGenerator.UsingNew)
+            {
+                Vector3 fw = GameManager.I.Player.transform.forward; fw.y = 0f;
+                Vector3 lane, dir;
+                if (CityGenerator.LaneNear(p + fw.normalized * 85f, fw, out lane, out dir))
+                {
+                    destroyTarget = GameManager.I.Traffic.SpawnMissionVehicle(id, lane + Vector3.up * 0.15f, Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg);
+                    if (destroyTarget == null) return;
+                    destroyTarget.isAI = true;
+                    destroyTarget.health = destroyTarget.maxHealth = 170f;
+                    GameManager.I.Traffic.PutOnStreets(destroyTarget, 19f);
+                    GameManager.I.Traffic.traffic.Add(destroyTarget);
+                    missionVehicles.Add(destroyTarget);
+                    if (GameManager.I != null) GameManager.I.Notify("Hedef araç yola çıktı!", UITheme.Pink);
+                    return;
+                }
+            }
             float x = Mathf.Round(p.x / 60f) * 60f + 3.2f;
             float z = Mathf.Clamp(p.z + 85f, -430f, GameData.CityMaxZ - 50f);
             destroyTarget = GameManager.I.Traffic.SpawnMissionVehicle(id, new Vector3(x, 0.15f, z), 0f);
@@ -288,7 +305,13 @@ namespace ViceCity
                 float side = i % 2 == 0 ? 1f : -1f;
                 float x = Mathf.Round((p.x + side * 60f) / 60f) * 60f + 3.2f;
                 float z = Mathf.Clamp(p.z - 90f - i * 25f, -450f, GameData.CityMaxZ - 30f);
-                Vehicle v = GameManager.I.Traffic.SpawnMissionVehicle(id, new Vector3(x, 0.15f, z), 0f);
+                Vector3 spawnAt = new Vector3(x, 0.15f, z); float spawnYaw = 0f;
+                if (CityGenerator.UsingNew)
+                {
+                    Vector3 lane, dir, back = GameManager.I.Player.transform.forward; back.y = 0f;
+                    if (CityGenerator.LaneNear(p - back.normalized * (90f + i * 25f), back, out lane, out dir)) { spawnAt = lane + Vector3.up * 0.15f; spawnYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg; }
+                }
+                Vehicle v = GameManager.I.Traffic.SpawnMissionVehicle(id, spawnAt, spawnYaw);
                 if (v == null) continue;
                 v.isAI = true;
                 v.roadChase = true;

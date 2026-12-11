@@ -94,7 +94,7 @@ namespace ViceCity
             RectTransform zb = UIFactory.Panel(root, "ZoneBox", new Color(0, 0, 0, 0.72f), 4f);
             zb.anchorMin = zb.anchorMax = new Vector2(0, 0); zb.pivot = new Vector2(0, 0);
             zb.anchoredPosition = new Vector2(30, 52); zb.sizeDelta = new Vector2(300, 44);
-            zoneLabel = UIFactory.Label(zb, "Zone", "VICE BEACH", 20, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display);
+            zoneLabel = UIFactory.Label(zb, "Zone", "VENICE BEACH", 20, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display);
             SetRect(zoneLabel.rectTransform, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-10, 0));
 
             RectTransform hb = UIFactory.Panel(root, "Hints", new Color(0, 0, 0, 0.72f), 4f);

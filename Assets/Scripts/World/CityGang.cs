@@ -136,7 +136,7 @@ namespace ViceCity
     public class GangBase : MonoBehaviour
     {
         public static GangBase I;
-        public int crewSize = 14;
+        public int crewSize = 22;
         private readonly List<Pedestrian> crew = new List<Pedestrian>();
         private float tick;
         private float emptySince = -1f;

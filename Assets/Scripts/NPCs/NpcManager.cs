@@ -245,7 +245,7 @@ namespace ViceCity
         public Pedestrian SpawnGang(Vector3 pos)
         {
             Pedestrian p = SpawnAt(pos, true, false, null);
-            if (p != null) { p.homeGang = true; p.Home = pos; }
+            if (p != null) { p.homeGang = true; p.Home = pos; p.health = p.maxHealth = 240f; }   // 5.0: gangsters are hard to put down
             return p;
         }
 
