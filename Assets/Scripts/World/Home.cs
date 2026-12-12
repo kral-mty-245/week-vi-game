@@ -21,7 +21,8 @@ namespace ViceCity
         public Space Current { get; private set; }
 
         static readonly Vector3 LobbyBase = new Vector3(2400f, 0f, 3000f);
-        static readonly Vector3 CorridorBase = new Vector3(2400f, 0f, 3100f);
+        public const float FloorY = 14f;   // the 5th floor really is above the lobby; the lift travels between them
+        static readonly Vector3 CorridorBase = LobbyBase + new Vector3(14f, FloorY, 5f);
         static readonly Vector3 FlatBase = new Vector3(2400f, 0f, 3200f);
 
         private bool lobbyBuilt, corridorBuilt;
@@ -29,8 +30,9 @@ namespace ViceCity
         private readonly HashSet<int> builtFlats = new HashSet<int>();
         /// <summary>The flat the player is in / goes to (story: 4 = "Daire 5"; online: the one NetSession assigned).</summary>
         private int flatIndex = 4;
-        /// <summary>Each of the 8 doors has its own flat, side by side far from the city (flat 4 keeps the old spot).</summary>
-        static Vector3 FlatBaseOf(int i) { return FlatBase + new Vector3((i - 4) * 40f, 0f, 0f); }
+        /// <summary>Each of the 8 doors has its own flat, side by side far from the city.
+        /// Flat 5 is joined to the corridor; online the flats stay apart so that friends at home do not overlap.</summary>
+        static Vector3 FlatBaseOf(int i) { return i == 4 && !Online ? CorridorBase + new Vector3(DoorX(4) - 4.5f, 0f, 3.5f) : FlatBase + new Vector3((i - 4) * 40f, 0f, 0f); }
         Vector3 CurBase { get { return FlatBaseOf(flatIndex); } }
         static bool Online { get { return GameManager.I != null && GameManager.I.OnlineMode && NetSession.I != null && NetSession.I.Status == NetSession.State.InSession; } }
         int OwnFlat { get { return Online && NetSession.I.MyFlat >= 0 ? NetSession.I.MyFlat : 4; } }
@@ -158,20 +160,38 @@ namespace ViceCity
         }
 
         /// <summary>A rectangular room: floor, ceiling, four walls (front wall has a door gap at doorX).</summary>
-        void Room(Vector3 b, float x0, float x1, float z0, float z1, float h, Material wall, Material floor, Material ceil, float doorX, float doorW)
+        void Room(Vector3 b, float x0, float x1, float z0, float z1, float h, Material wall, Material floor, Material ceil, float doorX, float doorW, float backGap = 0f, float backGapW = 0f, float backGapH = 0f, bool open = false)
         {
             float w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2f, cz = (z0 + z1) / 2f;
             B(b, "Floor", new Vector3(cx, -0.1f, cz), new Vector3(w + 1f, 0.2f, d + 1f), floor, true);
             B(b, "Ceiling", new Vector3(cx, h + 0.1f, cz), new Vector3(w + 1f, 0.2f, d + 1f), ceil, true);
-            B(b, "WallBack", new Vector3(cx, h / 2f, z1 + 0.15f), new Vector3(w + 0.6f, h, 0.3f), wall, true);
+            if (backGapW <= 0f) B(b, "WallBack", new Vector3(cx, h / 2f, z1 + 0.15f), new Vector3(w + 0.6f, h, 0.3f), wall, true);
+            else BackWall(b, x0 - 0.3f, x1 + 0.3f, z1, h, wall, backGap, backGapW, backGapH);
             B(b, "WallL", new Vector3(x0 - 0.15f, h / 2f, cz), new Vector3(0.3f, h, d), wall, true);
             B(b, "WallR", new Vector3(x1 + 0.15f, h / 2f, cz), new Vector3(0.3f, h, d), wall, true);
             float lw = (doorX - doorW / 2f) - x0, rw = x1 - (doorX + doorW / 2f);
             B(b, "WallFrontL", new Vector3(x0 + lw / 2f, h / 2f, z0 - 0.15f), new Vector3(lw, h, 0.3f), wall, true);
             B(b, "WallFrontR", new Vector3(x1 - rw / 2f, h / 2f, z0 - 0.15f), new Vector3(rw, h, 0.3f), wall, true);
             B(b, "DoorHeader", new Vector3(doorX, h - 0.45f, z0 - 0.15f), new Vector3(doorW, 0.9f, 0.3f), wall);
+            if (open) return;
             B(b, "DoorStop", new Vector3(doorX, 1.5f, z0 - 0.4f), new Vector3(doorW, 3f, 0.2f), wall, true).GetComponent<MeshRenderer>().enabled = false;
             MeshFactory.ExitDoor(root, b + new Vector3(doorX, 0f, z0 - 0.2f), doorW, h - 0.9f);
+        }
+
+        void BackWall(Vector3 b, float x0, float x1, float z1, float h, Material wall, float gx, float gw, float gh)
+        {
+            float l = gx - gw / 2f, r = gx + gw / 2f;
+            if (b == CorridorBase)
+            {
+                // the same wall also has the lift's opening near its left end
+                BackWall(b + Vector3.up * 0.0001f, x0, l, z1, h, wall, -14f, HomeLift.DoorW, HomeLift.DoorH);
+                B(b, "WallBack", new Vector3((r + x1) / 2f, h / 2f, z1 + 0.15f), new Vector3(x1 - r, h, 0.3f), wall, true);
+                B(b, "WallBackTop", new Vector3(gx, (gh + h) / 2f, z1 + 0.15f), new Vector3(gw, h - gh, 0.3f), wall, true);
+                return;
+            }
+            B(b, "WallBack", new Vector3((x0 + l) / 2f, h / 2f, z1 + 0.15f), new Vector3(l - x0, h, 0.3f), wall, true);
+            B(b, "WallBack", new Vector3((r + x1) / 2f, h / 2f, z1 + 0.15f), new Vector3(x1 - r, h, 0.3f), wall, true);
+            B(b, "WallBackTop", new Vector3(gx, (gh + h) / 2f, z1 + 0.15f), new Vector3(gw, h - gh, 0.3f), wall, true);
         }
 
         void Batch()
@@ -205,6 +225,8 @@ namespace ViceCity
             if (EntrancePos != Vector3.zero) return;
             root = NewRoot("HomeExterior");
             // the city now builds a full-size apartment block; its door is the entrance
+            Vector3 ds; float dy;
+            if (ShopPortals.I != null && ShopPortals.I.HomeDoor(out ds, out dy)) { EntrancePos = ds; exitOffset = Vector3.zero; exitYaw = dy; return; }
             if (CityGenerator.I != null && CityGenerator.I.ApartmentBuilt)
             {
                 EntrancePos = CityGenerator.I.ApartmentEntrance;
@@ -249,6 +271,7 @@ namespace ViceCity
 
         public bool NearEntrance(Vector3 pos)
         {
+            if (ShopPortals.HomeLive) return false;   // the door is open: just walk in
             if (!viceSaved && EntrancePos != Vector3.zero && EntrancePos != altEntrance) { viceEntrance = EntrancePos; viceExitOffset = exitOffset; viceExitYaw = exitYaw; viceSaved = true; }
             if (Near(pos, altEntrance)) { EntrancePos = altEntrance; exitOffset = altExitOffset; exitYaw = altExitYaw; return true; }
             if (viceSaved && Near(pos, viceEntrance)) { EntrancePos = viceEntrance; exitOffset = viceExitOffset; exitYaw = viceExitYaw; return true; }
@@ -274,6 +297,68 @@ namespace ViceCity
             fade.color = new Color(0, 0, 0, to);
         }
 
+        /// <summary>The player is in the building whose rooms are physically joined (lobby, lift, corridor, flat 5).</summary>
+        public bool Connected { get { return Current != Space.None && !(Current == Space.Apartment && Online); } }
+
+        void BuildAll()
+        {
+            EnsureRoot();
+            if (flatsOnline != Online) { builtFlats.Clear(); flatsOnline = Online; }
+            if (!lobbyBuilt) BuildLobby();
+            if (!corridorBuilt) BuildCorridor();
+            if (!Online && !builtFlats.Contains(4)) BuildFlat(4);
+            if (lift == null) { lift = new GameObject("HomeLift").AddComponent<HomeLift>(); lift.transform.SetParent(transform, false); lift.Build(LobbyBase + new Vector3(0f, 0f, 8.3f), FloorY); BuildFlatDoor(); }
+        }
+        bool flatsOnline;
+        HomeLift lift;
+        public HomeLift Lift { get { return lift; } }
+        Transform flatHinge; Collider flatLeaf; float flatOpen;
+
+        public bool PreparePortal(out Vector3 b, out float w) { BuildAll(); b = LobbyBase; w = 11.6f; return true; }
+
+        public void EnterByDoor()
+        {
+            BuildAll();
+            if (!Online) flatIndex = 4;
+            Current = Space.Lobby;
+            InteriorManager.I.BeginExternal(EntrancePos, Interact);
+            GameManager.I.Notify("Sahil Apartmanı", UITheme.Cyan);
+        }
+
+        public void LeaveByDoor()
+        {
+            Current = Space.None;
+            InteriorManager.I.EndExternal();
+            if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(EntrancePos + exitOffset, exitYaw);
+        }
+
+        /// <summary>Flat 5's own door: swings into the flat when you come up to it.</summary>
+        void BuildFlatDoor()
+        {
+            flatHinge = new GameObject("FlatDoorHinge").transform;
+            flatHinge.SetParent(transform, false);
+            flatHinge.position = CorridorBase + new Vector3(DoorX(4) - 0.68f, 0f, 3.25f);
+            Material dm = MaterialLibrary.Cloth(new Color(0.2f, 0.5f, 0.85f));
+            GameObject leaf = MeshFactory.Box(flatHinge, "FlatDoorLeaf", new Vector3(0.68f, 1.09f, 0f), new Vector3(1.34f, 2.16f, 0.07f), dm, true);
+            flatLeaf = leaf.GetComponent<Collider>();
+            foreach (float z in new[] { -0.07f, 0.07f }) MeshFactory.Box(flatHinge, "Knob", new Vector3(1.22f, 1.05f, z), new Vector3(0.14f, 0.05f, 0.06f), MaterialLibrary.Metal);
+            for (int i = 0; i < 2; i++) MeshFactory.Box(flatHinge, "Panel", new Vector3(0.68f, 0.6f + i * 0.95f, -0.04f), new Vector3(0.95f, 0.75f, 0.02f), MaterialLibrary.Cloth(new Color(0.16f, 0.42f, 0.74f)));
+        }
+
+        void UpdateConnected()
+        {
+            PlayerController pl = GameManager.I != null ? GameManager.I.Player : null;
+            if (pl == null || lift == null || !Connected) return;
+            Vector3 p = pl.transform.position, c = p - CorridorBase;
+            if (!busy && !intro) Current = c.y < -4f ? Space.Lobby : !Online && c.z > 3.4f && Mathf.Abs(c.x - DoorX(4)) < 12f ? Space.Apartment : Space.Corridor;
+            if (flatHinge == null || Online) return;
+            bool want = Mathf.Abs(c.y) < 2f && Mathf.Abs(c.x - DoorX(4)) < 1.5f && Mathf.Abs(c.z - 3.2f) < 1.7f;
+            if (want && flatOpen <= 0.01f && AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.5f);
+            flatOpen = Mathf.MoveTowards(flatOpen, want ? 1f : 0f, Time.deltaTime * 2.6f);
+            flatHinge.localRotation = Quaternion.Euler(0f, -Mathf.SmoothStep(0f, 100f, flatOpen), 0f);
+            flatLeaf.enabled = flatOpen < 0.25f;
+        }
+
         public void EnterLobby() { if (!busy) StartCoroutine(GoRoutine(Space.Lobby, true)); }
 
         IEnumerator GoRoutine(Space target, bool fromStreet)
@@ -289,19 +374,17 @@ namespace ViceCity
         {
             PlayerController pl = GameManager.I.Player;
             if (pl == null) return;
-            EnsureRoot();
+            BuildAll();
             Current = s;
             if (s == Space.Lobby)
             {
-                if (!lobbyBuilt) BuildLobby();
                 if (fromStreet) InteriorManager.I.BeginExternal(EntrancePos, Interact);
                 pl.Teleport(LobbyBase + new Vector3(0f, 0.1f, 2.0f), 0f);
                 if (fromStreet) GameManager.I.Notify("Sahil Apartmanı", UITheme.Cyan);
             }
             else if (s == Space.Corridor)
             {
-                if (!corridorBuilt) BuildCorridor();
-                pl.Teleport(CorridorBase + new Vector3(-13.5f, 0.1f, 1.5f), 270f * 0f + 90f);
+                pl.Teleport(CorridorBase + new Vector3(-11.5f, 0.1f, 1.5f), 90f);
                 if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Pickup, 0.5f, 0.7f);
                 GameManager.I.Notify("5. kat", UITheme.Muted);
             }
@@ -338,13 +421,13 @@ namespace ViceCity
             {
                 Vector3 l = pos - LobbyBase;
                 if (l.z < 3.2f && Mathf.Abs(l.x) < 3f) { if (e) { LeaveToStreet(); return ""; } return "[E]  Dışarı çık"; }
-                if (l.z > 6f && Mathf.Abs(l.x) < 3f) { if (e) { StartCoroutine(GoRoutine(Space.Corridor, false)); return ""; } return "[E]  Asansör  ·  5. kat"; }
+                { string lp = lift != null ? lift.Prompt(pos, e) : null; if (lp != null) return lp; }
                 if (l.x < -3.5f && Mathf.Abs(l.z - 4f) < 3.5f) { if (e) GameManager.I.Notify("Posta kutun: boş. (Daire 5)", UITheme.Muted); return "[E]  Posta kutuları"; }
             }
             else if (Current == Space.Corridor)
             {
                 Vector3 l = pos - CorridorBase;
-                if (l.x < -12.5f) { if (e) { StartCoroutine(GoRoutine(Space.Lobby, false)); return ""; } return "[E]  Asansör  ·  Lobi"; }
+                { string lp = lift != null ? lift.Prompt(pos, e) : null; if (lp != null) return lp; }
                 for (int i = 0; i < 8; i++)
                 {
                     float dx = DoorX(i);
@@ -353,6 +436,7 @@ namespace ViceCity
                         int door = i;
                         if (i == OwnFlat)
                         {
+                            if (!Online) return "Daire 5  ·  senin evin";
                             if (e) { if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f); GameManager.I.Notify("Anahtarınla kapıyı açtın.", UITheme.Good); flatIndex = door; StartCoroutine(GoRoutine(Space.Apartment, false)); return ""; }
                             return "[E]  Daire " + (i + 1) + "  ·  evine gir";
                         }
@@ -377,7 +461,7 @@ namespace ViceCity
             else if (Current == Space.Apartment)
             {
                 Vector3 l = pos - CurBase;
-                if (l.z < 3f && Mathf.Abs(l.x - 4.5f) < 2f) { if (e) { StartCoroutine(GoRoutine(Space.Corridor, false)); return ""; } return "[E]  Dairenin kapısı  ·  koridor"; }
+                if (Online && l.z < 3f && Mathf.Abs(l.x - 4.5f) < 2f) { if (e) { StartCoroutine(GoRoutine(Space.Corridor, false)); return ""; } return "[E]  Dairenin kapısı  ·  koridor"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(-4.6f, 6.2f)) < 1.2f) { if (e) WeeKOS.Ensure().Open(flatIndex); return "[E]  Bilgisayar  ·  WeeKOS"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(-4.2f, 7.4f)) < 3.0f) { if (e) StartCoroutine(SleepRoutine()); return "[E]  Yatak  ·  dinlen (sabaha kadar)"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(-1.5f, 3.9f)) < 2.2f) { if (e) StartCoroutine(BreakfastRoutine(false)); return "[E]  Mutfak masası  ·  yemek ye"; }
@@ -403,6 +487,7 @@ namespace ViceCity
         void Update()
         {
             if (tvMode && (GameManager.I == null || !GameManager.I.ChoiceOpen)) CloseTv();
+            UpdateConnected();
             if (Current != Space.Corridor) return;
             if (Online) { for (int i = 0; i < neighbours.Count; i++) if (neighbours[i] != null && neighbours[i].gameObject.activeSelf) neighbours[i].gameObject.SetActive(false); return; }
             neighbourTimer -= Time.deltaTime;
@@ -529,8 +614,9 @@ namespace ViceCity
 
         public bool StartInBed()
         {
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcNoCine") >= 0 || GameManager.I == null || GameManager.I.Player == null) return false;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcNoCine") >= 0 || OrtakoyMap.Starting || GameManager.I == null || GameManager.I.Player == null) return false;
             StartCoroutine(IntroRoutine());
+            StartCoroutine(SkipWatch());
             return true;
         }
 
@@ -623,13 +709,47 @@ namespace ViceCity
                 yield return null;
             }
             yield return Fade(1f, 0.5f);
+            FinishIntro();
+            yield return Fade(0f, 0.8f);
+        }
+
+        /// <summary>Watching for the skip button while the morning plays; jumps straight to the corridor.</summary>
+        IEnumerator SkipWatch()
+        {
+            skipUi = IntroSkip.Show(0f);
+            while (intro)
+            {
+                if (skipUi.Pressed)
+                {
+                    StopAllCoroutines();   // the morning, its fades and the camera tracking
+                    FinishIntro();
+                    StartCoroutine(Fade(0f, 0.4f));
+                    yield break;
+                }
+                yield return null;
+            }
+        }
+        IntroSkip skipUi;
+        public bool QaSkipIntro() { if (!intro || skipUi == null) return false; skipUi.Press(); return true; }
+
+        /// <summary>The state the game begins in, whether the morning was watched or skipped.</summary>
+        void FinishIntro()
+        {
+            GameManager g = GameManager.I; PlayerController pl = g.Player; CameraRig cam = CameraRig.Instance;
+            if (skipUi != null) skipUi.Close();
+            busy = false;
+            SetBreakfastProps(false);
+            pl.Avatar.anim.enabled = true;
+            pl.Avatar.transform.localRotation = Quaternion.identity;
+            pl.Avatar.transform.localPosition = Vector3.zero;
+            pl.Avatar.anim.SetMove(0f, true);
+            pl.Combat.SetVisible(true);
             Place(Space.Corridor, false);
             pl.SetScripted(false);
             if (cam != null) { cam.SetCinematic(false); cam.SetTarget(pl.transform, false); cam.SnapBehind(); }
             // in front of apartment 5's door: the game begins here
             pl.Teleport(CorridorBase + new Vector3(DoorX(4), 0.1f, 1.3f), 180f);
             if (cam != null) { cam.Yaw = 180f; cam.SnapBehind(); }
-            yield return Fade(0f, 0.8f);
             intro = false;
             g.InCutscene = false;
             g.OnIntroFinished();
@@ -656,13 +776,9 @@ namespace ViceCity
             Vector3 b = LobbyBase;
             Material wall = MaterialLibrary.Cloth(new Color(0.9f, 0.86f, 0.78f));
             Material floor = MaterialLibrary.Cloth(new Color(0.55f, 0.5f, 0.45f));
-            Room(b, -6f, 6f, 0f, 8f, 3.4f, wall, floor, MaterialLibrary.Cloth(new Color(0.95f, 0.95f, 0.93f)), 0f, 3f);
+            Room(b, -6f, 6f, 0f, 8f, 3.4f, wall, floor, MaterialLibrary.Cloth(new Color(0.95f, 0.95f, 0.93f)), 0f, 3f, 0f, HomeLift.DoorW, HomeLift.DoorH);
             for (int x = -2; x <= 2; x++) for (int z = 0; z < 4; z++) B(b, "Tile", new Vector3(x * 2.4f, 0.005f, 1f + z * 2f), new Vector3(2.4f, 0.01f, 2f), ((x + z) & 1) == 0 ? floor : MaterialLibrary.Cloth(new Color(0.8f, 0.76f, 0.7f)));
             // lift
-            B(b, "LiftBody", new Vector3(0, 1.4f, 7.7f), new Vector3(2.4f, 2.8f, 0.3f), MaterialLibrary.Metal, true);
-            B(b, "LiftDoorL", new Vector3(-0.55f, 1.3f, 7.5f), new Vector3(1.0f, 2.5f, 0.06f), MaterialLibrary.Cloth(new Color(0.7f, 0.72f, 0.75f)));
-            B(b, "LiftDoorR", new Vector3(0.55f, 1.3f, 7.5f), new Vector3(1.0f, 2.5f, 0.06f), MaterialLibrary.Cloth(new Color(0.7f, 0.72f, 0.75f)));
-            B(b, "LiftButton", new Vector3(1.5f, 1.2f, 7.5f), new Vector3(0.12f, 0.2f, 0.04f), MaterialLibrary.Neon(new Color(1f, 0.7f, 0.2f), "liftbtn"));
             // mailboxes
             for (int i = 0; i < 8; i++)
                 B(b, "Mailbox", new Vector3(-5.75f, 1.2f + (i / 4) * 0.45f, 2.2f + (i % 4) * 0.6f), new Vector3(0.2f, 0.4f, 0.5f), MaterialLibrary.Cloth(i == 4 ? new Color(0.3f, 0.85f, 1f) : new Color(0.6f, 0.62f, 0.66f)));
@@ -694,22 +810,20 @@ namespace ViceCity
             Vector3 b = CorridorBase;
             Material wall = MaterialLibrary.Cloth(new Color(0.82f, 0.8f, 0.74f));
             Material carpet = MaterialLibrary.Cloth(new Color(0.45f, 0.18f, 0.2f));
-            Room(b, -16f, 16f, 0f, 3f, 3.0f, wall, carpet, MaterialLibrary.Cloth(new Color(0.95f, 0.95f, 0.93f)), 0f, 0.1f);
+            Room(b, -16f, 16f, 0f, 3f, 3.0f, wall, carpet, MaterialLibrary.Cloth(new Color(0.95f, 0.95f, 0.93f)), 0f, 0.1f, DoorX(4), 1.4f, 2.2f);
             B(b, "Runner", new Vector3(0, 0.02f, 1.5f), new Vector3(31f, 0.03f, 1.2f), MaterialLibrary.Cloth(new Color(0.65f, 0.25f, 0.28f)));
             for (int i = 0; i < 8; i++)
             {
                 float x = DoorX(i);
                 Material dm = MaterialLibrary.Cloth(i == 4 ? new Color(0.2f, 0.5f, 0.85f) : new Color(0.45f, 0.3f, 0.2f));
-                B(b, "Door" + (i + 1), new Vector3(x, 1.1f, 3.04f), new Vector3(1.1f, 2.2f, 0.08f), dm);
-                B(b, "DoorFrame", new Vector3(x, 1.15f, 3.0f), new Vector3(1.3f, 2.3f, 0.04f), MaterialLibrary.Cloth(new Color(0.9f, 0.9f, 0.88f)));
+                if (i != 4) B(b, "Door" + (i + 1), new Vector3(x, 1.1f, 3.04f), new Vector3(1.1f, 2.2f, 0.08f), dm);
+                if (i != 4) B(b, "DoorFrame", new Vector3(x, 1.15f, 3.0f), new Vector3(1.3f, 2.3f, 0.04f), MaterialLibrary.Cloth(new Color(0.9f, 0.9f, 0.88f)));
                 B(b, "Plate", new Vector3(x + 0.8f, 1.5f, 3.0f), new Vector3(0.25f, 0.15f, 0.03f), MaterialLibrary.Neon(i == 4 ? new Color(0.3f, 0.9f, 1f) : new Color(1f, 0.85f, 0.5f), "plate" + (i == 4)));
                 B(b, "Doormat", new Vector3(x, 0.04f, 2.6f), new Vector3(0.9f, 0.04f, 0.5f), MaterialLibrary.Cloth(new Color(0.25f, 0.25f, 0.28f)));
                 if (i % 2 == 0) AddLamp(b + new Vector3(x, 2.7f, 1.5f), 7f, 1.8f, new Color(1f, 0.92f, 0.8f));
             }
             // lift at the left end
-            B(b, "LiftDoor", new Vector3(-15.85f, 1.3f, 1.5f), new Vector3(0.06f, 2.5f, 1.4f), MaterialLibrary.Cloth(new Color(0.7f, 0.72f, 0.75f)));
-            B(b, "LiftButton", new Vector3(-15.8f, 1.2f, 0.4f), new Vector3(0.04f, 0.2f, 0.12f), MaterialLibrary.Neon(new Color(1f, 0.7f, 0.2f), "liftbtn"));
-            MeshFactory.NeonSign(root, "FloorSign", "5", new Color(0.3f, 0.85f, 1f), b + new Vector3(-15.5f, 2.5f, 1.5f), 0.8f, 0.6f, 90f);
+            MeshFactory.NeonSign(root, "FloorSign", "5", new Color(0.3f, 0.85f, 1f), b + new Vector3(-15.8f, 2.2f, 1.5f), 0.8f, 0.6f, -90f);
             Batch();
             // neighbours standing by their doors
             for (int i = 0; i < 8; i++)
@@ -729,8 +843,9 @@ namespace ViceCity
             Material wall = MaterialLibrary.Cloth(new Color(0.93f, 0.9f, 0.84f));
             Material wood = MaterialLibrary.Cloth(new Color(0.55f, 0.36f, 0.2f));
             Material floor = MaterialLibrary.Cloth(new Color(0.62f, 0.45f, 0.3f));
-            Room(b, -6f, 6f, 0f, 10f, 3.1f, wall, floor, MaterialLibrary.Cloth(new Color(0.97f, 0.97f, 0.95f)), 4.5f, 1.4f);
-            B(b, "Door", new Vector3(4.5f, 1.1f, -0.05f), new Vector3(1.2f, 2.2f, 0.06f), MaterialLibrary.Cloth(new Color(0.2f, 0.5f, 0.85f)));
+            Room(b, -6f, 6f, 0f, 10f, 3.1f, wall, floor, MaterialLibrary.Cloth(new Color(0.97f, 0.97f, 0.95f)), 4.5f, 1.4f, 0f, 0f, 0f, index == 4 && !Online);
+            if (index == 4 && !Online) B(b, "Threshold", new Vector3(4.5f, 0.005f, -0.2f), new Vector3(1.4f, 0.03f, 0.7f), MaterialLibrary.Metal);
+            if (index != 4 || Online) B(b, "Door", new Vector3(4.5f, 1.1f, -0.05f), new Vector3(1.2f, 2.2f, 0.06f), MaterialLibrary.Cloth(new Color(0.2f, 0.5f, 0.85f)));
             // window (daylight)
             B(b, "Window", new Vector3(5.93f, 1.7f, 6.0f), new Vector3(0.05f, 1.6f, 3.2f), MaterialLibrary.Neon(new Color(0.75f, 0.9f, 1f), "daywindow"));
             B(b, "WindowFrame", new Vector3(5.9f, 1.7f, 6.0f), new Vector3(0.04f, 1.75f, 3.35f), MaterialLibrary.Cloth(new Color(0.95f, 0.95f, 0.95f)));

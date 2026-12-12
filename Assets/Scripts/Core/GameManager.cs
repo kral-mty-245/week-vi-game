@@ -781,7 +781,7 @@ namespace ViceCity
         {
             GameSave s = new GameSave();
             s.profileName = ProfileName;
-            s.map = OrtakoyMap.GameMode ? 1 : 0;
+            s.map = OrtakoyMap.GameMode ? 2 : 0;
             s.money = Money; s.xp = Xp; s.level = Level;
             s.health = Health; s.armor = Armor; s.wanted = Wanted;
             if (Player != null)

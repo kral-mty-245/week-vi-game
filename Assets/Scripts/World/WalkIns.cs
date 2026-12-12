@@ -125,20 +125,14 @@ namespace ViceCity
 
         public void Enter(ShopInstance shop)
         {
-            if (room != null || shop == null || GameManager.I == null || GameManager.I.Player == null || InteriorManager.I == null) return;
-            current = shop;
-            VType t = TypeOf(shop);
-            if (!rooms.TryGetValue(t, out room)) { room = Build(t); rooms[t] = room; }
-            room.root.gameObject.SetActive(true);
-            security = Security(shop);
-            alarm = false; looted = false; camsOff = false; drilling = false; wantedApplied = false; registerTaken = false;
-            drill = 0f; alarmAt = -1f; enterTime = Time.time; lastShotSeen = PlayerCombat.LastShotTime;
-            float until;
-            if (robbedUntil.TryGetValue(Key(shop), out until) && Time.time < until) { looted = true; registerTaken = true; }
-            SpawnPeople();
+            if (entered || shop == null || GameManager.I == null || GameManager.I.Player == null || InteriorManager.I == null) return;
+            Vector3 pb; float pw;
+            if (room == null || current != shop || alarm) Prepare(shop, out pb, out pw);
+            entered = true;
+            ResetJob(shop);
             InteriorManager.I.BeginExternal(shop.entrance, Interact);
-            GameManager.I.Player.Teleport(room.b + new Vector3(0f, 0.1f, 2.2f), 0f);
-            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
+            if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(room.b + new Vector3(0f, 0.1f, 2.2f), 0f);
+            if (AudioManager.I != null && !ShopPortals.Crossing) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
             GameManager.I.Notify(shop.name + "  ·  " + GameData.ShopNames[shop.kind], UITheme.Cyan);
             if (security > 0 && !looted)
             {
@@ -149,18 +143,53 @@ namespace ViceCity
             else if (looted) GameManager.I.Notify("Burası yakın zamanda soyuldu. Güvenlik tetikte.", UITheme.Muted);
         }
 
-        static int Key(ShopInstance s) { return s.seed * 31 + (int)s.kind; }
+        bool entered;
+        public bool Entered { get { return entered; } }
 
-        void Leave()
+        void ResetJob(ShopInstance shop)
         {
-            if (room == null) return;
-            if (alarm && !wantedApplied) ApplyWanted();
+            alarm = false; looted = false; camsOff = false; drilling = false; wantedApplied = false; registerTaken = false;
+            drill = 0f; alarmAt = -1f; enterTime = Time.time; lastShotSeen = PlayerCombat.LastShotTime;
+            float until;
+            if (robbedUntil.TryGetValue(Key(shop), out until) && Time.time < until) { looted = true; registerTaken = true; }
+        }
+
+        /// <summary>5.0: builds and fills the room without going in (it is seen through the shop's glass first).</summary>
+        public bool Prepare(ShopInstance shop, out Vector3 b, out float w)
+        {
+            b = Vector3.zero; w = 18f;
+            if (entered || shop == null) return false;
+            Release();
+            current = shop;
+            VType t = TypeOf(shop);
+            if (!rooms.TryGetValue(t, out room)) { room = Build(t); rooms[t] = room; }
+            room.root.gameObject.SetActive(true);
+            security = Security(shop);
+            ResetJob(shop);
+            SpawnPeople();
+            b = room.b; w = room.W;
+            return true;
+        }
+
+        public void Release()
+        {
+            if (entered || room == null) return;
             Clear();
             room.root.gameObject.SetActive(false);
             room = null;
+        }
+
+        static int Key(ShopInstance s) { return s.seed * 31 + (int)s.kind; }
+
+        public void Leave()
+        {
+            if (!entered) return;
+            if (alarm && !wantedApplied) ApplyWanted();
+            entered = false; drilling = false;
             InteriorManager.I.EndExternal();
-            GameManager.I.Player.Teleport(current.entrance, 180f);
-            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
+            if (!ShopPortals.Live) Release();
+            if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(current.entrance, 180f);
+            if (!ShopPortals.Crossing && AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
         }
 
         void Clear()
@@ -298,7 +327,7 @@ namespace ViceCity
 
         void Update()
         {
-            if (room == null || GameManager.I == null) return;
+            if (!entered || room == null || GameManager.I == null) return;
             // any gunshot inside is loud
             if (PlayerCombat.LastShotTime > lastShotSeen)
             {

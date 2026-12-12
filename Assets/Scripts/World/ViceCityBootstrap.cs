@@ -400,11 +400,30 @@ namespace ViceCity
             return new Vector3(x, y, z);
         }
 
+        IEnumerator QaSideCam(float deg)
+        {
+            yield return null;
+            CameraRig r = CameraRig.Instance;
+            if (r == null) yield break;
+            while (true)
+            {
+                yield return new WaitForEndOfFrame();
+                r.enabled = false;
+                if (HasFlag("-vcAimOnFoot") || !string.IsNullOrEmpty(Arg("-vcAim"))) GInput.SetAim(true);
+                if (Time.frameCount % 120 == 0) Debug.Log("[QA] axes aim can=" + Game.CanControl + " veh=" + Game.Player.VehicleAim + " foot=" + Game.Player.IsAiming + " gun=" + (Game.Player.Combat != null && Game.Player.Combat.HasGunInHand) + " cine=" + Game.InCutscene + " handR=" + (Game.Player.Avatar.handR != null ? Game.Player.Avatar.handR.childCount : -1));
+                Transform pt = Game.Player.Avatar.transform;
+                Vector3 look = pt.position + Vector3.up * 1.25f;
+                r.Cam.transform.position = look + Quaternion.Euler(0f, pt.eulerAngles.y + deg, 0f) * Vector3.forward * 2.6f + Vector3.up * 0.25f;
+                r.Cam.transform.LookAt(look);
+            }
+        }
+
         IEnumerator CaptureRoutine(string path)
         {
             float delay = 8f;
             string d = Arg("-vcShotDelay");
             if (!string.IsNullOrEmpty(d)) float.TryParse(d, out delay);
+            while (Game == null || Game.Player == null || Game.Phase != GamePhase.Playing) yield return null;   // a slow load must not be photographed
             yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, delay));
 
             string raceArg = Arg("-vcRace");
@@ -642,9 +661,76 @@ namespace ViceCity
                 else yield return new WaitForSecondsRealtime(1f);
             }
 
+            // -vcPortal=<ShopKind>[,nameHas[,dist[,walk[,back]]]] : in front of that shop's door, then walks in (and out again)
+            string poArg = Arg("-vcPortal");
+            if (!string.IsNullOrEmpty(poArg) && ShopPortals.I != null)
+            {
+                string[] po = poArg.Split(',');
+                System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
+                ShopKind pk; System.Enum.TryParse(po[0], out pk);
+                float pd = po.Length > 2 ? float.Parse(po[2], ci) : 6f, pw = po.Length > 3 ? float.Parse(po[3], ci) : 0f, back = po.Length > 4 ? float.Parse(po[4], ci) : 0f;
+                Debug.Log("[QA] axes v=" + GInput.GetAxisRaw("Vertical") + " h=" + GInput.GetAxisRaw("Horizontal") + " pos=" + Game.Player.transform.position); Debug.Log("[QA] portal found=" + ShopPortals.I.QaGo(pk, po.Length > 1 ? po[1] : "", pd));
+                yield return new WaitForSecondsRealtime(2f);
+                CharacterController pcc = Game.Player.GetComponent<CharacterController>();
+                for (float done = 0f; done < pw; done += 2.5f * Time.deltaTime) { pcc.Move(Game.Player.transform.forward * 2.5f * Time.deltaTime); yield return null; }
+                Debug.Log("[QA] axes v=" + GInput.GetAxisRaw("Vertical") + " h=" + GInput.GetAxisRaw("Horizontal")); Debug.Log("[QA] portal inside=" + ShopPortals.Inside + " pos=" + Game.Player.transform.position);
+                if (back > 0f)
+                {
+                    Game.Player.Cam.Yaw += 180f;
+                    Game.Player.transform.Rotate(0f, 180f, 0f);
+                    for (float done = 0f; done < back; done += 2.5f * Time.deltaTime) { pcc.Move(Game.Player.transform.forward * 2.5f * Time.deltaTime); yield return null; }
+                    Debug.Log("[QA] portal back inside=" + ShopPortals.Inside + " pos=" + Game.Player.transform.position);
+                }
+            }
+            // -vcHome=<walk> : from the street into the lobby, the lift, the corridor and flat 5, on foot
+            if (!string.IsNullOrEmpty(Arg("-vcHome")) && ShopPortals.I != null)
+            {
+                float stage = float.Parse(Arg("-vcHome"), System.Globalization.CultureInfo.InvariantCulture);
+                Debug.Log("[QA] home door=" + ShopPortals.I.QaHome(4f));
+                yield return new WaitForSecondsRealtime(2f);
+                CharacterController hc = Game.Player.GetComponent<CharacterController>();
+                Transform pt = Game.Player.transform;
+                IEnumerator Walk(float yaw, float dist)
+                {
+                    Game.Player.Cam.Yaw = yaw; pt.rotation = Quaternion.Euler(0f, yaw, 0f);
+                    for (float d = 0f; d < dist; d += 2.5f * Time.deltaTime) { hc.Move(pt.forward * 2.5f * Time.deltaTime); yield return null; }
+                }
+                if (stage >= 1f) yield return Walk(pt.eulerAngles.y, 8.4f);
+                Debug.Log("[QA] home lobby: " + Home.Current + " " + pt.position);
+                if (stage >= 2f) { yield return new WaitForSecondsRealtime(1f); yield return Walk(0f, 5.1f); Debug.Log("[QA] home in cabin " + pt.position); Home.Lift.Go(1); yield return new WaitForSecondsRealtime(stage == 2f ? 3f : 8f); Debug.Log("[QA] home after lift " + pt.position + " " + Home.Current); }
+                if (stage >= 3f) { yield return Walk(180f, 3f); yield return Walk(90f, 15.5f); Debug.Log("[QA] home corridor " + pt.position + " " + Home.Current); }
+                if (stage >= 4f) { yield return Walk(0f, 4.5f); Debug.Log("[QA] home flat " + pt.position + " " + Home.Current); }
+            }
+            // -vcOrt=x,z,yaw[,up] : look at a spot of Ortaköy
+            if (!string.IsNullOrEmpty(Arg("-vcOrt")))
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                string[] oa = Arg("-vcOrt").Split(',');
+                System.Func<int, float> of = i => float.Parse(oa[i], System.Globalization.CultureInfo.InvariantCulture);
+                Vector3 op = OrtakoyMap.Offset + new Vector3(of(0), 0f, of(1)); op.y = OrtakoyMap.I.WorldHeight(op) + 0.4f + (oa.Length > 3 ? of(3) : 0f);
+                Game.Player.Teleport(op, of(2)); Game.Player.Cam.Yaw = of(2); Game.Player.Cam.SnapBehind();
+                yield return new WaitForSecondsRealtime(oa.Length > 3 ? 0.15f : 4f);
+                Debug.Log("[QA] axes ort " + (Game.Player.transform.position - OrtakoyMap.Offset) + " street=" + OrtakoyMap.StreetName + " inside=" + OrtakoyMap.PlayerInside);
+                List<Vector3> rt = new List<Vector3>();
+                Debug.Log("[QA] axes route=" + OrtakoyMap.I.FindRoute(Game.Player.transform.position, OrtakoyMap.Offset + new Vector3(-400f, 0f, 300f), rt) + " pts=" + rt.Count);
+                if (HasFlag("-vcOrtBack")) { OrtakoyMap.ToLosAngeles(); yield return new WaitForSecondsRealtime(2f); Debug.Log("[QA] axes back " + Game.Player.transform.position + " inside=" + OrtakoyMap.PlayerInside); }
+                if (HasFlag("-vcOrtShop")) { float wd = 0f; CharacterController oc = Game.Player.GetComponent<CharacterController>(); while (wd < 6f) { oc.Move(Game.Player.transform.forward * 2.5f * Time.deltaTime); wd += 2.5f * Time.deltaTime; yield return null; } Debug.Log("[QA] axes ortshop interior=" + InteriorManager.I.Inside); yield return new WaitForSecondsRealtime(1f); }
+            }
+            // -vcSkipIntro : presses the skip button of the Los Angeles morning
+            if (HasFlag("-vcSkipIntro")) { yield return new WaitForSecondsRealtime(1f); Debug.Log("[QA] home skip=" + Home.QaSkipIntro()); { IntroSkip qs = FindAnyObjectByType<IntroSkip>(); if (qs != null) qs.Press(); } yield return new WaitForSecondsRealtime(1.5f); Debug.Log("[QA] home after skip " + Game.Player.transform.position + " can=" + Game.CanControl + " cut=" + Game.InCutscene); }
+            // -vcDlss=<1-5>
+            if (!string.IsNullOrEmpty(Arg("-vcDlss"))) { Dlss.Diagnose(); GraphicsOptions.DlssMode.Index = int.Parse(Arg("-vcDlss")); GraphicsOptions.ShowFps.Index = 1; GameSettings.Apply(); yield return new WaitForSecondsRealtime(3f); GameSettings.Apply(); yield return new WaitForSecondsRealtime(2f); GraphicsOptions.DlssMode.Index = 0; }
+            // -vcArrest : tasered, arrested and jailed (checks the camera afterwards)
+            if (HasFlag("-vcArrest") && Justice.I != null) { Justice.I.Tase(Game.Player.transform.position + Vector3.forward * 3f, 3f); yield return new WaitForSecondsRealtime(1f); Justice.I.BeginArrest(true); yield return new WaitForSecondsRealtime(22f); }
+            if (HasFlag("-vcAimOnFoot")) GInput.SetAim(true);
+
             // -vcGun=id : equip a weapon (5.0 gun-model QA)
             string gArg = Arg("-vcGun");
             if (!string.IsNullOrEmpty(gArg) && Game.Player != null && Game.Player.Combat != null) Game.Player.Combat.AddWeapon(gArg, 60, true);
+
+            // -vcSideCam=<deg> : the camera circles to the player's side (0 = front, 90 = right) to check poses
+            string scArg = Arg("-vcSideCam");
+            if (!string.IsNullOrEmpty(scArg) && Game.Player != null) { StartCoroutine(QaSideCam(float.Parse(scArg))); yield return new WaitForSecondsRealtime(2f); }
 
             // -vcWanted=N : set the wanted level and log how many police units show up
             string wArg = Arg("-vcWanted");
@@ -913,8 +999,10 @@ namespace ViceCity
             if (UI.Menu != null) UI.Menu.Close();
             GameSave save = loadFromSave ? SaveSystem.Load() : null;
             bool load = save != null;
-            ortakoy = false;   // Ortaköy was removed: every save plays in Vice City
+            if (online) ortakoy = false;
+            else if (load && save.map == 2) ortakoy = true;   // 1 = the first Ortaköy, removed in 4.x: those saves play in Los Angeles
             OrtakoyMap.GameMode = false;
+            OrtakoyMap.Starting = ortakoy;
             Waypoint.Clear();
             if (!ortakoy && City != null && CityGenerator.MapHalfNow != CityGenerator.MapHalfExtent) City.RenderMapFor(CityGenerator.MapCenter, CityGenerator.MapHalfExtent);
 
@@ -926,7 +1014,7 @@ namespace ViceCity
             // (the 2.mp4 new-game cinematic was removed in 3.1.1)
 
             // 3) 3.mp4 plays behind the loading screen for as long as the world is loading
-            UI.Loading.Show("WeeK VI", load ? "Kayıt yükleniyor..." : "Los Angeles'a giriliyor...", true);
+            UI.Loading.Show("WeeK VI", load ? "Kayıt yükleniyor..." : "" + (ortakoy ? "İstanbul'a" : "Los Angeles'a") + " giriliyor...", true);
             UI.Loading.SetProgress(0.02f, "Hazırlanıyor");
             if (!SkipVideos) yield return StartCoroutine(UI.Video.StartBackground(LoadingVideoFile));
             float loadStart = Time.realtimeSinceStartup;
@@ -968,7 +1056,7 @@ namespace ViceCity
             {
                 UI.Loading.SetProgress(0.97f, "Ortaköy kuruluyor");
                 yield return null;
-                if (!load) { OrtakoyMap.Activate(false); StartCoroutine(EnterOrtakoyLater()); }
+                if (!load) { OrtakoyMap.Activate(false); if (HasFlag("-vcNoCine")) StartCoroutine(EnterOrtakoyLater()); else OrtakoyMap.PlayOpening(); }
             }
             UI.Loading.SetProgress(1f, ortakoy ? "Ortaköy hazır" : "Los Angeles hazır");
             yield return new WaitForSecondsRealtime(0.3f);
@@ -976,7 +1064,7 @@ namespace ViceCity
             if (UI.Video != null) UI.Video.StopBackground();
             UI.Loading.Hide();
             UI.Hud.Show();
-            Game.Notify("İpucu: Ocean Avenue'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
+            Game.Notify(ortakoy ? "İpucu: kumpirciler meydanda  ·  iskeleden vapurla Los Angeles'a dönebilirsin" : "İpucu: Ocean Avenue'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
             starting = false;
             Debug.Log("[Bootstrap] Oyun başladı. Kayıt: " + load);
         }

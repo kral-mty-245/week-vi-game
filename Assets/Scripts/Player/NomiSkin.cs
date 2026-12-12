@@ -43,6 +43,20 @@ namespace ViceCity
             Attach(rig, root, "NOMI_HandR", rig.handR != null ? rig.handR : rig.elbowR, false, rig.handL != null ? rig.handL : rig.elbowL);
             Attach(rig, root, "NOMI_FootL", foot, false, footR);
             Attach(rig, root, "NOMI_FootR", footR, false, foot);
+            // NOMI's hands float further out than a person's: weapons go into the visible hand
+            if (rig.handR != null)
+            {
+                Renderer hand = null;
+                foreach (Renderer r in rig.handR.GetComponentsInChildren<Renderer>()) if (r.enabled) hand = r;
+                if (hand != null)
+                {
+                    Transform grip = new GameObject("NOMI_Grip").transform;
+                    grip.SetParent(rig.handR, false);
+                    grip.position = hand.bounds.center;
+                    grip.localScale = Vector3.one * 1.6f;   // or the gun disappears inside the big round hand
+                    rig.handR = grip;
+                }
+            }
             rig.gameObject.name = rig.gameObject.name + "_NOMI";
             return true;
         }
@@ -57,10 +71,9 @@ namespace ViceCity
             // the designed position relative to the character's feet (rig in its rest pose right after building)
             g.transform.SetParent(root, false);
             g.transform.localPosition = src.localPosition;
-            g.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * src.localRotation;   // the model faced backwards
-            g.transform.localPosition = Quaternion.Euler(0f, 180f, 0f) * src.localPosition;
+            g.transform.localRotation = src.localRotation;   // the eyes are already on the +Z side (it was the guns that pointed backwards)
             g.transform.localScale = src.localScale;
-            // after turning the model round, its left part sits on the rig's other side: hang it on the nearer joint
+            // the model's "L" parts can sit on the rig's right side: hang each on the nearer joint
             if (alt != null && (alt.position - g.transform.position).sqrMagnitude < (bone.position - g.transform.position).sqrMagnitude) bone = alt;
             g.transform.SetParent(bone, true);
             g.layer = rig.gameObject.layer;

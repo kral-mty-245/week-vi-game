@@ -262,6 +262,20 @@ namespace ViceCity
             AddFacade("island", new Color(0.86f, 0.84f, 0.74f), new Color(1f, 0.78f, 0.45f), false);
         }
 
+        public static Material Textured(string name, Texture2D tex, float smooth) { return Lit(name, Color.white, smooth, 0f, tex); }
+
+        /// <summary>A facade with its own textures whose windows light up at night like the others.</summary>
+        public static Material AddFacadeTexture(string id, Texture2D tex, Texture2D emit, Color window)
+        {
+            Material m = Lit("Facade_" + id, Color.white, 0.18f, 0f, tex);
+            m.SetTexture("_EmissionMap", emit);
+            m.SetColor("_EmissionColor", window * Mathf.Lerp(0.02f, 2.2f, night));
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            facades[id] = m; facadeEmissive[id] = window;
+            return m;
+        }
+
         static void AddFacade(string id, Color baseColor, Color windowColor, bool glass)
         {
             Texture2D baseTex = MakeFacadeTexture(baseColor, windowColor, glass, false);

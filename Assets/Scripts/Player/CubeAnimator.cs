@@ -195,7 +195,7 @@ namespace ViceCity
                 else shotW = Mathf.Clamp01(Mathf.Min(shotTime, len - shotTime) / 3f);   // 3-frame blend in and out
             }
 
-            bool upperProcedural = a.Aiming || a.Flipping || (a.CurrentGesture != CharacterAnimator.Gesture.None && shot == null) || a.Talking;
+            bool upperProcedural = a.Aiming || (a.Riding && shot == null) || a.Flipping || (a.CurrentGesture != CharacterAnimator.Gesture.None && shot == null) || a.Talking;
             for (int i = 0; i < bones.Length; i++)
             {
                 Transform b = bones[i];
@@ -219,9 +219,26 @@ namespace ViceCity
                 rig.hips.localPosition = hipsRest + off;
             }
             HeadLook(a, dt);
+            if (a.Aiming && a.AimDir.sqrMagnitude > 0.5f && shot == null) AimArms(a.AimDir.normalized);
             if (a.Swimming) SwimPose(a);
         }
 
+
+        /// <summary>Both arms straight at the target, so the gun really points where the crosshair is (on foot, on a bike, out of a car).</summary>
+        void AimArms(Vector3 dir)
+        {
+            if (rig.armR == null || rig.armL == null || rig.elbowR == null || rig.elbowL == null) return;
+            Vector3 up = Vector3.ProjectOnPlane(Vector3.up, dir);
+            if (up.sqrMagnitude < 0.01f) up = Vector3.ProjectOnPlane(rig.transform.forward, dir);
+            rig.armR.rotation = Quaternion.LookRotation(up.normalized, -dir);   // an arm's length runs along its -Y
+            rig.elbowR.localRotation = Quaternion.identity;
+            Vector3 grip = rig.elbowR.position + dir * 0.46f - up.normalized * 0.05f;
+            Vector3 d = (grip - rig.armL.position).normalized;
+            Vector3 u2 = Vector3.ProjectOnPlane(Vector3.up, d);
+            if (u2.sqrMagnitude < 0.01f) return;
+            rig.armL.rotation = Quaternion.LookRotation(u2.normalized, -d);
+            rig.elbowL.localRotation = Quaternion.identity;
+        }
 
         void HeadLook(CharacterAnimator a, float dt)
         {

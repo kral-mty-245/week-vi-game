@@ -324,6 +324,10 @@ namespace ViceCity
         public Gesture CurrentGesture { get { return gestureTimer > 0f ? gesture : Gesture.None; } }
 
         public void SetAiming(bool a) { aiming = a; }
+        /// <summary>World direction the gun should point in while aiming (zero = the plain pose).</summary>
+        public Vector3 AimDir;
+        /// <summary>Sitting on a bike: hands on the handlebars.</summary>
+        public bool Riding { get { return seated && seatLean > 1f; } }
         public void SetTalking(bool t) { talking = t; }
         public void SetLookTarget(Transform t) { lookTarget = t; }
         public Transform LookTarget { get { return lookTarget; } }

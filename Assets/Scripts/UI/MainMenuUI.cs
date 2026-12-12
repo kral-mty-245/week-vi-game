@@ -284,6 +284,7 @@ namespace ViceCity
                 "Tasarım, kod, prosedürel şehir, karakterler, araçlar ve sinematikler.\n\n" +
                 "Unity 6 · C# · URP\n\n" +
                 "Müzik ve sesler tamamen prosedürel olarak üretildi.\n\n" +
+                "Ortaköy haritası: © OpenStreetMap katkıda bulunanlar (ODbL). Yükseklik: Mapzen / AWS Terrain Tiles. Bu ürün NVIDIA DLSS teknolojisi içerir.\n\n" +
                 "Bu oyun bir hayran projesidir. GTA veya Rockstar Games ile bağlantılı değildir.",
                 19, UITheme.White, TextAnchor.UpperCenter);
             SetRect(body.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(80, 130), new Vector2(-80, -120));
@@ -320,8 +321,8 @@ namespace ViceCity
             SetRect(head.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -90));
             Text note = UIFactory.Label(cityModal.transform, "Note", "Kayıt bu şehre bağlı kalır. Devam Et seni hep seçtiğin şehre götürür.", 17, UITheme.Muted, TextAnchor.UpperCenter);
             SetRect(note.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -190), new Vector2(0, -152));
-            CityCard(cityModal.transform, 0.06f, 0.49f, "LOS ANGELES", "Neon, sahil ve gökdelenler. 15 görevlik hikâye, kulüpler, soygunlar.", UITheme.Cyan, () => { cityModal.SetActive(false); StartGame(false); });
-            CityCard(cityModal.transform, 0.51f, 0.94f, "ORTAKÖY", "İstanbul, Beşiktaş. Gerçek sokaklar, cami, köprü ve Boğaz. Kumpir, taksi ve Boğaz yarışı işleri.", UITheme.Amber, () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnOrtakoy != null) OnOrtakoy(); });
+            CityCard(cityModal.transform, 0.06f, 0.49f, "LOS ANGELES", "Neon, sahil ve gökdelenler. Büyük serbest şehir, işler, yarışlar, soygunlar.", UITheme.Cyan, () => { cityModal.SetActive(false); StartGame(false); });
+            CityCard(cityModal.transform, 0.51f, 0.94f, "ORTAKÖY", "İstanbul, Beşiktaş. Mecidiye Mahallesi: gerçek sokaklar, cami, köprü, Boğaz ve kapısından girilen dükkânlar.", UITheme.Amber, () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnOrtakoy != null) OnOrtakoy(); });
             Button back = UIFactory.Button(cityModal.transform, "Back", "VAZGEÇ", () => cityModal.SetActive(false), UITheme.Muted, 22);
             SetRect(back.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-140, 50), new Vector2(140, 110));
             cityModal.SetActive(false);
@@ -339,7 +340,6 @@ namespace ViceCity
 
         void OpenCityChoice()
         {
-            StartGame(false); return;   // Ortaköy was removed: a new story always starts in Vice City
             cityModal.SetActive(true);
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }

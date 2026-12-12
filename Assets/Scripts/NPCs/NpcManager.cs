@@ -23,7 +23,7 @@ namespace ViceCity
             if (GameManager.I == null || GameManager.I.Player == null) return;
             if (GameManager.I.Phase != GamePhase.Playing) return;
             StreetCrime.Ensure();
-            if (InteriorManager.I != null && InteriorManager.I.Inside && !NetSession.HostingOthers) return;   // the street is frozen while the player is indoors (unless friends are out there)
+            if (InteriorManager.I != null && InteriorManager.I.Inside && !ShopPortals.Inside && !NetSession.HostingOthers) return;   // the street is frozen while the player is indoors (unless friends are out there)
             float dt = Time.deltaTime;
             spawnTimer -= dt;
             policeTimer -= dt;
@@ -33,7 +33,7 @@ namespace ViceCity
             {
                 Pedestrian p = pedestrians[i];
                 if (p == null) { pedestrians.RemoveAt(i); continue; }
-                float d = NetSession.NearestPlayerDist(p.transform.position, GameManager.I.Player.transform.position);
+                float d = NetSession.NearestPlayerDist(p.transform.position, ShopPortals.StreetPlayerPos);
                 if (mirror && !p.hostile && !p.isPolice) { pedestrians.RemoveAt(i); Destroy(p.gameObject); continue; }
                 if (d > 190f && !p.hostile && !p.isPolice) { pedestrians.RemoveAt(i); Destroy(p.gameObject); }
             }
@@ -59,7 +59,7 @@ namespace ViceCity
                 // 1 officer at 1 star, 3 at 2, 5 at 3, 10 at 4, 25 at 5 (squad-car crews count towards it)
                 if (alivePolice + pending < PoliceLevels.Officers[lvl])
                 {
-                    Vector3 pp = GameManager.I.Player.transform.position;
+                    Vector3 pp = ShopPortals.StreetPlayerPos;
                     Vector3 away = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * Vector3.forward * (42f + (float)rng.NextDouble() * 30f);
                     Vector3 p = GameManager.I.City != null && !OrtakoyMap.PlayerInside ? GameManager.I.City.StreetPointNear(pp + away) : pp + away;
                     if (Vector3.Distance(p, pp) < 30f) p = pp + away;
@@ -71,7 +71,7 @@ namespace ViceCity
                 for (int i = police.Count - 1; i >= 0; i--)
                 {
                     if (police[i] == null) { police.RemoveAt(i); continue; }
-                    if (Vector3.Distance(police[i].transform.position, GameManager.I.Player.transform.position) > 65f)
+                    if (Vector3.Distance(police[i].transform.position, ShopPortals.StreetPlayerPos) > 65f)
                     {
                         pedestrians.Remove(police[i]);
                         Destroy(police[i].gameObject);
@@ -100,7 +100,7 @@ namespace ViceCity
         public void PopulateInitial()
         {
             if (GameManager.I == null || GameManager.I.Player == null || GameManager.I.City == null) return;
-            Vector3 pp = GameManager.I.Player.transform.position;
+            Vector3 pp = ShopPortals.StreetPlayerPos;
             int made = 0;
             for (int attempt = 0; attempt < 400 && made < Mathf.Min(120, Mathf.RoundToInt(maxPedestrians * 0.6f)); attempt++)
             {
@@ -154,29 +154,29 @@ namespace ViceCity
             {
                 // Ortaköy: pavements and squares of the OSM street map
                 Vector3 op;
-                if (OrtakoyMap.I.TryPedSpawn(GameManager.I.Player.transform.position, rng, out op)) SpawnAt(op, false, false, null);
+                if (OrtakoyMap.I.TryPedSpawn(ShopPortals.StreetPlayerPos, rng, out op)) SpawnAt(op, false, false, null);
                 return;
             }
             if (GameManager.I.City == null) return;
             // inside one of the big walk-in buildings: people on the player's floor
-            int zone = BigBuildingZones.ZoneAt(GameManager.I.Player.transform.position);
+            int zone = BigBuildingZones.ZoneAt(ShopPortals.StreetPlayerPos);
             if (zone >= 0 && rng.NextDouble() < 0.7)
             {
                 Bounds b = BigBuildingZones.Zones[zone];
-                Vector3 ip = new Vector3(Mathf.Lerp(b.min.x + 3f, b.max.x - 3f, (float)rng.NextDouble()), GameManager.I.Player.transform.position.y + 0.1f, Mathf.Lerp(b.min.z + 3f, b.max.z - 3f, (float)rng.NextDouble()));
-                if (Vector3.Distance(ip, GameManager.I.Player.transform.position) > 8f) SpawnAt(ip, false, false, null);
+                Vector3 ip = new Vector3(Mathf.Lerp(b.min.x + 3f, b.max.x - 3f, (float)rng.NextDouble()), ShopPortals.StreetPlayerPos.y + 0.1f, Mathf.Lerp(b.min.z + 3f, b.max.z - 3f, (float)rng.NextDouble()));
+                if (Vector3.Distance(ip, ShopPortals.StreetPlayerPos) > 8f) SpawnAt(ip, false, false, null);
                 return;
             }
             // the big beach and the far island are not on the street grid: they get their own crowd
             Vector3 zonePoint;
-            if (GameManager.I.City.TryZonePoint(GameManager.I.Player.transform.position, rng, out zonePoint) || GameManager.I.City.TryNorthPoint(GameManager.I.Player.transform.position, rng, out zonePoint))
+            if (GameManager.I.City.TryZonePoint(ShopPortals.StreetPlayerPos, rng, out zonePoint) || GameManager.I.City.TryNorthPoint(ShopPortals.StreetPlayerPos, rng, out zonePoint))
             {
                 SpawnAt(zonePoint, false, false, null);
                 return;
             }
             // a pavement point anywhere in a ring around the player (not just on the player's own block), so the crowd
             // is as dense away from the start as it is at the start
-            Vector3 pp = NetSession.SpawnFocus(GameManager.I.Player.transform.position);
+            Vector3 pp = NetSession.SpawnFocus(ShopPortals.StreetPlayerPos);
             Vector3 basePos = GameManager.I.City.StreetPointAround(pp, 26f, 135f, rng);
             if (Vector3.Distance(basePos, pp) < 20f || Vector3.Distance(basePos, pp) > 150f) return;
             // now and then someone steps out of a shop door instead of appearing on the pavement

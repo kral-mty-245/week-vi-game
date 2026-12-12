@@ -151,7 +151,11 @@ namespace ViceCity
             }
             bool can = GameManager.I.CanControl;
             IsAiming = can && GInput.GetMouseButton(1);
-            if (Avatar != null) Avatar.anim.SetAiming(IsAiming);
+            if (Avatar != null)
+            {
+                Avatar.anim.SetAiming(IsAiming);
+                Avatar.anim.AimDir = IsAiming && Cam != null && Combat != null && Combat.HasGunInHand ? AimDirection() : Vector3.zero;
+            }
             if (Avatar != null && Combat != null)
             {
                 // aiming bare-handed shows the middle finger (a bat or knife is hidden for the gesture)
@@ -346,6 +350,7 @@ namespace ViceCity
 
             Avatar.anim.SetSeated(true, bike ? 26f : 0f);
             Avatar.anim.SetAiming(VehicleAim);
+            Avatar.anim.AimDir = VehicleAim && Cam != null ? AimDirection() : Vector3.zero;
             Vector3 flatLook = Cam != null ? Cam.LookDirection : v.transform.forward;
             flatLook.y = 0f;
             if (flatLook.sqrMagnitude < 0.01f) flatLook = v.transform.forward;
@@ -360,9 +365,21 @@ namespace ViceCity
             {
                 // sit on the side the camera looks towards and lean out of that window
                 float side = Vector3.Dot(flatLook.normalized, v.transform.right) >= 0f ? 1f : -1f;
-                at.position = v.transform.TransformPoint(new Vector3(side * (v.def.width * 0.5f - 0.1f), -0.36f, -0.15f));
-                at.rotation = Quaternion.AngleAxis(-side * 30f, v.transform.forward) * face;
+                at.position = v.transform.TransformPoint(new Vector3(side * (v.def.width * 0.5f - 0.88f), 0.3f, -0.1f));
+                at.rotation = Quaternion.AngleAxis(-side * 34f, v.transform.forward) * face;
             }
+        }
+
+        /// <summary>From the shoulder to what the crosshair is on (the camera looks down at the player, so its own direction points too low).</summary>
+        Vector3 AimDirection()
+        {
+            Vector3 look = Cam.LookDirection, eye = Cam.Cam != null ? Cam.Cam.transform.position : transform.position + Vector3.up * 1.6f;
+            Vector3 shoulder = Avatar.transform.position + Vector3.up * (CurrentVehicle != null ? 0.9f : 1.35f);
+            float skip = Mathf.Max(0f, Vector3.Dot(shoulder - eye, look)) + 2.5f;
+            RaycastHit hit;
+            Vector3 target = eye + look * 60f;
+            if (Physics.Raycast(eye + look * skip, look, out hit, 60f, ~(1 << 2), QueryTriggerInteraction.Ignore)) target = hit.point;
+            return (target - shoulder).normalized;
         }
 
         void ResetRider()
@@ -472,6 +489,13 @@ namespace ViceCity
                         if (DoorPush.Pushing(this, HomeManager.I.EntrancePos)) { DoorPush.Swing(HomeManager.I.EntrancePos); HomeManager.I.EnterLobby(); return; }   // 5.0: walk into the door
                     }
                     ShopInstance shop = GameManager.I.City.NearestShop(transform.position, 3.8f);
+                    if (shop != null && ShopPortals.Live && InteriorManager.I != null && InteriorManager.I.Handles(shop.kind))
+                    {
+                        // the door is open: just walk in
+                        int ps = WalkIns.Security(shop);
+                        if (string.IsNullOrEmpty(prompt)) prompt = shop.name + "  ·  kapıdan gir" + (ps > 0 ? "   ·   Güvenlik " + WalkIns.Stars(ps) : "");
+                        shop = null;
+                    }
                     if (shop != null)
                     {
                         if (string.IsNullOrEmpty(prompt)) prompt = "[E]  " + shop.name + " · " + GameData.ShopNames[shop.kind];
@@ -674,6 +698,16 @@ namespace ViceCity
         public Transform FunSeat;
         public string RidePrompt = "";
         public void EndRide(Vector3 exit, float yaw) { FunSeat = null; if (Avatar != null) Avatar.anim.SetSeated(false); Teleport(exit, yaw); }
+
+        /// <summary>5.0: walked through a shop door: the same step continues on the other side (ShopPortals).</summary>
+        public void PortalMove(Matrix4x4 m)
+        {
+            if (cc != null) cc.enabled = false;
+            transform.position = m.MultiplyPoint3x4(transform.position);
+            transform.rotation = m.rotation * transform.rotation;
+            if (cc != null) cc.enabled = true;
+            if (Cam != null) Cam.PortalShift(m);
+        }
 
         public void Teleport(Vector3 pos, float yaw)
         {

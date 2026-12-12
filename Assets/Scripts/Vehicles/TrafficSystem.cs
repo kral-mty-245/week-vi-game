@@ -82,14 +82,14 @@ namespace ViceCity
 
         void Update()
         {
-            if (InteriorManager.I != null && InteriorManager.I.Inside && !NetSession.HostingOthers) return;
+            if (InteriorManager.I != null && InteriorManager.I.Inside && !ShopPortals.Inside && !NetSession.HostingOthers) return;
             if (OrtakoyMap.PlayerInside) return;   // Vice City traffic / people pause while the player is in Ortaköy
             TrafficSignals.TickProps(Time.deltaTime);
             tick += Time.deltaTime;
             if (tick < 0.25f) return;
             tick = 0;
             if (GameManager.I == null || GameManager.I.Player == null) return;
-            Vector3 pp = GameManager.I.Player.transform.position;
+            Vector3 pp = ShopPortals.StreetPlayerPos;
             UpdateBoats();
             bool mirror = NetSession.Mirroring;   // online client: the host's traffic is shown instead
 
@@ -135,7 +135,7 @@ namespace ViceCity
         void SpawnTrafficCar(bool initial = false)
         {
             if (GameManager.I == null || GameManager.I.Player == null) return;
-            Vector3 pp = NetSession.SpawnFocus(GameManager.I.Player.transform.position);
+            Vector3 pp = NetSession.SpawnFocus(ShopPortals.StreetPlayerPos);
             Vector3 pos = Vector3.zero; float yaw = 0f; Vector3 target = Vector3.zero;
             if (CityGenerator.UsingNew && CityGenerator.NorthRoads.Count > 0) { SpawnNorthCar(pp, initial); return; }
             if (pp.z > CityGenerator.NorthZ0 - 60f && CityGenerator.NorthRoads.Count > 0 && (pp.z > CityGenerator.NorthZ0 + 80f || rng.NextDouble() < 0.5))
@@ -361,7 +361,7 @@ namespace ViceCity
         public void TickPolice(int wanted)
         {
             if (GameManager.I == null || GameManager.I.Player == null) return;
-            Vector3 pp = GameManager.I.Player.transform.position;
+            Vector3 pp = ShopPortals.StreetPlayerPos;
             if (wanted <= 0)
             {
                 for (int i = police.Count - 1; i >= 0; i--)

@@ -41,27 +41,50 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ enter / leave
 
+        bool entered; Vector3 roomAt;
+        public bool Entered { get { return entered; } }
+
+        /// <summary>5.0: builds and fills the room without going in (it is seen through the shop's glass first).</summary>
+        public bool Prepare(ShopInstance shop, out Vector3 b, out float w)
+        {
+            b = Vector3.zero; w = 14f;
+            if (entered || busy || shop == null) return false;
+            Release();
+            current = shop;
+            if (shop.kind == ShopKind.RealEstate) { if (!realtyBuilt) BuildRealty(); where = Where.Realty; b = RealtyBase; w = 16f; }
+            else { if (!dinerBuilt) BuildDiner(shop.name); where = Where.Diner; b = DinerBase; w = 22f; }
+            SpawnPeople(b);
+            roomAt = b;
+            return true;
+        }
+
+        public void Release()
+        {
+            if (entered) return;
+            where = Where.None;
+            for (int i = 0; i < people.Count; i++) if (people[i] != null) Destroy(people[i].gameObject);
+            people.Clear(); agent = null; waiter = null;
+        }
+
         public void Enter(ShopInstance shop)
         {
-            if (where != Where.None || busy || GameManager.I == null || GameManager.I.Player == null) return;
-            current = shop;
-            Vector3 b;
-            if (shop.kind == ShopKind.RealEstate) { if (!realtyBuilt) BuildRealty(); where = Where.Realty; b = RealtyBase; }
-            else { if (!dinerBuilt) BuildDiner(shop.name); where = Where.Diner; b = DinerBase; }
-            SpawnPeople(b);
+            if (entered || busy || GameManager.I == null || GameManager.I.Player == null) return;
+            Vector3 b = roomAt; float pw;
+            if ((where == Where.None || current != shop) && !Prepare(shop, out b, out pw)) return;
+            entered = true;
             InteriorManager.I.BeginExternal(shop.entrance, Interact);
-            GameManager.I.Player.Teleport(b + new Vector3(0f, 0.1f, 2.2f), 0f);
+            if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(b + new Vector3(0f, 0.1f, 2.2f), 0f);
             GameManager.I.Notify(shop.name, UITheme.Cyan);
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
         }
 
-        void Leave()
+        public void Leave()
         {
-            where = Where.None;
+            if (!entered) return;
+            entered = false;
             InteriorManager.I.EndExternal();
-            for (int i = 0; i < people.Count; i++) if (people[i] != null) Destroy(people[i].gameObject);
-            people.Clear(); agent = null; waiter = null;
-            GameManager.I.Player.Teleport(current.entrance, 180f);
+            if (!ShopPortals.Live) Release();
+            if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(current.entrance, 180f);
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
         }
 
@@ -98,7 +121,7 @@ namespace ViceCity
 
         void Update()
         {
-            if (where != Where.Diner || busy) return;
+            if (!entered || where != Where.Diner || busy) return;
             dinerTimer -= Time.deltaTime;
             if (dinerTimer <= 0f)
             {

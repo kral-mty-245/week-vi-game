@@ -326,7 +326,7 @@ namespace ViceCity
             GameManager g = GameManager.I;
             if (g == null || g.Player == null) return;
             PlayerController pl = g.Player;
-            if (pl.CurrentVehicle != null) return;
+            if (pl.CurrentVehicle != null || arresting) return;   // a second shock during the ride left the body (and the camera) behind
             lockUntil = Time.time + seconds;
             Vector3 to = pl.transform.position + Vector3.up * 1.1f;
             VFX.Tracer(from + Vector3.up * 1.3f, to, new Color(0.4f, 0.8f, 1f));
@@ -390,6 +390,7 @@ namespace ViceCity
             if (AudioManager.I != null) AudioManager.I.SetSiren(false, 0f);
             Ragdoll rd = pl.Avatar != null ? pl.Avatar.GetComponent<Ragdoll>() : null;
             if (rd != null && rd.Active) rd.Deactivate(pl.transform);
+            if (InteriorManager.I != null) InteriorManager.I.ForceLeave();
             Vector3 station = StationDoor();
 
             if (jail)
@@ -438,8 +439,14 @@ namespace ViceCity
             g.AddMoney(-Mathf.Min(fineAmount, Mathf.Max(0f, g.Money)), true);
             Arrests = Arrests + 1;
             ForgetAll();   // the case is closed
-            pl.TeleportTo(station, 180f);
-            if (CameraRig.Instance != null) CameraRig.Instance.SnapBehind();
+            rd = pl.Avatar != null ? pl.Avatar.GetComponent<Ragdoll>() : null;
+            if (rd != null && rd.Active) rd.Deactivate(pl.transform);
+            pl.SetScripted(false);
+            pl.Teleport(station, 180f);
+            if (pl.Avatar != null) { pl.Avatar.gameObject.SetActive(true); pl.Avatar.transform.localPosition = Vector3.zero; pl.Avatar.transform.localRotation = Quaternion.identity; }
+            CameraRig cr = CameraRig.Instance;
+            if (cr != null) { cr.enabled = true; cr.SetCinematic(false); cr.SetVehicle(null); cr.SetTarget(pl.transform, false); cr.SnapBehind(); }
+            Debug.Log("[Justice] released at " + station + " player=" + pl.transform.position);
             bigText = null; smallText = null;
             for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.8f) { fade = 1f - t; yield return null; }
             fade = 0f;

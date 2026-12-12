@@ -65,6 +65,7 @@ namespace ViceCity
         {
             buildStart = Time.realtimeSinceStartup;
             Shops.Clear();
+            ShopPortals.ClearPending();
             MeshFactory.StreetLamps.Clear();
             ParkingSpots.Clear();
             ParkingRotations.Clear();
@@ -133,6 +134,8 @@ namespace ViceCity
             yield return null;
             yield return StartCoroutine(BatchStaticGeometry());
             TagCullLayers();   // CityCulling.cs
+            Physics.SyncTransforms();
+            ShopPortals.Init(this);   // after batching: the doors have to move
 
             progress?.Invoke(0.94f, "Harita ve minimap hazırlanıyor...");
             CreateMapCameras();
@@ -175,6 +178,7 @@ namespace ViceCity
                     if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
                     if (mr.GetComponent<TextMesh>() != null) continue;
                     if (mr.GetComponentInParent<Spin>() != null || mr.GetComponentInParent<Sway>() != null) continue;
+                    if (mr.transform.parent != null && mr.transform.parent.name == "DoorHinge") continue;   // batching froze the doors shut
                     list.Add(mr.gameObject);
                 }
                 if (list.Count > 1)
@@ -721,7 +725,7 @@ namespace ViceCity
         {
             float z = center.z - depth * 0.5f - 0.1f;
             MeshFactory.Box(block, "StoreFront", new Vector3(center.x, 2.6f, z), new Vector3(width * 0.86f, 3.2f, 0.12f), MaterialLibrary.DarkGlass);
-            StreetDoors.Build(block, new Vector3(center.x + width * 0.25f, 0.4f, z - 0.1f), 1.2f, 2.8f);   // 5.0: framed door that opens
+            ShopPortals.Register(block, new Vector3(center.x, 0.24f, z), width, color);   // 5.0: the glass bay and its door (ShopPortals.cs)
             MeshFactory.Awning(block, "Awning", new Vector3(center.x, 4.35f, z - 1.1f), width * 0.8f, color);
             if (withSign) MeshFactory.NeonSign(block, "ShopSign", shopName, color, new Vector3(center.x, 5.45f, z - 0.14f), Mathf.Min(width * 0.72f, 10f), 1.35f);
             MeshFactory.Box(block, "LightBar", new Vector3(center.x, 3.95f, z - 0.18f), new Vector3(width * 0.52f, 0.06f, 0.06f), MaterialLibrary.Neon(color));

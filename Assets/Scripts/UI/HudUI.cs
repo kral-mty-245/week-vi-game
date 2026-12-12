@@ -433,7 +433,7 @@ namespace ViceCity
             if (g.Player != null)
             {
                 ZoneDef z = GameData.ZoneAt(MapBlips.MapPos(g.Player.transform.position, true));   // "Catalina Island" was shown inside flats
-                if (OrtakoyMap.PlayerInside) zoneText.text = "ORTAKÖY · İSTANBUL";
+                if (OrtakoyMap.PlayerInside) zoneText.text = OrtakoyMap.StreetName == "" ? "ORTAKÖY · İSTANBUL" : OrtakoyMap.StreetName.ToUpper(new System.Globalization.CultureInfo("tr-TR")) + " · ORTAKÖY";
                 else if (z != null) zoneText.text = z.name.ToUpperInvariant();
                 if (g.Player.CurrentVehicle != null)
                 {

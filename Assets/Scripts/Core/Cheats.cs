@@ -277,6 +277,8 @@ namespace ViceCity
             Add(C, "Uzak ada (merkez)", () => { if (G.City != null) TeleportTo(G.City.FarIslandCenter + new Vector3(0f, 0f, 20f)); });
             Add(C, "Uzak ada (iskele)", () => { if (G.City != null) TeleportTo(G.City.FarIslandCenter + new Vector3(-208f, 0f, 0f)); });
             Add(C, "Uzak ada (fener)", () => { if (G.City != null) TeleportTo(G.City.FarIslandCenter + new Vector3(110f, 0f, 115f)); });
+            Add(C, "İstanbul: Ortaköy", () => OrtakoyMap.Activate(true));
+            Add(C, "Los Angeles'a dön", () => OrtakoyMap.ToLosAngeles());
             Add(C, "Büyük sahil (orta)", () => TeleportTo(new Vector3(615f, 0f, -200f)));
             Add(C, "Büyük sahil (kuzey)", () => TeleportTo(new Vector3(615f, 0f, 100f)));
             Add(C, "Büyük sahil (güney)", () => TeleportTo(new Vector3(615f, 0f, -520f)));

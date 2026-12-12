@@ -70,15 +70,53 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ enter / exit
 
+        ShopInstance prepared;
+
+        /// <summary>5.0: gets the shop's room ready to be seen through its glass. False when there is no such room.</summary>
+        public bool Prepare(ShopInstance shop, out Vector3 b, out float w)
+        {
+            b = MarketBase; w = 30f;
+            if (Inside || shop == null) return false;
+            if (WalkIns.Handles(shop.kind)) return WalkIns.I != null && WalkIns.I.Prepare(shop, out b, out w);
+            if (shop.kind == ShopKind.Market)
+            {
+                if (marketRoot == null) BuildMarket();
+                ResetPeople();
+                prepared = shop;
+                return true;
+            }
+            if (shop.kind == ShopKind.RealEstate || shop.kind == ShopKind.Restaurant || shop.kind == ShopKind.Cafe) return VenueShops.I != null && VenueShops.I.Prepare(shop, out b, out w);
+            return ServiceShops.I != null && ServiceShops.I.Prepare(shop, out b, out w);
+        }
+
+        public void Release(ShopInstance shop)
+        {
+            if (shop == prepared) prepared = null;
+            if (WalkIns.I != null) WalkIns.I.Release();
+            if (VenueShops.I != null) VenueShops.I.Release();
+            if (ServiceShops.I != null) ServiceShops.I.Release();
+        }
+
+        /// <summary>Out of whatever shop the player is in (walked out, arrested…), with its usual consequences.</summary>
+        public void ForceLeave()
+        {
+            if (!Inside) return;
+            if (WalkIns.I != null && WalkIns.I.Entered) WalkIns.I.Leave();
+            else if (VenueShops.I != null && VenueShops.I.Entered) VenueShops.I.Leave();
+            else if (ServiceShops.I != null && ServiceShops.I.Entered) ServiceShops.I.Leave();
+            else if (HomeManager.I != null && HomeManager.I.Current != HomeManager.Space.None) HomeManager.I.LeaveByDoor();
+            else if (handler == null) TryExit();
+        }
+
         public void Enter(ShopInstance shop)
         {
             if (Inside || handler != null || GameManager.I == null || GameManager.I.Player == null) return;
-            if (marketRoot == null) BuildMarket();
+            Vector3 pb; float pw;
+            if (prepared != shop) Prepare(shop, out pb, out pw);
             ReturnPosition = shop.entrance;
             Inside = true;
             robbed = false; robberyCall = -1f; basket.Clear();
-            ResetPeople();
-            GameManager.I.Player.Teleport(World(new Vector3(0f, 0.1f, 2.4f)), 0f);
+            if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(World(new Vector3(0f, 0.1f, 2.4f)), 0f);
             GameManager.I.Notify("ÇOK MARKET'e girdin.", UITheme.Good);
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
         }
@@ -100,7 +138,8 @@ namespace ViceCity
                 GameManager.I.ReportCrime(2, "Kasiyer polisi aradı!");
             }
             Inside = false;
-            if (GameManager.I.Player != null) GameManager.I.Player.Teleport(ReturnPosition, 180f);
+            if (!ShopPortals.Live) prepared = null;
+            if (GameManager.I.Player != null && !ShopPortals.Crossing) GameManager.I.Player.Teleport(ReturnPosition, 180f);
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
         }
 
@@ -659,7 +698,7 @@ namespace ViceCity
 
         void Update()
         {
-            if (owner == null || !owner.Inside || rig == null) return;
+            if (owner == null || !(owner.Inside || ShopPortals.Live) || rig == null) return;
             if (Role_ == Role.Cashier) { if (panic) rig.anim.PlayGesture(CharacterAnimator.Gesture.Shrug, 0.5f); return; }
 
             Vector3 to = target - transform.position; to.y = 0;

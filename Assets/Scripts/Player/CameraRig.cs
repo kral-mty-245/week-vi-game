@@ -116,7 +116,7 @@ namespace ViceCity
                 desired = anchor + rot * new Vector3(shoulder, 0.05f, -Distance);
                 Vector3 dir = desired - anchor;
                 RaycastHit hit;
-                if (Physics.SphereCast(anchor, 0.28f, dir.normalized, out hit, Distance, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                if (!ShopPortals.ThroughDoor(anchor, desired) && Physics.SphereCast(anchor, 0.28f, dir.normalized, out hit, Distance, ~(1 << 2), QueryTriggerInteraction.Ignore))
                 {
                     desired = anchor + dir.normalized * Mathf.Max(0.4f, hit.distance - 0.15f);
                 }
@@ -135,8 +135,10 @@ namespace ViceCity
             smoothPos = Vector3.Lerp(smoothPos, desired, 1f - Mathf.Exp(-follow * Time.unscaledDeltaTime));
             smoothRot = Quaternion.Slerp(smoothRot, rot, 1f - Mathf.Exp(-follow * Time.unscaledDeltaTime));
             ApplyShake();
-            transform.position = smoothPos + ShakeOffset();
-            transform.rotation = smoothRot;
+            Vector3 outPos = smoothPos + ShakeOffset(); Quaternion outRot = smoothRot;
+            if (ShopPortals.ThroughDoor(anchor, outPos)) ShopPortals.MapCamera(ref outPos, ref outRot);
+            transform.position = outPos;
+            transform.rotation = outRot;
         }
 
         void FollowVehicle()
@@ -210,6 +212,14 @@ namespace ViceCity
             Target = v != null ? v.transform : (GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.transform : null);
             initialized = false;
             if (v != null) Yaw = v.transform.eulerAngles.y;
+        }
+
+        /// <summary>The player stepped through a shop door: the view continues unbroken on the other side.</summary>
+        public void PortalShift(Matrix4x4 m)
+        {
+            smoothPos = m.MultiplyPoint3x4(smoothPos);
+            smoothRot = m.rotation * smoothRot;
+            Yaw += m.rotation.eulerAngles.y;
         }
 
         public void SnapBehind()

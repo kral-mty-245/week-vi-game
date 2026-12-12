@@ -120,9 +120,7 @@ namespace ViceCity
             float fz = c.z + D * 0.5f;   // north face (towards the motel and the spawn point)
 
             // ground-floor entrance hall
-            MeshFactory.Box(block, "AptLobbyGlass", new Vector3(c.x, 2.2f, fz + 0.08f), new Vector3(11f, 3.8f, 0.14f), MaterialLibrary.DarkGlass);
-            MeshFactory.Box(block, "AptDoor", new Vector3(c.x, 1.65f, fz + 0.18f), new Vector3(2.6f, 3.0f, 0.08f), glass);
-            MeshFactory.Box(block, "AptDoorFrame", new Vector3(c.x, 3.25f, fz + 0.2f), new Vector3(2.9f, 0.18f, 0.12f), trim);
+            ShopPortals.RegisterHome(block, new Vector3(c.x, 0.24f, fz), 11f, new Color(0.3f, 0.85f, 1f), 180f);
             MeshFactory.Box(block, "AptCanopy", new Vector3(c.x, 4.35f, fz + 2.0f), new Vector3(13f, 0.3f, 4.2f), trim);
             MeshFactory.Box(block, "AptPillarL", new Vector3(c.x - 6f, 2.1f, fz + 3.8f), new Vector3(0.5f, 4.2f, 0.5f), MaterialLibrary.Concrete);
             MeshFactory.Box(block, "AptPillarR", new Vector3(c.x + 6f, 2.1f, fz + 3.8f), new Vector3(0.5f, 4.2f, 0.5f), MaterialLibrary.Concrete);

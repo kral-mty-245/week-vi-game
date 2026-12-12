@@ -14,7 +14,7 @@ namespace ViceCity
 
         static readonly Dictionary<string, float> Length = new Dictionary<string, float>
         {
-            { "pistol", 0.22f }, { "glock", 0.2f }, { "smg", 0.36f }, { "uzi", 0.32f }, { "rifle", 0.92f },
+            { "pistol", 0.36f }, { "glock", 0.34f }, { "smg", 0.52f }, { "uzi", 0.46f }, { "rifle", 0.92f },
             { "ak47", 0.88f }, { "m4", 0.86f }, { "shotgun", 0.95f }, { "sniper", 1.18f }, { "minigun", 1.0f },
         };
         static readonly Dictionary<string, GameObject> cache = new Dictionary<string, GameObject>();
@@ -37,8 +37,7 @@ namespace ViceCity
             float raw = Mathf.Max(b.size.x * Mathf.Abs(ls.x), Mathf.Max(b.size.y * Mathf.Abs(ls.y), b.size.z * Mathf.Abs(ls.z))) / gs;
             Debug.Log("[Guns] " + def.id + " raw=" + raw.ToString("F3") + " childScale=" + ls);
             float s = raw > 0.001f ? len / raw : 1f;
-            // exported muzzle points along the model's -X
-            g.transform.localRotation = Quaternion.Euler(0f, 270f, 0f);   // muzzle came out along -X: turn it to +Z
+            g.transform.localRotation = Quaternion.identity;   // the muzzle already points along +Z
             g.transform.localScale = g.transform.localScale * s;
             foreach (Renderer r in g.GetComponentsInChildren<Renderer>())
             {

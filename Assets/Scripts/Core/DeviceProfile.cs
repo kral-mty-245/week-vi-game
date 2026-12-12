@@ -228,7 +228,7 @@ namespace ViceCity
             get
             {
                 float s = runtimeAsset != null ? runtimeAsset.renderScale : 1f;
-                return Mathf.RoundToInt(Screen.width * s) + "×" + Mathf.RoundToInt(Screen.height * s) + " (%" + Mathf.RoundToInt(s * 100) + ")";
+                return Mathf.RoundToInt(Screen.width * s) + "×" + Mathf.RoundToInt(Screen.height * s) + " (%" + Mathf.RoundToInt(s * 100) + ")" + (Dlss.On ? "  ·  " + Dlss.Label : "");
             }
         }
 
@@ -268,6 +268,7 @@ namespace ViceCity
                 runtimeAsset.msaaSampleCount = t.msaa;
                 runtimeAsset.supportsHDR = t.hdr;
                 runtimeAsset.maxAdditionalLightsCount = t.maxLights;
+                Dlss.Apply(runtimeAsset);
                 QualitySettings.renderPipeline = runtimeAsset;
             }
 
@@ -295,7 +296,8 @@ namespace ViceCity
                 data.antialiasing = t.aa;
                 data.antialiasingQuality = t.aaQuality;
                 data.renderShadows = t.shadowDistance > 0;
-                data.renderPostProcessing = GraphicsOptions.Has(GraphicsOptions.Post) ? GraphicsOptions.Int(GraphicsOptions.Post) == 1
+                if (Dlss.On) data.antialiasing = AntialiasingMode.TemporalAntiAliasing;   // DLSS needs the temporal path (motion vectors, jitter)
+                data.renderPostProcessing = Dlss.On ? true : GraphicsOptions.Has(GraphicsOptions.Post) ? GraphicsOptions.Int(GraphicsOptions.Post) == 1
                     : !(GInput.Mobile && (current < 0 ? GameSettings.Quality : current) == 0);   // no bloom/grading on the lowest tier
             }
             cam.allowHDR = t.hdr;

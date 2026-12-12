@@ -12,7 +12,7 @@ namespace ViceCity
     public class CharacterSwitch : MonoBehaviour
     {
         static CharacterSwitch I;
-        static readonly string[] Titles = { "ERKEK", "KIZ" };
+        static readonly string[] Titles = { "1. KARAKTER", "2. KARAKTER" };
 
         int active;                       // 0 = Kaan, 1 = NOMI (the body the player wears)
         PlayerController bound;
@@ -135,8 +135,10 @@ namespace ViceCity
             twin.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
             active = 0;
-            // the save remembers who you were playing: wear that body again
-            if (PlayerPrefs.GetInt("vcSwActive", 0) == 1 || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcNomi") >= 0) SwapBodies(false);
+            // a game always starts as Kaan: if the last session ended as NOMI, wear that body and switch back properly
+            bool qaNomi = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcNomi") >= 0;
+            if (qaNomi) SwapBodies(false);
+            else if (PlayerPrefs.GetInt("vcSwActive", 0) == 1) { SwapBodies(false); SwapBodies(true); }
         }
 
         /// <summary>A plain, normal-height rig that only serves as NOMI's skeleton.</summary>

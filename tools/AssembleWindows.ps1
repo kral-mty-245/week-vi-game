@@ -58,3 +58,11 @@ if (Test-Path $ugs) {
     Copy-Item -Path $ugs -Destination $sa -Force
 }
 Write-Output "Windows player assembled: $player"
+
+# 5.0: NVIDIA DLSS. Both files must sit next to the exe and NOWHERE else (a second copy in Plugins breaks the device).
+$nv = 'C:\Program Files\Unity\Hub\Editor\6000.5.3f1\Editor\Data\PlaybackEngines\windowsstandalonesupport\Variations\win64_player_nondevelopment_mono'
+foreach ($f in 'NVUnityPlugin.dll', 'nvngx_dlss.dll') {
+    Copy-Item -Path (Join-Path $nv $f) -Destination (Split-Path $data -Parent) -Force
+    $dup = Join-Path $data "Plugins\x86_64\$f"
+    if (Test-Path $dup) { Remove-Item -Force $dup }
+}
