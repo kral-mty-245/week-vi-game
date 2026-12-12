@@ -49,6 +49,7 @@ namespace ViceCity
             timer -= Time.deltaTime;
             if (timer > 0f) return;
 
+            if (OrtakoyMap.GameMode) { timer = 20f; return; }   // no gangs in the quarter (and these spots are laid out for the flat city)
             if (GameManager.I.IsModalOpen) { timer = 6f; return; }
             if (StreetRaceSystem.I != null && StreetRaceSystem.I.Racing) { timer = 15f; return; }
             if (GameManager.I.Missions != null && GameManager.I.Missions.Active) { timer = 20f; return; }

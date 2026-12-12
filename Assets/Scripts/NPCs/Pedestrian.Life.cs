@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ViceCity
@@ -85,6 +85,7 @@ namespace ViceCity
         {
             System.Random r = new System.Random(seed ^ 0x2c1b3c6d);
             temper = r.NextDouble() < 0.08 ? 0.82f + (float)r.NextDouble() * 0.18f : 0.12f + (float)r.NextDouble() * 0.55f;
+            if (OrtakoyMap.GameMode) temper *= 0.25f;   // the quarter: everybody is somebody's neighbour, nobody looks for a fight
             curiosity = (float)r.NextDouble();
             phoneLove = (float)r.NextDouble();
             social = (float)r.NextDouble();
@@ -94,7 +95,7 @@ namespace ViceCity
         /// <summary>Speaks a line if the player is close enough to hear it (one line at a time across the whole crowd).</summary>
         bool Say(string text, Color? c = null, float range = 16f, bool force = false)
         {
-            if (GameManager.I == null || GameManager.I.Player == null) return false;
+            if (!Cheats.NpcTalk || GameManager.I == null || GameManager.I.Player == null) return false;
             if ((transform.position - GameManager.I.Player.transform.position).sqrMagnitude > range * range) return false;
             if (!force && Time.time < nextLineAt) return false;
             nextLineAt = Time.time + (force ? 1.2f : 3.5f);
@@ -148,6 +149,16 @@ namespace ViceCity
             Vector3 push = transform.position - playerPos; push.y = 0f;
             if (push.sqrMagnitude < 0.001f) push = transform.forward;
             push.Normalize();
+            if (!Cheats.NpcTalk && !isPolice && !hostile && !isGang)
+            {
+                // dialogue switched off: a shove and they run, nothing else
+                Vector3 sp = transform.position + push * 0.35f;
+                if (!Physics.CheckSphere(sp + Vector3.up * 0.9f, 0.25f, WallMask, QueryTriggerInteraction.Ignore)) transform.position = sp;
+                EndCall();
+                provoke = 0f; reactTimer = 0f;
+                OnGunshot(playerPos);
+                return;
+            }
             if (pl.IsSprinting && rng.NextDouble() < 0.3)
             {
                 Knockdown(push * 3.5f + Vector3.up * 1.4f, UnityEngine.Random.insideUnitSphere * 2f);
@@ -201,7 +212,7 @@ namespace ViceCity
                         break;
                     case 2: Anim("angry_shout"); Say(Pick(AngryLines), UITheme.Bad, 16f, true); break;
                     case 3: Anim(rng.NextDouble() < 0.6 ? "what_gesture" : "shake_head"); Say(Pick(StareLines), null, 10f, true); break;
-                    case 4: Anim("wave"); Say(Pick(GreetLines), null, 8f, true); break;
+                    case 4: Anim("wave"); Say(Pick(OrtakoyMap.GameMode ? NeighbourLines : GreetLines), null, 8f, true); break;
                 }
                 OfferReplies();
             }
@@ -220,6 +231,7 @@ namespace ViceCity
         // ---- answering people (3 optional replies: friendly / hostile / ignore)
         int replyPick = -1; float replyAt;
         static float nextGreetAt;
+        static readonly string[] NeighbourLines = { "Selamünaleyküm komşu, nasılsın?", "Günaydın evladım, hayırlı işler!", "Oo kolay gelsin, bir çaya bekleriz!", "Merhaba kardeşim, ailen nasıl?", "Bir şeye ihtiyacın olursa kapımız açık.", "Maşallah, ne güzel gülüyorsun öyle!", "Ekmek yeni çıktı, kaçırma!" };
         static readonly string[] GreetLines = { "Selam!", "Merhaba, iyi günler!", "Naber kanka?", "Hava güzel bugün, ha?" };
         static readonly string[][] PlayerFriendly = {
             new[] { "Sorun değil.", "Önemli değil, boş ver." },
@@ -241,7 +253,7 @@ namespace ViceCity
 
         void OfferReplies()
         {
-            if (GameManager.I == null || GameManager.I.Player == null || GameManager.I.Player.CurrentVehicle != null) return;
+            if (!Cheats.NpcTalk || GameManager.I == null || GameManager.I.Player == null || GameManager.I.Player.CurrentVehicle != null) return;
             // one choice per person: after it they either walk off or pick a fight, they never ask again
             if (repliedOnce || isPolice || hostile || isGang) return;
             repliedOnce = true;
@@ -311,17 +323,19 @@ namespace ViceCity
         /// <summary>Now and then someone walking past says hello (with the reply options).</summary>
         void MaybeGreet(float dist)
         {
-            if (activity != Act.None || reactTimer > 0f || brawlTimer > 0f || dist > 4.5f || ReplyPrompt.Open || Time.time < nextGreetAt) return;
+            if (!Cheats.NpcTalk || activity != Act.None || reactTimer > 0f || brawlTimer > 0f || dist > 4.5f || ReplyPrompt.Open || Time.time < nextGreetAt) return;
             PlayerController pl = GameManager.I.Player;
             if (pl.CurrentVehicle != null || pl.IsSprinting) return;
-            if (rng.NextDouble() > 0.3 * (1f - temper)) return;
-            nextGreetAt = Time.time + 30f + (float)rng.NextDouble() * 30f;
+            bool home = OrtakoyMap.GameMode;
+            if (rng.NextDouble() > (home ? 0.7 : 0.3) * (1f - temper)) return;
+            nextGreetAt = Time.time + (home ? 18f : 30f) + (float)rng.NextDouble() * 30f;
             reactTimer = 3f; reactAge = 0f; reactPlayed = false; reactKind = 4;
         }
 
         /// <summary>The player stands right in front of this person, staring: after a moment they ask what is up.</summary>
         void PersonalSpace(PlayerController pl, Vector3 playerPos, float dist, float dt)
         {
+            if (!Cheats.NpcTalk) return;
             if (pl.CurrentVehicle != null) { personalSpace = Mathf.Min(personalSpace, 0f); return; }
             Vector3 toMe = transform.position - playerPos; toMe.y = 0f;
             bool staring = dist < 1.6f && toMe.sqrMagnitude > 0.01f && Vector3.Dot(pl.transform.forward, toMe.normalized) > 0.6f && !pl.IsSprinting;

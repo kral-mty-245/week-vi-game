@@ -18,10 +18,11 @@ namespace ViceCity
         public void EndExternal() { Inside = false; handler = null; }
         public Vector3 ReturnPosition { get; private set; }
         public Action ExtraClose;   // lets other shop UIs hook Esc / close
-        public bool Handles(ShopKind k) { return WalkIns.Handles(k) || k == ShopKind.Market || k == ShopKind.Salon || k == ShopKind.Greengrocer || k == ShopKind.RealEstate || k == ShopKind.Restaurant || k == ShopKind.Cafe; }
+        public bool Handles(ShopKind k) { return WalkIns.Handles(k) || Esnaf.Handles(k) || k == ShopKind.Market || k == ShopKind.Salon || k == ShopKind.Greengrocer || k == ShopKind.RealEstate || k == ShopKind.Restaurant || k == ShopKind.Cafe; }
         public void EnterAny(ShopInstance shop)
         {
             if (WalkIns.Handles(shop.kind)) { if (WalkIns.I != null) WalkIns.I.Enter(shop); }
+            else if (Esnaf.Handles(shop.kind)) { if (Esnaf.I != null) Esnaf.I.Enter(shop); }
             else if (shop.kind == ShopKind.Market) Enter(shop);
             else if (shop.kind == ShopKind.RealEstate || shop.kind == ShopKind.Restaurant || shop.kind == ShopKind.Cafe) { if (VenueShops.I != null) VenueShops.I.Enter(shop); }
             else if (ServiceShops.I != null) ServiceShops.I.Enter(shop);
@@ -78,9 +79,11 @@ namespace ViceCity
             b = MarketBase; w = 30f;
             if (Inside || shop == null) return false;
             if (WalkIns.Handles(shop.kind)) return WalkIns.I != null && WalkIns.I.Prepare(shop, out b, out w);
+            if (Esnaf.Handles(shop.kind)) return Esnaf.I != null && Esnaf.I.Prepare(shop, out b, out w);
             if (shop.kind == ShopKind.Market)
             {
                 if (marketRoot == null) BuildMarket();
+                Brand(shop);
                 ResetPeople();
                 prepared = shop;
                 return true;
@@ -93,6 +96,7 @@ namespace ViceCity
         {
             if (shop == prepared) prepared = null;
             if (WalkIns.I != null) WalkIns.I.Release();
+            if (Esnaf.I != null) Esnaf.I.Release();
             if (VenueShops.I != null) VenueShops.I.Release();
             if (ServiceShops.I != null) ServiceShops.I.Release();
         }
@@ -102,9 +106,11 @@ namespace ViceCity
         {
             if (!Inside) return;
             if (WalkIns.I != null && WalkIns.I.Entered) WalkIns.I.Leave();
+            else if (Esnaf.I != null && Esnaf.I.Entered) Esnaf.I.Leave();
             else if (VenueShops.I != null && VenueShops.I.Entered) VenueShops.I.Leave();
             else if (ServiceShops.I != null && ServiceShops.I.Entered) ServiceShops.I.Leave();
             else if (HomeManager.I != null && HomeManager.I.Current != HomeManager.Space.None) HomeManager.I.LeaveByDoor();
+            else if (Neighbours.I != null && Neighbours.I.InFlat) Neighbours.I.LeaveFlat();
             else if (handler == null) TryExit();
         }
 
@@ -117,7 +123,7 @@ namespace ViceCity
             Inside = true;
             robbed = false; robberyCall = -1f; basket.Clear();
             if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(World(new Vector3(0f, 0.1f, 2.4f)), 0f);
-            GameManager.I.Notify("ÇOK MARKET'e girdin.", UITheme.Good);
+            GameManager.I.Notify(brandName, UITheme.Good);
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
         }
 
@@ -212,7 +218,7 @@ namespace ViceCity
             if (w != null && w.cls != WeaponClass.Melee && !robbed)
                 opts.Add(new ChoiceOption("Silah çek: \"Kasayı boşalt!\"", Rob, UITheme.Pink));
             opts.Add(new ChoiceOption("Vazgeç", CloseChoice, UITheme.Muted));
-            ShowChoice("ÇOK MARKET  ·  KASA", body, opts);
+            ShowChoice(brandName + "  ·  KASA", body, opts);
             if (cashier != null) cashier.Gesture(CharacterAnimator.Gesture.Talk, 2f);
         }
 
@@ -220,6 +226,7 @@ namespace ViceCity
         {
             int total = BasketTotal();
             if (!GameManager.I.SpendMoney(total)) return;
+            foreach (Product q in basket) if (q.name == "Ekmek") Neighbours.Bread++;
             int heal = 0;
             for (int i = 0; i < basket.Count; i++) heal += basket[i].heal;
             if (heal > 0) GameManager.I.HealPlayer(heal);
@@ -411,6 +418,18 @@ namespace ViceCity
             return go;
         }
 
+        // the same hall serves every supermarket: name, sign and colours are changed at the door
+        Material band; GameObject brandSign; string brandName = "ÇOK MARKET"; Color brandColor = new Color(0.12f, 0.55f, 0.28f);
+        void Brand(ShopInstance s)
+        {
+            bool real = s.tint.a > 0.5f;
+            brandName = real ? s.name : "ÇOK MARKET"; brandColor = real ? s.tint : new Color(0.12f, 0.55f, 0.28f);
+            if (band != null) { band.color = brandColor; if (band.HasProperty("_BaseColor")) band.SetColor("_BaseColor", brandColor); }
+            if (brandSign != null) Destroy(brandSign);
+            brandSign = MeshFactory.NeonSign(marketRoot.transform, "MarketSign", brandName, real ? brandColor : new Color(0.25f, 1f, 0.5f), MarketBase + new Vector3(0f, 3.85f, 25.8f), 14f, 1.7f);
+            InteriorNpc.CashierColor = brandColor;
+        }
+
         void BuildMarket()
         {
             marketRoot = new GameObject("COK_MARKET_Interior");
@@ -421,7 +440,7 @@ namespace ViceCity
             Material white = MaterialLibrary.Cloth(new Color(0.93f, 0.93f, 0.9f));
             Material tileA = MaterialLibrary.Cloth(new Color(0.86f, 0.87f, 0.85f));
             Material tileB = MaterialLibrary.Cloth(new Color(0.62f, 0.66f, 0.64f));
-            Material green = MaterialLibrary.Cloth(new Color(0.12f, 0.55f, 0.28f));
+            Material green = band = new Material(MaterialLibrary.Cloth(new Color(0.12f, 0.55f, 0.28f))) { name = "MarketBand" };
             Material orange = MaterialLibrary.Cloth(new Color(0.95f, 0.5f, 0.12f));
             Material metal = MaterialLibrary.Metal;
             Material dark = MaterialLibrary.Plastic;
@@ -452,7 +471,6 @@ namespace ViceCity
             B("WindowR", new Vector3(8.5f, 1.8f, -0.32f), new Vector3(12f, 2.4f, 0.05f), glass);
 
             // signage
-            MeshFactory.NeonSign(marketRoot.transform, "MarketSign", "ÇOK MARKET", new Color(0.25f, 1f, 0.5f), MarketBase + new Vector3(0, 3.85f, D - 0.2f), 14f, 1.7f);
             MeshFactory.NeonSign(marketRoot.transform, "ExitSign", "ÇIKIŞ", new Color(0.3f, 1f, 0.4f), MarketBase + new Vector3(0, H - 0.5f, 0.1f), 2.6f, 0.7f, 180f);
             MeshFactory.ExitDoor(marketRoot.transform, MarketBase + new Vector3(0f, 0f, -0.2f), 4f, H - 1.2f);
             B("DoorMat", new Vector3(0, 0.02f, 1.2f), new Vector3(3.4f, 0.03f, 1.6f), dark);
@@ -664,6 +682,8 @@ namespace ViceCity
         private InteriorManager owner;
         private bool atTarget;
         public Func<Vector3> Wander;   // custom waypoint source (other interiors)
+        public static Action<CharacterStyle> Dress;   // school uniforms and the like
+        public static Color CashierColor = new Color(0.12f, 0.55f, 0.28f);
 
         public static InteriorNpc Create(Vector3 pos, System.Random rng, Role role, InteriorManager owner, bool cashier)
         {
@@ -673,7 +693,8 @@ namespace ViceCity
             n.owner = owner;
             n.Role_ = role;
             CharacterStyle style = CharacterBuilder.RandomStyle(rng);
-            if (cashier) { style.shirt = new Color(0.12f, 0.55f, 0.28f); style.hatOn = true; style.hat = new Color(0.12f, 0.55f, 0.28f); style.sunglasses = false; }
+            if (cashier) { style.shirt = CashierColor; style.hatOn = true; style.hat = CashierColor; style.sunglasses = false; }
+            if (Dress != null) Dress(style);
             n.rig = CharacterBuilder.Build(go.transform, style, false, cashier ? "Cashier" : "Customer");
             n.target = pos;
             n.wait = (float)rng.NextDouble() * 3f;

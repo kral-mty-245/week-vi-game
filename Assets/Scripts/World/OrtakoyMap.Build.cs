@@ -85,12 +85,12 @@ namespace ViceCity
             if (built) return;
             float t0 = Time.realtimeSinceStartup;
             rnd = new System.Random(1853);   // the year the mosque was started
-            Load(); Graph(); Materials();
+            Load(); Landscape(); Graph(); Materials();
             root = new GameObject("Ortakoy").transform;
             root.position = Offset;
-            Terrain(); Roads(); Quay(); Houses(); Mosque(); Bridge(); Greenery(); Square(); FarShore();
+            Terrain(); Roads(); Quay(); Houses(); Schools(); Mosque(); Bridge(); Greenery(); Square(); Parks(); Tesrifatci(); FarShore();
             Flush();
-            Boats(); StreetPlates(); Edges();
+            Boats(); StreetPlates(); Edges(); ParkProps();
             Physics.SyncTransforms();
             foreach (Spot s in spots) AddSpot(s);
             foreach (Transform t in root.GetComponentsInChildren<Transform>()) if (t.gameObject.layer == 0 && t.name != "Mesh" && t.GetComponent<Renderer>() != null) t.gameObject.layer = CityGenerator.SmallPropLayer;
@@ -138,6 +138,12 @@ namespace ViceCity
             mats["steel"] = MaterialLibrary.Cloth(new Color(0.58f, 0.60f, 0.62f)); mats["trunk"] = MaterialLibrary.Cloth(new Color(0.48f, 0.42f, 0.34f));
             mats["leaf0"] = MaterialLibrary.Cloth(new Color(0.26f, 0.46f, 0.20f)); mats["leaf1"] = MaterialLibrary.Cloth(new Color(0.36f, 0.54f, 0.22f)); mats["leaf2"] = MaterialLibrary.Cloth(new Color(0.16f, 0.36f, 0.20f));
             mats["hill"] = MaterialLibrary.Cloth(new Color(0.30f, 0.42f, 0.27f)); mats["red"] = MaterialLibrary.Cloth(new Color(0.78f, 0.18f, 0.16f)); mats["blue"] = MaterialLibrary.Cloth(new Color(0.16f, 0.35f, 0.66f));
+            mats["yellow"] = MaterialLibrary.Cloth(new Color(0.95f, 0.75f, 0.12f)); mats["green"] = MaterialLibrary.Cloth(new Color(0.20f, 0.58f, 0.28f)); mats["turf"] = MaterialLibrary.Cloth(new Color(0.22f, 0.48f, 0.20f)); mats["rubber"] = MaterialLibrary.Cloth(new Color(0.72f, 0.30f, 0.22f)); mats["rubber2"] = MaterialLibrary.Cloth(new Color(0.20f, 0.42f, 0.62f));
+            mats["wood"] = MaterialLibrary.Wood; mats["water"] = MaterialLibrary.Water; mats["flower"] = MaterialLibrary.Cloth(new Color(0.88f, 0.32f, 0.55f)); mats["soil"] = MaterialLibrary.Cloth(new Color(0.30f, 0.21f, 0.14f));
+            mats["sand"] = MaterialLibrary.Cloth(new Color(0.71f, 0.63f, 0.58f)); mats["softblue"] = MaterialLibrary.Cloth(new Color(0.15f, 0.38f, 0.50f)); mats["purple"] = MaterialLibrary.Cloth(new Color(0.34f, 0.24f, 0.66f)); mats["ochre"] = MaterialLibrary.Cloth(new Color(0.84f, 0.66f, 0.24f));
+            mats["oldwood"] = MaterialLibrary.Cloth(new Color(0.46f, 0.37f, 0.29f)); mats["brown"] = MaterialLibrary.Cloth(new Color(0.55f, 0.43f, 0.33f)); mats["beige"] = MaterialLibrary.Cloth(new Color(0.78f, 0.73f, 0.64f)); mats["curtain"] = MaterialLibrary.Cloth(new Color(0.82f, 0.83f, 0.82f));
+            for (int i = 0; i < 2; i++) { Texture2D em; Texture2D tx = Wall(i == 0 ? new Color(0.62f, 0.49f, 0.37f) : new Color(0.80f, 0.75f, 0.66f), i, out em); mats[i == 0 ? "wallBrown" : "wallBeige"] = MaterialLibrary.AddFacadeTexture("ortAlley" + i, tx, em, new Color(1f, 0.78f, 0.48f)); }
+            FacadeMaterials();
             mats["lamp"] = MaterialLibrary.Neon(new Color(1f, 0.86f, 0.6f), "ortlamp");
             for (int i = 0; i < Pastel.Length; i++)
             {
@@ -166,11 +172,11 @@ namespace ViceCity
         }
 
         /// <summary>2 x 2 windows (6.4 m x 6.2 m): frames, sills, wrought-iron grilles, curtains, a floor moulding.</summary>
-        static Texture2D Wall(Color c, int seed, out Texture2D emit)
+        static Texture2D Wall(Color c, int seed, out Texture2D emit, bool grille = false)
         {
             const int S = 256; Color32[] a = new Color32[S * S], e = new Color32[S * S]; System.Random r = new System.Random(seed * 77 + 5);
             Color frame = seed % 3 == 0 ? new Color(0.35f, 0.24f, 0.17f) : new Color(0.95f, 0.95f, 0.93f), trim = Color.Lerp(c, Color.white, 0.55f);
-            bool grille = seed % 2 == 0; Color32 black = new Color32(0, 0, 0, 255);
+            Color32 black = new Color32(0, 0, 0, 255);
             for (int y = 0; y < S; y++) for (int x = 0; x < S; x++)
             {
                 int ix = x / 128, iy = y / 128; int u = x % 128, v = y % 128;   // 3.2 m x 3.1 m, 40 px = 1 m
@@ -188,7 +194,7 @@ namespace ViceCity
                     if (k % 5 == 1 && wy > 34) gl = new Color(0.82f, 0.8f, 0.74f);                                      // blind half down
                     q = fr ? frame : gl;
                     if (!fr && (k * 7) % 4 != 1) em = new Color(0.85f, 0.85f, 0.85f);
-                    if (grille && iy == 0 && wy < 30 && (wx % 7 == 0 || wy == 27 || wy == 14)) { q = new Color(0.08f, 0.08f, 0.09f); em = Color.black; }
+                    if (grille && (wx % 7 == 0 || wy % 23 == 2)) { q = new Color(0.08f, 0.08f, 0.09f); em = Color.black; }
                 }
                 q.a = 1f; em.a = 1f; a[y * S + x] = q; e[y * S + x] = em.r > 0f ? (Color32)em : black;
             }
@@ -209,7 +215,7 @@ namespace ViceCity
             }
             // green hills beyond the edge of the data, so that the horizon is land and not a void
             Skirt(0, nz - 1, 1, 0, nx, new Vector3(0f, 0f, 1f)); Skirt(0, 0, 0, 1, nz, new Vector3(-1f, 0f, 0f)); Skirt(nx - 1, 0, 0, 1, nz, new Vector3(1f, 0f, 0f)); Skirt(0, 0, 1, 0, nx, new Vector3(0f, 0f, -1f));
-            for (int s = -1; s <= 1; s += 2) { }
+            
         }
         void Skirt(int i, int j, int di, int dj, int n, Vector3 o)
         {
@@ -242,7 +248,7 @@ namespace ViceCity
         {
             foreach (Road r in roads)
             {
-                string mat = r.kind <= 1 ? "road" : r.kind == 2 ? (r.w > 5f ? "road" : "cobble") : r.kind == 3 ? "cobble" : "walk";
+                string mat = r.kind <= 1 ? "road" : r.kind == 2 ? (r.w > 5f && !r.name.StartsWith("Çevirmeci") ? "road" : "cobble") : r.kind == 3 ? "cobble" : "walk";
                 float lift = Lift[r.kind], hw = r.w * 0.5f; int across = Mathf.Max(1, Mathf.CeilToInt(r.w / 2.2f));
                 List<Vector2> pts = new List<Vector2>();
                 for (int i = 1; i < r.p.Length; i++)
@@ -342,39 +348,32 @@ namespace ViceCity
             foreach (House h in houses)
             {
                 id++;
-                if (h.kind == 1) continue;
+                if (h.kind == 1 || h.name == TesrifatciName || IsSchool(h)) continue;
+                if (h.kind == 4) { Kosk(h); continue; }
                 int n = h.p.Length; float lo = 1e9f, hi = -1e9f, sum = 0f; Vector2 cen = Vector2.zero;
                 foreach (Vector2 q in h.p) { float y = Land(q.x, q.y); lo = Mathf.Min(lo, y); hi = Mathf.Max(hi, y); sum += y; cen += q; }
                 cen /= n;
                 float bas = Mathf.Max(sum / n, hi - 1.4f), top = bas + h.floors * 3.1f + 0.45f;
                 Vector3 c = V(cen, 0f);
                 string wall = h.kind == 2 ? "cream" : "wall" + ((id * 7 + (int)Mathf.Abs(cen.x)) % Pastel.Length);
+                wall = AlleyWall(h.p) ?? wall;
                 Part w = M(wall, c, true), pl = M("plinth", c, true);
-                bool balc = rnd.NextDouble() < 0.4 && h.kind == 0;
+                bool balc = rnd.NextDouble() < 0.4 && h.kind == 0 && AlleyWall(h.p) == null;
                 for (int i = 0; i < n; i++)
                 {
                     Vector2 a = h.p[i], b = h.p[(i + 1) % n]; float len = (b - a).magnitude;
                     if (len < 0.05f) continue;
                     Vector2 d = (b - a) / len, o = new Vector2(d.y, -d.x); Vector3 on = V(o, 0f);
                     float bays = len < 2f ? 0f : Mathf.Max(1f, Mathf.Round(len / 3.2f));
-                    Vector2 u0 = bays > 0f ? Vector2.zero : new Vector2(0.01f, 0.02f), u1 = bays > 0f ? new Vector2(bays * 0.5f, (top - bas) / 6.2f) : new Vector2(0.02f, 0.06f);
-                    Quad(w, V(a, bas), V(b, bas), V(b, top), V(a, top), u0, u1, on);
+                    bool street = (h.mask & (1 << Mathf.Min(i, 30))) != 0 && len >= 4f;
+                    if (bays > 0f && Painted(wall)) Front(h, id, i, a, d, o, len, (int)bays, bas, top, wall, c, street, balc);
+                    else Quad(w, V(a, bas), V(b, bas), V(b, top), V(a, top), bays > 0f ? Vector2.zero : new Vector2(0.01f, 0.02f), bays > 0f ? new Vector2(bays * 0.5f, (top - bas) / 6.2f) : new Vector2(0.02f, 0.06f), on);
                     if (lo - 0.8f < bas) Quad(pl, V(a, lo - 1f), V(b, lo - 1f), V(b, bas), V(a, bas), Vector2.zero, Vector2.one, on);
                     if ((h.mask & (1 << Mathf.Min(i, 30))) == 0 || len < 4f || h.kind == 2) continue;
                     // cornice, and iron balconies on some fronts
                     OBox(M("white", c, false), V((a + b) * 0.5f + o * 0.12f, top - 0.1f), V(d * (len * 0.5f + 0.1f), 0f), Vector3.up * 0.13f, on * 0.16f);
-                    if (balc && bays >= 2f) for (int f = 1; f < h.floors; f++) for (int k = 0; k < bays; k++)
-                    {
-                        if ((k + id) % 2 != 0) continue;
-                        Vector2 m = a + d * (len * (k + 0.5f) / bays); float y = bas + f * 3.1f + 0.1f;
-                        OBox(M("stone", c, false), V(m + o * 0.45f, y), V(d * 1.15f, 0f), Vector3.up * 0.07f, on * 0.45f);
-                        Part ir = M("iron", c, false);
-                        OBox(ir, V(m + o * 0.88f, y + 0.95f), V(d * 1.15f, 0f), Vector3.up * 0.03f, on * 0.03f);
-                        for (int q = 0; q < 8; q++) OBox(ir, V(m + o * 0.88f + d * (-1.12f + q * 0.32f), y + 0.5f), V(d * 0.015f, 0f), Vector3.up * 0.45f, on * 0.015f);
-                        for (int s = -1; s <= 1; s += 2) OBox(ir, V(m + o * 0.45f + d * (s * 1.13f), y + 0.95f), V(d * 0.02f, 0f), Vector3.up * 0.03f, on * 0.45f);
-                    }
                     // street door
-                    if (len > 5f && i % 2 == id % 2)
+                    if (len > 5f && i % 2 == id % 2 && AlleyWall(h.p) == null)
                     {
                         Vector2 m = a + d * (len * 0.5f / bays + (bays > 1f ? len / bays * 0.5f : 0f)); float gy = Land(m.x + o.x, m.y + o.y) + 0.12f;
                         if (!spots.Exists(s => (s.p - m).sqrMagnitude < (s.w * 0.5f + 1.2f) * (s.w * 0.5f + 1.2f)))
@@ -387,6 +386,7 @@ namespace ViceCity
                 Roof(h, top, c, cen, id);
                 if (h.kind == 2) Worship(h, top, cen, c);
             }
+            PickBalconies();
         }
 
         void Roof(House h, float top, Vector3 c, Vector2 cen, int id)
@@ -535,7 +535,8 @@ namespace ViceCity
                 for (float t = 30f; t < l; t += 52f) for (int k = -1; k <= 1; k += 2)
                 {
                     Vector3 p = a + e * t + q * k * 8.5f; float g = Land(p.x, p.z);
-                    if (p.y - g > 3f && !OnRoad(new Vector2(p.x, p.z), null, 1.5f)) OBox(M("stone", p, true), new Vector3(p.x, (p.y + g) * 0.5f - 1f, p.z), q * 1.6f, up * (p.y - g) * 0.5f, e * 1.1f);
+                    Vector2 at = new Vector2(p.x, p.z);
+                    if (p.y - g > 3f && !OnRoad(at, null, 1.5f) && !houses.Exists(x => (x.p[0] - at).sqrMagnitude < 6400f && (Inside(at, x.p) || EdgeDist(at, x.p) < 2.2f))) OBox(M("stone", p, true), new Vector3(p.x, (p.y + g) * 0.5f - 1f, p.z), q * 1.6f, up * (p.y - g) * 0.5f, e * 1.1f);
                 }
             }
         }
@@ -550,6 +551,7 @@ namespace ViceCity
         {
             foreach (Vector2 t in trees)
             {
+                if (Occupied(t, 0.9f)) continue;
                 Vector3 g = On(t, 0f); float s = R(0.8f, 1.3f); int k = rnd.Next(10);
                 if (k == 0)   // cypress
                 {
@@ -616,13 +618,10 @@ namespace ViceCity
             GameObject w = new GameObject("Bogaz");   // its own water plane: the Los Angeles ocean ends far to the north
             w.transform.SetParent(root, false); w.transform.localPosition = new Vector3(700f, Swimmers.SeaTop, -900f);
             w.AddComponent<MeshFilter>().sharedMesh = MeshFactory.PlaneMesh(5200f, 4200f, 260f, 210f); w.AddComponent<MeshRenderer>().sharedMaterial = MaterialLibrary.Water;
-            ferry = new GameObject("Vapur").transform; ferry.SetParent(root, false);
-            MeshFactory.Box(ferry, "Hull", new Vector3(0f, 1.2f, 0f), new Vector3(11f, 3.6f, 52f), MaterialLibrary.Cloth(new Color(0.12f, 0.13f, 0.16f)));
-            MeshFactory.Box(ferry, "Stripe", new Vector3(0f, 3.1f, 0f), new Vector3(11.2f, 0.4f, 52.4f), mats["gold"]); MeshFactory.Box(ferry, "Deck1", new Vector3(0f, 4.6f, -1f), new Vector3(10.4f, 2.8f, 44f), mats["white"]);
-            MeshFactory.Box(ferry, "Win1", new Vector3(0f, 4.9f, -1f), new Vector3(10.5f, 1.1f, 41f), mats["glass"]); MeshFactory.Box(ferry, "Deck2", new Vector3(0f, 7.3f, -2f), new Vector3(9f, 2.5f, 32f), mats["white"]);
-            MeshFactory.Box(ferry, "Win2", new Vector3(0f, 7.5f, -2f), new Vector3(9.1f, 1f, 30f), mats["glass"]); MeshFactory.Box(ferry, "Bridge", new Vector3(0f, 9.8f, 8f), new Vector3(6f, 2.4f, 5f), mats["white"]);
-            MeshFactory.Cylinder(ferry, "Funnel", new Vector3(0f, 10.8f, -6f), 1.5f, 5f, mats["gold"], 14);
-            Vector2[] at = { new Vector2(330f, -420f), new Vector2(362f, -412f), new Vector2(420f, -432f), new Vector2(430f, -446f), new Vector2(508f, -440f) };
+            // the ferry lies at the head of the pier, bow to the Bosphorus; the pier is on its right
+            Vector3 d = (new Vector3(351f, 0f, -423f) - new Vector3(334f, 0f, -392f)).normalized, rt = Vector3.Cross(Vector3.up, d);
+            Ferry.Create(root, Offset + new Vector3(351f, 0f, -423f) + d * (-1.6f - Ferry.DoorZ) - rt * 9.7f, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, true);
+            Vector2[] at = { new Vector2(318f, -424f), new Vector2(400f, -410f), new Vector2(420f, -432f), new Vector2(430f, -446f), new Vector2(508f, -440f) };
             for (int i = 0; i < at.Length; i++)
             {
                 Transform b = new GameObject("Sandal").transform; b.SetParent(root, false); b.localPosition = new Vector3(at[i].x, -0.05f, at[i].y); b.localRotation = Quaternion.Euler(0f, 130f + i * 17f, 0f);
@@ -654,11 +653,34 @@ namespace ViceCity
             float yaw = Mathf.Atan2(-s.n.x, -s.n.y) * Mathf.Rad2Deg;
             GameObject g = new GameObject("OrtShop"); g.transform.SetParent(root, false);
             g.transform.localPosition = On(s.p, 0f); g.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            ShopInstance shop = new ShopInstance { kind = s.kind, name = s.name, zone = "Ortaköy", center = g.transform.position, entrance = g.transform.position + V(s.n, 0f) * 1.6f, seed = (int)(s.p.x * 7f + s.p.y * 13f), building = g };
+            ShopInstance shop = new ShopInstance { kind = s.kind, name = s.name, zone = "Ortaköy", center = g.transform.position, entrance = g.transform.position + V(s.n, 0f) * 1.6f, seed = (int)(s.p.x * 7f + s.p.y * 13f), building = g, tint = s.c };
+            shops.Add(shop);
             if (ShopPortals.I != null) ShopPortals.I.AddShop(g.transform, Vector3.zero, s.w / 0.8f, s.c, 0f, shop);
+            if (s.kind == ShopKind.School || Chain(g.transform, s)) return;
             MeshFactory.NeonSign(g.transform, "Sign", s.name.ToUpper(new System.Globalization.CultureInfo("tr-TR")), s.c, new Vector3(0f, 4.05f, -0.75f), Mathf.Min(s.w, 5.5f), 0.7f, 0f).transform.localRotation = Quaternion.identity;
             GameObject aw = MeshFactory.Box(g.transform, "Awning", new Vector3(0f, 3.5f, -1.5f), new Vector3(s.w, 0.06f, 1.7f), MaterialLibrary.Cloth(Color.Lerp(s.c, Color.white, 0.25f)));
             aw.transform.localRotation = Quaternion.Euler(-14f, 0f, 0f);
+        }
+
+        /// <summary>The supermarkets everybody knows: a full-width board in the chain's colours with its name in plain letters.</summary>
+        bool Chain(Transform g, Spot s)
+        {
+            Color ink, frame, strip;
+            switch (s.name)
+            {
+                case "MMM Migros": ink = Color.white; frame = new Color(0.55f, 0.52f, 0.48f); strip = Color.white; break;
+                case "ŞOK": ink = new Color(0.01f, 0.05f, 0.35f); frame = new Color(0.82f, 0.08f, 0.1f); strip = new Color(0.82f, 0.08f, 0.1f); break;
+                case "A101": ink = Color.white; frame = new Color(0.05f, 0.45f, 0.52f); strip = new Color(0.9f, 0.15f, 0.2f); break;
+                case "BİM": ink = Color.white; frame = new Color(0.22f, 0.22f, 0.24f); strip = new Color(0.12f, 0.2f, 0.5f); break;
+                default: return false;
+            }
+            MeshFactory.Box(g, "Fascia", new Vector3(0f, 3.95f, -0.72f), new Vector3(s.w + 0.6f, 1.15f, 0.24f), MaterialLibrary.Cloth(s.c));
+            MeshFactory.Box(g, "FasciaStrip", new Vector3(0f, 3.34f, -0.73f), new Vector3(s.w + 0.6f, 0.1f, 0.26f), MaterialLibrary.Cloth(strip));
+            for (int q = -1; q <= 1; q += 2) MeshFactory.Box(g, "Pilaster", new Vector3(q * (s.w * 0.5f + 0.18f), 1.7f, -0.66f), new Vector3(0.28f, 3.4f, 0.2f), MaterialLibrary.Cloth(frame));
+            GameObject t = new GameObject("Name"); t.transform.SetParent(g, false); t.transform.localPosition = new Vector3(0f, 3.98f, -0.86f);
+            TextMesh m = t.AddComponent<TextMesh>(); m.font = UITheme.Display; m.fontSize = 128; m.characterSize = 1f; m.anchor = TextAnchor.MiddleCenter; m.alignment = TextAlignment.Center; m.color = ink; m.text = s.name;
+            t.GetComponent<MeshRenderer>().sharedMaterial = MeshFactory.SignTextMaterial(m.font); t.AddComponent<WorldTextFit>().Target = new Vector2(Mathf.Min(s.w * 0.8f, 5.4f), 0.86f);
+            return true;
         }
 
         /// <summary>Invisible walls at the edge of the quarter.</summary>
@@ -668,6 +690,6 @@ namespace ViceCity
             Wall(new Vector3(x0, 60f, (z0 + z1) * 0.5f), new Vector3(2f, 300f, z1 - z0)); Wall(new Vector3(x1, 60f, (z0 + z1) * 0.5f), new Vector3(2f, 300f, z1 - z0));
             Wall(new Vector3((x0 + x1) * 0.5f, 60f, z0), new Vector3(x1 - x0, 300f, 2f)); Wall(new Vector3((x0 + x1) * 0.5f, 60f, z1), new Vector3(x1 - x0, 300f, 2f));
         }
-        void Wall(Vector3 c, Vector3 s) { GameObject g = new GameObject("Edge"); g.transform.SetParent(root, false); g.transform.localPosition = c; g.AddComponent<BoxCollider>().size = s; g.layer = 2; }
+        void Wall(Vector3 c, Vector3 s) { GameObject g = new GameObject("Edge"); g.transform.SetParent(root, false); g.transform.localPosition = c; BoxCollider b = g.AddComponent<BoxCollider>(); b.size = s; edges.Add(b); g.layer = 2; }
     }
 }

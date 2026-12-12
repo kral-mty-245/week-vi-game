@@ -14,6 +14,7 @@ namespace ViceCity
         public Vector3 center;
         public int seed;
         public bool landmark;
+        [System.NonSerialized] public Color tint;   // brand colour of the real shops (Ortaköy)
         public GameObject building;
     }
 

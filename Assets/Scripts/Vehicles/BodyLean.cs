@@ -46,8 +46,9 @@ namespace ViceCity
             if (!ready) { lastVel = vel; ready = true; return; }
             Vector3 a = (vel - lastVel) / dt;
             lastVel = vel;
+            a.y *= 1f - Mathf.Clamp01(Mathf.Abs(v.SlopePitch) * 0.25f);   // hills are not felt as bumps
             accel = Vector3.Lerp(accel, a, Mathf.Clamp01(dt * 7f));
-            Vector3 la = transform.InverseTransformDirection(accel);
+            Vector3 la = Quaternion.Inverse(Quaternion.Euler(0f, transform.eulerAngles.y, 0f)) * accel;
             float speed = new Vector2(vel.x, vel.z).magnitude;
             bool dead = !v.IsAlive;
 

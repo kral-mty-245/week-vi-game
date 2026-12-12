@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace ViceCity
 {
-    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend, Thief, Other, Checkpoint }
+    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend, Thief, Other, Checkpoint, Ferry }
 
     public struct Blip
     {
@@ -63,6 +63,8 @@ namespace ViceCity
             // the other playable character (Kaan / Elif) standing somewhere in the city
             Vector3 other;
             if (CharacterSwitch.OtherVisible(out other)) list.Add(new Blip { pos = other, kind = BlipKind.Other });
+            Ferry dock = OrtakoyMap.PlayerInside ? Ferry.InOrtakoy : Ferry.InLosAngeles;
+            if (dock != null) list.Add(new Blip { pos = dock.transform.position, kind = BlipKind.Ferry });
             if (PoliceCheckpoint.Active(out other)) list.Add(new Blip { pos = other, kind = BlipKind.Checkpoint });
             // 4.10: the thief who failed to steal the player''s car
             Pedestrian thief = Pedestrian.MarkedThief;
@@ -142,6 +144,9 @@ namespace ViceCity
                         break;
                     case BlipKind.Heli:
                         img.sprite = UIFactory.White; img.color = blink; rt.sizeDelta = new Vector2(size * 1.7f, size * 0.95f);
+                        break;
+                    case BlipKind.Ferry:
+                        img.sprite = UIFactory.White; img.color = new Color(1f, 0.82f, 0.2f, 1f); rt.sizeDelta = new Vector2(size * 1.9f, size * 0.8f);
                         break;
                     case BlipKind.Friend:
                         img.sprite = UIFactory.Circle; img.color = new Color(0.3f, 1f, 0.45f, 1f); rt.sizeDelta = new Vector2(size * 1.5f, size * 1.5f);

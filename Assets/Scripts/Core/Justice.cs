@@ -232,7 +232,7 @@ namespace ViceCity
         public void Confront(GameObject cop, string line)
         {
             GameManager g = GameManager.I;
-            if (g == null || arresting) return;
+            if (g == null || arresting || Cheats.NeverWanted) return;
             provokeCooldown = 8f;
             AddProfile(-3f, null);
             if (Provocations >= 1)
@@ -278,7 +278,7 @@ namespace ViceCity
         void UpdateRecognition(GameManager g, PlayerController pl)
         {
             recognizeCooldown -= Time.deltaTime;
-            if (g.Wanted > 0 || recognizeCooldown > 0f || g.Npcs == null || arresting) { recognizeTimer = 0f; return; }
+            if (Cheats.NeverWanted || g.Wanted > 0 || recognizeCooldown > 0f || g.Npcs == null || arresting) { recognizeTimer = 0f; return; }
             string what;
             if (!MemoryMatches(out what)) { recognizeTimer = 0f; return; }
             bool seen = false;

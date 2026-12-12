@@ -36,6 +36,7 @@ namespace ViceCity
                 return pressed;
             }
         }
+        public void HideButton() { if (button != null) button.SetActive(false); }
         public void Press() { pressed = true; }   // QA
         public void Close() { if (this != null) Destroy(gameObject); }
     }

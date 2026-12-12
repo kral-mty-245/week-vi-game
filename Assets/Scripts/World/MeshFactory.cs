@@ -656,8 +656,8 @@ namespace ViceCity
             if (!measured)
             {
                 frames++;
-                Vector3 size = rend.bounds.size;
-                if (transform.parent != null) size = transform.parent.InverseTransformVector(size);
+                // the text's own box: a world box is wrong as soon as the sign is turned against its parent
+                Vector3 size = Vector3.Scale(rend.localBounds.size, transform.localScale);
                 size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), 0f);
                 if (size.x > 0.02f && size.y > 0.01f)
                 {

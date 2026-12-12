@@ -11,7 +11,8 @@ namespace ViceCity
         Market, Gunshop, Restaurant, Pharmacy, Clothing, Mechanic, Bar, Cafe, Airport,
         Hospital, School, Bank, Gym, Salon, Gas, Library, Cinema, Museum, Hotel, Marina,
         RealEstate, Tech, Music, Casino, Greengrocer,
-        Jeweler, Police, Office, Apartment, Arcade, Bowling, Tattoo, Burger, Pizza, CarDealer
+        Jeweler, Police, Office, Apartment, Arcade, Bowling, Tattoo, Burger, Pizza, CarDealer,
+        Bakkal, Butcher, Bakery, Florist
     }
     public enum ObjectiveType { Goto, Interact, Kill, StealVehicle, EscapeWanted, BuyProperty, BuyStock, PhoneApp, CareerShift, WaitProfit, Evade, Destroy }
     public enum PropertyKind { Safehouse, Club, Business, Villa, Warehouse, Marina, Casino, Office }
@@ -199,7 +200,7 @@ namespace ViceCity
     public static partial class GameData
     {
         public const string GameTitle = "WeeK VI";
-        public const string Version = "5.5.0";
+        public const string Version = "5.6.0";
         public const int CityCells = 17;          // 17 x 17 blocks
         public const float CellSize = 60f;        // 46 m block + 14 m road
         /// <summary>The street grid runs -8..8 east-west and -8..GridMaxZ north-south (the city grew north in 3.5.0).</summary>
@@ -340,11 +341,12 @@ namespace ViceCity
                 V("atv", "Dune ATV", VehicleClass.Bike, 12000, 105, 10f, 1.5f, 420, 1.3f, 1.2f, 2.4f, new Color(0.75f, 0.55f, 0.1f), 1),
                 V("boat", "Marina Runner", VehicleClass.Boat, 35000, 95, 6f, 0.9f, 850, 2.5f, 1.4f, 6.8f, new Color(0.94f, 0.96f, 0.98f), 3, false, true),
                 V("fastboat", "Wave Cutter", VehicleClass.Boat, 72000, 135, 9f, 1.1f, 560, 2.1f, 1.2f, 6.2f, new Color(0.05f, 0.7f, 0.95f), 2, false, true),
-                V("helicopter", "Sky Shark", VehicleClass.Service, 220000, 210, 8f, 1f, 2900, 3f, 2.4f, 5f, new Color(0.15f, 0.18f, 0.2f), 2),
+                V("helicopter", "Sky Shark Helikopter", VehicleClass.Service, 220000, 210, 8f, 1f, 2900, 3f, 2.4f, 5f, new Color(0.15f, 0.18f, 0.2f), 2),
                 V("kart", "Beach Kart", VehicleClass.Sport, 0, 95, 10f, 1.6f, 260, 1.3f, 0.75f, 2.2f, new Color(1f, 0.45f, 0.05f), 1),
                 V("jetski", "Wave Rider", VehicleClass.Boat, 9000, 120, 11f, 1.5f, 320, 1.2f, 1.0f, 3.0f, new Color(1f, 0.85f, 0.1f), 1, false, true),
                 V("yacht", "Lüks Yat", VehicleClass.Boat, 250000, 72, 3.6f, 0.55f, 7500, 4.4f, 2.2f, 15f, new Color(0.97f, 0.97f, 0.99f), 6, false, true),
                 V("tank", "VCPD Zırhlı Tank", VehicleClass.Emergency, 0, 58, 4.2f, 0.6f, 9500, 3.4f, 2.3f, 7.2f, new Color(0.22f, 0.27f, 0.2f), 1),
+                V("jet", "Bosphorus Falcon Jet", VehicleClass.Service, 950000, 430, 24f, 1f, 6200, 2.6f, 2.3f, 11f, new Color(0.62f, 0.66f, 0.7f), 1),
             };
         }
 
@@ -507,7 +509,8 @@ namespace ViceCity
                 { ShopKind.Tech, "Teknoloji" }, { ShopKind.Music, "Müzik" }, { ShopKind.Casino, "Dans Kulübü" }, { ShopKind.Greengrocer, "Manav" },
                 { ShopKind.Jeweler, "Kuyumcu" }, { ShopKind.Police, "Karakol" }, { ShopKind.Office, "Ofis Kulesi" }, { ShopKind.Apartment, "Apartman" },
                 { ShopKind.Arcade, "Atari Salonu" }, { ShopKind.Bowling, "Bowling" }, { ShopKind.Tattoo, "Dövme Salonu" }, { ShopKind.Burger, "Burgerci" },
-                { ShopKind.Pizza, "Pizzacı" }, { ShopKind.CarDealer, "Oto Galeri" }
+                { ShopKind.Pizza, "Pizzacı" }, { ShopKind.CarDealer, "Oto Galeri" },
+                { ShopKind.Bakkal, "Bakkal" }, { ShopKind.Butcher, "Kasap" }, { ShopKind.Bakery, "Fırın" }, { ShopKind.Florist, "Çiçekçi" }
             };
             ShopColors = new Dictionary<ShopKind, Color>
             {
@@ -526,7 +529,8 @@ namespace ViceCity
                 { ShopKind.Jeweler, new Color(1f, 0.85f, 0.35f) }, { ShopKind.Police, new Color(0.25f, 0.45f, 1f) }, { ShopKind.Office, new Color(0.5f, 0.75f, 1f) },
                 { ShopKind.Apartment, new Color(0.85f, 0.75f, 0.55f) }, { ShopKind.Arcade, new Color(1f, 0.3f, 0.9f) }, { ShopKind.Bowling, new Color(0.5f, 0.8f, 1f) },
                 { ShopKind.Tattoo, new Color(1f, 0.3f, 0.35f) }, { ShopKind.Burger, new Color(1f, 0.75f, 0.2f) }, { ShopKind.Pizza, new Color(1f, 0.4f, 0.25f) },
-                { ShopKind.CarDealer, new Color(1f, 0.25f, 0.3f) }
+                { ShopKind.CarDealer, new Color(1f, 0.25f, 0.3f) },
+                { ShopKind.Bakkal, new Color(0.9f, 0.35f, 0.22f) }, { ShopKind.Butcher, new Color(0.8f, 0.18f, 0.2f) }, { ShopKind.Bakery, new Color(0.9f, 0.65f, 0.28f) }, { ShopKind.Florist, new Color(0.95f, 0.45f, 0.7f) }
             };
         }
 

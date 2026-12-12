@@ -237,6 +237,7 @@ namespace ViceCity
         {
             GameManager g = GameManager.I;
             if (g == null || !g.CanControl) return;
+            if (Ferry.Riding) { g.Notify("Vapur iskeleye yanaşınca karakter değiştirebilirsin.", UITheme.Muted); return; }
             open = true; sticky = stick; hover = -1;
             openAt = Time.unscaledTime;
             g.SwitchOpen = true;
@@ -302,6 +303,7 @@ namespace ViceCity
             twinRig = outgoing;
             twin.transform.position = pPos;
             twin.transform.rotation = Quaternion.Euler(0f, pYaw, 0f);
+            if (save) OrtakoyMap.Follow(tPos);   // the two can be in different cities
             p.TeleportTo(tPos, tYaw);
             active = 1 - active;
             twinCar = leftCar;

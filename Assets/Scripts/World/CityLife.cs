@@ -280,7 +280,7 @@ namespace ViceCity
 
         void Drift(Vehicle v, float dt)
         {
-            if (v.rb == null || v.SpeedKmh < 40f) { EndDrift(); return; }
+            if (v.rb == null || v.air != null || v.SpeedKmh < 40f) { EndDrift(); return; }
             Vector3 vel = v.rb.linearVelocity; vel.y = 0;
             float angle = Vector3.Angle(v.transform.forward, vel);
             if (angle > 18f && angle < 100f)
@@ -423,7 +423,7 @@ namespace ViceCity
             "Kırmızı otomatlar 5$'a can verir.",
             "Bilgisayarın BIOS'unda çarpanı çok artırırsan... mavi ekran.",
             "Her gün oyuna gir, bonus büyüsün.",
-            "Bana 7777 yazarsan neler olacağını biliyorsun.",
+            "Hileler artık telefonun ana menüsünde evlat.",
         };
 
         void MimbusHint()

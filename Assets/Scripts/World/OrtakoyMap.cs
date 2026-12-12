@@ -33,7 +33,7 @@ namespace ViceCity
         readonly List<Spot> spots = new List<Spot>();
         Vector2[] trees = new Vector2[0], coast = new Vector2[0];
         readonly List<Vehicle> parked = new List<Vehicle>();
-        Transform root, ferry;
+        Transform root;
 
         // ---------------------------------------------------------------- travel
         public static void Activate(bool toSpawn)
@@ -62,16 +62,52 @@ namespace ViceCity
         {
             GameManager g = GameManager.I;
             if (g == null || g.Player == null || g.City == null) return;
+            g.Player.ForceExitVehicle();
+            Leave();
+            g.Player.Teleport(g.City.SpawnPoint, 0f);
+            g.LastSafePosition = g.City.SpawnPoint;
+            g.Notify("Los Angeles", UITheme.Cyan);
+        }
+
+        /// <summary>Switches the maps back to Los Angeles; the caller moves the player.</summary>
+        public static void Leave()
+        {
+            GameManager g = GameManager.I;
             GameMode = false;
             Waypoint.Clear();
             if (InteriorManager.I != null && InteriorManager.I.Inside) InteriorManager.I.ForceLeave();
-            g.Player.ForceExitVehicle();
-            g.Player.Teleport(g.City.SpawnPoint, 0f);
-            g.LastSafePosition = g.City.SpawnPoint;
-            g.City.RenderMapFor(CityGenerator.MapCenter, CityGenerator.MapHalfExtent);
+            if (g != null && g.City != null) g.City.RenderMapFor(CityGenerator.MapCenter, CityGenerator.MapHalfExtent);
             if (I != null && I.root != null) I.root.gameObject.SetActive(false);
-            g.Notify("Los Angeles", UITheme.Cyan);
         }
+
+        /// <summary>Character switch: make sure the city around this point is the one that is switched on.</summary>
+        public static void Follow(Vector3 p)
+        {
+            bool there = p.z < -3000f;
+            if (there && !(GameMode && I != null && I.built && I.root.gameObject.activeSelf)) Activate(false);
+            else if (!there && GameMode) Leave();
+        }
+
+        public void WorldEdges(out float x0, out float x1, out float z0, out float z1)
+        {
+            x0 = Offset.x + gx0 + 4f; x1 = Offset.x + gx0 + (nx - 1) * st - 4f; z0 = Offset.z + gz0 - 60f; z1 = Offset.z + gz0 + (nz - 1) * st - 4f;
+        }
+
+        /// <summary>The real shops of the quarter, in the order of the map data.</summary>
+        public readonly List<ShopInstance> shops = new List<ShopInstance>();
+        public ShopInstance ShopAt(Vector3 door)
+        {
+            ShopInstance best = null; float bd = 16f;
+            foreach (ShopInstance s in shops) { float d = (s.entrance - door).sqrMagnitude; if (d < bd) { bd = d; best = s; } }
+            return best;
+        }
+
+        public void PitchFrame(out Vector3 c, out Vector3 u, out Vector3 v) { c = Offset + V(PitchC, Land(PitchC.x, PitchC.y) + 0.11f); u = V(PitchU, 0f); v = V(PitchV, 0f); }
+        public Vector3 PitchMiddle { get { return Offset + V(PitchC, Land(PitchC.x, PitchC.y)); } }
+
+        // the invisible walls at the edge would stop the ferry's passengers
+        readonly List<Collider> edges = new List<Collider>();
+        public void OpenSea(bool open) { foreach (Collider c in edges) if (c != null) c.enabled = !open; }
 
         // ---------------------------------------------------------------- data
         static Vector2[] Pts(string s)
@@ -89,7 +125,16 @@ namespace ViceCity
 
         void Load()
         {
-            TextAsset ta = Resources.Load<TextAsset>("ortakoy_data");
+            Read("ortakoy_data"); Read("ortakoy_north"); Read("ortakoy_park");
+            SchoolPlots();
+            // trees never stand in a house or on a street of the added northern part
+            trees = Array.FindAll(trees, t => !houses.Exists(h => (h.p[0] - t).sqrMagnitude < 2500f && (Inside(t, h.p) || EdgeDist(t, h.p) < 1.2f)) && !Inside(t, GopYard) && !Inside(t, ReisYard));
+        }
+
+        void Read(string file)
+        {
+            TextAsset ta = Resources.Load<TextAsset>(file);
+            if (ta == null) { Debug.LogWarning("[Ortakoy] missing " + file); return; }
             foreach (string line in ta.text.Split('\n'))
             {
                 string[] p = line.TrimEnd('\r').Split('|');
@@ -110,6 +155,10 @@ namespace ViceCity
                         break;
                     case "T": trees = Pts(p[1]); break;
                     case "Q": coast = Pts(p[1]); break;
+                    case "V": greens.Add(new KeyValuePair<string, Vector2[]>(p[1], Open(Pts(p[2])))); break;
+                    case "W": ponds.Add(Open(Pts(p[2]))); break;
+                    case "Y": plays.Add(new Vector3(F(p[1]), F(p[2]), F(p[3]))); break;
+                    case "Z": yildiz.Add(Open(Pts(p[1]))); break;
                 }
             }
             Resources.UnloadAsset(ta);
@@ -219,45 +268,96 @@ namespace ViceCity
         }
 
         // ---------------------------------------------------------------- people
+        // Pavements run beside the carriageways (kind 1 and 2); on pedestrian streets, park paths and stairs people use the full width.
+        static bool Carriageway(Road r) { return r.kind == 1 || r.kind == 2 || (r.kind == 0 && !r.bridge); }
+        bool OnCarriageway(Vector2 p, float pad)
+        {
+            List<Seg> l;
+            if (!cells.TryGetValue(Key(Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.y / Cell)), out l)) return false;
+            foreach (Seg s in l) if (Carriageway(s.r) && Dist(p, s.a, s.b) < s.r.w * 0.5f + pad) return true;
+            return false;
+        }
+
+        /// <summary>QA: 0 pavement or square, 1 on a carriageway, 2 inside a house.</summary>
+        public int QaWhere(Vector3 w) { Vector2 p = Loc(w); return InHouse(p) ? 2 : OnCarriageway(p, -0.3f) ? 1 : 0; }
+
         Vector2 Walkway(Seg s, float t, System.Random rng)
         {
             Vector2 d = (s.b - s.a).normalized, n = new Vector2(d.y, -d.x) * (rng.NextDouble() < 0.5 ? -1f : 1f);
-            float off = s.r.kind <= 2 ? s.r.w * 0.5f + 0.8f : s.r.w * 0.3f * (float)rng.NextDouble();
+            float off = s.r.kind <= 2 ? s.r.w * 0.5f + 0.7f + 0.6f * (float)rng.NextDouble() : s.r.w * 0.36f * (float)rng.NextDouble();
             return Vector2.Lerp(s.a, s.b, t) + n * off;
+        }
+
+        // buildings in grid cells: nobody is sent through a house
+        Dictionary<long, List<Vector2[]>> blocked;
+        bool InHouse(Vector2 p)
+        {
+            if (blocked == null)
+            {
+                blocked = new Dictionary<long, List<Vector2[]>>();
+                foreach (House h in houses)
+                {
+                    Vector2 lo = h.p[0], hi = h.p[0]; foreach (Vector2 q in h.p) { lo = Vector2.Min(lo, q); hi = Vector2.Max(hi, q); }
+                    for (int x = Mathf.FloorToInt(lo.x / Cell); x <= Mathf.FloorToInt(hi.x / Cell); x++) for (int z = Mathf.FloorToInt(lo.y / Cell); z <= Mathf.FloorToInt(hi.y / Cell); z++)
+                    {
+                        List<Vector2[]> l; if (!blocked.TryGetValue(Key(x, z), out l)) blocked[Key(x, z)] = l = new List<Vector2[]>(); l.Add(h.p);
+                    }
+                }
+            }
+            List<Vector2[]> b;
+            if (blocked.TryGetValue(Key(Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.y / Cell)), out b)) foreach (Vector2[] q in b) if (Inside(p, q)) return true;
+            foreach (Vector2[] q in ponds) if (Inside(p, q)) return true;
+            return false;
         }
 
         public bool TryPedSpawn(Vector3 around, System.Random rng, out Vector3 pos)
         {
             pos = around;
             Vector2 c = Loc(around);
-            for (int t = 0; t < 60; t++)
+            for (int t = 0; t < 90; t++)
             {
                 Seg s = segs[rng.Next(segs.Count)];
                 if (s.r.kind == 0 || s.r.kind == 5) continue;
                 Vector2 p = Walkway(s, (float)rng.NextDouble(), rng);
                 float d = (p - c).magnitude;
-                if (d < 18f || d > 95f) continue;
+                if (d < 18f || d > 95f || OnCarriageway(p, 0.3f) || InHouse(p)) continue;
                 pos = Ground(p.x, p.y, 0.25f);
                 return true;
             }
             return false;
         }
 
-        public Vector3 PedTarget(Vector3 from, System.Random rng, float y)
+        /// <summary>The next point of a stroll: along the pavement, straight on if possible; a carriageway is only crossed now and then at a corner.</summary>
+        public Vector3 PedTarget(Vector3 from, System.Random rng, Vector3 facing)
         {
-            Vector2 p = Loc(from); int n = NearestNode(p);
-            if (n < 0 || links[n].Count == 0) return from;
-            int m = (nodes[n] - p).magnitude > 5f ? n : links[n][rng.Next(links[n].Count)];
-            Vector2 q = nodes[m] + new Vector2((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f) * 3f;
-            return Ground(q.x, q.y, 0.1f);
+            Vector2 p = Loc(from), f = new Vector2(facing.x, facing.z).normalized;
+            bool lost = OnCarriageway(p, 0f), cross = rng.NextDouble() < 0.12;
+            Vector2 best = p; float score = 1e9f;
+            int cx = Mathf.FloorToInt(p.x / Cell), cz = Mathf.FloorToInt(p.y / Cell);
+            for (int t = 0; t < 26; t++)
+            {
+                List<Seg> l;
+                if (!cells.TryGetValue(Key(cx + rng.Next(-1, 2), cz + rng.Next(-1, 2)), out l)) continue;
+                Seg s = l[rng.Next(l.Count)];
+                if (s.r.kind == 0) continue;
+                Vector2 q = Walkway(s, (float)rng.NextDouble(), rng), d = q - p; float len = d.magnitude;
+                if (len < (lost ? 0.5f : 5f) || len > 34f || OnCarriageway(q, 0.3f) || InHouse(q)) continue;
+                int road = 0; bool wall = false; int n = Mathf.CeilToInt(len);
+                for (int i = 1; i < n && !wall; i++) { Vector2 m = p + d * (i / (float)n); if (OnCarriageway(m, 0f)) road++; wall = InHouse(m); }
+                if (wall) continue;
+                float sc = lost ? len + road * 3f : road * (cross && road < 10 ? 0.4f : 12f) + (1f - Vector2.Dot(d / len, f)) * 6f + (float)rng.NextDouble() * 4f;
+                if (sc < score) { score = sc; best = q; }
+            }
+            // boxed in: stay here for a moment instead of cutting across the street
+            if (score > 60f && !lost) return from;
+            return Ground(best.x, best.y, 0.1f);
         }
 
         // ---------------------------------------------------------------- every frame
         float nameAt; string street = "";
         public static string StreetName { get { return I != null ? I.street : ""; } }
         readonly List<Vector3> stalls = new List<Vector3>();
-        float ferryT, ate = -99f; bool prompted;
-        static readonly Vector3 PierXZ = new Vector3(348f, 0f, -417f);
+        float ate = -99f; bool prompted;
 
         void Update()
         {
@@ -265,15 +365,7 @@ namespace ViceCity
             if (g == null || g.Player == null || g.Phase != GamePhase.Playing) return;
             Vector3 w = g.Player.transform.position;
             if (!PlayerInside) return;
-            if (ferry != null)
-            {
-                ferryT += Time.deltaTime;
-                float m = Mathf.PingPong(ferryT * 5.5f, 1300f); bool back = Mathf.Repeat(ferryT * 5.5f, 2600f) > 1300f;
-                Vector3 a = Offset + new Vector3(120f, 0f, -900f), dir = new Vector3(0.8f, 0f, 0.6f);
-                ferry.position = a + dir * m + Vector3.up * (Mathf.Sin(ferryT * 0.8f) * 0.12f - 0.1f);
-                ferry.rotation = Quaternion.LookRotation(back ? -dir : dir);
-            }
-            Glow(w);
+            Glow(w); DuckTick(w);
             Vector2 p = Loc(w);
             if (Time.time > nameAt)
             {
@@ -291,11 +383,6 @@ namespace ViceCity
                 prompt = "[E]  Rıhtıma çık";
                 if (GInput.GetKeyDown(KeyCode.E)) ClimbOut(g, p);
             }
-            else if ((p - new Vector2(PierXZ.x, PierXZ.z)).sqrMagnitude < 12f && w.y < 5f)
-            {
-                prompt = "[E]  Vapura bin  ·  Los Angeles";
-                if (GInput.GetKeyDown(KeyCode.E)) { ToLosAngeles(); g.Hud.SetPrompt(""); return; }
-            }
             else foreach (Vector3 k in stalls)
             {
                 if ((new Vector2(k.x, k.z) - p).sqrMagnitude > 6f) continue;
@@ -308,6 +395,8 @@ namespace ViceCity
                 }
                 break;
             }
+            if (prompt == null && StreetFootball.I != null) prompt = StreetFootball.I.Tick(w);
+            if (prompt == null && Neighbours.I != null) prompt = Neighbours.I.Tick(w);
             if (prompt != null && g.Hud != null) { g.Hud.SetPrompt(prompt); prompted = true; }
             else if (prompted && g.Hud != null) { g.Hud.SetPrompt(""); prompted = false; }
         }

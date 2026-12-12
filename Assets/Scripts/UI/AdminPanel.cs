@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace ViceCity
 {
     /// <summary>
-    /// Online-only management panel (PC: hold Ctrl + A + Q + O; phone: Mimbus 7777 → PANEL).
+    /// Online-only management panel (PC: hold Ctrl + A + Q + O; phone: the HİLELER tile).
     /// Shows every player in the session with live details (place, health, money, car, speed, wanted, platform...)
     /// and a log of who used which cheat, and runs any of the 250+ cheats or panel actions on a chosen player or on everyone.
     /// Traffic goes over NetSession's admin channel: kind 1 = cheat log, 2 = player info, 3 = command.

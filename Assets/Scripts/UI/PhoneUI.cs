@@ -33,6 +33,7 @@ namespace ViceCity
             new AppDef("social", "♥", "Vibe", "VIBE", new Color(1f, 0.3f, 0.65f)),
             new AppDef("camera", "◉", "Kamera", "KAMERA", new Color(1f, 0.85f, 0.2f)),
             new AppDef("map", "HRT", "Harita", "HARİTA", new Color(0.3f, 0.9f, 0.9f)),
+            new AppDef("cheats", "★", "Hileler", "HİLELER", new Color(0.75f, 0.45f, 1f)),
             new AppDef("settings", "AYR", "Ayarlar", "AYARLAR", new Color(0.85f, 0.85f, 0.88f)),
         };
 
@@ -276,13 +277,14 @@ namespace ViceCity
 
         void SetApp(string id)
         {
+            // in an online session there are no cheats; on the owner's own accounts the tile opens the panel instead
+            if (id == "cheats" && OnlineSession && AdminAccess.IsMe) { Close(); AdminPanel.Ensure().Open(); return; }
             if (id == "cheats" && Cheats.Blocked) { if (GameManager.I != null) GameManager.I.Notify("Hileler online oyunda kapalı. Sadece tek oyunculu modda çalışır.", UITheme.Muted); id = "home"; }
             app = id;
             if (id != "home") LastOpenedApp = id;
             if (id != "cheats") cheatCat = null;
             string title = "Ana Ekran";
             for (int i = 0; i < apps.Length; i++) if (apps[i].id == id) title = apps[i].title;
-            if (id == "cheats") title = "HİLELER";   // hidden app: only Mimbus (7777) or Ctrl+M+B opens it
             titleText.text = title;
             Rebuild();
         }
@@ -394,7 +396,7 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ other apps
 
-        /// <summary>Opens the hidden cheat screen (Ctrl+M+B on PC, or 7777 to Mimbus).</summary>
+        /// <summary>Opens the cheat screen directly (Ctrl+M+B on PC).</summary>
         public void OpenCheats()
         {
             if (!gameObject.activeSelf || !slideOpen) Open();
@@ -402,29 +404,19 @@ namespace ViceCity
         }
 
         string mimbusReply = "...";
-        bool mimbusUnlocked;
         static bool OnlineSession { get { return GameManager.I != null && GameManager.I.OnlineMode && NetSession.I != null && NetSession.I.Status == NetSession.State.InSession; } }
 
         void SendMimbus(string code)
         {
             code = (code ?? "").Trim();
             if (code.Length == 0) return;
-            if (code == "7777")
-            {
-                mimbusUnlocked = true;
-                mimbusReply = "Tamam. Kimseye söyleme. Ne istiyorsun?";
-                if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.6f, 1.2f);
-                Rebuild();
-                return;
-            }
-            string[] r = { "Yanlış numara.", "Kim olduğunu biliyorum.", "Sabırlı ol.", "Dört aynı rakam... belki.", "..." };
-            mimbusReply = r[UnityEngine.Random.Range(0, r.Length)];
+            mimbusReply = "Artık hileler ana menüde evlat! bana artık yazmayacaksın :(";
             Rebuild();
         }
 
         void BuildMessages()
         {
-            // MIMBUS: a mysterious contact; sending him the right code opens the cheat screen
+            // MIMBUS: a mysterious contact. The cheats used to be behind him (7777); now they have their own tile
             {
                 RectTransform row = UIFactory.Panel(content, "Mimbus", new Color(0.09f, 0.05f, 0.14f, 0.97f), 12f);
                 LayoutElement le = row.gameObject.AddComponent<LayoutElement>();
@@ -440,28 +432,6 @@ namespace ViceCity
                 Button send = UIFactory.Button(row, "Send", "GÖNDER", () => SendMimbus(f.text), UITheme.Violet, 14);
                 SetRect(send.GetComponent<RectTransform>(), new Vector2(0.7f, 0), new Vector2(1, 0.42f), new Vector2(0, 10), new Vector2(-12, 0));
                 f.onEndEdit.AddListener(t => { if (!GInput.Mobile && (Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter))) SendMimbus(t); });
-            }
-            if (mimbusUnlocked)
-            {
-                RectTransform row = UIFactory.Panel(content, "MimbusMenu", new Color(0.09f, 0.05f, 0.14f, 0.97f), 12f);
-                LayoutElement le = row.gameObject.AddComponent<LayoutElement>();
-                le.preferredHeight = 70; le.minHeight = 70;
-                // offline: cheats only. online: no cheats; the panel only for the owner's accounts
-                if (!OnlineSession)
-                {
-                    Button ch = UIFactory.Button(row, "Cheats", "HİLELER", () => { mimbusUnlocked = false; SetApp("cheats"); }, UITheme.Violet, 16);
-                    SetRect(ch.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(1f, 1), new Vector2(10, 10), new Vector2(-10, -10));
-                }
-                else if (AdminAccess.IsMe)
-                {
-                    Button pn = UIFactory.Button(row, "Panel", "PANEL", () => { mimbusUnlocked = false; Close(); AdminPanel.Ensure().Open(); }, UITheme.Pink, 16);
-                    SetRect(pn.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(1, 1), new Vector2(10, 10), new Vector2(-10, -10));
-                }
-                else
-                {
-                    Text no = UIFactory.Label(row, "No", "Online oyunda hile yok. Tek oyunculu moda dön.", 15, UITheme.Muted, TextAnchor.MiddleCenter);
-                    SetRect(no.rectTransform, Vector2.zero, Vector2.one, new Vector2(10, 6), new Vector2(-10, -6));
-                }
             }
             for (int i = messages.Count - 1; i >= 0; i--)
             {

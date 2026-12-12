@@ -135,7 +135,7 @@ namespace ViceCity
         /// <summary>Shops with a room of their own (same list as InteriorManager.EnterAny).</summary>
         static bool Walkable(ShopKind k)
         {
-            return WalkIns.Handles(k) || k == ShopKind.Market || k == ShopKind.Salon || k == ShopKind.Greengrocer
+            return WalkIns.Handles(k) || Esnaf.Handles(k) || k == ShopKind.Market || k == ShopKind.Salon || k == ShopKind.Greengrocer
                 || k == ShopKind.RealEstate || k == ShopKind.Restaurant || k == ShopKind.Cafe;
         }
 

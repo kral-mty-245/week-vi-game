@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,7 +16,7 @@ namespace ViceCity
     {
         public static readonly List<Vehicle> All = new List<Vehicle>();
         /// <summary>QA-only input override used by the -vcDrive self test (0 = real input).</summary>
-        public static float QaThrottle, QaSteer;
+        public static float QaThrottle, QaSteer, QaLift;
         /// <summary>QA physics test: this car follows qaThr / qaSteerIn / qaBrk instead of a driver or the AI.</summary>
         [NonSerialized] public bool qaDrive;
         [NonSerialized] public float qaThr, qaSteerIn, qaBrk;
@@ -112,6 +112,7 @@ namespace ViceCity
         public bool roadChase;       // police/tank: follow the street grid towards aiTarget instead of a straight line
         public int carryOfficers;    // police officers inside; they step out when the car reaches the player
         public bool isTank;
+        [NonSerialized] public Aircraft air;   // helicopter / jet flown by the player
         public bool cruise;          // ambient traffic: hold the cruising speed between waypoints instead of braking for each one
         public bool hasNext;         // a second waypoint (the far side of a junction turn) follows aiTarget
         public Vector3 aiNext;
@@ -369,6 +370,7 @@ namespace ViceCity
                     float lateral = Mathf.Abs(Vector3.Dot(rb.linearVelocity, transform.right));
                     float slip = Mathf.Clamp01((lateral - 2.5f) / 7f);
                     if (inputBrake > 0.5f && SpeedKmh > 40f) slip = Mathf.Max(slip, 0.6f);
+                    if (air != null) slip = 0f;
                     AudioManager.I.SetSkid(slip);
                     TyreFX.Feed(this, slip);
                 }
@@ -654,15 +656,22 @@ namespace ViceCity
             if (SpeedKmh > 12f && !def.boat) CheckRunOver();
             if (driver != null && SpeedKmh > 22f && !def.boat) WarnPedestrians();
             if (OnRail) return;   // TrafficRail moves the (kinematic) car
+            if (air != null)
+            {
+                bool can = driver != null && GameManager.I != null && GameManager.I.CanControl;
+                air.Fly(Time.fixedDeltaTime, inputThrottle, inputSteer, (can && GInput.GetKey(KeyCode.Space)) || QaLift > 0f, (can && GInput.GetKey(KeyCode.LeftShift)) || QaLift < 0f);
+                return;
+            }
             // no more stunt-jump launches: bumps, curbs and crashes may lift a car a little, never throw it up
-            if (!def.boat && !rb.isKinematic && rb.linearVelocity.y > 3f && !StuntJumps.Exempt(this))
-                rb.linearVelocity = new Vector3(rb.linearVelocity.x, 3f, rb.linearVelocity.z);
+            if (!def.boat && !rb.isKinematic && rb.linearVelocity.y > 3f + climb && !StuntJumps.Exempt(this))
+                rb.linearVelocity = new Vector3(rb.linearVelocity.x, 3f + climb, rb.linearVelocity.z);
             float dt = Time.fixedDeltaTime;
             if (def.boat)
             {
                 FixedBoat(dt);
                 return;
             }
+            FollowGround(dt);
             float forward = Vector3.Dot(rb.linearVelocity, transform.forward);
             float cheatMul = (driver != null ? Cheats.CarSpeed : 1f) * tune;
             float maxMs = def.maxSpeed / 3.6f * cheatMul;
@@ -703,7 +712,7 @@ namespace ViceCity
             rb.AddForce(-transform.right * lateral * rb.mass * (3.2f * def.handling * gripMul), ForceMode.Force);
 
             // downforce keeps the arcade car planted
-            rb.AddForce(-transform.up * rb.mass * 4f, ForceMode.Force);
+            rb.AddForce(Vector3.down * rb.mass * 4f * (1f - onSlope), ForceMode.Force);
 
             // steering, scaled by speed
             float speedFactor = Mathf.Clamp01(Mathf.Abs(forward) / 7f);
@@ -711,11 +720,8 @@ namespace ViceCity
             if (driver != null) steer *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp01(Mathf.Abs(forward) / Mathf.Max(1f, maxMs)));   // calmer at speed
             if (forward < -0.5f) steer = -steer;
             steerAngle = Mathf.Lerp(steerAngle, inputSteer * 28f, dt * 8f);
-            if (Mathf.Abs(steer) > 0.01f)
-            {
-                Quaternion rot = rb.rotation * Quaternion.Euler(0, steer * dt, 0);
-                rb.MoveRotation(Quaternion.Euler(0, rot.eulerAngles.y, 0));
-            }
+            float turn = Mathf.Abs(steer) > 0.01f ? steer * dt : 0f;
+            if (turn != 0f || poseDirty) rb.MoveRotation(Quaternion.Euler(SlopePitch, rb.rotation.eulerAngles.y + turn, slopeRoll));
 
             // nitro pushes past the normal top speed
             if (NitroActive && forward < maxMs * 1.55f)
@@ -731,6 +737,63 @@ namespace ViceCity
                 Vector3 clamped = flatVel.normalized * speedLimit;
                 rb.linearVelocity = new Vector3(clamped.x, rb.linearVelocity.y, clamped.z);
             }
+        }
+
+        // ---- hills: the car lies on the slope and drives along it at the same speed up and down
+        /// <summary>Nose down is positive (degrees), smoothed: the camera tilts with it.</summary>
+        public float SlopePitch { get; private set; }
+        float slopeRoll, climb, onSlope, probeAt, planeY, gradeF, gradeR, rawPitch, rawRoll;
+        bool poseDirty, planeOk;
+
+        static bool GroundAt(Vector3 p, out float y)
+        {
+            RaycastHit h;
+            bool ok = Physics.Raycast(p + Vector3.up * 1.1f, Vector3.down, out h, 3f, GroundMask, QueryTriggerInteraction.Ignore) && h.normal.y > 0.7f;
+            y = ok ? h.point.y : 0f;
+            return ok;
+        }
+
+        void FollowGround(float dt)
+        {
+            climb = 0f; poseDirty = false;
+            if (rb.isKinematic) return;
+            Vector3 vel = rb.linearVelocity;
+            Vector3 flat = new Vector3(vel.x, 0f, vel.z);
+            bool idle = driver == null && flat.sqrMagnitude < 0.1f;
+            if (!idle || Time.time > probeAt)
+            {
+                probeAt = Time.time + UnityEngine.Random.Range(0.4f, 0.7f);
+                float yaw = rb.rotation.eulerAngles.y;
+                Vector3 f = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, r = new Vector3(f.z, 0f, -f.x), p = rb.position;
+                float wz = Mathf.Max(0.5f, def.length * 0.5f - 0.7f), wx = def.width * 0.4f;
+                float a, b, c, d; bool bike = def.cls == VehicleClass.Bike;
+                planeOk = GroundAt(p + f * wz, out a) & GroundAt(p - f * wz, out b) & GroundAt(p + r * wx, out c) & GroundAt(p - r * wx, out d);
+                if (!planeOk) a = b = c = d = p.y;
+                gradeF = (a - b) / (2f * wz); gradeR = bike ? 0f : (c - d) / (2f * wx);
+                planeY = (a + b) * 0.5f;
+                // a wall, a crate or the edge of a ramp is no slope
+                if (Mathf.Abs(gradeF) > 0.6f || Mathf.Abs(gradeR) > 0.6f || Mathf.Abs(p.y - planeY) > 0.7f) planeOk = false;
+                rawPitch = planeOk ? -Mathf.Atan(gradeF) * Mathf.Rad2Deg : 0f;
+                rawRoll = planeOk ? Mathf.Atan(gradeR) * Mathf.Rad2Deg : 0f;
+            }
+            float k = 1f - Mathf.Exp(-dt * (planeOk ? 9f : 2.5f));
+            float np = Mathf.Lerp(SlopePitch, rawPitch, k), nr = Mathf.Lerp(slopeRoll, rawRoll, k);
+            if (Mathf.Abs(np - rawPitch) < 0.02f) np = rawPitch;
+            if (Mathf.Abs(nr - rawRoll) < 0.02f) nr = rawRoll;
+            poseDirty = np != SlopePitch || nr != slopeRoll;
+            SlopePitch = np; slopeRoll = nr;
+
+            float steep = Mathf.Max(Mathf.Abs(gradeF), Mathf.Abs(gradeR));
+            onSlope = planeOk && !StuntJumps.Exempt(this) ? Mathf.Clamp01((steep - 0.012f) / 0.03f) : 0f;
+            if (onSlope <= 0f) return;
+            // the slope carries the car: no gravity along it, the height simply follows the ground under the wheels
+            rb.AddForce(-Physics.gravity * rb.mass * onSlope, ForceMode.Force);
+            if (idle) { rb.linearVelocity = new Vector3(0f, Mathf.Clamp((planeY - rb.position.y) * 4f, -1.5f, 1.5f) * onSlope, 0f); return; }
+            Vector3 fw = Quaternion.Euler(0f, rb.rotation.eulerAngles.y, 0f) * Vector3.forward, rt = new Vector3(fw.z, 0f, -fw.x);
+            float vy = Vector3.Dot(flat, fw) * gradeF + Vector3.Dot(flat, rt) * gradeR + Mathf.Clamp((planeY - rb.position.y) * 8f, -2.5f, 2.5f);
+            climb = Mathf.Max(0f, vy);
+            vel.y = Mathf.Lerp(vel.y, vy, onSlope);
+            rb.linearVelocity = vel;
         }
 
         void FixedBoat(float dt)
@@ -1049,6 +1112,8 @@ namespace ViceCity
                 return;
             }
             float impact = c.relativeVelocity.magnitude;
+            // flying into something at speed is the end of an aircraft
+            if (air != null && driver != null && impact > 26f && c.collider.name != "Edge") { TakeDamage(9999f, c.GetContact(0).point, c.GetContact(0).normal, false, null); return; }
             if (impact > 3f && GameManager.I != null && GameManager.I.Player != null && GameManager.I.Player.CurrentVehicle == this)
                 PadSupport.Rumble(Mathf.Clamp01(impact / 25f), Mathf.Clamp01(impact / 40f), 0.12f + Mathf.Clamp01(impact / 30f) * 0.3f);
             if (impact < 9f) return;   // parking bumps, curbs, scraping walls under ~32 km/h: no damage at all
@@ -1162,7 +1227,7 @@ namespace ViceCity
             VehicleWheelHolder holder = root.GetComponent<VehicleWheelHolder>();
             if (holder != null) v.RegisterWheels(holder.Wheels);
             if (ai && !parked && def.cls == VehicleClass.Bike && !def.boat) v.AddRider();
-            BodyLean.Attach(v);
+            if (Aircraft.Is(id)) Aircraft.Attach(v); else BodyLean.Attach(v);
             return v;
         }
 
@@ -1196,6 +1261,8 @@ namespace ViceCity
                 bh.Wheels = wheels;
                 return;
             }
+
+            if (Aircraft.Is(def.id)) { Aircraft.BuildVisual(root, def); return; }
 
             if (def.id == "tank")
             {

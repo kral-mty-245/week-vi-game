@@ -213,6 +213,8 @@ namespace ViceCity
             CityProps.Kiosk(t, new Vector3(672f, 0.05f, PierZ - 12f), -90f, new Color(0.1f, 0.5f, 0.95f), "BOT & YAT");
             AddShop(ShopKind.Marina, "Plaj Marina · Bot & Yat Kirala", new Vector3(677.6f, 0.15f, PierZ - 12f), new Vector3(672f, 0.05f, PierZ - 12f), beach, true);
             BuildRentalPier(t);
+            Transform line = new GameObject("FerryLine").transform; line.SetParent(transform, false);   // moves: must not be under the static root
+            Ferry.BuildLosAngeles(line);
 
             // umbrellas, loungers, volleyball courts and lifeguard towers
             for (int i = 0; i < 80; i++)

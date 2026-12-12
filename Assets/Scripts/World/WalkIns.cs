@@ -204,6 +204,8 @@ namespace ViceCity
         {
             Clear();
             Vector3 b = room.b;
+            bool school = room.type == VType.School;
+            if (school) InteriorNpc.Dress = s => { s.hatOn = s.sunglasses = s.backpack = s.stripe = s.shorts = false; s.shirt = new Color(0.16f, 0.18f, 0.24f); s.jacket = true; s.jacketColor = new Color(0.22f, 0.24f, 0.32f); };
             if (room.staff != Vector3.zero)
             {
                 staffNpc = InteriorNpc.Create(b + room.staff, rng, InteriorNpc.Role.Cashier, InteriorManager.I, true);
@@ -217,6 +219,7 @@ namespace ViceCity
                 n.SnapFacing(room.standFace[i]);
                 people.Add(n.gameObject);
             }
+            if (school) InteriorNpc.Dress = s => { s.hatOn = s.sunglasses = s.backpack = s.stripe = s.shorts = s.beard = false; s.mouth = 1; s.height = 0.78f; s.shirt = rng.Next(2) == 0 ? new Color(0.1f, 0.13f, 0.25f) : new Color(0.42f, 0.1f, 0.16f); s.pants = new Color(0.14f, 0.15f, 0.18f); };
             for (int i = 0; i < room.seats.Count; i++)
             {
                 if (rng.NextDouble() < 0.35) continue;
@@ -225,8 +228,9 @@ namespace ViceCity
                 if (n.Rig != null) n.Rig.anim.SetSeated(true);
                 people.Add(n.gameObject);
             }
+            InteriorNpc.Dress = null;
             // a couple of people browsing around the open floor
-            int walkers = room.type == VType.Bank || room.type == VType.Police || room.type == VType.Hospital ? 2 : 1;
+            int walkers = school ? 0 : room.type == VType.Bank || room.type == VType.Police || room.type == VType.Hospital ? 2 : 1;
             for (int i = 0; i < walkers; i++)
             {
                 Room r = room;
@@ -787,6 +791,13 @@ namespace ViceCity
             B(r, "FuseLed", new Vector3(r.W / 2f - 0.23f, 1.65f, 4.2f), new Vector3(0.02f, 0.05f, 0.05f), N(new Color(0.2f, 1f, 0.3f)), false);
         }
 
+        void Board(Room r, string s, Vector3 at, float w, float h, Color ink)
+        {
+            GameObject g = new GameObject("Words"); g.transform.SetParent(r.root, false); g.transform.position = r.b + at;
+            TextMesh m = g.AddComponent<TextMesh>(); m.font = UITheme.Display; m.fontSize = 96; m.anchor = TextAnchor.MiddleCenter; m.alignment = TextAlignment.Center; m.color = ink; m.text = s;
+            g.GetComponent<MeshRenderer>().sharedMaterial = MeshFactory.SignTextMaterial(m.font); g.AddComponent<WorldTextFit>().Target = new Vector2(w, h);
+        }
+
         Room Build(VType t)
         {
             Room r = new Room { type = t };
@@ -942,12 +953,31 @@ namespace ViceCity
                     Stand(r, new Vector3(-4f, 0f, 4f), Vector3.right);
                     break;
                 case VType.School:
-                    r.W = 20f; r.D = 16f;
-                    Shell(r, new Color(0.95f, 0.9f, 0.75f), new Color(0.6f, 0.5f, 0.35f), new Color(0.3f, 0.55f, 0.3f));
-                    B(r, "Blackboard", new Vector3(0f, 1.8f, r.D - 0.08f), new Vector3(6f, 1.6f, 0.06f), M(new Color(0.12f, 0.25f, 0.18f)), false);
-                    CounterAt(r, -6f, 5f, 3f, new Color(0.7f, 0.55f, 0.35f));
-                    for (int x = 0; x < 4; x++) for (int z = 0; z < 3; z++) { Vector3 p = new Vector3(-4.5f + x * 3f, 0f, 7.5f + z * 2.2f); B(r, "SchoolDesk", p + new Vector3(0f, 0.38f, 0.3f), new Vector3(1.1f, 0.06f, 0.6f), MaterialLibrary.Wood); if ((x + z) % 2 == 0) { r.seats.Add(p); r.seatFace.Add(Vector3.forward); } }
-                    SpotAt(r, new Vector3(0f, 0f, r.D - 1.6f), 2f, "Tahtaya yaz", () => GameManager.I.Notify("Tahtaya yazdın: \"WeeK VI buradaydı\"", UITheme.Cyan));
+                    // a classroom: grey below, cream above, smart board between two white boards, light desks on blue legs
+                    r.W = 14f; r.D = 13f; r.H = 3.6f;
+                    {
+                        Color cream = new Color(0.95f, 0.91f, 0.8f), grey = new Color(0.6f, 0.61f, 0.63f), desk = new Color(0.82f, 0.66f, 0.44f), legs = new Color(0.15f, 0.35f, 0.7f), white = new Color(0.97f, 0.97f, 0.96f);
+                        Shell(r, cream, new Color(0.62f, 0.58f, 0.52f), grey);
+                        B(r, "DadoB", new Vector3(0f, 0.65f, r.D - 0.02f), new Vector3(r.W, 1.3f, 0.02f), M(grey), false); for (int s = -1; s <= 1; s += 2) B(r, "Dado", new Vector3(s * (r.W / 2f - 0.02f), 0.65f, r.D / 2f), new Vector3(0.02f, 1.3f, r.D), M(grey), false);
+                        B(r, "BoardFrame", new Vector3(0f, 1.75f, r.D - 0.08f), new Vector3(7.4f, 1.5f, 0.06f), M(new Color(0.75f, 0.77f, 0.8f)), false); for (int s = -1; s <= 1; s += 2) B(r, "WhiteBoard", new Vector3(s * 2.6f, 1.75f, r.D - 0.13f), new Vector3(2f, 1.36f, 0.04f), M(white), false);
+                        B(r, "SmartBoard", new Vector3(0f, 1.78f, r.D - 0.16f), new Vector3(2.5f, 1.45f, 0.08f), M(new Color(0.08f, 0.08f, 0.09f)), false); B(r, "Slide", new Vector3(0f, 1.8f, r.D - 0.21f), new Vector3(2.3f, 1.26f, 0.02f), N(new Color(0.82f, 0.9f, 0.96f)), false);
+                        Board(r, "KÜTLE", new Vector3(0f, 2.2f, r.D - 0.235f), 1.5f, 0.28f, new Color(0.75f, 0.1f, 0.12f)); Board(r, "Değişmeyen madde miktarıdır. Birimi: kilogram (kg)", new Vector3(0f, 1.85f, r.D - 0.235f), 2f, 0.13f, new Color(0.1f, 0.15f, 0.3f)); B(r, "ScaleA", new Vector3(0f, 1.42f, r.D - 0.23f), new Vector3(0.9f, 0.04f, 0.01f), M(new Color(0.2f, 0.3f, 0.5f)), false); B(r, "ScaleB", new Vector3(0f, 1.33f, r.D - 0.23f), new Vector3(0.06f, 0.2f, 0.01f), M(new Color(0.2f, 0.3f, 0.5f)), false);
+                        Board(r, "7/A  ·  Hoş geldiniz!", new Vector3(-2.6f, 2f, r.D - 0.16f), 1.6f, 0.2f, new Color(0.1f, 0.2f, 0.6f));
+                        for (int q = 0; q < 3; q++) { B(r, "Frame", new Vector3(-1.1f + q * 1.1f, 2.98f, r.D - 0.05f), new Vector3(q == 1 ? 0.6f : 0.8f, q == 1 ? 0.8f : 0.62f, 0.04f), M(new Color(0.55f, 0.36f, 0.18f)), false); B(r, "Print", new Vector3(-1.1f + q * 1.1f, 2.98f, r.D - 0.075f), new Vector3(q == 1 ? 0.5f : 0.7f, q == 1 ? 0.7f : 0.52f, 0.02f), M(q == 1 ? new Color(0.35f, 0.5f, 0.7f) : white), false); }
+                        B(r, "PortraitSuit", new Vector3(0f, 2.76f, r.D - 0.09f), new Vector3(0.36f, 0.24f, 0.01f), M(new Color(0.12f, 0.14f, 0.2f)), false); B(r, "PortraitFace", new Vector3(0f, 3.02f, r.D - 0.09f), new Vector3(0.17f, 0.24f, 0.01f), M(new Color(0.88f, 0.7f, 0.58f)), false); B(r, "PortraitHair", new Vector3(0f, 3.14f, r.D - 0.095f), new Vector3(0.19f, 0.06f, 0.01f), M(new Color(0.7f, 0.55f, 0.32f)), false);
+                        B(r, "FlagRed", new Vector3(2.4f, 2.98f, r.D - 0.05f), new Vector3(0.9f, 0.6f, 0.02f), M(new Color(0.89f, 0.04f, 0.09f)), false); B(r, "Clock", new Vector3(-2.4f, 2.98f, r.D - 0.06f), new Vector3(0.36f, 0.36f, 0.04f), M(white), false); B(r, "Hand", new Vector3(-2.4f, 3.03f, r.D - 0.09f), new Vector3(0.02f, 0.14f, 0.01f), M(Color.black), false); B(r, "Hand2", new Vector3(-2.35f, 2.98f, r.D - 0.09f), new Vector3(0.1f, 0.02f, 0.01f), M(Color.black), false);
+                        // the map of Turkey on the left wall
+                        B(r, "MapSea", new Vector3(-r.W / 2f + 0.03f, 2f, 7.5f), new Vector3(0.02f, 1.1f, 2.4f), M(new Color(0.55f, 0.78f, 0.92f)), false); Color[] land = { new Color(0.85f, 0.75f, 0.4f), new Color(0.6f, 0.75f, 0.4f), new Color(0.8f, 0.55f, 0.35f), new Color(0.7f, 0.65f, 0.35f) }; for (int q = 0; q < 14; q++) B(r, "MapLand", new Vector3(-r.W / 2f + 0.045f, 1.98f + (q % 2) * 0.22f - 0.1f, 8.4f - (q / 2) * 0.27f), new Vector3(0.02f, 0.3f + (q % 3) * 0.05f, 0.29f), M(land[(q * 7 / 3) % 4]), false);
+                        for (int q = 0; q < 2; q++) B(r, "Window", new Vector3(r.W / 2f - 0.03f, 2.05f, 5.2f + q * 4.2f), new Vector3(0.03f, 1.5f, 3.2f), N(new Color(0.75f, 0.87f, 0.97f)), false); for (int q = 0; q < 8; q++) B(r, "Sash", new Vector3(r.W / 2f - 0.06f, 2.05f, 3.6f + (q % 4) * 1.066f + (q / 4) * 4.2f), new Vector3(0.05f, 1.56f, 0.06f), M(white), false);
+                        for (int q = 0; q < 2; q++) B(r, "Cupboard", new Vector3(-r.W / 2f + 0.35f, 0.95f, 2.4f + q * 1.3f), new Vector3(0.6f, 1.9f, 1.2f), M(desk * 0.85f));
+                        B(r, "TeacherDesk", new Vector3(4.2f, 0.4f, r.D - 2.3f), new Vector3(1.6f, 0.8f, 0.75f), M(desk * 0.8f)); r.staff = new Vector3(4.2f, 0f, r.D - 1.4f);
+                        for (int x = 0; x < 3; x++) for (int z = 0; z < 4; z++)
+                        {
+                            Vector3 p = new Vector3(-4f + x * 3.6f, 0f, 3.6f + z * 1.65f); B(r, "SchoolDesk", p + new Vector3(0f, 0.68f, 0.5f), new Vector3(1.4f, 0.05f, 0.55f), M(desk)); for (int q = 0; q < 4; q++) B(r, "DeskLeg", p + new Vector3(q % 2 == 0 ? -0.62f : 0.62f, 0.33f, q < 2 ? 0.28f : 0.72f), new Vector3(0.05f, 0.66f, 0.05f), M(legs), false);
+                            for (int q = -1; q <= 1; q += 2) { Vector3 c = p + new Vector3(q * 0.35f, 0f, -0.1f); B(r, "Chair", c + Vector3.up * 0.4f, new Vector3(0.4f, 0.04f, 0.38f), M(desk), false); B(r, "ChairBack", c + new Vector3(0f, 0.66f, -0.2f), new Vector3(0.4f, 0.3f, 0.03f), M(desk), false); B(r, "Book", p + new Vector3(q * 0.35f, 0.72f, 0.48f), new Vector3(0.26f, 0.03f, 0.2f), M(q < 0 ? legs : new Color(0.85f, 0.3f, 0.25f)), false); r.seats.Add(c + Vector3.up * 0.04f); r.seatFace.Add(Vector3.forward); }
+                        }
+                        SpotAt(r, new Vector3(0f, 0f, r.D - 1.5f), 1.9f, "Tahtaya yaz", () => GameManager.I.Notify("Tahtaya yazdın: \"WeeK VI buradaydı\"", UITheme.Cyan));
+                    }
                     break;
                 case VType.Library:
                     r.W = 20f; r.D = 16f;

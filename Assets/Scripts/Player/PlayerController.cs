@@ -419,7 +419,7 @@ namespace ViceCity
                     ? ""
                     : nearRace && raceDef != null
                         ? "[E]  Yarışa katıl · " + raceDef.name + "     [H]  Korna"
-                        : (GInput.Mobile ? "[İN]  Araçtan in" : "[E]  Araçtan in   [H]  Korna   [Q]  Radyo   [Sağ tık]  Nişan");
+                        : (GInput.Mobile ? "[İN]  Araçtan in" : "[E]  Araçtan in   [H]  Korna   [Q]  Radyo   [B]  Kamera   [Sağ tık]  Nişan");
                 GameManager.I.Hud.SetPrompt(CurrentVehicle != null && GameManager.I.CanControl ? prompt : "");
             }
             if (Avatar != null) Avatar.anim.SetMove(0f, true, false, false);
@@ -668,6 +668,11 @@ namespace ViceCity
             if (!force && v.def != null && v.def.boat && !v.CanExitHere())
             {
                 GameManager.I.Notify("Denizde inemezsin: iskeleye ya da kıyıya yaklaş.", UITheme.Amber);
+                return;
+            }
+            if (!force && v.air != null && v.air.Height > 4f)
+            {
+                GameManager.I.Notify("Havada inemezsin: önce yere in.", UITheme.Amber);
                 return;
             }
             Vector3 exit = v.ExitPoint;

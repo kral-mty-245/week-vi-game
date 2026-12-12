@@ -142,7 +142,7 @@ namespace ViceCity
                 case ShopKind.Gunshop: return "gun";
                 case ShopKind.Clothing: return "shirt";
                 case ShopKind.Bank: case ShopKind.RealEstate: return "dollar";
-                case ShopKind.Restaurant: case ShopKind.Cafe: case ShopKind.Burger: case ShopKind.Pizza: case ShopKind.Bar: case ShopKind.Market: case ShopKind.Greengrocer: return "fork";
+                case ShopKind.Restaurant: case ShopKind.Cafe: case ShopKind.Burger: case ShopKind.Pizza: case ShopKind.Bar: case ShopKind.Market: case ShopKind.Greengrocer: case ShopKind.Bakkal: case ShopKind.Butcher: case ShopKind.Bakery: return "fork";
                 case ShopKind.Hospital: case ShopKind.Pharmacy: return "cross";
                 case ShopKind.Police: return "badge";
                 case ShopKind.Apartment: return "house";

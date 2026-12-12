@@ -19,6 +19,8 @@ namespace ViceCity
         private StickArea stick;
         private TButton sprintBtn, crouchBtn, aimBtn, carAimBtn;
         private Text actionLabel, carActionLabel;
+        private bool flying;
+        private TButton liftLabel, sinkLabel;
         private bool sprintOn, crouchOn, aimOn, carAimOn;
         private int lastMode = -1;
 
@@ -322,8 +324,8 @@ namespace ViceCity
             // ---- driving
             Btn(carRoot.transform, "GAZ", new Vector2(-215, 215), 220, UITheme.Good, () => GInput.Gas = true, () => GInput.Gas = false, 34);
             Btn(carRoot.transform, "FREN", new Vector2(-450, 150), 150, UITheme.Bad, () => GInput.Brake = true, () => GInput.Brake = false, 24);
-            Btn(carRoot.transform, "EL FRENİ", new Vector2(-135, 470), 120, UITheme.Amber, () => GInput.SetHeld(KeyCode.Space, true), () => GInput.SetHeld(KeyCode.Space, false), 17);
-            Btn(carRoot.transform, "NİTRO", new Vector2(-330, 470), 120, UITheme.Violet, () => GInput.SetHeld(KeyCode.LeftShift, true), () => GInput.SetHeld(KeyCode.LeftShift, false), 19);
+            liftLabel = Btn(carRoot.transform, "EL FRENİ", new Vector2(-135, 470), 120, UITheme.Amber, () => GInput.SetHeld(KeyCode.Space, true), () => GInput.SetHeld(KeyCode.Space, false), 17);
+            sinkLabel = Btn(carRoot.transform, "NİTRO", new Vector2(-330, 470), 120, UITheme.Violet, () => GInput.SetHeld(KeyCode.LeftShift, true), () => GInput.SetHeld(KeyCode.LeftShift, false), 19);
             Btn(carRoot.transform, "KORNA", new Vector2(-500, 330), 100, UITheme.Cyan, () => GInput.Tap(KeyCode.H), null, 17);
             TButton exit = Btn(carRoot.transform, "İN", new Vector2(-560, 470), 110, UITheme.Pink, () => GInput.Tap(KeyCode.E), null, 24);
             carActionLabel = exit.GetComponentInChildren<Text>();
@@ -517,6 +519,12 @@ namespace ViceCity
             bool cine = g.InCutscene;
             bool play = playing && !modal && !cine && !g.InMenu;
             bool car = g.InVehicle;
+
+            if (car && g.Player.CurrentVehicle != null && liftLabel != null)
+            {
+                bool fly = g.Player.CurrentVehicle.air != null;
+                if (fly != flying) { flying = fly; liftLabel.GetComponentInChildren<Text>().text = fly ? "YÜKSEL" : "EL FRENİ"; sinkLabel.GetComponentInChildren<Text>().text = fly ? "ALÇAL" : "NİTRO"; }
+            }
 
             int mode = (play ? 1 : 0) | (play && car ? 2 : 0) | (playing && modal ? 4 : 0) | (cine || video ? 8 : 0) | (g.Phase == GamePhase.Dead ? 16 : 0);
             if (mode != lastMode)

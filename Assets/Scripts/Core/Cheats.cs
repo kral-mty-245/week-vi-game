@@ -8,6 +8,13 @@ namespace ViceCity
     public static class Cheats
     {
         public static bool GodCar, InfStamina, InfAmmo, NeverWanted;
+        static int npcTalk = -1;
+        /// <summary>People answer, argue and open the reply choices. Off: whoever is bumped into simply runs away. Kept between sessions.</summary>
+        public static bool NpcTalk
+        {
+            get { if (npcTalk < 0) npcTalk = PlayerPrefs.GetInt("vcNpcTalk", 1); return npcTalk == 1; }
+            set { npcTalk = value ? 1 : 0; PlayerPrefs.SetInt("vcNpcTalk", npcTalk); PlayerPrefs.Save(); }
+        }
         public static float SpeedMul = 1f, JumpMul = 1f, Gravity = 1f, CarSpeed = 1f;
 
         public class Cheat
@@ -85,7 +92,8 @@ namespace ViceCity
             if (G == null || G.Player == null) return null;
             PlayerController pl = G.Player;
             if (pl.CurrentVehicle != null) pl.ForceExitVehicle();
-            Vector3 pos = pl.transform.position + pl.transform.forward * 6f;
+            VehicleDef vd = GameData.Vehicle(id);
+            Vector3 pos = pl.transform.position + pl.transform.forward * Mathf.Max(6f, vd != null ? vd.length * 0.5f + 2.5f : 0f);
             RaycastHit hit;
             if (Physics.Raycast(pos + Vector3.up * 20f, Vector3.down, out hit, 60f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore))
                 pos.y = hit.point.y + 0.35f;
@@ -132,6 +140,7 @@ namespace ViceCity
             // ---- player
             C = Categories[0];
             Add(C, "Ölümsüzlük", () => { G.GodMode = !G.GodMode; Say("Ölümsüzlük " + (G.GodMode ? "açık" : "kapalı")); }, () => G.GodMode);
+            Add(C, "NPC diyaloğu", () => { NpcTalk = !NpcTalk; Say(NpcTalk ? "NPC diyaloğu açık" : "NPC diyaloğu kapalı: çarptığın kişi sadece kaçar"); }, () => NpcTalk);
             Add(C, "Canı doldur", () => G.HealPlayer(100));
             Add(C, "Zırhı doldur", () => G.HealPlayer(100, true));
             Add(C, "Can + zırh tam", () => { G.HealPlayer(100); G.HealPlayer(100, true); });
@@ -190,6 +199,8 @@ namespace ViceCity
 
             // ---- vehicles: spawn
             C = Categories[3];
+            Add(C, "Helikopter çağır ve uç", () => SpawnVehicle("helicopter", true));
+            Add(C, "Jet çağır ve uç", () => SpawnVehicle("jet", true));
             foreach (VehicleDef v in GameData.Vehicles)
             {
                 string id = v.id;
@@ -247,7 +258,7 @@ namespace ViceCity
 
             // ---- wanted
             C = Categories[7];
-            for (int s = 0; s <= 5; s++) { int ss = s; Add(C, s == 0 ? "Aranmayı sil" : "Arananlık: " + s + " yıldız", () => { if (ss == 0) G.ClearWanted(); else G.SetWanted(ss); }); }
+            for (int s = 0; s <= 5; s++) { int ss = s; Add(C, s == 0 ? "Aranmayı sil" : "Arananlık: " + s + " yıldız", () => { if (ss == 0) G.ClearWanted(); else { NeverWanted = false; G.SetWanted(ss); } }); }
             Add(C, "Asla aranma", () => { NeverWanted = !NeverWanted; if (NeverWanted) G.ClearWanted(); }, () => NeverWanted);
 
             // ---- teleport: zones

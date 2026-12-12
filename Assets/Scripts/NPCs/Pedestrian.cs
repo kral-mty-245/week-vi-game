@@ -507,7 +507,7 @@ namespace ViceCity
         /// </summary>
         Vector3 PickWalkTarget()
         {
-            if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null) return OrtakoyMap.I.PedTarget(transform.position, rng, Home.y);
+            if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null) return OrtakoyMap.I.PedTarget(transform.position, rng, transform.forward);
             int bz = BigBuildingZones.ZoneAt(Home);
             if (bz >= 0) return IndoorWalkTarget(bz);
             if (CityGenerator.InNorth(Home) && CityGenerator.NorthRoads.Count > 0) return NorthWalkTarget();
@@ -695,7 +695,7 @@ namespace ViceCity
                         reactTimer = 0f;
                         kneel = rng.NextDouble() < 0.45;
                         EndCall();
-                        if (dist < 14f) Subtitles.Say("Yaya", SurrenderLines[rng.Next(SurrenderLines.Length)], UITheme.Amber);
+                        if (dist < 14f && Cheats.NpcTalk) Subtitles.Say("Yaya", SurrenderLines[rng.Next(SurrenderLines.Length)], UITheme.Amber);
                     }
                     surrenderTimer = 4.5f; brawlTimer = 0f;
                 }
@@ -717,6 +717,7 @@ namespace ViceCity
             {
                 nextBump = Time.time + 1.2f;
                 BumpReaction(pl, playerPos);
+                if (!Cheats.NpcTalk && fleeTimer > 0f) return false;
                 Provoke(pl.IsSprinting ? 0.8f : 0.35f, true);
                 if (ragdoll != null && ragdoll.Active) return true;
                 if (brawlTimer > 0f) return true;

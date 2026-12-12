@@ -178,6 +178,9 @@ namespace ViceCity
             Home = interiorGo.AddComponent<HomeManager>();
             interiorGo.AddComponent<ServiceShops>();
             interiorGo.AddComponent<VenueShops>();
+            interiorGo.AddComponent<Esnaf>();
+            interiorGo.AddComponent<Neighbours>();
+            interiorGo.AddComponent<StreetFootball>();
             interiorGo.AddComponent<WalkIns>();
 
             GameObject trafficGo = new GameObject("Traffic");
@@ -715,6 +718,62 @@ namespace ViceCity
                 Debug.Log("[QA] axes route=" + OrtakoyMap.I.FindRoute(Game.Player.transform.position, OrtakoyMap.Offset + new Vector3(-400f, 0f, 300f), rt) + " pts=" + rt.Count);
                 if (HasFlag("-vcOrtBack")) { OrtakoyMap.ToLosAngeles(); yield return new WaitForSecondsRealtime(2f); Debug.Log("[QA] axes back " + Game.Player.transform.position + " inside=" + OrtakoyMap.PlayerInside); }
                 if (HasFlag("-vcOrtShop")) { float wd = 0f; CharacterController oc = Game.Player.GetComponent<CharacterController>(); while (wd < 6f) { oc.Move(Game.Player.transform.forward * 2.5f * Time.deltaTime); wd += 2.5f * Time.deltaTime; yield return null; } Debug.Log("[QA] axes ortshop interior=" + InteriorManager.I.Inside); yield return new WaitForSecondsRealtime(1f); }
+            }
+            // -vcFerry=x,y,z[,nopay] : aboard the ferry of this city; logs the whole trip
+            if (!string.IsNullOrEmpty(Arg("-vcFerry")))
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                string[] fa = Arg("-vcFerry").Split(',');
+                System.Func<int, float> ff = i => float.Parse(fa[i], System.Globalization.CultureInfo.InvariantCulture);
+                Ferry fy = OrtakoyMap.PlayerInside ? Ferry.InOrtakoy : Ferry.InLosAngeles;
+                Game.Player.Teleport(fy.transform.position + Vector3.up * 3f, 0f);
+                yield return new WaitForSecondsRealtime(1f);
+                fy.QaBoard(new Vector3(ff(0), ff(1), ff(2)), fa.Length < 4);
+                if (Arg("-vcFerryYaw") != null) Game.Player.Cam.Yaw = float.Parse(Arg("-vcFerryYaw"), System.Globalization.CultureInfo.InvariantCulture);
+                for (int i = 0; i < 70; i++)
+                {
+                    yield return new WaitForSecondsRealtime(1f);
+                    if (i % 5 == 0) Debug.Log("[Ferry] QA " + i + "s out: " + fy.QaInfo + " | la=" + (Ferry.InLosAngeles != null ? Ferry.InLosAngeles.QaInfo : "-") + " city=" + (OrtakoyMap.PlayerInside ? "Ortakoy" : "LA") + " swim=" + Game.Player.IsSwimming);
+                }
+            }
+            // -vcWanted : a crime worth three stars, logs what is left of it (with -vcCheat=Asla : none)
+            if (HasFlag("-vcWanted"))
+            {
+                Game.SetWanted(3); Debug.Log("[Hill] wanted right after a crime=" + Game.Wanted + " never=" + Cheats.NeverWanted);
+                yield return new WaitForSecondsRealtime(4f);
+                Debug.Log("[Hill] wanted 4 s later=" + Game.Wanted);
+            }
+            // -vcPedRoad : where do the people of Ortaköy walk
+            if (HasFlag("-vcPedRoad"))
+            {
+                int[] sum = new int[3];
+                for (int i = 0; i < 24; i++)
+                {
+                    yield return new WaitForSecondsRealtime(2.5f);
+                    int[] n = new int[3];
+                    foreach (Pedestrian pd in FindObjectsByType<Pedestrian>(FindObjectsSortMode.None)) if (OrtakoyMap.I != null) { int w = OrtakoyMap.I.QaWhere(pd.transform.position); n[w]++; sum[w]++; }
+                    if (i % 4 == 0) Debug.Log("[Hill] people pavement=" + n[0] + " road=" + n[1] + " house=" + n[2] + " ms=" + (Time.smoothDeltaTime * 1000f).ToString("0.0"));
+                }
+                Debug.Log("[Hill] people total pavement=" + sum[0] + " road=" + sum[1] + " house=" + sum[2]);
+            }
+            // -vcHill=x,z,yaw[,secs] : drives a car in Ortaköy and logs height, pitch and speed
+            if (!string.IsNullOrEmpty(Arg("-vcHill")))
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                string[] ha = Arg("-vcHill").Split(',');
+                System.Func<int, float> hf = i => float.Parse(ha[i], System.Globalization.CultureInfo.InvariantCulture);
+                Vector3 hp = OrtakoyMap.Offset + new Vector3(hf(0), 0f, hf(1)); hp.y = OrtakoyMap.I.WorldHeight(hp) + 0.6f;
+                Vehicle hc = VehicleFactory.Spawn("sedan", hp, hf(2), false, false);
+                Game.Player.EnterVehicle(hc); Game.Player.Cam.Yaw = hf(2);
+                yield return new WaitForSecondsRealtime(1.5f);
+                Vehicle.QaThrottle = 0.6f; int steps = (int)((ha.Length > 3 ? hf(3) : 6f) * 5f);
+                for (int i = 0; i < steps; i++)
+                {
+                    yield return new WaitForSecondsRealtime(0.2f);
+                    Vector3 v = hc.transform.position - OrtakoyMap.Offset;
+                    Debug.Log("[Hill] " + (i * 0.2f).ToString("0.0") + " pos=" + v.ToString("0.0") + " above=" + (v.y - OrtakoyMap.I.WorldHeight(hc.transform.position)).ToString("0.00") + " kmh=" + hc.SpeedKmh.ToString("0") + " vy=" + hc.rb.linearVelocity.y.ToString("0.00") + " pitch=" + Mathf.DeltaAngle(0f, hc.transform.eulerAngles.x).ToString("0.0") + " roll=" + Mathf.DeltaAngle(0f, hc.transform.eulerAngles.z).ToString("0.0"));
+                }
+                Vehicle.QaThrottle = 0f;
             }
             // -vcSkipIntro : presses the skip button of the Los Angeles morning
             if (HasFlag("-vcSkipIntro")) { yield return new WaitForSecondsRealtime(1f); Debug.Log("[QA] home skip=" + Home.QaSkipIntro()); { IntroSkip qs = FindAnyObjectByType<IntroSkip>(); if (qs != null) qs.Press(); } yield return new WaitForSecondsRealtime(1.5f); Debug.Log("[QA] home after skip " + Game.Player.transform.position + " can=" + Game.CanControl + " cut=" + Game.InCutscene); }

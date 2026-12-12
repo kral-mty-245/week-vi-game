@@ -353,6 +353,7 @@ namespace ViceCity
         public void SetWanted(int stars, bool report = true)
         {
             int old = Wanted;
+            if (Cheats.NeverWanted) stars = 0;   // robberies, missions and the police themselves all come through here
             Wanted = Mathf.Clamp(stars, 0, 5);
             wantedDecayTimer = 0f;
             if (Wanted <= 0) heat = 0f;
@@ -786,7 +787,7 @@ namespace ViceCity
             s.health = Health; s.armor = Armor; s.wanted = Wanted;
             if (Player != null)
             {
-                Vector3 sp = (InteriorManager.I != null && InteriorManager.I.Inside) ? InteriorManager.I.ReturnPosition : Player.transform.position;
+                Vector3 sp = (InteriorManager.I != null && InteriorManager.I.Inside) ? InteriorManager.I.ReturnPosition : Ferry.PierOf(Player.transform.position);
                 s.playerX = sp.x;
                 s.playerY = sp.y;
                 s.playerZ = sp.z;
