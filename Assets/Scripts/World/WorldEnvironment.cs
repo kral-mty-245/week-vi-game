@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -166,7 +166,7 @@ namespace ViceCity
         public static bool IcyRoads { get { return PlayerPrefs.GetInt("vcIcy", 1) == 1; } set { PlayerPrefs.SetInt("vcIcy", value ? 1 : 0); PlayerPrefs.Save(); } }
         /// <summary>0..1 grip loss from packed snow (0 when winter or icy roads are off).</summary>
         public float Icy { get { return Winter && IcyRoads ? snowCover : 0f; } }
-        public static bool PlayerIndoors { get { return (InteriorManager.I != null && InteriorManager.I.Inside) || BigBuildingZones.PlayerInside; } }
+        public static bool PlayerIndoors { get { return (InteriorManager.I != null && InteriorManager.I.Inside) || BigBuildingZones.PlayerInside || MosqueLife.PlayerInside; } }
         private float wet;
         private float timer;
         private float nextChange = 150f;

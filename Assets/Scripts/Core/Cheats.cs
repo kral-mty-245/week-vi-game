@@ -29,12 +29,13 @@ namespace ViceCity
 
         /// <summary>Runs a cheat and reports it (admin panel log).</summary>
         /// <summary>4.14: cheats are single-player only. In an online game only the owner's panel may apply them (by != null).</summary>
-        public static bool Blocked { get { return GameManager.I != null && GameManager.I.OnlineMode; } }
+        public static bool Blocked { get { return (GameManager.I != null && GameManager.I.OnlineMode) || StoryMode.Locked; } }
+        public static string BlockedWhy { get { return StoryMode.Locked ? "Hikâye bitmeden hile yok. Finalden sonra hepsi açılacak." : "Hileler online oyunda kapalı. Sadece tek oyunculu modda çalışır."; } }
 
         public static void Run(Cheat ch, string by = null)
         {
             if (ch == null) return;
-            if (by == null && Blocked) { Say("Hileler online oyunda kapalı."); return; }
+            if (by == null && Blocked) { Say(BlockedWhy); return; }
             try { ch.run(); } catch (Exception e) { Debug.LogWarning("[Cheat] " + ch.name + ": " + e.Message); }
             if (Used != null) { try { Used(ch.name, by); } catch (Exception) { } }
         }

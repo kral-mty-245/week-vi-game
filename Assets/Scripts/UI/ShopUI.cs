@@ -25,7 +25,7 @@ namespace ViceCity
             panel.anchorMin = new Vector2(0.5f, 0.5f); panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.sizeDelta = new Vector2(980, 760);
 
-            Text kicker = UIFactory.Label(panel, "Kicker", "WeeK VI  ·  ALIŞVERİŞ", 14, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
+            Text kicker = UIFactory.Label(panel, "Kicker", "WeeK VII  ·  ALIŞVERİŞ", 14, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(kicker.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(42, -60), new Vector2(-42, -34));
             title = UIFactory.Label(panel, "Title", "MARKET", 36, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(0.7f, 1), new Vector2(40, -112), new Vector2(0, -62));

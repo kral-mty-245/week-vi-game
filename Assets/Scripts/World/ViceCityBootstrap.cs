@@ -269,7 +269,7 @@ namespace ViceCity
         IEnumerator BootRoutine()
         {
             Game.SetPhase(GamePhase.Loading);
-            UI.Loading.Show("WeeK VI", "Los Angeles uyanıyor...", false);
+            UI.Loading.Show("WeeK VII", "Los Angeles uyanıyor...", false);
             UI.Loading.SetProgress(0.5f, "Motor ısınıyor");
             yield return new WaitForSecondsRealtime(0.2f);
             UI.Loading.HideImmediate();
@@ -709,6 +709,7 @@ namespace ViceCity
             {
                 yield return new WaitForSecondsRealtime(2f);
                 string[] oa = Arg("-vcOrt").Split(',');
+                if (HasFlag("-vcScan")) OrtakoyMap.I.ScanRoads();
                 System.Func<int, float> of = i => float.Parse(oa[i], System.Globalization.CultureInfo.InvariantCulture);
                 Vector3 op = OrtakoyMap.Offset + new Vector3(of(0), 0f, of(1)); op.y = OrtakoyMap.I.WorldHeight(op) + 0.4f + (oa.Length > 3 ? of(3) : 0f);
                 Game.Player.Teleport(op, of(2)); Game.Player.Cam.Yaw = of(2); Game.Player.Cam.SnapBehind();
@@ -717,7 +718,7 @@ namespace ViceCity
                 List<Vector3> rt = new List<Vector3>();
                 Debug.Log("[QA] axes route=" + OrtakoyMap.I.FindRoute(Game.Player.transform.position, OrtakoyMap.Offset + new Vector3(-400f, 0f, 300f), rt) + " pts=" + rt.Count);
                 if (HasFlag("-vcOrtBack")) { OrtakoyMap.ToLosAngeles(); yield return new WaitForSecondsRealtime(2f); Debug.Log("[QA] axes back " + Game.Player.transform.position + " inside=" + OrtakoyMap.PlayerInside); }
-                if (HasFlag("-vcOrtShop")) { float wd = 0f; CharacterController oc = Game.Player.GetComponent<CharacterController>(); while (wd < 6f) { oc.Move(Game.Player.transform.forward * 2.5f * Time.deltaTime); wd += 2.5f * Time.deltaTime; yield return null; } Debug.Log("[QA] axes ortshop interior=" + InteriorManager.I.Inside); yield return new WaitForSecondsRealtime(1f); }
+                if (HasFlag("-vcOrtShop")) { float wd = 0f, wm = string.IsNullOrEmpty(Arg("-vcWalkM")) ? 6f : float.Parse(Arg("-vcWalkM"), System.Globalization.CultureInfo.InvariantCulture); CharacterController oc = Game.Player.GetComponent<CharacterController>(); while (wd < wm) { oc.Move(Game.Player.transform.forward * 2.5f * Time.deltaTime); wd += 2.5f * Time.deltaTime; yield return null; } Debug.Log("[QA] axes ortshop interior=" + InteriorManager.I.Inside); yield return new WaitForSecondsRealtime(1f); }
             }
             // -vcFerry=x,y,z[,nopay] : aboard the ferry of this city; logs the whole trip
             if (!string.IsNullOrEmpty(Arg("-vcFerry")))
@@ -772,6 +773,33 @@ namespace ViceCity
                     yield return new WaitForSecondsRealtime(0.2f);
                     Vector3 v = hc.transform.position - OrtakoyMap.Offset;
                     Debug.Log("[Hill] " + (i * 0.2f).ToString("0.0") + " pos=" + v.ToString("0.0") + " above=" + (v.y - OrtakoyMap.I.WorldHeight(hc.transform.position)).ToString("0.00") + " kmh=" + hc.SpeedKmh.ToString("0") + " vy=" + hc.rb.linearVelocity.y.ToString("0.00") + " pitch=" + Mathf.DeltaAngle(0f, hc.transform.eulerAngles.x).ToString("0.0") + " roll=" + Mathf.DeltaAngle(0f, hc.transform.eulerAngles.z).ToString("0.0"));
+                }
+                Vehicle.QaThrottle = 0f;
+            }
+            // -vcTour=x,z;x,z;... : drives the streets from point to point and logs every crash and every place where it gets stuck
+            if (!string.IsNullOrEmpty(Arg("-vcTour")))
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                List<Vector3> stops = new List<Vector3>(); foreach (string q in Arg("-vcTour").Split(';')) { string[] c = q.Split(','); Vector3 s = OrtakoyMap.Offset + new Vector3(float.Parse(c[0], System.Globalization.CultureInfo.InvariantCulture), 0f, float.Parse(c[1], System.Globalization.CultureInfo.InvariantCulture)); s.y = OrtakoyMap.I.WorldHeight(s) + 0.6f; stops.Add(s); }
+                Vehicle tc = VehicleFactory.Spawn("sedan", stops[0], 0f, false, false); Game.Player.EnterVehicle(tc); yield return new WaitForSecondsRealtime(1.5f);
+                for (int leg = 1; leg < stops.Count; leg++)
+                {
+                    List<Vector3> tourPath = new List<Vector3>(); bool ok = OrtakoyMap.I.FindRoute(tc.transform.position, stops[leg], tourPath); float far = 0f; int stuck = 0; Vector3 last = tc.transform.position; float at = Time.time + 1f, peak = 0f;
+                    for (int i = 1; i < tourPath.Count; i++)
+                    {
+                        float until = Time.time + 25f;
+                        while (Time.time < until)
+                        {
+                            Vector3 dv = tourPath[i] - tc.transform.position; dv.y = 0f; if (dv.magnitude < 3f) break;
+                            Vector3 f = tc.transform.forward; f.y = 0f; float turn = Vector3.SignedAngle(f, dv, Vector3.up);
+                            tc.rb.MoveRotation(Quaternion.Euler(0f, Mathf.Clamp(turn, -3.5f, 3.5f), 0f) * tc.rb.rotation);
+                            Vehicle.QaThrottle = Mathf.Abs(turn) > 25f ? (tc.SpeedKmh > 12f ? 0f : 0.35f) : tc.SpeedKmh < 55f ? 0.8f : 0f; if (Mathf.Abs(turn) > 25f) tc.rb.linearVelocity *= 0.97f;
+                            if (Time.time > at) { at = Time.time + 1f; float m = (tc.transform.position - last).magnitude; far += m; peak = Mathf.Max(peak, tc.SpeedKmh); if (m < 0.7f) { stuck++; Debug.Log("[tour] stuck at " + (tc.transform.position - OrtakoyMap.Offset).ToString("0.0") + " street=" + OrtakoyMap.StreetName); } last = tc.transform.position; }
+                            yield return new WaitForFixedUpdate();
+                        }
+                        if (Time.time >= until) { Debug.Log("[tour] gave up before " + (tourPath[i] - OrtakoyMap.Offset)); tc.transform.position = tourPath[i] + Vector3.up * 0.5f; }
+                    }
+                    Debug.Log("[tour] leg " + leg + " route=" + ok + " points=" + tourPath.Count + " metres=" + far.ToString("0") + " stuck=" + stuck + " peak=" + peak.ToString("0"));
                 }
                 Vehicle.QaThrottle = 0f;
             }
@@ -1013,6 +1041,7 @@ namespace ViceCity
             {
                 UI.Menu.OnStart = OnMenuStart;
                 UI.Menu.OnOrtakoy = OnMenuOrtakoy;
+                UI.Menu.OnStoryStart = OnMenuStory;
                 UI.Menu.Open();
             }
         }
@@ -1029,7 +1058,26 @@ namespace ViceCity
             if (starting) return;
             if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave();
             if (OnlineService.I != null) OnlineService.I.Disconnect();
+            SaveSystem.Slot = SaveSystem.FreeSlot();
             StartCoroutine(StartGameRoutine(false, false, true));
+        }
+
+        void OnMenuStory()
+        {
+            if (starting) return;
+            if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave();
+            if (OnlineService.I != null) OnlineService.I.Disconnect();
+            SaveSystem.Slot = SaveSystem.FreeSlot();
+            StartCoroutine(StartGameRoutine(false, false, false, true));
+        }
+
+        /// <summary>6.0: from the game straight into another save (bed, F9 in the story).</summary>
+        public void LoadSlot(int slot)
+        {
+            ReturnToMenu();
+            if (UI.Menu != null) UI.Menu.Close();
+            SaveSystem.Slot = slot;
+            StartCoroutine(StartGameRoutine(true, false));
         }
 
         void OnMenuStart(bool loadFromSave)
@@ -1038,6 +1086,7 @@ namespace ViceCity
             // story mode / continue: no chat or online parts
             if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave();
             if (OnlineService.I != null) OnlineService.I.Disconnect();
+            if (!loadFromSave) SaveSystem.Slot = SaveSystem.FreeSlot();
             StartCoroutine(StartGameRoutine(loadFromSave, false));
         }
 
@@ -1049,8 +1098,9 @@ namespace ViceCity
             StartCoroutine(StartGameRoutine(false, true));
         }
 
-        IEnumerator StartGameRoutine(bool loadFromSave, bool online, bool ortakoy = false)
+        IEnumerator StartGameRoutine(bool loadFromSave, bool online, bool ortakoy = false, bool story = false)
         {
+            if ((HasFlag("-vcStory") || !string.IsNullOrEmpty(Arg("-vcStory"))) && !online) { story = true; loadFromSave = false; SaveSystem.Slot = SaveSystem.MaxSlots; }
             if (HasFlag("-vcOrtakoy")) ortakoy = true;
             starting = true;
             Game.OnlineMode = online;
@@ -1060,6 +1110,8 @@ namespace ViceCity
             bool load = save != null;
             if (online) ortakoy = false;
             else if (load && save.map == 2) ortakoy = true;   // 1 = the first Ortaköy, removed in 4.x: those saves play in Los Angeles
+            story = !online && (load ? save.storyMode : story);
+            StoryMode.Prepare(story, save);
             OrtakoyMap.GameMode = false;
             OrtakoyMap.Starting = ortakoy;
             Waypoint.Clear();
@@ -1073,7 +1125,7 @@ namespace ViceCity
             // (the 2.mp4 new-game cinematic was removed in 3.1.1)
 
             // 3) 3.mp4 plays behind the loading screen for as long as the world is loading
-            UI.Loading.Show("WeeK VI", load ? "Kayıt yükleniyor..." : "" + (ortakoy ? "İstanbul'a" : "Los Angeles'a") + " giriliyor...", true);
+            UI.Loading.Show("WeeK VII", load ? "Kayıt yükleniyor..." : "" + (ortakoy ? "İstanbul'a" : "Los Angeles'a") + " giriliyor...", true);
             UI.Loading.SetProgress(0.02f, "Hazırlanıyor");
             if (!SkipVideos) yield return StartCoroutine(UI.Video.StartBackground(LoadingVideoFile));
             float loadStart = Time.realtimeSinceStartup;
@@ -1096,7 +1148,7 @@ namespace ViceCity
 
             if (load && Game.Player != null) Game.ApplySave(save);
 
-            if (!load && (HasFlag("-vcNoCine") || ortakoy) && Cine != null)
+            if (!load && (HasFlag("-vcNoCine") || ortakoy || story) && Cine != null)
             {
                 Cine.Abort();
                 Game.OnIntroFinished();
@@ -1117,13 +1169,15 @@ namespace ViceCity
                 yield return null;
                 if (!load) { OrtakoyMap.Activate(false); if (HasFlag("-vcNoCine")) StartCoroutine(EnterOrtakoyLater()); else OrtakoyMap.PlayOpening(); }
             }
+            if (story) StoryUI.Get.Fade(1f, 0f);
             UI.Loading.SetProgress(1f, ortakoy ? "Ortaköy hazır" : "Los Angeles hazır");
             yield return new WaitForSecondsRealtime(0.3f);
             // loading is over: the clip stops and the game appears
             if (UI.Video != null) UI.Video.StopBackground();
             UI.Loading.Hide();
             UI.Hud.Show();
-            Game.Notify(ortakoy ? "İpucu: kumpirciler meydanda  ·  iskeleden vapurla Los Angeles'a dönebilirsin" : "İpucu: Ocean Avenue'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
+            if (story) StoryMode.I.WorldReady(load);
+            if (!story) Game.Notify(ortakoy ? "İpucu: kumpirciler meydanda  ·  iskeleden vapurla Los Angeles'a dönebilirsin" : "İpucu: Ocean Avenue'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
             starting = false;
             Debug.Log("[Bootstrap] Oyun başladı. Kayıt: " + load);
         }
@@ -1157,6 +1211,8 @@ namespace ViceCity
         {
             StopAllCoroutines();
             starting = false;
+            StoryMode.Stop();
+            if (InteriorManager.I != null && InteriorManager.I.Inside) InteriorManager.I.ForceLeave();
             if (Races != null) Races.CancelRace(true);
             if (Photos != null) Photos.Close();
             if (Events != null) Events.ResetEvents();

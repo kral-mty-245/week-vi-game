@@ -113,7 +113,7 @@ namespace ViceCity
             // Landmark hotel with a huge neon crown.
             GameObject crown = MeshFactory.Building(skyline, "CrownHotel", new Vector3(-40f, 0f, 330f), 64f, 42f, 210f, MaterialLibrary.Facade("luxury"), MaterialLibrary.Roof, false);
             MeshFactory.Box(crown.transform, "Crown", new Vector3(0, 112f, 0), new Vector3(52f, 14f, 30f), MaterialLibrary.Neon(UITheme.Pink, "crown"));
-            MeshFactory.NeonSign(crown.transform, "CrownSign", "WeeK VI", UITheme.Cyan, new Vector3(0, 78f, -22f), 46f, 7f, 180f);
+            MeshFactory.NeonSign(crown.transform, "CrownSign", "WeeK VII", UITheme.Cyan, new Vector3(0, 78f, -22f), 46f, 7f, 180f);
 
             // Beach road lights in front of the skyline.
             for (int i = 0; i < 34; i++)

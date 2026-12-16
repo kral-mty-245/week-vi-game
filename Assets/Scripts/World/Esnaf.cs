@@ -20,6 +20,8 @@ namespace ViceCity
         Transform root; GameObject folk; CharacterRig keeper, guest;
         ShopInstance current; string trade = "", who = ""; bool entered, wasInside; float chatAt; int chat;
         public bool Entered { get { return entered; } }
+        /// <summary>6.0: a story scene brings its own people.</summary>
+        public void StoryHide() { if (folk != null) folk.SetActive(false); }
 
         public static bool Handles(ShopKind k) { return k == ShopKind.Bakkal || k == ShopKind.Butcher || k == ShopKind.Bakery || k == ShopKind.Florist; }
         static bool Nuts(string n) { return n.Contains("Kuruyemiş") || n.Contains("Aktar") || n.Contains("Malatya"); }
@@ -120,7 +122,7 @@ namespace ViceCity
 
         string Interact(bool can, Vector3 pos)
         {
-            if (!entered || !can) return "";
+            if (!entered || !can || folk != null && !folk.activeSelf) return "";
             Vector3 l = pos - Base; bool e = GInput.GetKeyDown(KeyCode.E);
             if (l.z < 2.2f && Mathf.Abs(l.x) < 2f) { if (e) { Leave(); return ""; } return "[E]  Dışarı çık"; }
             if (l.z > 3.9f && Mathf.Abs(l.x) < 3.2f) { if (e) { Open(); return ""; } return "[E]  " + who + "  ·  alışveriş, sohbet"; }

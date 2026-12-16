@@ -16,6 +16,12 @@ namespace ViceCity
         static Vehicle jumper;
         static float launchTime;
         bool airborne;
+        static StuntJumps inst;
+        /// <summary>6.0: a ramp for a story mission; destroying it takes it away again.</summary>
+        public static Transform StoryRamp(Vector3 pos, float yaw)
+        {
+            Transform t = inst.MakeRamp(pos, yaw); inst.ramps.RemoveAll(r => r.t == null); inst.ramps.Add(new Ramp { t = t, index = 90, done = true }); return t;
+        }
         float airTime, maxHeight;
         Vector3 takeoff;
         Ramp current;
@@ -25,6 +31,7 @@ namespace ViceCity
 
         public void Build()
         {
+            inst = this;
             // along the beach, heading north and south over open sand
             Vector3[] spots = { new Vector3(575f, 0f, -420f), new Vector3(625f, 0f, -260f), new Vector3(660f, 0f, -60f), new Vector3(600f, 0f, 60f), new Vector3(560f, 0f, -150f) };
             float[] yaws = { 0f, 180f, 0f, 180f, 0f };
@@ -91,6 +98,7 @@ namespace ViceCity
                 if (v.SpeedKmh < 50f) return;
                 for (int i = 0; i < ramps.Count; i++)
                 {
+                    if (ramps[i].t == null) continue;
                     Vector3 lp = ramps[i].t.InverseTransformPoint(v.transform.position);
                     if (Mathf.Abs(lp.x) < 3.5f && lp.z > -4f && lp.z < 11.5f && lp.y < 4.5f && Vector3.Dot(v.transform.forward, ramps[i].t.forward) > 0.6f)
                     {

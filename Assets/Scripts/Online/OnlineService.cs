@@ -122,6 +122,7 @@ namespace ViceCity
                 // the microphone stays closed until the player opens it
                 VivoxService.Instance.MuteInputDevice();
                 MicOn = false;
+                await HoldMic(false);
 
 #if UNITY_ANDROID && !UNITY_EDITOR
                 // ask before the first voice channel opens, so the phone's microphone works from the start
@@ -238,12 +239,40 @@ namespace ViceCity
             {
                 if (on) VivoxService.Instance.UnmuteInputDevice(); else VivoxService.Instance.MuteInputDevice();
                 MicOn = on;
+                _ = HoldMic(on);
             }
             catch (Exception e) { MicOn = false; AddSystem("Mikrofon açılamadı: " + Friendly(e)); }
             if (Changed != null) Changed();
         }
 
         public void ToggleMic() { SetMic(!MicOn); }
+
+        /// <summary>PC: a muted Vivox still keeps the microphone open, which can silence a WhatsApp or Discord call.
+        /// While our microphone is off no device is selected at all; the player's own one comes back when it is opened.</summary>
+        async System.Threading.Tasks.Task HoldMic(bool hold)
+        {
+#if UNITY_STANDALONE
+            try
+            {
+                VivoxInputDevice none = null, normal = null, now = VivoxService.Instance.ActiveInputDevice;
+                foreach (VivoxInputDevice d in VivoxService.Instance.AvailableInputDevices)
+                {
+                    if (d.DeviceID == "No Device" || d.DeviceName == "No Device") none = d;
+                    else if (normal == null || d.DeviceID == keptMic || string.IsNullOrEmpty(keptMic) && d.DeviceName == "Default System Device") normal = d;
+                }
+                bool isNone = none != null && now != null && now.DeviceID == none.DeviceID;
+                if (!hold) { if (now != null && !isNone) keptMic = now.DeviceID; if (none != null && !isNone) await VivoxService.Instance.SetActiveInputDeviceAsync(none); }
+                else if (normal != null && (now == null || isNone)) await VivoxService.Instance.SetActiveInputDeviceAsync(normal);
+                Debug.Log("[Online] microphone " + (hold ? "taken" : "released") + ": " + (VivoxService.Instance.ActiveInputDevice != null ? VivoxService.Instance.ActiveInputDevice.DeviceName : "-"));
+            }
+            catch (Exception e) { Debug.LogWarning("[Online] microphone device: " + e.Message); }
+#else
+            await System.Threading.Tasks.Task.CompletedTask;
+#endif
+        }
+#if UNITY_STANDALONE
+        string keptMic = "";
+#endif
 
         /// <summary>After the microphone permission arrives: re-select the input device and rejoin the voice channels.</summary>
         /// <summary>Clean voice: noise suppression, automatic gain and echo cancelling (phone speaker -> mic loop).</summary>

@@ -1,16 +1,17 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace ViceCity
 {
-    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend, Thief, Other, Checkpoint, Ferry }
+    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend, Thief, Other, Checkpoint, Ferry, Shop }
 
     public struct Blip
     {
         public Vector3 pos;
         public BlipKind kind;
+        public ShopKind shop;
     }
 
     /// <summary>
@@ -22,11 +23,16 @@ namespace ViceCity
         private static readonly List<Blip> list = new List<Blip>(64);
         private static readonly List<Vector3> heliPos = new List<Vector3>(8);
 
-        public static List<Blip> Gather()
+        public static List<Blip> Gather(float shopsWithin = 0f)
         {
             list.Clear();
             GameManager g = GameManager.I;
             if (g == null) return list;
+            if (shopsWithin > 0f && OrtakoyMap.PlayerInside && g.Player != null)
+            {
+                Vector3 me = MapPos(g.Player.transform.position, true);
+                foreach (ShopInstance s in OrtakoyMap.I.MapPlaces) if (Mathf.Abs(s.entrance.x - me.x) < shopsWithin && Mathf.Abs(s.entrance.z - me.z) < shopsWithin) list.Add(new Blip { pos = s.entrance, kind = BlipKind.Shop, shop = s.kind });
+            }
             if (g.Traffic != null)
             {
                 for (int i = 0; i < g.Traffic.police.Count; i++)
@@ -60,6 +66,10 @@ namespace ViceCity
                 foreach (RemotePlayer rp in NetSession.I.Remotes)
                     if (rp != null && rp.HasState) list.Add(new Blip { pos = MapPos(rp.transform.position), kind = BlipKind.Friend });
             }
+            // 6.0: the story goal (blinking target) and the side missions
+            Vector3 sm;
+            if (StoryMode.MarkerPos(out sm)) list.Add(new Blip { pos = MapPos(sm, true), kind = BlipKind.Target });
+            if (StoryMode.On && !StoryMode.InMission) foreach (Vector3 q in StoryMode.SideSpots) list.Add(new Blip { pos = q, kind = BlipKind.Checkpoint });
             // the other playable character (Kaan / Elif) standing somewhere in the city
             Vector3 other;
             if (CharacterSwitch.OtherVisible(out other)) list.Add(new Blip { pos = other, kind = BlipKind.Other });
@@ -141,6 +151,9 @@ namespace ViceCity
                         break;
                     case BlipKind.PoliceOnFoot:
                         img.sprite = UIFactory.Circle; img.color = blink; rt.sizeDelta = new Vector2(size * 0.7f, size * 0.7f);
+                        break;
+                    case BlipKind.Shop:
+                        img.sprite = PixelIcons.Get(MapUI.KindIcon(blips[i].shop)); img.color = MapUI.KindColor(blips[i].shop); rt.sizeDelta = new Vector2(size * 1.5f, size * 1.5f);
                         break;
                     case BlipKind.Heli:
                         img.sprite = UIFactory.White; img.color = blink; rt.sizeDelta = new Vector2(size * 1.7f, size * 0.95f);

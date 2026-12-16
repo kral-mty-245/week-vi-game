@@ -57,7 +57,7 @@ namespace ViceCity
             OBox(m, c, q * new Vector3(size.x * 0.5f, 0f, 0f), new Vector3(0f, size.y * 0.5f, 0f), q * new Vector3(0f, 0f, size.z * 0.5f));
         }
         /// <summary>Lathe: rings of (radius, height).</summary>
-        static void Lathe(Part m, Vector3 b, Vector2[] prof, int seg, float yaw = 0f)
+        static void Lathe(Part m, Vector3 b, Vector2[] prof, int seg, float yaw = 0f, float flip = 1f)
         {
             for (int i = 1; i < prof.Length; i++) for (int s = 0; s < seg; s++)
             {
@@ -65,7 +65,7 @@ namespace ViceCity
                 Vector3 d0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)), d1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1));
                 Vector3 p0 = b + d0 * prof[i - 1].x + Vector3.up * prof[i - 1].y, p1 = b + d1 * prof[i - 1].x + Vector3.up * prof[i - 1].y;
                 Vector3 p2 = b + d1 * prof[i].x + Vector3.up * prof[i].y, p3 = b + d0 * prof[i].x + Vector3.up * prof[i].y;
-                Vector3 o = (d0 + d1) + Vector3.up * (prof[i - 1].x - prof[i].x) * 0.8f;
+                Vector3 o = (d0 + d1) + Vector3.up * (prof[i - 1].x - prof[i].x) * 0.8f; o *= flip;   // flip -1: seen from inside
                 if (prof[i - 1].x > 0.001f) Tri(m, p0, p1, p2, Vector2.zero, Vector2.right, Vector2.one, o);
                 if (prof[i].x > 0.001f) Tri(m, p0, p2, p3, Vector2.zero, Vector2.one, Vector2.up, o);
             }
@@ -90,7 +90,7 @@ namespace ViceCity
             root.position = Offset;
             Terrain(); Roads(); Quay(); Houses(); Schools(); Mosque(); Bridge(); Greenery(); Square(); Parks(); Tesrifatci(); FarShore();
             Flush();
-            Boats(); StreetPlates(); Edges(); ParkProps();
+            Boats(); StreetPlates(); Edges(); Roadworks(); ParkProps();
             Physics.SyncTransforms();
             foreach (Spot s in spots) AddSpot(s);
             foreach (Transform t in root.GetComponentsInChildren<Transform>()) if (t.gameObject.layer == 0 && t.name != "Mesh" && t.GetComponent<Renderer>() != null) t.gameObject.layer = CityGenerator.SmallPropLayer;
@@ -99,6 +99,7 @@ namespace ViceCity
             parts.Clear();
         }
 
+        static readonly string[] Floors = { "grass", "pave", "road", "cobble", "walk", "sand", "rubber", "rubber2", "soil" };
         void Flush()
         {
             foreach (KeyValuePair<string, Part> kv in parts)
@@ -113,8 +114,8 @@ namespace ViceCity
                 g.AddComponent<MeshFilter>().sharedMesh = mesh;
                 MeshRenderer r = g.AddComponent<MeshRenderer>();
                 r.sharedMaterial = mats[k[0]];
-                if (k[0] == "grass" || k[0] == "pave" || k[0] == "road" || k[0] == "cobble" || k[0] == "walk" || k[0] == "line" || k[0] == "lamp" || k[0] == "glass" || k[0] == "gold" || k[0] == "plinth" || k[0] == "hill" || k[0] == "iron") r.shadowCastingMode = ShadowCastingMode.Off;
-                if (k[1] == "1") g.AddComponent<MeshCollider>().sharedMesh = mesh;
+                if (k[0] == "grass" || k[0] == "pave" || k[0] == "road" || k[0] == "cobble" || k[0] == "walk" || k[0] == "line" || k[0] == "lamp" || k[0] == "glass" || k[0] == "gold" || k[0] == "plinth" || k[0] == "hill" || k[0] == "iron" || k[0] == "cgAmber" || k[0] == "cgClear" || k[0] == "cgStained") r.shadowCastingMode = ShadowCastingMode.Off;
+                if (k[1] == "1") { MeshCollider mc = g.AddComponent<MeshCollider>(); mc.sharedMesh = mesh; if (System.Array.IndexOf(Floors, k[0]) >= 0) CarContacts.AddGround(mc); }
             }
         }
 
@@ -281,11 +282,11 @@ namespace ViceCity
                     {
                         Vector2 p0 = pts[i - 1] + side[i - 1] * (s * hw), p1 = pts[i] + side[i] * (s * hw), q0 = pts[i - 1] + side[i - 1] * (s * (hw + 1.8f)), q1 = pts[i] + side[i] * (s * (hw + 1.8f));
                         if (OnRoad((p0 + q0) * 0.5f, r, 0.7f) || OnRoad((p1 + q1) * 0.5f, r, 0.7f)) continue;
-                        float up = lift + 0.13f; Part w = M("walk", V(p0, 0f), true);
+                        float up = lift + 0.08f; Part w = M("walk", V(p0, 0f), true);
                         Vector3 a = On(p0, up), b = On(q0, up), c = On(q1, up), d = On(p1, up);
                         Flat(w, a, b, c, 1.6f); Flat(w, a, c, d, 1.6f);
                         Vector3 inw = V(-side[i] * s, 0f);
-                        Quad(M("stone", a, true), a + Vector3.down * 0.3f, d + Vector3.down * 0.3f, d, a, Vector2.zero, Vector2.one, inw);
+                        Quad(M("stone", a, false), a + Vector3.down * 0.3f, d + Vector3.down * 0.3f, d, a, Vector2.zero, Vector2.one, inw);   // the kerb is only looks: cars roll over it
                     }
                 }
                 // lamps on the lit streets
@@ -681,6 +682,22 @@ namespace ViceCity
             TextMesh m = t.AddComponent<TextMesh>(); m.font = UITheme.Display; m.fontSize = 128; m.characterSize = 1f; m.anchor = TextAnchor.MiddleCenter; m.alignment = TextAlignment.Center; m.color = ink; m.text = s.name;
             t.GetComponent<MeshRenderer>().sharedMaterial = MeshFactory.SignTextMaterial(m.font); t.AddComponent<WorldTextFit>().Target = new Vector2(Mathf.Min(s.w * 0.8f, 5.4f), 0.86f);
             return true;
+        }
+
+        /// <summary>Where a street leaves the map it is closed with red and white boards, so nobody drives into thin air.</summary>
+        void Roadworks()
+        {
+            float x0 = gx0 + 30f, x1 = gx0 + (nx - 1) * st - 30f, z0 = gz0 + 30f, z1 = gz0 + (nz - 1) * st - 30f;
+            foreach (KeyValuePair<Vector2, Vector2> e in ends)
+            {
+                Vector2 p = e.Key; if (p.x > x0 && p.x < x1 && p.y > z0 && p.y < z1) continue;
+                float w = e.Value.magnitude; Vector2 d = e.Value / w, s = new Vector2(d.y, -d.x); p -= d * 1.5f; float yaw = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
+                GameObject g = new GameObject("YolKapali"); g.transform.SetParent(root, false); g.transform.localPosition = On(p, 0.15f); g.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                int n = Mathf.Max(4, Mathf.RoundToInt((w + 1.6f) / 0.7f)); float bw = (w + 1.6f) / n;
+                for (int i = 0; i < n; i++) for (int k = 0; k < 2; k++) MeshFactory.Box(g.transform, "Board", new Vector3((i + 0.5f) * bw - n * bw * 0.5f, 0.55f + k * 0.45f, 0f), new Vector3(bw, 0.28f, 0.06f), mats[(i + k) % 2 == 0 ? "red" : "white"], false, false);
+                for (int q = -1; q <= 1; q++) MeshFactory.Box(g.transform, "Leg", new Vector3(q * (w * 0.5f + 0.6f), 0.5f, 0.06f), new Vector3(0.1f, 1.2f, 0.1f), mats["iron"], false, false);
+                g.AddComponent<BoxCollider>().size = new Vector3(w + 1.6f, 3f, 0.4f);
+            }
         }
 
         /// <summary>Invisible walls at the edge of the quarter.</summary>

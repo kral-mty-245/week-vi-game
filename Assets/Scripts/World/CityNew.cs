@@ -8,7 +8,7 @@ namespace ViceCity
     /// <summary>
     /// 4.15 "Yeni L.A.": the old 60 m grid is replaced by an original, organic street network — a coast boulevard, an
     /// outer loop, a big downtown ring with a park and a lake in the middle, radial avenues, wavy cross streets, a canal
-    /// with bridges, two hills (one with the WEEK VI letters) and a reservoir with a dam. Every street is a curved
+    /// with bridges, two hills (one with the WEEK VII letters) and a reservoir with a dam. Every street is a curved
     /// polyline in CityGenerator.NorthRoads, so traffic (NorthTrafficRoute), pedestrians, GPS (RoadGraph) and spawning
     /// work exactly like in Kuzey Vice. Shops and landmarks are the same builders as before, built on plots that are
     /// turned to face their street. GameSettings.NewCity = false brings the classic grid back.
@@ -541,9 +541,9 @@ namespace ViceCity
             }
             if (letters)
             {
-                // the big white WEEK VI letters on the south slope, readable from downtown
+                // the big white WEEK VII letters on the south slope, readable from downtown
                 Vector3 p = new Vector3(c2.x, height * 0.62f, c2.y - radius * 0.38f);
-                MeshFactory.NeonSign(go.transform.parent, "HillLetters", "WEEK VI", Color.white, p, 46f, 9f, 180f);
+                MeshFactory.NeonSign(go.transform.parent, "HillLetters", "WEEK VII", Color.white, p, 46f, 9f, 180f);
             }
             else
             {

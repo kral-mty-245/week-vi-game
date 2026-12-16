@@ -33,6 +33,7 @@ namespace ViceCity
                 for (int i = 0; i < Spots.Count; i++)
                 {
                     Spot s = Spots[i];
+                    if (StoryMode.InMission && !StoryMode.Mine(s)) continue;   // only what the mission needs
                     if (Mathf.Abs(s.pos.y - pp.y) > 2.6f) continue;
                     float d = Vector2.Distance(new Vector2(s.pos.x, s.pos.z), new Vector2(pp.x, pp.z));
                     if (d < s.radius && d < bd) { bd = d; best = s; }
@@ -48,7 +49,7 @@ namespace ViceCity
             if (best.hold > 0f)
             {
                 if (heldSpot != best) { heldSpot = best; held = 0f; }
-                if (GInput.GetKey(KeyCode.E)) held += Time.deltaTime; else held = 0f;
+                if (GInput.GetKeyDown(KeyCode.E)) held += best.hold * 0.12f; if (GInput.GetKey(KeyCode.E)) held += Time.deltaTime; else held = Mathf.Max(0f, held - Time.deltaTime * 0.25f);
                 if (held > 0f) p += "  " + Mathf.RoundToInt(Mathf.Clamp01(held / best.hold) * 100f) + "%";
                 if (held >= best.hold) { held = 0f; if (best.act != null) best.act(); }
             }

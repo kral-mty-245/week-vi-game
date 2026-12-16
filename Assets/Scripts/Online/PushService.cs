@@ -102,7 +102,7 @@ namespace ViceCity
                 await CloudCodeService.Instance.CallEndpointAsync("SendPushToPlayer", new Dictionary<string, object>
                 {
                     { "target", targetPlayerId },
-                    { "title", "WeeK VI · " + fromName },
+                    { "title", "WeeK VII · " + fromName },
                     { "body", body },
                 });
             }

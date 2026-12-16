@@ -7,7 +7,7 @@ namespace ViceCity
     /// <summary>
     /// WeeK Browser: every external link in the game opens here instead of the system browser.
     /// Safety check first: only https (http is upgraded); other schemes (file:, javascript:, intent:, data:...) are
-    /// refused; sites outside the WeeK VI list get a warning with the real domain before anything loads.
+    /// refused; sites outside the WeeK VII list get a warning with the real domain before anything loads.
     /// Android: full-screen in-game WebView (Plugins/Android/WeekBrowser.java: no file access, no JS bridge,
     /// Safe Browsing). Windows: a chromeless Edge app window (no address bar tricks, separate profile-less window).
     /// </summary>
@@ -54,7 +54,7 @@ namespace ViceCity
             if (IsTrusted(u.Host)) { Launch(u.AbsoluteUri); return; }
             Debug.Log("[WeekBrowser] warning shown for " + u.Host);
             OverlayDialog.Show("WeeK Browser · DİKKAT",
-                "Bu site WeeK VI'ya ait değil:\n\n<color=#FFBB40><b>" + u.Host + "</b></color>\n\nŞifre, kart bilgisi ya da kişisel bilgi girme. Açmak istiyor musun?",
+                "Bu site WeeK VII'ye ait değil:\n\n<color=#FFBB40><b>" + u.Host + "</b></color>\n\nŞifre, kart bilgisi ya da kişisel bilgi girme. Açmak istiyor musun?",
                 null, null,
                 new OverlayDialog.Choice("VAZGEÇ", UITheme.Good, OverlayDialog.Close),   // first = default: a stray Enter never opens a stranger's site
                 new OverlayDialog.Choice("YİNE DE AÇ", UITheme.Bad, () => { OverlayDialog.Close(); Launch(u.AbsoluteUri); }));
@@ -71,7 +71,7 @@ namespace ViceCity
                     new OverlayDialog.Choice("TAMAM", UITheme.Amber, OverlayDialog.Close));
                 return;
             }
-            OverlayDialog.Show("GÜNCELLEME İNDİR", "WeeK VI'nın APK dosyası telefonun indirme yöneticisiyle indirilecek.\nBitince dosyaya dokunup kur.", null, null,
+            OverlayDialog.Show("GÜNCELLEME İNDİR", "WeeK VII'nin APK dosyası telefonun indirme yöneticisiyle indirilecek.\nBitince dosyaya dokunup kur.", null, null,
                 new OverlayDialog.Choice("İNDİR", UITheme.Good, () => { OverlayDialog.Close(); Application.OpenURL(url); }),
                 new OverlayDialog.Choice("VAZGEÇ", UITheme.Bad, OverlayDialog.Close));
         }

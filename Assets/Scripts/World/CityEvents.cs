@@ -45,6 +45,7 @@ namespace ViceCity
                 TickEvent(Time.deltaTime);
                 return;
             }
+            if (StoryMode.InMission) return;   // nothing new starts in the middle of a story mission
 
             timer -= Time.deltaTime;
             if (timer > 0f) return;

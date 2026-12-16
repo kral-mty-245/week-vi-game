@@ -133,6 +133,7 @@ namespace ViceCity
             PlayerController pl = GameManager.I.Player;
             if (thief == null)
             {
+                if (StoryMode.InMission) return;
                 nextSnatch -= Time.deltaTime;
                 if (nextSnatch > 0f) return;
                 nextSnatch = Random.Range(110f, 220f);

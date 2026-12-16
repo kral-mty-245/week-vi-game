@@ -97,6 +97,12 @@ namespace ViceCity
         public bool introSeen;
         public int hairStyle;
         public int hairColor;
+        // 6.0: story mode
+        public bool storyMode, storyDone;
+        public List<string> storyIds = new List<string>();      // finished missions
+        public string storyMission; public int storyStep;        // checkpoint inside a running mission
+        public int activeChar;                                   // 0 Kaan, 1 NOMI
+        public float playTime;
     }
 
     public static class GameSettings
@@ -181,18 +187,39 @@ namespace ViceCity
     {
         public const string FileName = "vicecity_save.json";
 
-        public static string SavePath { get { return System.IO.Path.Combine(Application.persistentDataPath, FileName); } }
+        /// <summary>6.0: several save slots. Slot 1 keeps the old file name, so older saves are still found.</summary>
+        public static int Slot = 1;
+        public const int MaxSlots = 40;
+        static string PathOf(int slot) { return System.IO.Path.Combine(Application.persistentDataPath, slot <= 1 ? FileName : "vicecity_save_" + slot + ".json"); }
+        public static string SavePath { get { return PathOf(Slot); } }
+        public static bool Exists(int slot) { return System.IO.File.Exists(PathOf(slot)); }
+        public static List<int> Slots()
+        {
+            List<int> l = new List<int>();
+            for (int i = 1; i <= MaxSlots; i++) if (Exists(i)) l.Add(i);
+            l.Sort((a, b) => System.IO.File.GetLastWriteTimeUtc(PathOf(b)).CompareTo(System.IO.File.GetLastWriteTimeUtc(PathOf(a))));   // newest first
+            return l;
+        }
+        public static int Latest() { List<int> l = Slots(); return l.Count > 0 ? l[0] : 1; }
+        /// <summary>An unused slot for a new game (the oldest one when all are taken).</summary>
+        public static int FreeSlot()
+        {
+            for (int i = 1; i <= MaxSlots; i++) if (!Exists(i)) return i;
+            List<int> l = Slots(); return l[l.Count - 1];
+        }
+        public static GameSave Peek(int slot) { int s = Slot; Slot = slot; GameSave g = Load(); Slot = s; return g; }
+        public static void Delete(int slot) { int s = Slot; Slot = slot; Delete(); Slot = s; }
 
         public static bool HasSave
         {
-            get { return System.IO.File.Exists(SavePath); }
+            get { for (int i = 1; i <= MaxSlots; i++) if (Exists(i)) return true; return false; }
         }
 
         public static GameSave Load()
         {
             try
             {
-                if (!HasSave) return null;
+                if (!Exists(Slot)) return null;
                 string json = System.IO.File.ReadAllText(SavePath);
                 GameSave s = JsonUtility.FromJson<GameSave>(json);
                 if (s != null) return s;
@@ -241,7 +268,7 @@ namespace ViceCity
 
         public static void Delete()
         {
-            try { if (HasSave) System.IO.File.Delete(SavePath); } catch { }
+            try { if (Exists(Slot)) System.IO.File.Delete(SavePath); if (System.IO.File.Exists(SavePath + ".bak")) System.IO.File.Delete(SavePath + ".bak"); } catch { }
         }
     }
 }

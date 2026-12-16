@@ -599,7 +599,7 @@ namespace ViceCity
             A.Add(new BiosItem { label = "Toplam Bellek", live = () => (st.Bios("xmp", "Kapalı") == "Kapalı" ? "16384 MB DDR5-4800" : "32768 MB DDR5-6400") });
             A.Add(new BiosItem { label = "Depolama", live = () => "WeeK NVMe SSD 1TB  (" + OSState.Bytes(st.UsedBytes) + " dolu)" });
             A.Add(new BiosItem { key = "lang", label = "BIOS Dili", options = new[] { "Türkçe", "English", "Deutsch" }, def = "Türkçe", help = "Sadece görünüm." });
-            A.Add(new BiosItem { label = "Anakart", live = () => "WeeK VI-Z790 GAMING · Seri WK" + (1000 + flat * 137) });
+            A.Add(new BiosItem { label = "Anakart", live = () => "WeeK VII-Z790 GAMING · Seri WK" + (1000 + flat * 137) });
             var B = biosItems[1];
             B.Add(new BiosItem { key = "cpu.mult", label = "CPU Çarpanı", options = new[] { "36", "40", "42", "46", "48", "50", "52", "54", "56", "58", "60" }, def = "42", help = "Hız aşırtma. Voltaj yetmezse sistem açılmaz (mavi ekran)." });
             B.Add(new BiosItem { key = "cpu.volt", label = "CPU Çekirdek Voltajı", options = new[] { "Otomatik", "1.30 V", "1.40 V", "1.50 V" }, def = "Otomatik", help = "Yüksek voltaj daha yüksek çarpanı kaldırır ama ısıtır." });

@@ -219,7 +219,7 @@ namespace ViceCity
                 {
                     intent.Call<AndroidJavaObject>("setAction", intentClass.GetStatic<string>("ACTION_SEND"));
                     intent.Call<AndroidJavaObject>("setType", "text/plain");
-                    intent.Call<AndroidJavaObject>("putExtra", intentClass.GetStatic<string>("EXTRA_TEXT"), "WeeK VI'da online odama gel! " + link);
+                    intent.Call<AndroidJavaObject>("putExtra", intentClass.GetStatic<string>("EXTRA_TEXT"), "WeeK VII'de online odama gel! " + link);
                     using (AndroidJavaObject chooser = intentClass.CallStatic<AndroidJavaObject>("createChooser", intent, "Daveti gönder"))
                         activity.Call("startActivity", chooser);
                 }
@@ -239,7 +239,7 @@ namespace ViceCity
                 if (!File.Exists(exe)) return;
                 string cmd = "\"" + exe + "\" \"%1\"";
                 if (PlayerPrefs.GetString("vc_protocol_cmd", "") == cmd) return;
-                Reg("add \"HKCU\\Software\\Classes\\weekvi\" /ve /d \"URL:WeeK VI\" /f");
+                Reg("add \"HKCU\\Software\\Classes\\weekvi\" /ve /d \"URL:WeeK VII\" /f");
                 Reg("add \"HKCU\\Software\\Classes\\weekvi\" /v \"URL Protocol\" /d \"\" /f");
                 Reg("add \"HKCU\\Software\\Classes\\weekvi\\DefaultIcon\" /ve /d \"\\\"" + exe + "\\\",0\" /f");
                 Reg("add \"HKCU\\Software\\Classes\\weekvi\\shell\\open\\command\" /ve /d \"\\\"" + exe + "\\\" \\\"%1\\\"\" /f");

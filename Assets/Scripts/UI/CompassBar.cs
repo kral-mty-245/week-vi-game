@@ -98,7 +98,9 @@ namespace ViceCity
             PlacePin(pinWay, Waypoint.Has, Waypoint.Target, pp, cam, wayDist);
             MissionSystem ms = g.Missions;
             Vector3 mt = ms != null && ms.HasObjectiveMarker ? ms.ObjectiveMarker : ms != null && ms.HasStartMarker ? ms.StartMarker : Vector3.zero;
-            PlacePin(pinMission, ms != null && (ms.HasObjectiveMarker || ms.HasStartMarker) && !OrtakoyMap.PlayerInside, mt, pp, cam, null);
+            Vector3 st;
+            if (StoryMode.On) PlacePin(pinMission, StoryMode.MarkerPos(out st), st, pp, cam, null);
+            else PlacePin(pinMission, ms != null && (ms.HasObjectiveMarker || ms.HasStartMarker) && !OrtakoyMap.PlayerInside, mt, pp, cam, null);
         }
 
         void PlacePin(RectTransform pin, bool on, Vector3 target, Vector3 pp, float cam, Text label)

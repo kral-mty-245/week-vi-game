@@ -42,7 +42,7 @@ namespace ViceCity
             group = root.gameObject.AddComponent<CanvasGroup>();
             backdrop = root.gameObject.AddComponent<Image>();
             backdrop.color = new Color(0.01f, 0.015f, 0.025f, 0.92f);
-            // the WeeK VI cover art drifts slowly behind the bar (Ken Burns zoom with a light 3D tilt)
+            // the WeeK VII cover art drifts slowly behind the bar (Ken Burns zoom with a light 3D tilt)
             Texture2D artTex = Resources.Load<Texture2D>("loading_art");
             if (artTex != null)
             {
@@ -59,7 +59,7 @@ namespace ViceCity
             bottomGradient = UIFactory.Img(root, "Gradient", UIFactory.Gradient(new Color(0.01f, 0.02f, 0.04f, 0.98f), new Color(0.01f, 0.02f, 0.04f, 0f)), Color.white);
             SetAnchors(bottomGradient.rectTransform, new Vector2(0, 0), new Vector2(1, 0.5f));
 
-            title = UIFactory.Label(root, "Title", "WeeK VI", 64, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
+            title = UIFactory.Label(root, "Title", "WeeK VII", 64, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(0.7f, 1), new Vector2(70, -150), new Vector2(0, -60));
             sub = UIFactory.Label(root, "Sub", "YÜKLENİYOR", 23, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(sub.rectTransform, new Vector2(0, 1), new Vector2(0.7f, 1), new Vector2(72, -198), new Vector2(0, -160));

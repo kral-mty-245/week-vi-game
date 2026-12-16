@@ -10,6 +10,10 @@ namespace ViceCity
         public Action<bool> OnStart;
         /// <summary>Starts a new story in the Ortaköy map.</summary>
         public Action OnOrtakoy;
+        /// <summary>6.0: starts a new story.</summary>
+        public Action OnStoryStart;
+        private GameObject playModal;
+        private Text confirmTitle, confirmBody, confirmYes; private Action confirmAct;
         private GameObject cityModal;
         private CanvasGroup group;
         private GameObject profileModal;
@@ -74,7 +78,7 @@ namespace ViceCity
 
         void BuildLogo(Transform root)
         {
-            Text logo = UIFactory.Label(root, "Logo", "<color=#00E5FF>WeeK</color> <color=#FF2B80>VI</color>", 92, Color.white, TextAnchor.UpperLeft, UITheme.Display);
+            Text logo = UIFactory.Label(root, "Logo", "<color=#00E5FF>WeeK</color> <color=#FF2B80>VII</color>", 92, Color.white, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(logo.rectTransform, new Vector2(0, 1), new Vector2(0.75f, 1), new Vector2(82, -190), new Vector2(0, -65));
             Text rise = UIFactory.Label(root, "Rise", "V I C E   C I T Y", 24, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(rise.rectTransform, new Vector2(0, 1), new Vector2(0.4f, 1), new Vector2(90, -246), new Vector2(0, -202));
@@ -88,8 +92,9 @@ namespace ViceCity
         {
             RectTransform menu = UIFactory.Rect(root, "Menu", new Vector2(0, 1), new Vector2(0, 1), new Vector2(82, -800), new Vector2(560, -340));
             float y = 0f;
-            Row(menu, "Story", "HİKÂYE MODU", OnStory, ref y);
+            Row(menu, "Play", "OYNA", OnPlay, ref y);
             continueButton = Row(menu, "Continue", "DEVAM ET", OnContinue, ref y);
+            Row(menu, "Saves", "KAYITLAR", OnSaves, ref y);
             Row(menu, "Online", "ONLINE", OnOnline, ref y);
             y -= 14f;
             Row(menu, "Profile", "PROFİL", OnProfile, ref y);
@@ -136,7 +141,7 @@ namespace ViceCity
             panel.anchoredPosition = new Vector2(-64, 24);
             panel.sizeDelta = new Vector2(430, 530);
 
-            Text header = UIFactory.Label(panel, "Header", "WeeK VI AĞI", 24, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
+            Text header = UIFactory.Label(panel, "Header", "WeeK VII AĞI", 24, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(header.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -62), new Vector2(-24, -22));
             Image line = UIFactory.Img(panel, "Line", UIFactory.White, new Color(1, 1, 1, 0.14f));
             SetRect(line.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -72), new Vector2(-26, -70));
@@ -162,7 +167,7 @@ namespace ViceCity
             RectTransform fr = firstRunBadge.AddComponent<RectTransform>();
             fr.anchorMin = new Vector2(0, 0); fr.anchorMax = new Vector2(1, 0);
             fr.offsetMin = new Vector2(26, 22); fr.offsetMax = new Vector2(-26, 70);
-            Text b = UIFactory.Label(firstRunBadge.transform, "Text", "İLK KEZ Mİ?  HİKÂYE MODU'NA BAŞLA", 15, UITheme.Amber, TextAnchor.MiddleLeft);
+            Text b = UIFactory.Label(firstRunBadge.transform, "Text", "İLK KEZ Mİ?  OYNA  ►  HİKÂYE MODU", 15, UITheme.Amber, TextAnchor.MiddleLeft);
             SetRect(b.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
 
@@ -182,7 +187,7 @@ namespace ViceCity
             RectTransform card = UIFactory.Panel(profileModal.transform, "Card", new Color(0.025f, 0.035f, 0.055f, 0.98f), 20f);
             card.anchorMin = new Vector2(0.5f, 0.5f); card.anchorMax = new Vector2(0.5f, 0.5f);
             card.sizeDelta = new Vector2(700, 520);
-            Text title = UIFactory.Label(card, "Title", "WeeK VI GİRİŞ", 32, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
+            Text title = UIFactory.Label(card, "Title", "WeeK VII GİRİŞ", 32, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(42, -90), new Vector2(-42, -40));
             Text sub = UIFactory.Label(card, "Sub", "Bu profil yalnızca bu cihazda saklanır. Gerçek bir çevrimiçi hesap oluşturulmaz.", 17, UITheme.Muted, TextAnchor.UpperLeft);
             SetRect(sub.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(42, -132), new Vector2(-42, -94));
@@ -278,7 +283,7 @@ namespace ViceCity
             RectTransform card = UIFactory.Panel(creditsModal.transform, "Card", new Color(0.025f, 0.035f, 0.055f, 0.99f), 20f);
             card.anchorMin = new Vector2(0.5f, 0.5f); card.anchorMax = new Vector2(0.5f, 0.5f);
             card.sizeDelta = new Vector2(800, 560);
-            Text title = UIFactory.Label(card, "Title", "WeeK VI", 36, UITheme.Cyan, TextAnchor.UpperCenter, UITheme.Display);
+            Text title = UIFactory.Label(card, "Title", "WeeK VII", 36, UITheme.Cyan, TextAnchor.UpperCenter, UITheme.Display);
             SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -100), new Vector2(-40, -40));
             Text body = UIFactory.Label(card, "Body",
                 "Tasarım, kod, prosedürel şehir, karakterler, araçlar ve sinematikler.\n\n" +
@@ -300,16 +305,43 @@ namespace ViceCity
             RectTransform card = UIFactory.Panel(confirmModal.transform, "Card", new Color(0.025f, 0.035f, 0.055f, 0.99f), 20f);
             card.anchorMin = new Vector2(0.5f, 0.5f); card.anchorMax = new Vector2(0.5f, 0.5f);
             card.sizeDelta = new Vector2(680, 300);
-            Text title = UIFactory.Label(card, "Title", "YENİ HİKÂYE BAŞLASIN MI?", 28, UITheme.White, TextAnchor.UpperCenter, UITheme.Display);
+            Text title = confirmTitle = UIFactory.Label(card, "Title", "EMİN MİSİN?", 28, UITheme.White, TextAnchor.UpperCenter, UITheme.Display);
             SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(34, -100), new Vector2(-34, -44));
-            Text body = UIFactory.Label(card, "Body", "Mevcut kayıt dosyası yeni oyun başladığında üzerine yazılacak.", 18, UITheme.Muted, TextAnchor.MiddleCenter);
+            Text body = confirmBody = UIFactory.Label(card, "Body", "", 18, UITheme.Muted, TextAnchor.MiddleCenter);
             SetRect(body.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(44, 110), new Vector2(-44, -110));
-            Button yes = UIFactory.Button(card, "Yes", "YENİ OYUN", () => { confirmModal.SetActive(false); OpenCityChoice(); }, UITheme.Pink, 24);
+            Button yes = UIFactory.Button(card, "Yes", "EVET, BAŞLA", () => { confirmModal.SetActive(false); if (confirmAct != null) confirmAct(); }, UITheme.Pink, 24);
+            confirmYes = UIFactory.ButtonText(yes);
             SetRect(yes.GetComponent<RectTransform>(), new Vector2(0, 0), new Vector2(0.5f, 0), new Vector2(36, 40), new Vector2(-8, 98));
             Button no = UIFactory.Button(card, "No", "VAZGEÇ", () => confirmModal.SetActive(false), UITheme.Muted, 24);
             SetRect(no.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(1, 0), new Vector2(8, 40), new Vector2(-36, 98));
             confirmModal.SetActive(false);
+            BuildPlayModal(root);
             BuildCityModal(root);
+            confirmModal.transform.SetAsLastSibling();   // asks over the cards
+        }
+
+        void Confirm(string title, string body, string yes, Action act)
+        {
+            confirmTitle.text = title; confirmBody.text = body; confirmYes.text = yes; confirmAct = act;
+            confirmModal.SetActive(true);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(confirmYes.transform.parent.gameObject);
+        }
+
+        /// <summary>6.0: OYNA asks what to play: the sandbox or the story.</summary>
+        void BuildPlayModal(Transform root)
+        {
+            playModal = UIFactory.Full(root, "PlayModal").gameObject;
+            UIFactory.Panel(playModal.transform, "Dim", new Color(0, 0, 0, 0.86f), 0f);
+            Text head = UIFactory.Label(playModal.transform, "Head", "NE OYNAMAK İSTERSİN?", 34, UITheme.White, TextAnchor.UpperCenter, UITheme.Display);
+            SetRect(head.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -90));
+            Text note = UIFactory.Label(playModal.transform, "Note", "Her yeni oyun kendi kayıt slotunu açar, eski kayıtların silinmez.", 17, UITheme.Muted, TextAnchor.UpperCenter);
+            SetRect(note.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -190), new Vector2(0, -152));
+            CityCard(playModal.transform, 0.06f, 0.49f, "SANDBOX", "Serbest oyun. Los Angeles ya da Ortaköy'de istediğini yap: işler, yarışlar, soygunlar, gezinti.", UITheme.Cyan, () => { playModal.SetActive(false); OpenCityChoice(); });
+            CityCard(playModal.transform, 0.51f, 0.94f, "HİKÂYE MODU", "Kaan ve Nomi. Büyük bir soygun, beklenmedik bir ortaklık, Ortaköy'de yeni bir hayat.", UITheme.Pink, () =>
+                Confirm("YENİ HİKÂYE", "Yeni hikâye oluşturmak ister misin?\nYeni bir kayıt slotu açılacak.", "EVET", () => { playModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnStoryStart != null) OnStoryStart(); }));
+            Button back = UIFactory.Button(playModal.transform, "Back", "VAZGEÇ", () => playModal.SetActive(false), UITheme.Muted, 22);
+            SetRect(back.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-140, 50), new Vector2(140, 110));
+            playModal.SetActive(false);
         }
 
         /// <summary>New story: two big cards, Vice City or Ortaköy.</summary>
@@ -321,8 +353,8 @@ namespace ViceCity
             SetRect(head.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -90));
             Text note = UIFactory.Label(cityModal.transform, "Note", "Kayıt bu şehre bağlı kalır. Devam Et seni hep seçtiğin şehre götürür.", 17, UITheme.Muted, TextAnchor.UpperCenter);
             SetRect(note.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -190), new Vector2(0, -152));
-            CityCard(cityModal.transform, 0.06f, 0.49f, "LOS ANGELES", "Neon, sahil ve gökdelenler. Büyük serbest şehir, işler, yarışlar, soygunlar.", UITheme.Cyan, () => { cityModal.SetActive(false); StartGame(false); });
-            CityCard(cityModal.transform, 0.51f, 0.94f, "ORTAKÖY", "İstanbul, Beşiktaş. Mecidiye Mahallesi: gerçek sokaklar, cami, köprü, Boğaz ve kapısından girilen dükkânlar.", UITheme.Amber, () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnOrtakoy != null) OnOrtakoy(); });
+            CityCard(cityModal.transform, 0.06f, 0.49f, "LOS ANGELES", "Neon, sahil ve gökdelenler. Büyük serbest şehir, işler, yarışlar, soygunlar.", UITheme.Cyan, () => Confirm("LOS ANGELES", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); StartGame(false); }));
+            CityCard(cityModal.transform, 0.51f, 0.94f, "ORTAKÖY", "İstanbul, Beşiktaş. Mecidiye Mahallesi: gerçek sokaklar, cami, köprü, Boğaz ve kapısından girilen dükkânlar.", UITheme.Amber, () => Confirm("ORTAKÖY", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnOrtakoy != null) OnOrtakoy(); }));
             Button back = UIFactory.Button(cityModal.transform, "Back", "VAZGEÇ", () => cityModal.SetActive(false), UITheme.Muted, 22);
             SetRect(back.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-140, 50), new Vector2(140, 110));
             cityModal.SetActive(false);
@@ -351,14 +383,14 @@ namespace ViceCity
             group.interactable = true;
             group.blocksRaycasts = true;
             bool has = SaveSystem.HasSave;
-            GameSave save = has ? SaveSystem.Load() : null;
+            GameSave save = has ? SaveSystem.Peek(SaveSystem.Latest()) : null;
             if (continueLabel != null) continueLabel.color = has ? UITheme.White : UITheme.Dim;
             if (continueButton != null) continueButton.interactable = has;
             profileLabel.text = "PROFİL · " + (string.IsNullOrEmpty(GameSettings.ProfileName) ? "MİSAFİR" : GameSettings.ProfileName.ToUpperInvariant());
             if (has && save != null)
             {
-                int mi = GameManager.ResolveMissionIndex(save); string mission = mi >= 0 && mi < GameData.Missions.Count ? GameData.Missions[mi].title : "Serbest";
-                saveInfo.text = "DEVAM EDEN HİKÂYE\n<color=#F5F8FF>" + mission + "</color>\n<color=#54657A>" + UIFactory.Money(save.money) + "  ·  Seviye " + save.level + "  ·  " + save.totalMissions + " görev</color>";
+                string mission = SaveSlotsUI.Title(save);
+                saveInfo.text = "SON KAYIT  ·  SLOT " + SaveSystem.Latest() + "\n<color=#F5F8FF>" + mission + "</color>\n<color=#54657A>" + UIFactory.Money(save.money) + "  ·  Seviye " + save.level + "  ·  " + save.totalMissions + " görev</color>";
             }
             else
             {
@@ -367,7 +399,9 @@ namespace ViceCity
             if (firstRunBadge != null) firstRunBadge.SetActive(!has);
             if (string.IsNullOrEmpty(GameSettings.ProfileName)) ShowProfile(true);
             if (AudioManager.I != null) AudioManager.I.StartMusic(3, 0.55f);
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcCityChoice") >= 0) OpenCityChoice();   // QA
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcCityChoice") >= 0) OpenCityChoice();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcPlayChoice") >= 0) OnPlay();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcSlots") >= 0) OnSaves();   // QA
         }
 
         public void Close()
@@ -378,13 +412,9 @@ namespace ViceCity
             gameObject.SetActive(false);
         }
 
-        void OnStory()
-        {
-            if (SaveSystem.HasSave) { confirmModal.SetActive(true); if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null); }
-            else OpenCityChoice();
-        }
-
-        void OnContinue() { if (SaveSystem.HasSave) StartGame(true); }
+        void OnPlay() { playModal.SetActive(true); if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null); }
+        void OnSaves() { SaveSlotsUI.Show(false, n => { SaveSystem.Slot = n; StartGame(true); }, Open); }
+        void OnContinue() { if (SaveSystem.HasSave) { SaveSystem.Slot = SaveSystem.Latest(); StartGame(true); } }
         public OnlineLobbyUI Lobby;
         void OnOnline() { if (Lobby != null) Lobby.Open(); }
         void OnProfile() { ShowProfile(false); }

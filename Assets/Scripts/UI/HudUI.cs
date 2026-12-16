@@ -662,7 +662,7 @@ namespace ViceCity
             if (blipTick > 0f) return;
             blipTick = 0.1f;
             Vector3 pp = MapBlips.MapPos(GameManager.I.Player.transform.position, true);
-            minimapBlips.Update(MapBlips.Gather(), wp =>
+            minimapBlips.Update(MapBlips.Gather(MiniRange * 0.7f), wp =>
             {
                 Vector3 d = inv * new Vector3(wp.x - pp.x, 0f, wp.z - pp.z);
                 Vector2 v = new Vector2(d.x, d.z - MiniAhead) * scale;

@@ -127,8 +127,8 @@ namespace ViceCity
             StringBuilder s = new StringBuilder();
             s.AppendLine("@echo off");
             s.AppendLine("chcp 65001 >nul");
-            s.AppendLine("title WeeK VI guncelleniyor");
-            s.AppendLine("echo WeeK VI " + newVersion + " kuruluyor, lutfen bekle...");
+            s.AppendLine("title WeeK VII guncelleniyor");
+            s.AppendLine("echo WeeK VII " + newVersion + " kuruluyor, lutfen bekle...");
             s.AppendLine("set \"SYS=%SystemRoot%\\System32\"");
             s.AppendLine(":wait");
             s.AppendLine("\"%SYS%\\tasklist.exe\" /FI \"PID eq " + pid + "\" 2>nul | \"%SYS%\\find.exe\" \"" + pid + "\" >nul && (\"%SYS%\\timeout.exe\" /t 1 /nobreak >nul & goto wait)");
@@ -183,7 +183,7 @@ namespace ViceCity
             {
                 case Stage.Asking:
                     GUI.Label(new Rect(x, y + 22, w, 46), "GÜNCELLEME VAR!", title);
-                    GUI.Label(new Rect(x + 30, y + 80, w - 60, 90), "WeeK VI <b>" + newVersion + "</b> çıktı (sende " + GameData.Version + ").\n" +
+                    GUI.Label(new Rect(x + 30, y + 80, w - 60, 90), "WeeK VII <b>" + newVersion + "</b> çıktı (sende " + GameData.Version + ").\n" +
                         (android ? "Yeni APK iner, telefon kurmak ister misin diye sorar." : "İndirip kendisi kurar, oyun kapanıp yeni sürümle açılır" + (sizeBytes > 0 ? "  (" + (sizeBytes / 1048576) + " MB)" : "") + "."), body);
                     if (GUI.Button(new Rect(x + 90, y + 200, 300, 64), "GÜNCELLE", btn)) Accept();
                     if (GUI.Button(new Rect(x + w - 390, y + 200, 300, 64), "SONRA", btn)) stage = Stage.Idle;

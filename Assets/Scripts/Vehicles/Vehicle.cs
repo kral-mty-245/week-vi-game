@@ -208,6 +208,7 @@ namespace ViceCity
             // The car has no wheel colliders in the physics sense: all grip, drag and braking come from the forces
             // applied in FixedUpdate. Any contact friction on top of that glued the car to the road, so the body slides freely.
             bodyCollider.sharedMaterial = slick;
+            foreach (Collider mc in GetComponents<Collider>()) mc.hasModifiableContacts = true;
             lastPos = transform.position;
         }
 
@@ -785,12 +786,14 @@ namespace ViceCity
 
             float steep = Mathf.Max(Mathf.Abs(gradeF), Mathf.Abs(gradeR));
             onSlope = planeOk && !StuntJumps.Exempt(this) ? Mathf.Clamp01((steep - 0.012f) / 0.03f) : 0f;
+            bool hills = rb.position.z < -3000f;                       // Ortaköy: the car always glides on the height under its wheels
+            if (hills && planeOk) onSlope = 1f;
             if (onSlope <= 0f) return;
             // the slope carries the car: no gravity along it, the height simply follows the ground under the wheels
             rb.AddForce(-Physics.gravity * rb.mass * onSlope, ForceMode.Force);
             if (idle) { rb.linearVelocity = new Vector3(0f, Mathf.Clamp((planeY - rb.position.y) * 4f, -1.5f, 1.5f) * onSlope, 0f); return; }
             Vector3 fw = Quaternion.Euler(0f, rb.rotation.eulerAngles.y, 0f) * Vector3.forward, rt = new Vector3(fw.z, 0f, -fw.x);
-            float vy = Vector3.Dot(flat, fw) * gradeF + Vector3.Dot(flat, rt) * gradeR + Mathf.Clamp((planeY - rb.position.y) * 8f, -2.5f, 2.5f);
+            float vy = Vector3.Dot(flat, fw) * gradeF + Vector3.Dot(flat, rt) * gradeR + Mathf.Clamp((planeY + (hills ? 0.015f : 0f) - rb.position.y) * (hills ? 7f : 8f), -2.5f, 2.5f);
             climb = Mathf.Max(0f, vy);
             vel.y = Mathf.Lerp(vel.y, vy, onSlope);
             rb.linearVelocity = vel;
@@ -1086,6 +1089,7 @@ namespace ViceCity
             if (burnTimer <= 0f) { health = 0f; Explode(); }
         }
 
+        static readonly bool QaCrash = System.Environment.CommandLine.Contains("-vcCrashLog");
         void OnCollisionEnter(Collision c)
         {
             if (!IsAlive || exploded) return;
@@ -1111,7 +1115,17 @@ namespace ViceCity
                 rb.linearVelocity = new Vector3(preCollisionVel.x * keep, rb.linearVelocity.y, preCollisionVel.z * keep);
                 return;
             }
-            float impact = c.relativeVelocity.magnitude;
+            // Only the speed INTO the thing counts. Rolling onto the next piece of road at 100 km/h used to be booked as a 100 km/h crash.
+            float impact = 0f;
+            for (int i = 0; i < c.contactCount; i++)
+            {
+                Vector3 cn = c.GetContact(i).normal; float into = Mathf.Abs(Vector3.Dot(c.relativeVelocity, cn));
+                if (cn.y > 0.6f && into < 14f) continue;     // the ground under the wheels
+                impact = Mathf.Max(impact, into);
+            }
+            if (c.contactCount == 0 || impact <= 0f || (CarContacts.IsGround(c.collider) && Mathf.Abs(c.relativeVelocity.y) < 14f)) return;
+            if (air != null) impact = c.relativeVelocity.magnitude;
+            if (QaCrash && driver != null) Debug.Log("[QA crash] " + impact.ToString("0.0") + " " + c.collider.name + " at " + (c.GetContact(0).point - OrtakoyMap.Offset) + " n=" + c.GetContact(0).normal);
             // flying into something at speed is the end of an aircraft
             if (air != null && driver != null && impact > 26f && c.collider.name != "Edge") { TakeDamage(9999f, c.GetContact(0).point, c.GetContact(0).normal, false, null); return; }
             if (impact > 3f && GameManager.I != null && GameManager.I.Player != null && GameManager.I.Player.CurrentVehicle == this)

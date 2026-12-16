@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -173,8 +173,8 @@ namespace ViceCity
                 if (GInput.GetKeyDown(KeyCode.Escape) && WeeKOS.I != null) WeeKOS.I.Escape();
                 return;
             }
-            if (GInput.GetKeyDown(KeyCode.F5) && Phase == GamePhase.Playing) { SaveGame(true); Notify("Oyun kaydedildi.", UITheme.Good); }
-            if (GInput.GetKeyDown(KeyCode.F9) && SaveSystem.HasSave && Phase == GamePhase.Playing) { LoadGame(); }
+            if (GInput.GetKeyDown(KeyCode.F5) && Phase == GamePhase.Playing) SaveGame(true);
+            if (GInput.GetKeyDown(KeyCode.F9) && SaveSystem.Exists(SaveSystem.Slot) && Phase == GamePhase.Playing) { LoadGame(); }
 
             if (GInput.GetKeyDown(KeyCode.Escape) && Application.isFocused)
             {
@@ -182,6 +182,7 @@ namespace ViceCity
                 if (InCutscene)
                 {
                     if (Cine != null) Cine.RequestSkip();
+                    StoryMode.RequestSkip();
                     return;
                 }
                 if (PhotoModeOpen) { if (Photos != null) Photos.Close(); return; }
@@ -221,7 +222,7 @@ namespace ViceCity
             if (ctrlHeld && Phase == GamePhase.Playing && GInput.GetKey(KeyCode.M) && GInput.KeyOe()
                 && (GInput.GetKeyDown(KeyCode.M) || GInput.KeyOeDown()) && !ChatOpen && !ChoiceOpen && !AdminOpen)
             {
-                if (Cheats.Blocked) { Notify("Hileler online oyunda kapalı. Sadece tek oyunculu modda çalışır.", UITheme.Muted); return; }
+                if (Cheats.Blocked) { Notify(Cheats.BlockedWhy, UITheme.Muted); return; }
                 if (MapOpen) MapScreen.Close();
                 if (ShopOpen) Shop.Close();
                 Phone.OpenCheats();
@@ -498,6 +499,7 @@ namespace ViceCity
         public void Arrest()
         {
             if (Phase == GamePhase.Dead) return;
+            if (StoryMode.InMission) { arrestTimer = 0f; StoryMode.Busted(); return; }
             // 4.11: no "busted" screen any more: cuffs, the police car, the station (and a cell for repeat offenders)
             if (Justice.I != null && !OnlineMode) { arrestTimer = 0f; Justice.I.BeginArrest(Justice.I.ShouldJail(Wanted)); return; }
             arrestTimer = 0f;
@@ -626,7 +628,7 @@ namespace ViceCity
             Health = 100;
             Armor = 0;
             ClearWanted();
-            Money = Mathf.Floor(Money * 0.9f);
+            if (!StoryMode.InMission) Money = Mathf.Floor(Money * 0.9f);
             Vector3 pos = LastSafePosition;
             if (City != null) pos = City.SpawnPoint;
             if (!LastDeathWasArrest && CityGenerator.HospitalDoor != Vector3.zero) pos = CityGenerator.HospitalDoor;
@@ -669,6 +671,7 @@ namespace ViceCity
         public void OnNpcKilled(Pedestrian npc)
         {
             TotalKills++;
+            if (StoryMode.InMission && npc != null && (npc.hostile || npc.isPolice)) return;   // the mission keeps the score
             if (npc != null && !npc.isPolice)
             {
                 if (npc.homeGang) AddMoney(60f, false);   // gang-war loot, the police do not care
@@ -712,6 +715,7 @@ namespace ViceCity
             }
             SetPhase(GamePhase.Playing);
             if (Hud != null) Hud.Show();
+            if (StoryMode.On) { UpdateCursor(); return; }   // 6.0: the story starts (or goes on) by itself
             if (loadedFromSave)
             {
                 if (Missions != null) Missions.ResumeFromSave();
@@ -738,7 +742,7 @@ namespace ViceCity
         {
             InCutscene = false;
             SetPhase(GamePhase.Playing);
-            if (Missions != null && !Missions.Active) Missions.BeginCampaign();
+            if (Missions != null && !Missions.Active && !StoryMode.On) Missions.BeginCampaign();
             UpdateCursor();
         }
 
@@ -770,6 +774,7 @@ namespace ViceCity
         {
             if (Phase != GamePhase.Playing || Player == null) return;
             if (OnlineMode) { if (manual) Notify("Online oyunda hikâye kaydı yapılmaz.", UITheme.Muted); return; }
+            if (StoryMode.InMission && !StoryMode.Checkpointing) { if (manual) Notify("Görev sürerken kayıt yapılmaz. Son kontrol noktan kayıtlı.", UITheme.Muted); return; }
             GameSave s = BuildSave();
             if (SaveSystem.Save(s))
             {
@@ -819,6 +824,8 @@ namespace ViceCity
             if (Phone != null) s.messages = Phone.CopyMessages();
             s.totalKills = TotalKills; s.totalMissions = TotalMissions; s.totalDistance = TotalDistance;
             s.introSeen = true;
+            s.playTime = PlayTime;
+            StoryMode.WriteSave(s);
             if (ServiceShops.I != null) { s.hairStyle = ServiceShops.I.HairStyle; s.hairColor = ServiceShops.I.HairColor; }
             return s;
         }
@@ -830,7 +837,7 @@ namespace ViceCity
             Money = s.money; Xp = s.xp; Level = s.level;
             Health = s.health; Armor = s.armor; Wanted = s.wanted;
             LastSafePosition = new Vector3(s.playerX, s.playerY, s.playerZ);
-            TotalKills = s.totalKills; TotalMissions = s.totalMissions;
+            TotalKills = s.totalKills; TotalMissions = s.totalMissions; PlayTime = s.playTime;
             if (DayNight != null) DayNight.SetTime(s.timeOfDay);
             if (Economy != null) Economy.Restore(s.bankBalance, s.debt, s.properties, s.stocks);
             if (Careers != null) Careers.Restore(s.careers);
@@ -852,6 +859,7 @@ namespace ViceCity
 
         public void LoadGame()
         {
+            if (StoryMode.On && SaveSystem.Exists(SaveSystem.Slot)) { ViceCityBootstrap.I.LoadSlot(SaveSystem.Slot); return; }
             GameSave s = SaveSystem.Load();
             if (s == null) { Notify("Kayıt bulunamadı.", UITheme.Bad); return; }
             StartCoroutine(LoadRoutine(s));

@@ -298,7 +298,7 @@ namespace ViceCity
         }
 
         /// <summary>The player is in the building whose rooms are physically joined (lobby, lift, corridor, flat 5).</summary>
-        public bool Connected { get { return Current != Space.None && !(Current == Space.Apartment && Online); } }
+        public bool Connected { get { return Current != Space.None && !(Current == Space.Apartment && (Online || flatIndex != 4)); } }
 
         void BuildAll()
         {
@@ -359,6 +359,37 @@ namespace ViceCity
             flatLeaf.enabled = flatOpen < 0.25f;
         }
 
+        int backFrom = -1;
+
+        // ------------------------------------------------------------------ 6.0: the story uses these rooms as its stage
+        /// <summary>World point of a local spot; flat 4 = Kaan's (Daire 5), 5 = NOMI's (Daire 6), -1 = the corridor.</summary>
+        public Vector3 StoryPoint(int flat, Vector3 local) { BuildAll(); return (flat < 0 ? CorridorBase : FlatBaseOf(flat)) + local; }
+        public static float StoryDoorX(int i) { return DoorX(i); }
+        public Vector3 AltEntrance { get { return altEntrance; } }
+        /// <summary>The game treats the player as being at home (flat or corridor) without walking in.</summary>
+        public void StoryEnter(int flat)
+        {
+            BuildAll();
+            flatIndex = flat < 0 ? 4 : flat;
+            if (!builtFlats.Contains(flatIndex)) BuildFlat(flatIndex);
+            if (EntrancePos == Vector3.zero) NearEntrance(Vector3.zero);
+            if (OrtakoyMap.GameMode && altEntrance != Vector3.zero) NearEntrance(altEntrance);
+            if (!InteriorManager.I.Inside) InteriorManager.I.BeginExternal(EntrancePos, Interact);
+            Current = flat < 0 ? Space.Corridor : Space.Apartment;
+        }
+        /// <summary>Street level in front of the building (the side away from the wall).</summary>
+        public void StoryDoor(out Vector3 pos, out float yaw)
+        {
+            NearEntrance(OrtakoyMap.GameMode && altEntrance != Vector3.zero ? altEntrance : EntrancePos);
+            if (!OrtakoyMap.GameMode && viceSaved) { EntrancePos = viceEntrance; exitOffset = viceExitOffset; exitYaw = viceExitYaw; }
+            pos = EntrancePos + exitOffset; yaw = exitYaw;
+        }
+        public void StoryExit()
+        {
+            Current = Space.None;
+            if (InteriorManager.I.Inside) InteriorManager.I.EndExternal();
+        }
+
         public void EnterLobby() { if (!busy) StartCoroutine(GoRoutine(Space.Lobby, true)); }
 
         IEnumerator GoRoutine(Space target, bool fromStreet)
@@ -384,7 +415,9 @@ namespace ViceCity
             }
             else if (s == Space.Corridor)
             {
-                pl.Teleport(CorridorBase + new Vector3(-11.5f, 0.1f, 1.5f), 90f);
+                pl.Teleport(CorridorBase + (backFrom >= 0 ? new Vector3(DoorX(backFrom), 0.1f, 2f) : new Vector3(-11.5f, 0.1f, 1.5f)), backFrom >= 0 ? 180f : 90f);
+                if (!Online) flatIndex = 4;
+                if (backFrom >= 0) { backFrom = -1; return; }
                 if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Pickup, 0.5f, 0.7f);
                 GameManager.I.Notify("5. kat", UITheme.Muted);
             }
@@ -453,6 +486,12 @@ namespace ViceCity
                             if (e) GameManager.I.Notify("Daire " + (i + 1) + " boş.", UITheme.Muted);
                             return "Daire " + (i + 1) + "  ·  boş";
                         }
+                        if (i == 5 && StoryMode.On)
+                        {
+                            if (!StoryMode.Nomi6) return "Daire 6  ·  boş, satılık";
+                            if (e) { if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f); flatIndex = 5; StartCoroutine(GoRoutine(Space.Apartment, false)); return ""; }
+                            return "[E]  Daire 6  ·  NOMI'nin evi";
+                        }
                         if (e) Knock(i);
                         return "[E]  Daire " + (i + 1) + "  ·  " + NeighbourName(i) + "  (kapıyı çal)";
                     }
@@ -461,7 +500,7 @@ namespace ViceCity
             else if (Current == Space.Apartment)
             {
                 Vector3 l = pos - CurBase;
-                if (Online && l.z < 3f && Mathf.Abs(l.x - 4.5f) < 2f) { if (e) { StartCoroutine(GoRoutine(Space.Corridor, false)); return ""; } return "[E]  Dairenin kapısı  ·  koridor"; }
+                if ((Online || flatIndex != 4) && l.z < 3f && Mathf.Abs(l.x - 4.5f) < 2f) { if (e) { if (!Online) backFrom = flatIndex; StartCoroutine(GoRoutine(Space.Corridor, false)); return ""; } return "[E]  Dairenin kapısı  ·  koridor"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(-4.6f, 6.2f)) < 1.2f) { if (e) WeeKOS.Ensure().Open(flatIndex); return "[E]  Bilgisayar  ·  WeeKOS"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(-4.2f, 7.4f)) < 3.0f) { if (e) StartCoroutine(SleepRoutine()); return "[E]  Yatak  ·  dinlen (sabaha kadar)"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(-1.5f, 3.9f)) < 2.2f) { if (e) StartCoroutine(BreakfastRoutine(false)); return "[E]  Mutfak masası  ·  yemek ye"; }
@@ -508,10 +547,19 @@ namespace ViceCity
             if (GameManager.I.DayNight != null) GameManager.I.DayNight.SetTime(7.2f);
             GameManager.I.Health = 100;
             GameManager.I.HealPlayer(100);
-            GameManager.I.SaveGame(true);
-            yield return new WaitForSecondsRealtime(0.8f);
+            yield return new WaitForSecondsRealtime(0.6f);
+            if (!GameManager.I.OnlineMode)
+            {
+                // 6.0: sleeping opens the save slots
+                bool done = false; int go = -1;
+                GameManager.I.OpenModal("pc");   // freezes the game and frees the cursor; Escape belongs to the slot screen
+                SaveSlotsUI.Show(true, n => { go = n; done = true; }, () => done = true);
+                while (!done) yield return null;
+                GameManager.I.CloseModal();
+                if (go >= 0) { busy = false; fade.color = new Color(0, 0, 0, 0); ViceCityBootstrap.I.LoadSlot(go); yield break; }
+            }
             yield return Fade(0f, 0.8f);
-            GameManager.I.Notify("Güne dinlenmiş başladın. Oyun kaydedildi.", UITheme.Good);
+            GameManager.I.Notify("Güne dinlenmiş başladın.", UITheme.Good);
             busy = false;
         }
 
@@ -614,7 +662,7 @@ namespace ViceCity
 
         public bool StartInBed()
         {
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcNoCine") >= 0 || OrtakoyMap.Starting || GameManager.I == null || GameManager.I.Player == null) return false;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcNoCine") >= 0 || OrtakoyMap.Starting || StoryMode.On || GameManager.I == null || GameManager.I.Player == null) return false;
             StartCoroutine(IntroRoutine());
             StartCoroutine(SkipWatch());
             return true;

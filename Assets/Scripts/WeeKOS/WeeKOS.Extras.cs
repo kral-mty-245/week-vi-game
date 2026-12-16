@@ -87,7 +87,7 @@ namespace ViceCity
             {
                 { "Cihaz adı", "WEEK-PC-" + (flat + 1) }, { "Kullanıcı", User }, { "İşlemci", "WeeK Q1 Octa-Core @ " + (BiosInt("cpu.mult", 42) / 10f).ToString("0.0") + " GHz (" + (st.Bios("ht", "Açık") == "Açık" ? "16" : "8") + " iş parçacığı)" },
                 { "Bellek", (st.Bios("xmp", "Kapalı") == "Kapalı" ? "16 GB DDR5-4800" : "32 GB DDR5-6400 (XMP)") }, { "Ekran kartı", "WeeK Radeon VX 7800 · 12 GB" + (st.Bios("gpu.oc", "Kapalı") != "Kapalı" ? " (" + st.Bios("gpu.oc", "") + ")" : "") },
-                { "Depolama", "WeeK NVMe SSD 1 TB · " + OSState.Bytes(st.UsedBytes) + " dolu" }, { "Anakart", "WeeK VI-Z790 GAMING" }, { "BIOS", "WeeK UEFI 2.1.1 · Secure Boot " + st.Bios("secure", "Açık") },
+                { "Depolama", "WeeK NVMe SSD 1 TB · " + OSState.Bytes(st.UsedBytes) + " dolu" }, { "Anakart", "WeeK VII-Z790 GAMING" }, { "BIOS", "WeeK UEFI 2.1.1 · Secure Boot " + st.Bios("secure", "Açık") },
                 { "Ağ", Online ? "Wi-Fi 6E · " + st.Get("net.ssid", "Sahil_Apt_5G") : "Bağlı değil" }, { "Sıcaklık", CpuTemp().ToString("0") + " °C · Fan " + FanRpm() + " RPM" },
                 { "Kurulum tarihi", new DateTime(st.D.created).ToString("dd.MM.yyyy HH:mm") }, { "Açılış sayısı", st.D.boots.ToString() }, { "Toplam açık kalma", (st.D.uptimeTotal / 60) + " dk" },
                 { "Dosya", st.D.files.Count + " öğe" }, { "Virüs", ActiveVirusCount == 0 ? "yok ✓" : ActiveVirusCount + " aktif ⚠" }, { "Daire", "Sahil Apartmanı · Daire " + (flat + 1) },

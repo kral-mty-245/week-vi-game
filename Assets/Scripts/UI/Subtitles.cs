@@ -25,17 +25,17 @@ namespace ViceCity
         /// <summary>Shows "who: text" at the bottom for a time based on its length.</summary>
         public static void Say(string speaker, string text, Color? color = null, float seconds = 0f)
         {
-            if (string.IsNullOrEmpty(text) || !GameSettings.Subtitles) return;
+            if (string.IsNullOrEmpty(text) || !GameSettings.Subtitles || StoryMode.InScene) return;   // a film scene has its own subtitles
             Ensure();
             I.who = speaker;
             I.line = text;
             I.whoColor = color ?? new Color(1f, 0.75f, 0.25f);
-            I.until = Time.unscaledTime + (seconds > 0f ? seconds : Mathf.Clamp(1.6f + text.Length * 0.06f, 2.2f, 7f));
+            I.until = Time.unscaledTime + (seconds > 0f ? seconds : Mathf.Clamp(2.2f + text.Length * 0.075f, 3f, 11f));
         }
 
         void OnGUI()
         {
-            if (line == null || Time.unscaledTime > until) return;
+            if (line == null || Time.unscaledTime > until || StoryMode.InScene) return;
             if (style == null)
             {
                 style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, wordWrap = true, richText = true, fontStyle = FontStyle.Bold };

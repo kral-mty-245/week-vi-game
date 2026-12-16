@@ -101,7 +101,7 @@ namespace ViceCity
             Vector3 pp = g.Player.transform.position;
 
             if (UI != null) yield return UI.FadeTo(0f, 1.2f);
-            if (UI != null) yield return UI.TitleCard("WeeK VI", "O  P  E  N      W  O  R  L  D", 3.2f);
+            if (UI != null) yield return UI.TitleCard("WeeK VII", "O  P  E  N      W  O  R  L  D", 3.2f);
             if (skip) { Finish(); yield break; }
 
             // --- Aerial establishing shot over the bay -------------------------
@@ -175,7 +175,7 @@ namespace ViceCity
 
             // --- Title / handoff ----------------------------------------------
             if (UI != null) yield return UI.FadeTo(1f, 0.8f);
-            if (UI != null) yield return UI.TitleCard("WeeK VI", "BÖLÜM I  ·  YENİ BİR HAYAT", 2.8f);
+            if (UI != null) yield return UI.TitleCard("WeeK VII", "BÖLÜM I  ·  YENİ BİR HAYAT", 2.8f);
             if (UI != null) yield return UI.FadeTo(0f, 0.8f);
             if (UI != null) UI.HideDialogue();
             if (!skip) yield return new WaitForSeconds(0.3f);

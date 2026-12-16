@@ -105,7 +105,7 @@ namespace ViceCity
             glow.rectTransform.offsetMin = Vector2.zero;
             glow.rectTransform.offsetMax = Vector2.zero;
 
-            Text kicker = UIFactory.Label(root, "Kicker", "WeeK VI", 22, UITheme.Cyan, TextAnchor.UpperCenter, UITheme.Display);
+            Text kicker = UIFactory.Label(root, "Kicker", "WeeK VII", 22, UITheme.Cyan, TextAnchor.UpperCenter, UITheme.Display);
             kicker.rectTransform.anchorMin = new Vector2(0, 0.72f);
             kicker.rectTransform.anchorMax = new Vector2(1, 0.72f);
             kicker.rectTransform.offsetMin = new Vector2(0, 0);

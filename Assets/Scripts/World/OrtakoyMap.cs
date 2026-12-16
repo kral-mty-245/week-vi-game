@@ -43,6 +43,7 @@ namespace ViceCity
             if (InteriorManager.I != null && InteriorManager.I.Inside) InteriorManager.I.ForceLeave();
             I.BuildNow();
             I.root.gameObject.SetActive(true);
+            if (StoryMode.On) I.StoryHouse();
             GameManager g = GameManager.I;
             if (g == null) return;
             Waypoint.Clear();
@@ -95,6 +96,23 @@ namespace ViceCity
 
         /// <summary>The real shops of the quarter, in the order of the map data.</summary>
         public readonly List<ShopInstance> shops = new List<ShopInstance>();
+        /// <summary>What the map shows in Ortaköy: every shop, the mosques and the parks.</summary>
+        public const ShopKind MosqueKind = (ShopKind)1000, ParkKind = (ShopKind)1001;
+        List<ShopInstance> places;
+        public List<ShopInstance> MapPlaces
+        {
+            get
+            {
+                if (places != null && places.Count > 0) return places;
+                places = new List<ShopInstance>(shops);
+                foreach (ShopInstance s in places) s.landmark = s.kind == ShopKind.School || s.name == "MMM Migros" || s.name == "A101" || s.name == "ŞOK" || s.name == "BİM";
+                Place(MosqueKind, "Büyük Mecidiye Camii", new Vector2(420f, -378f)); Place(MosqueKind, TesrifatciName, MosqueDoor);
+                foreach (House h in houses) if (h.kind == 2 && h.name.Contains("Cami") && h.name != TesrifatciName) Place(MosqueKind, h.name, Centre(h.p));
+                Place(ParkKind, "Fındık Fatma Parkı", new Vector2(54f, 90f)); Place(ParkKind, "Yıldız Parkı", new Vector2(-202f, -163f));
+                return places;
+            }
+        }
+        void Place(ShopKind k, string n, Vector2 p) { Vector3 w = Ground(p.x, p.y, 0f); places.Add(new ShopInstance { kind = k, name = n, zone = "Ortaköy", center = w, entrance = w, landmark = true }); }
         public ShopInstance ShopAt(Vector3 door)
         {
             ShopInstance best = null; float bd = 16f;
@@ -108,6 +126,42 @@ namespace ViceCity
         // the invisible walls at the edge would stop the ferry's passengers
         readonly List<Collider> edges = new List<Collider>();
         public void OpenSea(bool open) { foreach (Collider c in edges) if (c != null) c.enabled = !open; }
+
+        bool storyHouse;
+        /// <summary>6.0: the house door of Kaan and NOMI near the square (the story lives there; Ortaköy had no home before).</summary>
+        public void StoryHouse()
+        {
+            if (storyHouse || HomeManager.I == null) return;
+            storyHouse = true;
+            Vector2 want = new Vector2(372f, -322f), bp = want, bn = Vector2.up; float best = 1e9f;
+            foreach (House h in houses)
+            {
+                if (h.kind == 2) continue;
+                for (int i = 0; i < h.p.Length; i++)
+                {
+                    Vector2 a = h.p[i], b = h.p[(i + 1) % h.p.Length], m = (a + b) * 0.5f, d = b - a; float len = d.magnitude;
+                    if (len < 5f || (m - want).sqrMagnitude > 90f * 90f) continue;
+                    d /= len; Vector2 n = new Vector2(d.y, -d.x);
+                    if (InHouse(m + n * 0.6f)) n = -n;
+                    if (InHouse(m + n * 0.6f) || InHouse(m + n * 2.2f) || InHouse(m + n * 4f) || OnCarriageway(m + n * 1.4f, 0.2f) || Mathf.Abs(Land(m.x, m.y) - Land(m.x + n.x * 3f, m.y + n.y * 3f)) > 0.5f) continue;
+                    float s = (m - want).magnitude; bool shop = false;
+                    foreach (ShopInstance q in shops) if (((Vector2)Loc(q.entrance) - m).magnitude < 6.5f) shop = true;
+                    if (!shop && s < best) { best = s; bp = m; bn = n; }
+                }
+            }
+            if (best > 1e8f) { Debug.LogWarning("[Ortakoy] no story house"); return; }
+            Vector3 at = Ground(bp.x + bn.x, bp.y + bn.y, 0.12f) - new Vector3(bn.x, 0f, bn.y), o = new Vector3(bn.x, 0f, bn.y);
+            GameObject g = new GameObject("StoryHouse"); g.transform.SetParent(root, false); g.transform.position = at; Transform t = g.transform;
+            Material wood = MaterialLibrary.Cloth(new Color(0.16f, 0.36f, 0.42f)), frame = MaterialLibrary.Cloth(new Color(0.93f, 0.9f, 0.84f)), brass = MaterialLibrary.Cloth(new Color(0.85f, 0.65f, 0.25f)), dark = MaterialLibrary.Cloth(new Color(0.1f, 0.24f, 0.28f));
+            MeshFactory.Box(t, "Frame", new Vector3(0f, 1.25f, 0.04f), new Vector3(1.7f, 2.6f, 0.16f), frame); MeshFactory.Box(t, "Door", new Vector3(0f, 1.15f, 0.12f), new Vector3(1.3f, 2.3f, 0.1f), wood);
+            for (int i = 0; i < 4; i++) MeshFactory.Box(t, "Panel", new Vector3(i % 2 == 0 ? -0.32f : 0.32f, i < 2 ? 0.6f : 1.65f, 0.18f), new Vector3(0.46f, 0.8f, 0.03f), dark);
+            MeshFactory.Box(t, "Knob", new Vector3(0.52f, 1.1f, 0.2f), new Vector3(0.07f, 0.16f, 0.07f), brass); MeshFactory.Box(t, "Step", new Vector3(0f, 0.02f, 0.5f), new Vector3(1.9f, 0.14f, 0.8f), MaterialLibrary.Concrete, true);
+            MeshFactory.Box(t, "Awning", new Vector3(0f, 2.72f, 0.45f), new Vector3(2f, 0.08f, 0.9f), wood);
+            for (int s = -1; s <= 1; s += 2) { MeshFactory.Box(t, "Pot", new Vector3(s * 1.15f, 0.22f, 0.4f), new Vector3(0.36f, 0.36f, 0.36f), MaterialLibrary.Cloth(new Color(0.7f, 0.36f, 0.22f))); MeshFactory.Box(t, "Plant", new Vector3(s * 1.15f, 0.6f, 0.4f), new Vector3(0.42f, 0.5f, 0.42f), MaterialLibrary.Cloth(new Color(0.2f, 0.5f, 0.22f))); MeshFactory.Box(t, "Bloom", new Vector3(s * 1.15f, 0.88f, 0.42f), new Vector3(0.3f, 0.12f, 0.3f), MaterialLibrary.Cloth(new Color(0.95f, 0.35f, 0.45f))); }
+            t.rotation = Quaternion.LookRotation(o);
+            HomeManager.I.SetAltEntrance(at + o * 0.9f, o);
+            Debug.Log("[Ortakoy] story house at " + (at - Offset));
+        }
 
         // ---------------------------------------------------------------- data
         static Vector2[] Pts(string s)
@@ -123,12 +177,90 @@ namespace ViceCity
         }
         static float F(string s) { return float.Parse(s, CultureInfo.InvariantCulture); }
 
+        readonly List<Vector2> gone = new List<Vector2>();   // houses that stood in the middle of a street
         void Load()
         {
-            Read("ortakoy_data"); Read("ortakoy_north"); Read("ortakoy_park");
+            Read("ortakoy_data"); Read("ortakoy_north"); Read("ortakoy_park"); Read("ortakoy_fill");
+            houses.RemoveAll(h => gone.Exists(g => (g - h.p[0]).sqrMagnitude < 0.01f));
+            FreeStreets();
             SchoolPlots();
             // trees never stand in a house or on a street of the added northern part
             trees = Array.FindAll(trees, t => !houses.Exists(h => (h.p[0] - t).sqrMagnitude < 2500f && (Inside(t, h.p) || EdgeDist(t, h.p) < 1.2f)) && !Inside(t, GopYard) && !Inside(t, ReisYard));
+        }
+
+        static float Area(List<Vector2> p) { float s = 0f; for (int i = 0; i < p.Count; i++) { Vector2 a = p[i], b = p[(i + 1) % p.Count]; s += a.x * b.y - b.x * a.y; } return Mathf.Abs(s) * 0.5f; }
+
+        /// <summary>House corners that stick out into a carriageway are cut back to its edge; shop fronts move back with their wall.</summary>
+        void FreeStreets()
+        {
+            int cut = 0, dropped = 0;
+            for (int hi = houses.Count - 1; hi >= 0; hi--)
+            {
+                House h = houses[hi]; if (h.kind == 1 || h.kind == 4 || h.name == TesrifatciName) continue;
+                Vector2 lo = h.p[0], up = h.p[0]; foreach (Vector2 q in h.p) { lo = Vector2.Min(lo, q); up = Vector2.Max(up, q); }
+                List<Vector2> poly = new List<Vector2>(h.p); List<bool> face = new List<bool>(); for (int i = 0; i < h.p.Length; i++) face.Add((h.mask & (1 << Mathf.Min(i, 30))) != 0);
+                float full = Area(poly); bool changed = false;
+                foreach (Road r in roads)
+                {
+                    if (r.kind < 1 || r.kind > 3 || r.w < 3f || r.bridge) continue;
+                    float w = r.w * 0.5f + 0.3f;
+                    for (int s = 1; s < r.p.Length; s++)
+                    {
+                        Vector2 a = r.p[s - 1], b = r.p[s]; if (Mathf.Max(a.x, b.x) + w < lo.x || Mathf.Min(a.x, b.x) - w > up.x || Mathf.Max(a.y, b.y) + w < lo.y || Mathf.Min(a.y, b.y) - w > up.y) continue;
+                        float len = (b - a).magnitude; if (len < 0.5f) continue;
+                        Vector2 d = (b - a) / len, n = new Vector2(-d.y, d.x); bool hit = false;
+                        for (int t = Mathf.CeilToInt(len / 0.5f); t >= 0 && !hit; t--) { Vector2 m = a + d * Mathf.Min(len, t * 0.5f); Vector2[] now = poly.ToArray(); hit = Inside(m, now) || Inside(m + n * (w - 0.1f), now) || Inside(m - n * (w - 0.1f), now); }
+                        if (!hit) continue;
+                        // keep the bigger side of the street
+                        List<bool> f0, f1; List<Vector2> p0 = Keep(poly, face, a + n * w, n, out f0), p1 = Keep(poly, face, a - n * w, -n, out f1);
+                        bool first = (p0.Count > 2 ? Area(p0) : 0f) >= (p1.Count > 2 ? Area(p1) : 0f); poly = first ? p0 : p1; face = first ? f0 : f1; changed = true;
+                        if (poly.Count < 3) break;
+                    }
+                    if (poly.Count < 3) break;
+                }
+                // at bends and crossings the corner of the house is bevelled, so a car can take the turn
+                if (poly.Count > 2) foreach (Road r in roads)
+                {
+                    if (r.kind < 1 || r.kind > 3 || r.w < 4f || r.bridge) continue; float R = r.w * 0.707f + 1.5f;
+                    foreach (Vector2 m in r.p)
+                    {
+                        if (m.x + R < lo.x || m.x - R > up.x || m.y + R < lo.y || m.y - R > up.y) continue;
+                        int v = -1; float vd = R; for (int i = 0; i < poly.Count; i++) { float e = (poly[i] - m).magnitude; if (e < vd) { vd = e; v = i; } }
+                        if (v < 0 || vd < 0.5f || EdgeDist(m, poly.ToArray()) < vd - 0.05f) continue;
+                        Vector2 n = (poly[v] - m) / vd; List<bool> fc; List<Vector2> np = Keep(poly, face, m + n * R, n, out fc);
+                        if (np.Count > 2 && Area(poly) - Area(np) < 7f) { poly = np; face = fc; changed = true; }
+                    }
+                }
+                if (!changed) continue;
+                if (poly.Count < 3 || Area(poly) < 24f || (Area(poly) < full * 0.3f && h.name == "")) { if (h.name == "") { houses.RemoveAt(hi); dropped++; } continue; }
+                cut++; Vector2[] old = h.p; h.p = poly.ToArray(); h.mask = 0; for (int i = 0; i < face.Count; i++) if (face[i]) h.mask |= 1 << Mathf.Min(i, 30);
+                foreach (Spot sp in spots)
+                {
+                    if (sp.p.x < lo.x - 1f || sp.p.x > up.x + 1f || sp.p.y < lo.y - 1f || sp.p.y > up.y + 1f || EdgeDist(sp.p, old) > 1f || EdgeDist(sp.p, h.p) < 0.25f) continue;
+                    float best = 1e9f; Vector2 np = sp.p, nn = sp.n;
+                    for (int i = 0; i < h.p.Length; i++)
+                    {
+                        Vector2 a = h.p[i], b = h.p[(i + 1) % h.p.Length]; float len = (b - a).magnitude; if (len < sp.w + 0.4f) continue;
+                        Vector2 d = (b - a) / len, o = new Vector2(d.y, -d.x); if (Vector2.Dot(o, sp.n) < 0.6f) continue;
+                        Vector2 q = a + d * Mathf.Clamp(Vector2.Dot(sp.p - a, d), sp.w * 0.5f + 0.2f, len - sp.w * 0.5f - 0.2f); float e = (q - sp.p).sqrMagnitude; if (e < best) { best = e; np = q; nn = o; }
+                    }
+                    if (best < 1e8f) { sp.p = np; sp.n = nn; } else Debug.Log("[Ortakoy] shop without a wall: " + sp.name);
+                }
+            }
+            Debug.Log("[Ortakoy] houses cut back=" + cut + " removed=" + dropped);
+        }
+        /// <summary>The part of a polygon on the n side of the line through o; the new edge counts as a street front.</summary>
+        static List<Vector2> Keep(List<Vector2> p, List<bool> f, Vector2 o, Vector2 n, out List<bool> face)
+        {
+            List<Vector2> r = new List<Vector2>(); face = new List<bool>();
+            for (int i = 0; i < p.Count; i++)
+            {
+                Vector2 a = p[i], b = p[(i + 1) % p.Count]; float da = Vector2.Dot(a - o, n), db = Vector2.Dot(b - o, n);
+                if (da >= 0f) { r.Add(a); face.Add(f[i]); if (db < 0f) { r.Add(a + (b - a) * (da / (da - db))); face.Add(true); } }
+                else if (db >= 0f) { r.Add(a + (b - a) * (da / (da - db))); face.Add(f[i]); }
+            }
+            for (int i = r.Count - 1; i >= 0 && r.Count > 3; i--) if ((r[i] - r[(i + 1) % r.Count]).sqrMagnitude < 0.01f) { r.RemoveAt(i); face.RemoveAt(i); }
+            return r;
         }
 
         void Read(string file)
@@ -153,6 +285,7 @@ namespace ViceCity
                         Color c; ColorUtility.TryParseHtmlString("#" + p[8], out c);
                         spots.Add(new Spot { kind = (ShopKind)Enum.Parse(typeof(ShopKind), p[1]), name = p[2], p = new Vector2(F(p[3]), F(p[4])), n = new Vector2(F(p[5]), F(p[6])), w = F(p[7]), c = c });
                         break;
+                    case "X": gone.AddRange(Pts(p[1])); break;
                     case "T": trees = Pts(p[1]); break;
                     case "Q": coast = Pts(p[1]); break;
                     case "V": greens.Add(new KeyValuePair<string, Vector2[]>(p[1], Open(Pts(p[2])))); break;
@@ -216,7 +349,18 @@ namespace ViceCity
                     }
                 }
             }
+            // a street that ends in the side of another one joins it there
+            foreach (Road r in roads) if (r.kind != 0) for (int e = 0; e < 2; e++)
+            {
+                Vector2 q = e == 0 ? r.p[0] : r.p[r.p.Length - 1]; int me = node(q); List<Seg> l;
+                if (links[me].Count != 1 || !cells.TryGetValue(Key(Mathf.FloorToInt(q.x / Cell), Mathf.FloorToInt(q.y / Cell)), out l)) continue;
+                Seg best = null; float bd = 5f;
+                foreach (Seg s in l) if (s.r != r && s.na >= 0) { float d = Dist(q, s.a, s.b); if (d < bd) { bd = d; best = s; } }
+                if (best == null) { Vector2 b = e == 0 ? r.p[1] : r.p[r.p.Length - 2]; ends.Add(new KeyValuePair<Vector2, Vector2>(q, (q - b).normalized * r.w)); continue; }
+                foreach (int o in new[] { best.na, best.nb }) if (o != me && !links[me].Contains(o)) { links[me].Add(o); links[o].Add(me); }
+            }
         }
+        readonly List<KeyValuePair<Vector2, Vector2>> ends = new List<KeyValuePair<Vector2, Vector2>>();   // where a street stops: the place, the direction times its width
 
         static float Dist(Vector2 p, Vector2 a, Vector2 b)
         {
@@ -351,6 +495,32 @@ namespace ViceCity
             // boxed in: stay here for a moment instead of cutting across the street
             if (score > 60f && !lost) return from;
             return Ground(best.x, best.y, 0.1f);
+        }
+
+        /// <summary>QA: everything solid that a car could run into on a carriageway.</summary>
+        public void ScanRoads()
+        {
+            Dictionary<string, int> sum = new Dictionary<string, int>(); Collider[] buf = new Collider[32]; HashSet<string> told = new HashSet<string>(); int n = 0, bad = 0;
+            foreach (Seg s in segs)
+            {
+                if (s.r.kind < 1 || s.r.kind > 3 || s.r.w < 3f) continue;
+                Vector2 d = (s.b - s.a).normalized, o = new Vector2(d.y, -d.x); float len = (s.b - s.a).magnitude;
+                for (float t = 1.5f; t < len; t += 3f) for (int q = -1; q <= 1; q += 2)
+                {
+                    if (s.r.w < 5f && q > 0) continue;
+                    Vector2 p = s.a + d * t + (s.r.w < 5f ? Vector2.zero : o * q * s.r.w * 0.25f), f = p + d * 1.8f, b = p - d * 1.8f; n++;
+                    Vector3 c = Ground(p.x, p.y, 0f); c.y = Mathf.Max(c.y, (Land(f.x, f.y) + Land(b.x, b.y)) * 0.5f) + 1.15f;
+                    int k = Physics.OverlapBoxNonAlloc(c, new Vector3(0.85f, 0.5f, 1.8f), buf, Quaternion.LookRotation(new Vector3(d.x, 0f, d.y)), ~0, QueryTriggerInteraction.Ignore);
+                    for (int i = 0; i < k; i++)
+                    {
+                        Collider h = buf[i]; if (CarContacts.IsGround(h) || h.GetComponentInParent<Vehicle>() != null || h.GetComponentInParent<Pedestrian>() != null || h is CharacterController) continue;
+                        MeshRenderer r = h.GetComponent<MeshRenderer>(); string name = h.name + (h.name == "Mesh" && r != null ? ":" + r.sharedMaterial.name : ""); int v; sum.TryGetValue(name, out v); sum[name] = v + 1; bad++;
+                        if (told.Add(name + s.r.name + Mathf.RoundToInt(p.x / 8f) + "," + Mathf.RoundToInt(p.y / 8f))) Debug.Log("[scan] " + name + " at " + p.x.ToString("0.0") + "," + p.y.ToString("0.0") + " road=" + s.r.name + " w=" + s.r.w);
+                    }
+                }
+            }
+            foreach (KeyValuePair<string, int> kv in sum) Debug.Log("[scan sum] " + kv.Key + " = " + kv.Value);
+            Debug.Log("[scan sum] samples=" + n + " hits=" + bad);
         }
 
         // ---------------------------------------------------------------- every frame

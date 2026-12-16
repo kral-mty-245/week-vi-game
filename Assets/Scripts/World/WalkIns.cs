@@ -145,6 +145,10 @@ namespace ViceCity
 
         bool entered;
         public bool Entered { get { return entered; } }
+        public ShopInstance Current { get { return current; } }
+        public bool Looted { get { return looted; } }
+        public bool AlarmOn { get { return alarm; } }
+        public Vector3 Floor { get { return room != null ? room.b : Vector3.zero; } }
 
         void ResetJob(ShopInstance shop)
         {
@@ -530,7 +534,7 @@ namespace ViceCity
                     break;
                 case VType.Tattoo:
                     body = "\"Ne yaptıralım? Acıtır ama değer.\"";
-                    string[] tats = { "Palmiye (bilek)", "Neon kaplan (kol)", "Anka kuşu (sırt)", "WeeK VI logosu (omuz)" };
+                    string[] tats = { "Palmiye (bilek)", "Neon kaplan (kol)", "Anka kuşu (sırt)", "WeeK VII logosu (omuz)" };
                     int[] tp = { 150, 300, 600, 250 };
                     for (int i = 0; i < tats.Length; i++)
                     {
@@ -976,7 +980,7 @@ namespace ViceCity
                             Vector3 p = new Vector3(-4f + x * 3.6f, 0f, 3.6f + z * 1.65f); B(r, "SchoolDesk", p + new Vector3(0f, 0.68f, 0.5f), new Vector3(1.4f, 0.05f, 0.55f), M(desk)); for (int q = 0; q < 4; q++) B(r, "DeskLeg", p + new Vector3(q % 2 == 0 ? -0.62f : 0.62f, 0.33f, q < 2 ? 0.28f : 0.72f), new Vector3(0.05f, 0.66f, 0.05f), M(legs), false);
                             for (int q = -1; q <= 1; q += 2) { Vector3 c = p + new Vector3(q * 0.35f, 0f, -0.1f); B(r, "Chair", c + Vector3.up * 0.4f, new Vector3(0.4f, 0.04f, 0.38f), M(desk), false); B(r, "ChairBack", c + new Vector3(0f, 0.66f, -0.2f), new Vector3(0.4f, 0.3f, 0.03f), M(desk), false); B(r, "Book", p + new Vector3(q * 0.35f, 0.72f, 0.48f), new Vector3(0.26f, 0.03f, 0.2f), M(q < 0 ? legs : new Color(0.85f, 0.3f, 0.25f)), false); r.seats.Add(c + Vector3.up * 0.04f); r.seatFace.Add(Vector3.forward); }
                         }
-                        SpotAt(r, new Vector3(0f, 0f, r.D - 1.5f), 1.9f, "Tahtaya yaz", () => GameManager.I.Notify("Tahtaya yazdın: \"WeeK VI buradaydı\"", UITheme.Cyan));
+                        SpotAt(r, new Vector3(0f, 0f, r.D - 1.5f), 1.9f, "Tahtaya yaz", () => GameManager.I.Notify("Tahtaya yazdın: \"WeeK VII buradaydı\"", UITheme.Cyan));
                     }
                     break;
                 case VType.Library:

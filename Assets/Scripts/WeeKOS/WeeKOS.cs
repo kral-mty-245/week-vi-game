@@ -269,7 +269,7 @@ namespace ViceCity
             string[] lines =
             {
                 "WeeK Megatrends UEFI BIOS  v2.1.1   (C) 2026 WeeK Technologies",
-                "Anakart: WeeK VI-Z790 GAMING   Seri: WK" + (1000 + flat * 137),
+                "Anakart: WeeK VII-Z790 GAMING   Seri: WK" + (1000 + flat * 137),
                 "İşlemci: WeeK Q1 Octa-Core @ " + (mult / 10f).ToString("0.0") + " GHz" + (st.Bios("ht", "Açık") == "Açık" ? "  (16 iş parçacığı)" : "  (8 iş parçacığı)"),
                 "MEMTEST",
                 "USB: 3 aygıt bulundu (Klavye, Fare, WeeK Webcam)",

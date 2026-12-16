@@ -139,6 +139,8 @@ namespace ViceCity
         {
             switch (k)
             {
+                case OrtakoyMap.MosqueKind: return "moon";
+                case OrtakoyMap.ParkKind: return "tree";
                 case ShopKind.Gunshop: return "gun";
                 case ShopKind.Clothing: return "shirt";
                 case ShopKind.Bank: case ShopKind.RealEstate: return "dollar";
@@ -162,7 +164,23 @@ namespace ViceCity
             }
         }
 
-        static string KindName(ShopKind k) { string n; return GameData.ShopNames != null && GameData.ShopNames.TryGetValue(k, out n) ? n : k.ToString(); }
+        public static Color KindColor(ShopKind k)
+        {
+            switch (k)
+            {
+                case OrtakoyMap.MosqueKind: return new Color(0.35f, 1f, 0.75f);
+                case OrtakoyMap.ParkKind: return new Color(0.5f, 1f, 0.4f);
+                case ShopKind.Restaurant: case ShopKind.Cafe: case ShopKind.Burger: case ShopKind.Pizza: case ShopKind.Bar: case ShopKind.Bakery: return new Color(1f, 0.72f, 0.25f);
+                case ShopKind.Market: case ShopKind.Bakkal: case ShopKind.Greengrocer: case ShopKind.Butcher: return new Color(0.45f, 0.95f, 0.5f);
+                case ShopKind.Hospital: case ShopKind.Pharmacy: return new Color(1f, 0.4f, 0.4f);
+                case ShopKind.Clothing: case ShopKind.Salon: case ShopKind.Florist: return new Color(1f, 0.6f, 0.85f);
+                case ShopKind.Bank: case ShopKind.RealEstate: case ShopKind.Jeweler: return new Color(1f, 0.92f, 0.4f);
+                case ShopKind.School: case ShopKind.Library: return new Color(0.5f, 0.8f, 1f);
+                default: return Color.white;
+            }
+        }
+
+        static string KindName(ShopKind k) { if (k == OrtakoyMap.MosqueKind) return "Camiler"; if (k == OrtakoyMap.ParkKind) return "Parklar"; string n; return GameData.ShopNames != null && GameData.ShopNames.TryGetValue(k, out n) ? n : k.ToString(); }
 
         void RebuildEntries()
         {
@@ -186,10 +204,10 @@ namespace ViceCity
                 o.pos.Add(other); o.names.Add(on);
                 entries.Add(o);
             }
-            if (g != null && g.City != null && !OrtakoyMap.PlayerInside)
+            if (g != null && g.City != null)
             {
                 Dictionary<ShopKind, Entry> byKind = new Dictionary<ShopKind, Entry>();
-                foreach (ShopInstance s in g.City.MapPlaces)
+                foreach (ShopInstance s in Places)
                 {
                     Entry e;
                     if (!byKind.TryGetValue(s.kind, out e))
@@ -357,12 +375,15 @@ namespace ViceCity
         // ------------------------------------------------------------------ place icons on the map
 
         readonly List<Image> shopIcons = new List<Image>();
+        readonly List<Text> shopNames = new List<Text>();
+        static List<ShopInstance> Places { get { return OrtakoyMap.PlayerInside ? OrtakoyMap.I.MapPlaces : GameManager.I.City.MapPlaces; } }
 
         void UpdateShopIcons()
         {
             if (GameManager.I == null || GameManager.I.City == null) return;
-            List<ShopInstance> shops = GameManager.I.City.MapPlaces;
-            bool hide = OrtakoyMap.PlayerInside;
+            List<ShopInstance> shops = Places;
+            for (int i = shops.Count; i < shopIcons.Count; i++) shopIcons[i].gameObject.SetActive(false);
+            bool names = OrtakoyMap.PlayerInside && zoom >= 6.5f;
             float limX = view.rect.width * 0.5f + 20f, limY = view.rect.height * 0.5f + 20f;
             float sz = Mathf.Lerp(16f, 26f, Mathf.InverseLerp(1.5f, 8f, zoom));
             bool hasKind = entries.Count > 0 && entries[sel].type == 2;
@@ -378,19 +399,27 @@ namespace ViceCity
                     o.effectColor = new Color(0, 0, 0, 0.9f); o.effectDistance = new Vector2(1.5f, -1.5f);
                     img.transform.SetSiblingIndex(0);
                     shopIcons.Add(img);
+                    Text nt = UIFactory.Label(img.rectTransform, "Name", "", 18, UITheme.White, TextAnchor.UpperCenter);
+                    nt.raycastTarget = false; nt.horizontalOverflow = HorizontalWrapMode.Overflow; nt.verticalOverflow = VerticalWrapMode.Overflow;
+                    nt.rectTransform.anchorMin = nt.rectTransform.anchorMax = new Vector2(0.5f, 0f); nt.rectTransform.pivot = new Vector2(0.5f, 1f); nt.rectTransform.anchoredPosition = new Vector2(0f, -1f); nt.rectTransform.sizeDelta = new Vector2(200f, 18f);
+                    nt.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f); nt.gameObject.SetActive(false); shopNames.Add(nt);
                 }
                 Vector2 v = ToView(WorldToMap(shops[i].entrance));
                 bool hl = hasKind && shops[i].kind == selKind;
                 // far out, only landmarks and the selected kind keep their icon so the city doesn't drown in symbols
-                bool show = zoom >= 2.2f || shops[i].landmark || hl;
-                bool on = !hide && show && Mathf.Abs(v.x) < limX && Mathf.Abs(v.y) < limY;
+                bool show = zoom >= (OrtakoyMap.PlayerInside ? 1.6f : 2.2f) || shops[i].landmark || hl;
+                bool on = show && Mathf.Abs(v.x) < limX && Mathf.Abs(v.y) < limY;
                 shopIcons[i].gameObject.SetActive(on);
                 if (!on) continue;
                 shopIcons[i].sprite = PixelIcons.Get(KindIcon(shops[i].kind));
                 shopIcons[i].rectTransform.anchoredPosition = v;
-                shopIcons[i].color = hl ? Color.white : new Color(0.92f, 0.93f, 0.95f, hasKind ? 0.5f : 1f);
-                float s = hl ? sz * 1.2f : sz;
+                if (OrtakoyMap.PlayerInside) { Color kc = KindColor(shops[i].kind); kc.a = hasKind && !hl ? 0.55f : 1f; shopIcons[i].color = kc; }
+                else shopIcons[i].color = hl ? Color.white : new Color(0.92f, 0.93f, 0.95f, hasKind ? 0.5f : 1f);
+                float s = (hl ? sz * 1.2f : sz) * (OrtakoyMap.PlayerInside ? 1.3f : 1f);
                 shopIcons[i].rectTransform.sizeDelta = new Vector2(s, s * 12f / 14f);
+                Text nm = shopNames[i]; bool say = names || (OrtakoyMap.PlayerInside && hl && zoom >= 2.5f);
+                if (nm.gameObject.activeSelf != say) nm.gameObject.SetActive(say);
+                if (say && nm.text != shops[i].name) nm.text = shops[i].name;
             }
         }
 
@@ -415,9 +444,9 @@ namespace ViceCity
 
         bool TryPickShopAt(Vector2 lp)
         {
-            if (GameManager.I == null || GameManager.I.City == null || OrtakoyMap.PlayerInside) return false;
+            if (GameManager.I == null || GameManager.I.City == null) return false;
             ShopInstance best = null; float bd = 16f;
-            foreach (ShopInstance s in GameManager.I.City.MapPlaces)
+            foreach (ShopInstance s in Places)
             {
                 float d = Vector2.Distance(ToView(WorldToMap(s.entrance)), lp);
                 if (d < bd) { bd = d; best = s; }

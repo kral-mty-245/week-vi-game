@@ -68,12 +68,13 @@ namespace ViceCity
             phone.pivot = new Vector2(1, 0);
             phone.anchoredPosition = new Vector2(-36, -820);
             phone.sizeDelta = new Vector2(450, 800);
-            body = phone;
+            body = phone; shellImg = phone.GetComponent<Image>();
             BuildHand(phone);
             RectTransform inner = UIFactory.Panel(phone, "Inner", ShellDark, 38f);
             SetRect(inner, Vector2.zero, Vector2.one, new Vector2(9, 9), new Vector2(-9, -9));
 
-            Text brand = UIFactory.Label(inner, "Brand", "bitterSweet", 17, new Color(0.55f, 0.85f, 1f), TextAnchor.UpperCenter, UITheme.Display);
+            innerImg = inner.GetComponent<Image>();
+            brand = UIFactory.Label(inner, "Brand", "bitterSweet", 17, new Color(0.55f, 0.85f, 1f), TextAnchor.UpperCenter, UITheme.Display);
             brand.fontStyle = FontStyle.BoldAndItalic;
             SetRect(brand.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -42), new Vector2(0, -16));
 
@@ -90,9 +91,10 @@ namespace ViceCity
             titleText = UIFactory.Label(inner, "Title", "Ana Ekran", 28, UITheme.White, TextAnchor.UpperCenter, UITheme.Display);
             SetRect(titleText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -212), new Vector2(0, -174));
 
-            RectTransform screen = UIFactory.Panel(inner, "Screen", new Color(0.03f, 0.2f, 0.07f, 0.98f), 18f);
+            BuildStickers(inner);
+            screen = UIFactory.Panel(inner, "Screen", new Color(0.03f, 0.2f, 0.07f, 0.98f), 18f);
             SetRect(screen, new Vector2(0.03f, 0.16f), new Vector2(0.97f, 0.725f), Vector2.zero, Vector2.zero);
-            Image glow = UIFactory.Img(screen, "Glow", UIFactory.Gradient(new Color(0.2f, 0.75f, 0.3f, 0.55f), new Color(0f, 0.12f, 0.03f, 0f)), Color.white);
+            glow = UIFactory.Img(screen, "Glow", UIFactory.Gradient(new Color(0.2f, 0.75f, 0.3f, 0.55f), new Color(0f, 0.12f, 0.03f, 0f)), Color.white);
             glow.raycastTarget = false;
             SetRect(glow.rectTransform, new Vector2(0.1f, 0.25f), new Vector2(0.9f, 1f), Vector2.zero, Vector2.zero);
 
@@ -118,15 +120,15 @@ namespace ViceCity
             Button plus = KeyButton(bar, "+", new Color(0.35f, 1f, 0.4f), OpenSelected, 0f, 0.5f);
             Button back = KeyButton(bar, "◄", new Color(1f, 0.3f, 0.3f), Back, 0.5f, 1f);
 
-            string[] navLabels = { "ANA", "HARİTA", "MESAJ", "KAPAT" };
-            Action[] navActions = { () => SetApp("home"), () => SetApp("map"), () => SetApp("messages"), Close };
+            string[] navLabels = { "ANA", "HARİTA", "MESAJ", "KAYDET", "KAPAT" };
+            Action[] navActions = { () => SetApp("home"), () => SetApp("map"), () => SetApp("messages"), () => { if (GameManager.I != null) GameManager.I.SaveGame(true); }, Close };
             for (int i = 0; i < navLabels.Length; i++)
             {
                 Action act = navActions[i];
-                Button nb = UIFactory.Button(inner, "Nav" + i, navLabels[i], () => act(), UITheme.Muted, 12);
+                Button nb = UIFactory.Button(inner, "Nav" + i, navLabels[i], () => act(), i == 3 ? UITheme.Good : UITheme.Muted, 12);
                 RectTransform rt = nb.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(0.03f + i * 0.245f, 0.015f);
-                rt.anchorMax = new Vector2(0.03f + (i + 1) * 0.245f - 0.01f, 0.075f);
+                rt.anchorMin = new Vector2(0.03f + i * 0.1884f, 0.015f);
+                rt.anchorMax = new Vector2(0.03f + (i + 1) * 0.1884f - 0.008f, 0.075f);
                 rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
                 Text tl = nb.GetComponentInChildren<Text>();
                 if (tl != null) { tl.alignment = TextAnchor.MiddleCenter; tl.rectTransform.offsetMin = new Vector2(2, 0); tl.rectTransform.offsetMax = new Vector2(-2, 0); }
@@ -169,7 +171,7 @@ namespace ViceCity
         void HighlightTiles()
         {
             for (int i = 0; i < tileBg.Count; i++)
-                tileBg[i].color = i == selected ? new Color(0.18f, 0.55f, 0.22f, 0.95f) : new Color(0.08f, 0.1f, 0.12f, 0.9f);
+                tileBg[i].color = i == selected ? (lookFor == 1 ? new Color(0.85f, 0.4f, 0.12f, 0.95f) : new Color(0.18f, 0.55f, 0.22f, 0.95f)) : lookFor == 1 ? new Color(0.13f, 0.08f, 0.2f, 0.92f) : new Color(0.08f, 0.1f, 0.12f, 0.9f);
         }
 
         void seedMessages()
@@ -182,12 +184,31 @@ namespace ViceCity
         }
 
         private RectTransform body;
+        // 6.0: the two do not carry the same phone. Kaan: green rubber shell. NOMI: orange and violet, stickers, its own colours.
+        Image shellImg, innerImg, glow; Text brand; RectTransform screen; GameObject stickers; int lookFor = -1;
+        void BuildStickers(RectTransform inner)
+        {
+            stickers = new GameObject("Stickers", typeof(RectTransform)); RectTransform r = (RectTransform)stickers.transform; r.SetParent(inner, false); r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
+            string[] g = { "★", "♥", "♪", "★" }; Color[] c = { new Color(1f, 0.85f, 0.2f), new Color(1f, 0.3f, 0.5f), new Color(0.35f, 0.9f, 1f), new Color(0.7f, 0.45f, 1f) }; Vector2[] p = { new Vector2(0.12f, 0.86f), new Vector2(0.88f, 0.855f), new Vector2(0.89f, 0.775f), new Vector2(0.11f, 0.775f) };
+            for (int i = 0; i < 4; i++) { Text t = UIFactory.Label(r, "S" + i, g[i], 30 - i % 2 * 6, c[i], TextAnchor.MiddleCenter); t.raycastTarget = false; RectTransform q = t.rectTransform; q.anchorMin = q.anchorMax = p[i]; q.sizeDelta = new Vector2(50, 50); q.anchoredPosition = Vector2.zero; q.localRotation = Quaternion.Euler(0, 0, i * 17f - 22f); }
+        }
+        bool NomiPhone { get { return CharacterSwitch.ActiveIndex == 1 && !OnlineSession; } }
+        void ApplyLook()
+        {
+            int a = NomiPhone ? 1 : 0; if (a == lookFor || shellImg == null) return; lookFor = a; bool n = a == 1;
+            shellImg.color = n ? new Color(1f, 0.48f, 0.14f) : Shell; innerImg.color = n ? new Color(0.07f, 0.04f, 0.12f) : ShellDark;
+            brand.text = n ? "nomiPhone" : "bitterSweet"; brand.color = n ? new Color(1f, 0.7f, 0.35f) : new Color(0.55f, 0.85f, 1f);
+            screen.GetComponent<Image>().color = n ? new Color(0.16f, 0.07f, 0.28f, 0.98f) : new Color(0.03f, 0.2f, 0.07f, 0.98f); glow.color = n ? new Color(1.6f, 0.55f, 1.7f) : Color.white;
+            stickers.SetActive(n); clock.alignment = TextAnchor.UpperCenter; clock.color = n ? new Color(1f, 0.8f, 0.55f) : UITheme.White;
+            HighlightTiles();
+        }
         private bool slideOpen;
         private float slide;   // 0 hidden .. 1 shown
 
         public void Open()
         {
             gameObject.SetActive(true);
+            ApplyLook();
             group.alpha = 1f;
             group.interactable = true;
             group.blocksRaycasts = true;
@@ -279,7 +300,7 @@ namespace ViceCity
         {
             // in an online session there are no cheats; on the owner's own accounts the tile opens the panel instead
             if (id == "cheats" && OnlineSession && AdminAccess.IsMe) { Close(); AdminPanel.Ensure().Open(); return; }
-            if (id == "cheats" && Cheats.Blocked) { if (GameManager.I != null) GameManager.I.Notify("Hileler online oyunda kapalı. Sadece tek oyunculu modda çalışır.", UITheme.Muted); id = "home"; }
+            if (id == "cheats" && Cheats.Blocked) { if (GameManager.I != null) GameManager.I.Notify(Cheats.BlockedWhy, UITheme.Muted); id = "home"; }
             app = id;
             if (id != "home") LastOpenedApp = id;
             if (id != "cheats") cheatCat = null;
@@ -416,6 +437,12 @@ namespace ViceCity
 
         void BuildMessages()
         {
+            if (StoryMode.On)
+            {
+                AddInfo(StoryMode.Diary());
+                foreach (string[] m in StoryMode.PhoneLines()) AddInfo("<color=#00E5FF>" + m[0] + "</color>\n" + m[1]);
+                return;
+            }
             // MIMBUS: a mysterious contact. The cheats used to be behind him (7777); now they have their own tile
             {
                 RectTransform row = UIFactory.Panel(content, "Mimbus", new Color(0.09f, 0.05f, 0.14f, 0.97f), 12f);

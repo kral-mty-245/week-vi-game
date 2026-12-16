@@ -28,7 +28,19 @@ namespace ViceCity
         float t, speed;
         GameObject gate, railGate; // ticket barrier on the pier, gap in the ship's own rail (closed at sea)
         Transform[] wake = new Transform[0];
-        bool busy, prompted;
+        bool busy, prompted, held;
+        /// <summary>6.0: the farewell of the story moves the ship itself.</summary>
+        public void StoryHold(bool on) { if (!on && held) Dock(); held = on; if (on) { state = State.Docked; Open(true); } }
+        public void StoryMove(Vector3 p, Quaternion r, float k) { transform.SetPositionAndRotation(p, r); Wake(Mathf.Clamp01(k)); }
+        void Wake(float k)
+        {
+            bool on = k > 0.05f;
+            for (int i = 0; i < wake.Length; i++)
+            {
+                if (wake[i].gameObject.activeSelf != on) wake[i].gameObject.SetActive(on);
+                if (on) wake[i].localScale = new Vector3(1f + 0.15f * Mathf.Sin(Time.time * 3f + i), 1f, k);
+            }
+        }
         float teaAt = -99f, talkAt, gullAt;
         string Dest { get { return toLa ? "Los Angeles" : "Ortaköy"; } }
 
@@ -85,6 +97,7 @@ namespace ViceCity
             Vector3 lp = transform.InverseTransformPoint(pl.transform.position);
             float far = (pl.transform.position - transform.position).magnitude;
             Crowd(far);
+            if (held) return;
             if (far > 140f && riding != this) { if (state != State.Docked) Dock(); return; }
             bool aboard = Mathf.Abs(lp.x) < 6f && lp.z > -26f && lp.z < 27f && lp.y > 1f && lp.y < 12f;
             float dt = Time.deltaTime;
@@ -112,12 +125,7 @@ namespace ViceCity
                     if (!aboard && lp.x > 9f) Dock();   // walked ashore: the gangway closes
                     break;
             }
-            for (int i = 0; i < wake.Length; i++)
-            {
-                float k = speed / MaxSpeed; bool on = k > 0.05f;
-                if (wake[i].gameObject.activeSelf != on) wake[i].gameObject.SetActive(on);
-                if (on) wake[i].localScale = new Vector3(1f + 0.15f * Mathf.Sin(Time.time * 3f + i), 1f, k);
-            }
+            Wake(speed / MaxSpeed);
             Prompts(g, pl, lp, aboard);
         }
 
@@ -162,7 +170,8 @@ namespace ViceCity
                 else if (state == State.Docked && (lp - PierSpot).sqrMagnitude < 9f)
                 {
                     p = "[E]  Vapur bileti al  ·  " + Dest + "  ·  $100";
-                    if (e) Pay(g, false);
+                    if (StoryMode.FerryClosed != null) { if (e) g.Notify(StoryMode.FerryClosed, UITheme.Muted); p = "Vapur  ·  " + Dest + "  ·  " + StoryMode.FerryClosed; }
+                    else if (e) Pay(g, false);
                 }
                 else if (state == State.Arrived && aboard)
                 {

@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 
 namespace ViceCity
@@ -99,6 +99,32 @@ namespace ViceCity
             return true;
         }
 
+        // ------------------------------------------------------------------ 6.0: the story borrows both bodies
+        /// <summary>A mission runs: no switching by hand, the story moves the other one.</summary>
+        public static bool StoryHold;
+        public static bool StoryHideTwin;
+        public static GameObject Twin { get { return I != null ? I.twin : null; } }
+        public static CharacterRig TwinRig { get { return I != null ? I.twinRig : null; } }
+        /// <summary>Makes this one the played character without any effect; both change places.</summary>
+        public static void StorySet(int who)
+        {
+            if (I == null || GameManager.I == null || GameManager.I.Player == null) return;
+            if (GameManager.I.Player != I.bound || I.twin == null) I.Bind(GameManager.I.Player);
+            if (I.active != who) I.SwapBodies(false);
+        }
+        /// <summary>The other one waits in front of the house.</summary>
+        public static void StoryRest()
+        {
+            StoryHideTwin = StoryMode.NomiGone;
+            HomeManager h = ViceCityBootstrap.I != null ? ViceCityBootstrap.I.Home : null;
+            if (I == null || I.twin == null || h == null) return;
+            Vector3 p; float y; h.StoryDoor(out p, out y);
+            I.twin.transform.SetParent(null, true);
+            I.twin.transform.position = p + Quaternion.Euler(0f, y, 0f) * new Vector3(3.2f, 0f, 0.6f);
+            I.twin.transform.rotation = Quaternion.Euler(0f, y, 0f);
+        }
+        public static void StoryFly() { if (I != null && !I.busy) { I.busy = true; I.StartCoroutine(I.Transition()); } }
+
         // ------------------------------------------------------------------ public entry points
 
         /// <summary>Phone ALT button: opens the cards (sticky) or closes them.</summary>
@@ -191,14 +217,16 @@ namespace ViceCity
             GameManager g = GameManager.I;
             PlayerController p = g != null ? g.Player : null;
             if (p == null || p.Avatar == null) { if (twin != null) twin.SetActive(false); return; }
-            if (p != bound) Bind(p);
+            if (p != bound || twin == null) Bind(p);
+            if (StoryHold && !busy) { if (open) Close(); return_story = true; } else return_story = false;
             if (twin != null)
             {
-                bool show = !WeatherSystem.PlayerIndoors;
+                bool show = StoryMode.On ? !StoryHideTwin && (StoryHold || !WeatherSystem.PlayerIndoors) : !WeatherSystem.PlayerIndoors;
                 if (twin.activeSelf != show) twin.SetActive(show);
-                if (twinRig != null && twinRig.anim != null) twinRig.anim.SetMove(0f, true);
+                Collider sc = twin.GetComponent<Collider>(); if (sc != null && StoryMode.On && twinCar == null && sc.enabled == StoryHold) sc.enabled = !StoryHold;
+                if (!StoryHold && twinRig != null && twinRig.anim != null) twinRig.anim.SetMove(0f, true);
             }
-            if (busy) return;
+            if (busy || return_story) return;
 
             if (!open)
             {
@@ -233,10 +261,13 @@ namespace ViceCity
             }
         }
 
+        bool return_story;
         void Open(bool stick)
         {
             GameManager g = GameManager.I;
             if (g == null || !g.CanControl) return;
+            if (StoryHold) { g.Notify("Görev sürerken karakter değiştirilemez.", UITheme.Muted); return; }
+            if (StoryMode.NomiGone) { g.Notify("Nomi uzaklarda. Bu ikili tekrar buluşacak...", UITheme.Cyan); return; }
             if (Ferry.Riding) { g.Notify("Vapur iskeleye yanaşınca karakter değiştirebilirsin.", UITheme.Muted); return; }
             open = true; sticky = stick; hover = -1;
             openAt = Time.unscaledTime;
@@ -290,7 +321,7 @@ namespace ViceCity
             float pYaw = leftCar != null ? carYaw : p.transform.eulerAngles.y;
             Vector3 tPos = twin.transform.position; float tYaw = twin.transform.eulerAngles.y;
             if (takeCar != null) { tPos = takeCar.ExitPoint; tYaw = takeCar.transform.eulerAngles.y; }
-            if (save && g != null) StoreState(active, g);
+            if (save && g != null && !StoryMode.On) StoreState(active, g);
             CharacterRig incoming = twinRig;
             CharacterRig outgoing = p.SwapAvatar(incoming);
             if (outgoing != null)
@@ -309,8 +340,8 @@ namespace ViceCity
             twinCar = leftCar;
             SeatTwin();
             if (takeCar != null) p.EnterVehicle(takeCar);
-            if (save && g != null) LoadState(active, g);
-            if (save)
+            if (save && g != null && !StoryMode.On) LoadState(active, g);
+            if (save && !StoryMode.On)
             {
                 PlayerPrefs.SetInt("vcSwActive", active);
                 PlayerPrefs.SetFloat("vcSwX", pPos.x); PlayerPrefs.SetFloat("vcSwY", pPos.y); PlayerPrefs.SetFloat("vcSwZ", pPos.z);

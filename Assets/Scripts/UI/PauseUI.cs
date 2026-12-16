@@ -32,7 +32,7 @@ namespace ViceCity
             dim.color = Color.white;
 
             // header: game name on the left, profile / time / cash on the right
-            Text title = UIFactory.Label(root, "Title", "WeeK VI", 46, UITheme.White, TextAnchor.LowerLeft, UITheme.Display);
+            Text title = UIFactory.Label(root, "Title", "WeeK VII", 46, UITheme.White, TextAnchor.LowerLeft, UITheme.Display);
             SetRect(title.rectTransform, new Vector2(0.12f, 1), new Vector2(0.6f, 1), new Vector2(0, -150), new Vector2(0, -80));
             headerRight = UIFactory.Label(root, "HeaderRight", "", 22, UITheme.White, TextAnchor.LowerRight);
             SetRect(headerRight.rectTransform, new Vector2(0.5f, 1), new Vector2(0.88f, 1), new Vector2(0, -150), new Vector2(-92, -70));
@@ -185,7 +185,11 @@ namespace ViceCity
             headerRight.text = name + "\n" + char.ToUpper(day[0]) + day.Substring(1) + "  " + (g.DayNight != null ? UIFactory.Clock(g.DayNight.TimeOfDay) : "") + "\n" + UIFactory.Money(g.Money);
 
             bool ortakoy = OrtakoyMap.PlayerInside;
-            if (ortakoy)
+            if (StoryMode.On)
+            {
+                briefTitle.text = "KAAN ve NOMI"; briefBody.text = StoryMode.Diary();
+            }
+            else if (ortakoy)
             {
                 briefTitle.text = "ORTAKÖY · İSTANBUL";
                 briefBody.text = "Meydanın çevresindeki ışıklı işaretlerde iş var:\n\n•  KUMPİR TESLİMATI  ·  motora bin, siparişleri sıcak götür\n•  TAKSİ  ·  yolcuları Ortaköy sokaklarında taşı\n•  BOĞAZ YARIŞI  ·  sahil yolunda kontrol noktaları\n\nEvin: meydana yakın Sahil Apartmanı, Daire 5.\nHaritaya tıklayıp hedef koyabilirsin, rota sokakları izler.";
