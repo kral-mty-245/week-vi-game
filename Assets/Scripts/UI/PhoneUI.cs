@@ -21,20 +21,23 @@ namespace ViceCity
             public AppDef(string id, string glyph, string label, string title, Color color) { this.id = id; this.glyph = glyph; this.label = label; this.title = title; this.color = color; }
         }
 
-        private static readonly Color Shell = new Color(0.22f, 0.66f, 0.24f, 1f);
-        private static readonly Color ShellDark = new Color(0.03f, 0.05f, 0.04f, 1f);
+        private static readonly Color Shell = new Color(0.60f, 0.61f, 0.64f, 1f);
+        private static readonly Color ShellDark = new Color(0.015f, 0.017f, 0.022f, 1f);
 
         private readonly AppDef[] apps =
         {
-            new AppDef("messages", "MSJ", "Mesajlar", "MESAJLAR", new Color(0.7f, 0.75f, 0.8f)),
-            new AppDef("bank", "$", "Banka", "BANK OF L.A.", new Color(0.35f, 0.9f, 0.5f)),
-            new AppDef("stocks", "%", "Borsa", "L.A. BORSA", new Color(0.35f, 0.75f, 1f)),
-            new AppDef("careers", "KRY", "Kariyer", "KARİYER MERKEZİ", new Color(1f, 0.7f, 0.25f)),
-            new AppDef("social", "♥", "Vibe", "VIBE", new Color(1f, 0.3f, 0.65f)),
-            new AppDef("camera", "◉", "Kamera", "KAMERA", new Color(1f, 0.85f, 0.2f)),
-            new AppDef("map", "HRT", "Harita", "HARİTA", new Color(0.3f, 0.9f, 0.9f)),
-            new AppDef("cheats", "★", "Hileler", "HİLELER", new Color(0.75f, 0.45f, 1f)),
-            new AppDef("settings", "AYR", "Ayarlar", "AYARLAR", new Color(0.85f, 0.85f, 0.88f)),
+            new AppDef("messages", "MSJ", "Mesajlar", "Mesajlar", new Color(0.25f, 0.85f, 0.4f)),
+            new AppDef("map", "HRT", "Harita", "Harita", new Color(0.2f, 0.75f, 0.95f)),
+            new AppDef("camera", "◉", "Kamera", "Kamera", new Color(0.55f, 0.57f, 0.62f)),
+            new AppDef("social", "♥", "Vibe", "Vibe", new Color(1f, 0.3f, 0.6f)),
+            new AppDef("bank", "$", "Banka", "Bank of L.A.", new Color(0.2f, 0.7f, 0.6f)),
+            new AppDef("stocks", "%", "Borsa", "L.A. Borsa", new Color(0.3f, 0.5f, 1f)),
+            new AppDef("careers", "KRY", "Kariyer", "Kariyer Merkezi", new Color(1f, 0.6f, 0.2f)),
+            new AppDef("missions", "GRV", "Görevler", "Görevler", new Color(1f, 0.35f, 0.3f)),
+            new AppDef("weather", "HVA", "Hava Durumu", "Hava Durumu", new Color(0.35f, 0.65f, 1f)),
+            new AppDef("save", "KYT", "Kaydet", "Kaydet", new Color(0.3f, 0.8f, 0.55f)),
+            new AppDef("cheats", "★", "Hileler", "Hileler", new Color(0.7f, 0.4f, 1f)),
+            new AppDef("settings", "AYR", "Ayarlar", "Ayarlar", new Color(0.62f, 0.64f, 0.7f)),
         };
 
         private CanvasGroup group;
@@ -58,120 +61,136 @@ namespace ViceCity
         {
             RectTransform root = UIFactory.Full(canvas, "Phone");
             group = root.gameObject.AddComponent<CanvasGroup>();
-            Image dim = root.gameObject.AddComponent<Image>();
+            dim = root.gameObject.AddComponent<Image>();
             dim.color = new Color(0, 0, 0, 0.08f);
             dim.raycastTarget = true;
 
-            // the phone rises from the bottom-right corner (Ctrl+O): green shell, black inner body
-            RectTransform phone = UIFactory.Panel(root, "PhoneBody", Shell, 46f);
-            phone.anchorMin = new Vector2(1, 0); phone.anchorMax = new Vector2(1, 0);
-            phone.pivot = new Vector2(1, 0);
-            phone.anchoredPosition = new Vector2(-36, -820);
-            phone.sizeDelta = new Vector2(450, 800);
-            body = phone; shellImg = phone.GetComponent<Image>();
-            BuildHand(phone);
-            RectTransform inner = UIFactory.Panel(phone, "Inner", ShellDark, 38f);
-            SetRect(inner, Vector2.zero, Vector2.one, new Vector2(9, 9), new Vector2(-9, -9));
+            // 7.1: a tall grey handset. On foot it is held in front of the eyes, in a car it rises from the bottom-right corner
+            holder = UIFactory.Rect(root, "Holder", new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, Vector2.zero);
+            holder.pivot = new Vector2(0.5f, 0.5f); holder.sizeDelta = new Vector2(450, 930);
+            Image shadow = UIFactory.Img(holder, "Shadow", Round(64, 30), new Color(0, 0, 0, 0.35f)); shadow.type = Image.Type.Sliced; shadow.pixelsPerUnitMultiplier = 0.42f;
+            SetRect(shadow.rectTransform, Vector2.zero, Vector2.one, new Vector2(-9, -16), new Vector2(13, 4));
+            body = Slab(holder, "PhoneBody", Shell, 0.5f, Vector2.zero, Vector2.zero); shellImg = body.GetComponent<Image>(); shellImg.raycastTarget = true;
+            Slab(body, "Rim", new Color(1, 1, 1, 0.22f), 0.5f, new Vector2(2, 2), new Vector2(-2, -2));
+            RectTransform inner = Slab(body, "Inner", ShellDark, 0.54f, new Vector2(5, 5), new Vector2(-5, -5)); innerImg = inner.GetComponent<Image>();
+            for (int i = 0; i < 3; i++)
+            {
+                // the keys on the side
+                RectTransform k = UIFactory.Panel(holder, "Side" + i, new Color(0.35f, 0.36f, 0.38f), 4f); k.SetAsFirstSibling();
+                k.anchorMin = k.anchorMax = new Vector2(i == 2 ? 1f : 0f, 1f); k.sizeDelta = new Vector2(8, i == 2 ? 92 : 58); k.anchoredPosition = new Vector2(i == 2 ? 1 : -1, i == 0 ? -190 : i == 1 ? -264 : -230);
+            }
+            screen = Slab(inner, "Screen", Color.white, 0.6f, new Vector2(9, 9), new Vector2(-9, -9));
+            screen.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            wall = UIFactory.Raw(screen, "Wall", Color.white); wall.texture = Resources.Load<Texture2D>("phone_wall1"); wall.uvRect = new Rect(0.02f, 0f, 0.96f, 1f);
+            glow = UIFactory.Img(screen, "Shade", UIFactory.Gradient(new Color(0f, 0f, 0f, 0.42f), new Color(0f, 0f, 0f, 0f)), Color.white);
+            SetRect(glow.rectTransform, new Vector2(0, 0.6f), Vector2.one, Vector2.zero, Vector2.zero);
+            veil = UIFactory.Img(screen, "Veil", UIFactory.White, new Color(0.03f, 0.04f, 0.07f, 0.9f)); veil.gameObject.SetActive(false);
 
-            innerImg = inner.GetComponent<Image>();
-            brand = UIFactory.Label(inner, "Brand", "bitterSweet", 17, new Color(0.55f, 0.85f, 1f), TextAnchor.UpperCenter, UITheme.Display);
-            brand.fontStyle = FontStyle.BoldAndItalic;
-            SetRect(brand.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -42), new Vector2(0, -16));
+            // status bar
+            statusClock = UIFactory.Label(screen, "Small", "12:18", 17, UITheme.White, TextAnchor.MiddleLeft, UITheme.Display); SetRect(statusClock.rectTransform, new Vector2(0, 1), new Vector2(0.4f, 1), new Vector2(34, -44), new Vector2(0, -14));
+            Image isle = UIFactory.Img(screen, "Lens", UIFactory.Circle, new Color(0.01f, 0.01f, 0.015f)); isle.rectTransform.anchorMin = isle.rectTransform.anchorMax = new Vector2(0.5f, 1f); isle.rectTransform.sizeDelta = new Vector2(20, 20); isle.rectTransform.anchoredPosition = new Vector2(0, -28);
+            for (int i = 0; i < 4; i++)
+            {
+                Image s = UIFactory.Img(screen, "Sig" + i, UIFactory.White, UITheme.White); RectTransform q = s.rectTransform; q.anchorMin = q.anchorMax = new Vector2(1, 1); q.pivot = new Vector2(0, 0); q.sizeDelta = new Vector2(4, 5 + i * 3); q.anchoredPosition = new Vector2(-104 + i * 6, -36);
+            }
+            RectTransform bat = UIFactory.Panel(screen, "Battery", new Color(1, 1, 1, 0.4f), 5f); bat.anchorMin = bat.anchorMax = new Vector2(1, 1); bat.sizeDelta = new Vector2(34, 17); bat.anchoredPosition = new Vector2(-52, -28); bat.GetComponent<Image>().pixelsPerUnitMultiplier = 3f;
+            Image fill = UIFactory.Img(bat, "Fill", UIFactory.White, UITheme.White); SetRect(fill.rectTransform, Vector2.zero, new Vector2(0.8f, 1), new Vector2(3, 3), new Vector2(0, -3));
 
-            Text battery = UIFactory.Label(inner, "Battery", "▮▮▮▮", 13, UITheme.White, TextAnchor.UpperLeft);
-            SetRect(battery.rectTransform, new Vector2(0, 1), new Vector2(0.4f, 1), new Vector2(26, -70), new Vector2(0, -48));
-            Text signal = UIFactory.Label(inner, "Signal", "((•))  ▮▮▮", 13, UITheme.White, TextAnchor.UpperRight);
-            SetRect(signal.rectTransform, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -70), new Vector2(-26, -48));
-            clock = UIFactory.Label(inner, "Clock", "12:18", 44, UITheme.White, TextAnchor.UpperCenter, UITheme.Display);
-            SetRect(clock.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -122), new Vector2(0, -56));
-            counters = UIFactory.Label(inner, "Counters", "", 15, UITheme.White, TextAnchor.UpperCenter);
-            SetRect(counters.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -124));
-            moneyLabel = UIFactory.Label(inner, "Money", "", 13, UITheme.Good, TextAnchor.UpperCenter, UITheme.Display);
-            SetRect(moneyLabel.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -172), new Vector2(0, -150));
-            titleText = UIFactory.Label(inner, "Title", "Ana Ekran", 28, UITheme.White, TextAnchor.UpperCenter, UITheme.Display);
-            SetRect(titleText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -212), new Vector2(0, -174));
+            // home: big clock, the weather, what is new, round icons and the name of the chosen one
+            homeRoot = UIFactory.Full(screen, "HomeRoot");
+            clock = UIFactory.Label(homeRoot, "Clock", "12:18", 92, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display); SetRect(clock.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -186), new Vector2(0, -74));
+            weatherIcon = UIFactory.Img(homeRoot, "WeatherIcon", Ico("weather"), UITheme.White); Pin(weatherIcon.rectTransform, new Vector2(0.5f, 1), new Vector2(-92, -206), new Vector2(40, 40));
+            counters = UIFactory.Label(homeRoot, "Counters", "", 20, UITheme.White, TextAnchor.MiddleLeft); SetRect(counters.rectTransform, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(-64, -226), new Vector2(0, -186));
+            note = Slab(homeRoot, "Note", new Color(0.08f, 0.08f, 0.11f, 0.62f), 1.3f, Vector2.zero, Vector2.zero); note.anchorMin = new Vector2(0, 1); note.anchorMax = new Vector2(1, 1); note.offsetMin = new Vector2(18, -404); note.offsetMax = new Vector2(-18, -250);
+            Button nb = note.gameObject.AddComponent<Button>(); note.GetComponent<Image>().raycastTarget = true; nb.targetGraphic = note.GetComponent<Image>(); nb.onClick.AddListener(() => { Click(); SetApp("messages"); });
+            Image bell = UIFactory.Img(note, "Bell", Ico("bell"), UITheme.White); Pin(bell.rectTransform, new Vector2(0, 1), new Vector2(30, -26), new Vector2(26, 26));
+            Text nt = UIFactory.Label(note, "Head", "BİLDİRİMLER", 15, new Color(1, 1, 1, 0.75f), TextAnchor.MiddleLeft, UITheme.Display); SetRect(nt.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(50, -42), new Vector2(-60, -10));
+            noteCount = UIFactory.Label(note, "Count", "0", 15, UITheme.White, TextAnchor.MiddleRight, UITheme.Display); SetRect(noteCount.rectTransform, new Vector2(0.7f, 1), new Vector2(1, 1), new Vector2(0, -42), new Vector2(-18, -10));
+            noteText = UIFactory.Label(note, "Text", "", 16, UITheme.White, TextAnchor.UpperLeft); SetRect(noteText.rectTransform, Vector2.zero, Vector2.one, new Vector2(18, 10), new Vector2(-16, -48)); noteText.verticalOverflow = VerticalWrapMode.Truncate;
+
+            homeGrid = UIFactory.Rect(homeRoot, "Home", new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 120), new Vector2(-14, 440));
+            GridLayoutGroup grid = homeGrid.gameObject.AddComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(82, 82); grid.spacing = new Vector2(16, 22); grid.childAlignment = TextAnchor.LowerCenter;
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 4;
+            for (int i = 0; i < apps.Length; i++) BuildTile(i);
+            RectTransform pill = Slab(homeRoot, "Name", new Color(0.05f, 0.05f, 0.08f, 0.6f), 1.15f, Vector2.zero, Vector2.zero); pill.anchorMin = new Vector2(0.5f, 0); pill.anchorMax = new Vector2(0.5f, 0); pill.sizeDelta = new Vector2(250, 46); pill.anchoredPosition = new Vector2(0, 74);
+            nameText = UIFactory.Label(pill, "Label", "", 21, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display);
+
+            // an open app: title with the way back, the money, the list
+            appRoot = UIFactory.Full(screen, "AppRoot");
+            Button back = RoundKey(appRoot, "back", new Color(1, 1, 1, 0.14f), Back); Pin(back.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(40, -86), new Vector2(46, 46));
+            titleText = UIFactory.Label(appRoot, "Title", "", 25, UITheme.White, TextAnchor.MiddleLeft, UITheme.Display); SetRect(titleText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(76, -108), new Vector2(-14, -64));
+            moneyLabel = UIFactory.Label(appRoot, "Money", "", 14, UITheme.Good, TextAnchor.MiddleLeft, UITheme.Display); SetRect(moneyLabel.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(22, -142), new Vector2(-14, -114));
+            content = UIFactory.ScrollList(appRoot, "Content", out scroll);
+            scrollRoot = scroll.gameObject;
+            SetRect(scrollRoot.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, new Vector2(6, 40), new Vector2(-6, -148));
+
+            // the bar at the bottom: home, and from home it puts the phone away
+            RectTransform bar = UIFactory.Panel(screen, "HomeBar", new Color(1, 1, 1, 0.01f), 0f); bar.anchorMin = new Vector2(0.2f, 0); bar.anchorMax = new Vector2(0.8f, 0); bar.offsetMin = Vector2.zero; bar.offsetMax = new Vector2(0, 36);
+            Button hb = bar.gameObject.AddComponent<Button>(); hb.onClick.AddListener(() => { Click(); if (app == "home") Close(); else SetApp("home"); });
+            Image stripe = UIFactory.Img(bar, "Stripe", UIFactory.Rounded, new Color(1, 1, 1, 0.85f)); stripe.type = Image.Type.Sliced; stripe.pixelsPerUnitMultiplier = 6f; Pin(stripe.rectTransform, new Vector2(0.5f, 0), new Vector2(0, 15), new Vector2(150, 6));
 
             BuildStickers(inner);
-            screen = UIFactory.Panel(inner, "Screen", new Color(0.03f, 0.2f, 0.07f, 0.98f), 18f);
-            SetRect(screen, new Vector2(0.03f, 0.16f), new Vector2(0.97f, 0.725f), Vector2.zero, Vector2.zero);
-            glow = UIFactory.Img(screen, "Glow", UIFactory.Gradient(new Color(0.2f, 0.75f, 0.3f, 0.55f), new Color(0f, 0.12f, 0.03f, 0f)), Color.white);
-            glow.raycastTarget = false;
-            SetRect(glow.rectTransform, new Vector2(0.1f, 0.25f), new Vector2(0.9f, 1f), Vector2.zero, Vector2.zero);
-
-            // home grid
-            homeGrid = UIFactory.Rect(screen, "Home", Vector2.zero, Vector2.one, new Vector2(10, 10), new Vector2(-10, -10));
-            GridLayoutGroup grid = homeGrid.gameObject.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(112, 122);
-            grid.spacing = new Vector2(16, 12);
-            grid.childAlignment = TextAnchor.UpperCenter;
-            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 3;
-            grid.padding = new RectOffset(6, 6, 10, 0);
-            for (int i = 0; i < apps.Length; i++) BuildTile(i);
-
-            // app content
-            content = UIFactory.ScrollList(screen, "Content", out scroll);
-            scrollRoot = scroll.gameObject;
-            SetRect(scrollRoot.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
-
-            // bottom keys: green "+" (open) and red back arrow, like the handset
-            RectTransform bar = UIFactory.Panel(inner, "Keys", new Color(0.1f, 0.11f, 0.12f, 1f), 14f);
-            SetRect(bar, new Vector2(0.03f, 0.085f), new Vector2(0.97f, 0.155f), Vector2.zero, Vector2.zero);
-            Button plus = KeyButton(bar, "+", new Color(0.35f, 1f, 0.4f), OpenSelected, 0f, 0.5f);
-            Button back = KeyButton(bar, "◄", new Color(1f, 0.3f, 0.3f), Back, 0.5f, 1f);
-
-            string[] navLabels = { "ANA", "HARİTA", "MESAJ", "KAYDET", "KAPAT" };
-            Action[] navActions = { () => SetApp("home"), () => SetApp("map"), () => SetApp("messages"), () => { if (GameManager.I != null) GameManager.I.SaveGame(true); }, Close };
-            for (int i = 0; i < navLabels.Length; i++)
-            {
-                Action act = navActions[i];
-                Button nb = UIFactory.Button(inner, "Nav" + i, navLabels[i], () => act(), i == 3 ? UITheme.Good : UITheme.Muted, 12);
-                RectTransform rt = nb.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(0.03f + i * 0.1884f, 0.015f);
-                rt.anchorMax = new Vector2(0.03f + (i + 1) * 0.1884f - 0.008f, 0.075f);
-                rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
-                Text tl = nb.GetComponentInChildren<Text>();
-                if (tl != null) { tl.alignment = TextAnchor.MiddleCenter; tl.rectTransform.offsetMin = new Vector2(2, 0); tl.rectTransform.offsetMax = new Vector2(-2, 0); }
-            }
-
+            BuildHand(holder);
             seedMessages();
             gameObject.SetActive(false);
         }
 
-        Button KeyButton(RectTransform parent, string label, Color color, Action onClick, float x0, float x1)
+        Image dim, weatherIcon, hand; RawImage wall; Image veil; RectTransform holder, homeRoot, appRoot, note; Text statusClock, noteText, noteCount, nameText;
+        static void Click() { if (AudioManager.I != null) AudioManager.I.UiClick(); }
+        static void Pin(RectTransform r, Vector2 a, Vector2 p, Vector2 s) { r.anchorMin = r.anchorMax = a; r.pivot = new Vector2(0.5f, 0.5f); r.sizeDelta = s; r.anchoredPosition = p; }
+        static readonly Dictionary<int, Sprite> rounds = new Dictionary<int, Sprite>();
+        /// <summary>A smooth rounded square with big corners (the shared one is made for small panels).</summary>
+        static Sprite Round(int size, int radius)
         {
-            Button b = UIFactory.Button(parent, "Key" + label, "", onClick, color, 20);
-            RectTransform rt = b.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(x0, 0); rt.anchorMax = new Vector2(x1, 1);
-            rt.offsetMin = new Vector2(3, 3); rt.offsetMax = new Vector2(-3, -3);
-            Text t = b.GetComponentInChildren<Text>();
-            t.text = label; t.fontSize = 34; t.color = color; t.alignment = TextAnchor.MiddleCenter;
-            t.rectTransform.offsetMin = Vector2.zero; t.rectTransform.offsetMax = Vector2.zero;
-            return b;
+            Sprite s; if (rounds.TryGetValue(size * 1000 + radius, out s) && s != null) return s;
+            Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; Color32[] px = new Color32[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Max(0f, Mathf.Max(radius - x - 0.5f, x + 0.5f - size + radius)), dy = Mathf.Max(0f, Mathf.Max(radius - y - 0.5f, y + 0.5f - size + radius));
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f)));
+            }
+            t.SetPixels32(px); t.Apply(); s = Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, Vector4.one * (radius + 1));
+            return rounds[size * 1000 + radius] = s;
+        }
+        static RectTransform Slab(Transform parent, string name, Color c, float tight, Vector2 lo, Vector2 hi)
+        {
+            Image im = UIFactory.Img(parent, name, Round(96, 30), c); im.type = Image.Type.Sliced; im.pixelsPerUnitMultiplier = tight; SetRect(im.rectTransform, Vector2.zero, Vector2.one, lo, hi); return im.rectTransform;
+        }
+        static readonly string[] iconOrder = { "messages", "map", "camera", "social", "bank", "stocks", "careers", "missions", "weather", "save", "cheats", "settings", "bell", "back" };
+        static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
+        static Sprite Ico(string id)
+        {
+            Sprite s; if (icons.TryGetValue(id, out s) && s != null) return s;
+            Texture2D t = Resources.Load<Texture2D>("phone_icons"); int i = Array.IndexOf(iconOrder, id); if (t == null || i < 0) return UIFactory.Circle;
+            float c = t.width / 4f; return icons[id] = Sprite.Create(t, new Rect(i % 4 * c, t.height - (i / 4 + 1) * c, c, c), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        Button RoundKey(RectTransform parent, string icon, Color c, Action act)
+        {
+            Image im = UIFactory.Img(parent, "Key_" + icon, UIFactory.Circle, c); im.raycastTarget = true; Button b = im.gameObject.AddComponent<Button>(); b.targetGraphic = im; b.onClick.AddListener(() => { Click(); act(); });
+            Image g = UIFactory.Img(im.transform, "Glyph", Ico(icon), UITheme.White); SetRect(g.rectTransform, Vector2.zero, Vector2.one, new Vector2(8, 8), new Vector2(-8, -8)); return b;
         }
 
         void BuildTile(int i)
         {
             AppDef a = apps[i];
-            RectTransform tile = UIFactory.Panel(homeGrid, "Tile_" + a.id, new Color(0.08f, 0.1f, 0.12f, 0.9f), 20f);
-            Image bg = tile.GetComponent<Image>();
-            tileBg.Add(bg);
-            Button b = tile.gameObject.AddComponent<Button>();
-            b.targetGraphic = bg;
-            int idx = i;
-            b.onClick.AddListener(() => { selected = idx; if (AudioManager.I != null) AudioManager.I.UiClick(); OpenSelected(); });
-            Text glyph = UIFactory.Label(tile, "Glyph", a.glyph, a.glyph.Length > 2 ? 30 : 44, a.color, TextAnchor.MiddleCenter, UITheme.Display);
-            SetRect(glyph.rectTransform, new Vector2(0, 0.3f), Vector2.one, Vector2.zero, Vector2.zero);
-            glyph.raycastTarget = false;
-            Text cap = UIFactory.Label(tile, "Cap", a.label, 13, UITheme.White, TextAnchor.LowerCenter);
-            SetRect(cap.rectTransform, Vector2.zero, new Vector2(1, 0.3f), new Vector2(2, 4), new Vector2(-2, 0));
-            cap.raycastTarget = false;
+            RectTransform tile = UIFactory.Rect(homeGrid, "Tile_" + a.id, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Image ring = UIFactory.Img(tile, "Ring", UIFactory.Circle, Color.white); SetRect(ring.rectTransform, Vector2.zero, Vector2.one, new Vector2(-5, -5), new Vector2(5, 5)); tileBg.Add(ring);
+            Color.RGBToHSV(a.color, out float h, out float s, out float v);
+            Image bg = UIFactory.Img(tile, "Bg", UIFactory.Circle, Color.HSVToRGB(h, Mathf.Min(1f, s * 1.25f), v * 0.72f)); bg.raycastTarget = true;
+            Image g = UIFactory.Img(tile, "Glyph", Ico(a.id), UITheme.White); SetRect(g.rectTransform, Vector2.zero, Vector2.one, new Vector2(14, 14), new Vector2(-14, -14));
+            Button b = bg.gameObject.AddComponent<Button>(); b.targetGraphic = bg; int idx = i;
+            b.onClick.AddListener(() => { selected = idx; HighlightTiles(); Click(); OpenSelected(); });
+            UnityEngine.EventSystems.EventTrigger t = bg.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+            UnityEngine.EventSystems.EventTrigger.Entry e = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter };
+            e.callback.AddListener(_ => { selected = idx; HighlightTiles(); }); t.triggers.Add(e);
         }
 
         void HighlightTiles()
         {
-            for (int i = 0; i < tileBg.Count; i++)
-                tileBg[i].color = i == selected ? (lookFor == 1 ? new Color(0.85f, 0.4f, 0.12f, 0.95f) : new Color(0.18f, 0.55f, 0.22f, 0.95f)) : lookFor == 1 ? new Color(0.13f, 0.08f, 0.2f, 0.92f) : new Color(0.08f, 0.1f, 0.12f, 0.9f);
+            for (int i = 0; i < tileBg.Count; i++) { tileBg[i].color = i == selected ? Color.white : new Color(1, 1, 1, 0f); tileBg[i].transform.parent.localScale = Vector3.one * (i == selected ? 1.06f : 1f); }
+            if (nameText != null) nameText.text = apps[Mathf.Clamp(selected, 0, apps.Length - 1)].label;
         }
 
         void seedMessages()
@@ -195,15 +214,17 @@ namespace ViceCity
         bool NomiPhone { get { return CharacterSwitch.ActiveIndex == 1 && !OnlineSession; } }
         void ApplyLook()
         {
-            int a = NomiPhone ? 1 : 0; if (a == lookFor || shellImg == null) return; lookFor = a; bool n = a == 1;
-            shellImg.color = n ? new Color(1f, 0.48f, 0.14f) : Shell; innerImg.color = n ? new Color(0.07f, 0.04f, 0.12f) : ShellDark;
-            brand.text = n ? "nomiPhone" : "bitterSweet"; brand.color = n ? new Color(1f, 0.7f, 0.35f) : new Color(0.55f, 0.85f, 1f);
-            screen.GetComponent<Image>().color = n ? new Color(0.16f, 0.07f, 0.28f, 0.98f) : new Color(0.03f, 0.2f, 0.07f, 0.98f); glow.color = n ? new Color(1.6f, 0.55f, 1.7f) : Color.white;
-            stickers.SetActive(n); clock.alignment = TextAnchor.UpperCenter; clock.color = n ? new Color(1f, 0.8f, 0.55f) : UITheme.White;
+            int a = NomiPhone ? 1 : 0;
+            PlayerController pc = GameManager.I != null ? GameManager.I.Player : null; Color skin = pc != null && pc.Avatar != null && pc.Avatar.style != null ? pc.Avatar.style.skin : new Color(0.72f, 0.52f, 0.38f);
+            if (hand != null) { float m = 1.35f; hand.color = new Color(Mathf.Min(1f, skin.r / 0.80f * m * 0.85f), Mathf.Min(1f, skin.g / 0.60f * m * 0.85f), Mathf.Min(1f, skin.b / 0.47f * m * 0.85f)); }
+            if (a == lookFor || shellImg == null) return; lookFor = a; bool n = a == 1;
+            shellImg.color = n ? new Color(0.78f, 0.42f, 0.62f) : Shell; wall.texture = Resources.Load<Texture2D>(n ? "phone_wall2" : "phone_wall1");
+            stickers.SetActive(n);
             HighlightTiles();
         }
         private bool slideOpen;
         private float slide;   // 0 hidden .. 1 shown
+        bool carHold; Vector2 lag;
 
         public void Open()
         {
@@ -241,42 +262,58 @@ namespace ViceCity
                 if (GameManager.I != null && GameManager.I.UI != null && GameManager.I.UI.Map != null) GameManager.I.UI.Map.Open();
                 return;
             }
+            if (id == "save") { if (GameManager.I != null) GameManager.I.SaveGame(true); return; }
             SetApp(id);
         }
 
         void Update()
         {
-            if (GameManager.I != null && GameManager.I.DayNight != null && clock != null)
-                clock.text = UIFactory.Clock(GameManager.I.DayNight.TimeOfDay);
-            if (body == null) return;
-            slide = Mathf.MoveTowards(slide, slideOpen ? 1f : 0f, Time.unscaledDeltaTime * 3.2f);
-            float e = 1f - Mathf.Pow(1f - slide, 3f);
-            body.anchoredPosition = new Vector2(-36f, Mathf.Lerp(-840f, 24f, e));
-            body.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-12f, 4f, e));
+            if (GameManager.I != null && GameManager.I.DayNight != null && clock != null) statusClock.text = clock.text = UIFactory.Clock(GameManager.I.DayNight.TimeOfDay);
+            if (holder == null) return;
+            if (slideOpen) carHold = GameManager.I != null && GameManager.I.InVehicle;
+            slide = Mathf.MoveTowards(slide, slideOpen ? 1f : 0f, Time.unscaledDeltaTime * (carHold ? 3.2f : 2.7f));
+            float e = 1f - Mathf.Pow(1f - slide, 3f), w = ((RectTransform)transform).rect.width, h = ((RectTransform)transform).rect.height, now = Time.unscaledTime;
+            float fit = Mathf.Min(1f, (h - 60f) / 1010f);
+            if (carHold)
+            {
+                holder.localScale = Vector3.one * 0.84f * fit;
+                holder.anchoredPosition = new Vector2(w * 0.5f - (36f + 225f * 0.84f) * fit, Mathf.Lerp(-520f, 24f + 465f * 0.84f * fit, e)); holder.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-12f, 3f, e));
+            }
+            else
+            {
+                // in the hand, in front of the eyes: it breathes a little and lags behind the mouse
+                Vector2 m = new Vector2(Mathf.Clamp(Input.mousePosition.x / Mathf.Max(1, Screen.width) - 0.5f, -0.5f, 0.5f), Mathf.Clamp(Input.mousePosition.y / Mathf.Max(1, Screen.height) - 0.5f, -0.5f, 0.5f));
+                lag = Vector2.Lerp(lag, m, 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime));
+                holder.localScale = Vector3.one * fit * Mathf.Lerp(0.9f, 1f, e);
+                holder.anchoredPosition = new Vector2(Mathf.Lerp(260f, 20f, e) - lag.x * 16f, Mathf.Lerp(-900f, h * 0.5f + 44f * fit, e) + Mathf.Sin(now * 1.3f) * 3f - lag.y * 10f);
+                holder.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-26f, -2.2f, e) + Mathf.Sin(now * 0.9f) * 0.25f);
+            }
+            dim.color = new Color(0, 0, 0, (carHold ? 0.08f : 0.3f) * e);
+            if (hand != null && hand.gameObject.activeSelf == carHold) hand.gameObject.SetActive(!carHold);
             // first person while the phone is out (on foot)
             CameraRig.PhoneView = slideOpen && GameManager.I != null && !GameManager.I.InVehicle;
+            if (slideOpen && app == "home" && slide > 0.5f)
+            {
+                int d = Input.GetKeyDown(KeyCode.RightArrow) ? 1 : Input.GetKeyDown(KeyCode.LeftArrow) ? -1 : Input.GetKeyDown(KeyCode.DownArrow) ? 4 : Input.GetKeyDown(KeyCode.UpArrow) ? -4 : 0;
+                if (d != 0) { selected = (selected + d + apps.Length) % apps.Length; HighlightTiles(); Click(); }
+                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) { Click(); OpenSelected(); }
+            }
             if (!slideOpen && slide <= 0f && gameObject.activeSelf) gameObject.SetActive(false);
         }
 
-        /// <summary>A hand holding the phone: palm under it, thumb over the left edge, fingers round the right edge.</summary>
+        /// <summary>The hand that holds the phone: one picture drawn over the handset, with the part behind it left out.</summary>
         void BuildHand(RectTransform phone)
         {
-            Color skin = new Color(0.78f, 0.56f, 0.42f), shade = new Color(0.66f, 0.45f, 0.33f);
-            RectTransform palm = UIFactory.Panel(phone, "Palm", skin, 110f);
-            palm.anchorMin = palm.anchorMax = new Vector2(0.5f, 0f); palm.pivot = new Vector2(0.5f, 1f);
-            palm.sizeDelta = new Vector2(520, 560); palm.anchoredPosition = new Vector2(40, 170);
-            palm.SetAsFirstSibling();
-            for (int i = 0; i < 4; i++)
-            {
-                RectTransform f = UIFactory.Panel(phone, "Finger" + i, i % 2 == 0 ? skin : shade, 34f);
-                f.anchorMin = f.anchorMax = new Vector2(1f, 0f); f.pivot = new Vector2(0.5f, 0.5f);
-                f.sizeDelta = new Vector2(92, 64); f.anchoredPosition = new Vector2(8, 470 - i * 82);
-            }
-            RectTransform thumb = UIFactory.Panel(phone, "Thumb", skin, 46f);
-            thumb.anchorMin = thumb.anchorMax = new Vector2(0f, 0f); thumb.pivot = new Vector2(0.5f, 0f);
-            thumb.sizeDelta = new Vector2(96, 300); thumb.anchoredPosition = new Vector2(10, -120);
-            thumb.localRotation = Quaternion.Euler(0, 0, -24f);
-            foreach (Image im in new[] { palm.GetComponent<Image>(), thumb.GetComponent<Image>() }) if (im != null) im.raycastTarget = false;
+            Texture2D t = Resources.Load<Texture2D>("phone_hand"); if (t == null) return;
+            hand = UIFactory.Img(phone, "Hand", Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f), Color.white);
+            Pin(hand.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -547f), new Vector2(1094.6f, 1459.5f));
+        }
+
+        void BuildWeather()
+        {
+            WeatherSystem w = WeatherSystem.I; if (w == null) { AddInfo("Hava durumu alınamadı."); return; }
+            AddInfo("<size=24><b><color=#FFFFFF>" + w.CurrentName + "</color></b></size>\n\n" + (OrtakoyMap.GameMode ? "İstanbul · Ortaköy" : "Los Angeles") + "\nBulut: %" + Mathf.RoundToInt(w.CloudAmount * 100f) + "\nYağmur: %" + Mathf.RoundToInt(w.RainIntensity * 100f));
+            AddInfo(w.RainIntensity > 0.2f ? "Yollar ıslak, frene erken bas." : w.Icy > 0.1f ? "Yollarda buz var, yavaş sür." : "Yollar kuru. Gezmek için güzel bir gün.");
         }
 
         /// <summary>QA helper: opens the phone straight on an app.</summary>
@@ -314,12 +351,14 @@ namespace ViceCity
         {
             UIFactory.Clear(content);
             bool home = app == "home";
-            homeGrid.gameObject.SetActive(home);
-            scrollRoot.SetActive(!home);
+            homeRoot.gameObject.SetActive(home); appRoot.gameObject.SetActive(!home); veil.gameObject.SetActive(!home);
             if (home) HighlightTiles();
             int unread = 0;
             for (int i = 0; i < messages.Count; i++) if (!messages[i].read) unread++;
-            if (counters != null) counters.text = "<color=#FFD54A>" + unread + " ✉</color>     <color=#58B8FF>" + (GameManager.I != null && GameManager.I.Missions != null && GameManager.I.Missions.Active ? 1 : 0) + " ●</color>";
+            WeatherSystem ws = WeatherSystem.I; counters.text = (ws != null ? ws.CurrentName : "Açık") + "   <color=#FFFFFFB0>" + (OrtakoyMap.GameMode ? "İstanbul" : "L.A.") + "</color>";
+            noteCount.text = unread.ToString(); string nw = "";
+            for (int i = messages.Count - 1, k = 0; i >= 0 && k < 2; i--) if (!messages[i].read) { k++; string bd = messages[i].body; nw += (k > 1 ? "\n" : "") + "<b>" + messages[i].from + "</b>  " + (bd.Length > 44 ? bd.Substring(0, 42) + "…" : bd); }
+            noteText.text = nw.Length > 0 ? nw : "Yeni bildirim yok.";
             if (GameManager.I != null)
             {
                 moneyLabel.text = "NAKİT  " + UIFactory.Money(GameManager.I.Money);
@@ -335,6 +374,7 @@ namespace ViceCity
             else if (app == "careers") BuildCareers();
             else if (app == "camera") BuildCamera();
             else if (app == "social") BuildSocial();
+            else if (app == "weather") BuildWeather();
             else BuildSettings();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         }

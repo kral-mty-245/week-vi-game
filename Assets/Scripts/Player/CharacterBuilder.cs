@@ -32,7 +32,7 @@ namespace ViceCity
     }
 
     public class CharacterRig : MonoBehaviour
-    {
+    { public CharacterStyle style; CubeAnimator cube; public CubeAnimator Cube { get { if (cube == null) cube = GetComponentInChildren<CubeAnimator>(); return cube; } }
         public Transform hips;
         public Transform torso;
         public Transform head;
@@ -136,7 +136,7 @@ namespace ViceCity
             GameObject root = new GameObject(name);
             root.transform.SetParent(parent, false);
             root.transform.localScale = Vector3.one * style.height;
-            CharacterRig rig = root.AddComponent<CharacterRig>();
+            CharacterRig rig = root.AddComponent<CharacterRig>(); rig.style = style;
             rig.renderers.Clear();
             rig.headRenderers.Clear();
 

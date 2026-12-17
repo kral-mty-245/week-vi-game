@@ -128,7 +128,7 @@ namespace ViceCity
                 want.y += (1f - wing) * climb * 12f;      // hovering on its lift nozzles
                 vel = Vector3.MoveTowards(vel, want, dt * 70f);
             }
-            float top = OrtakoyMap.PlayerInside ? 200f : 330f;
+            float top = 330f;
             if (transform.position.y > top && vel.y > 0f) vel.y = 0f;
             // the sea carries: skim over the surface, never below it
             if (overSea && transform.position.y < 1.2f) { vel.y = Mathf.Max(vel.y, (0.6f - transform.position.y) * 5f); if (jet && pitch > 0f) pitch = Mathf.MoveTowards(pitch, 0f, dt * 90f); }

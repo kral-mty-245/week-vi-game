@@ -348,33 +348,17 @@ namespace ViceCity
         {
             GameObject b = new GameObject("Boundaries");
             b.transform.SetParent(StaticRoot, false);
-            float h = 80f;
+            // 7.1: no invisible walls at the sea any more (they also cut the ferry pier in two): everybody can swim, cars
+            // sink (WorldGuard.cs). The land itself is solid far down, so nobody gets under it.
             float north = 558f + (GameData.GridMaxZ - 8) * 60f;
-            // (the old north wall is gone: the city continues into Kuzey Vice, CityNorth.cs)
-            AddWall(b.transform, new Vector3(0, h * 0.5f, -558), new Vector3(1120, h, 2));
-            // west side: two walls leave a 24 m gap for the road to the gang base
-            AddWall(b.transform, new Vector3(-558, h * 0.5f, -285), new Vector3(2, h, 546));
-            AddWall(b.transform, new Vector3(-558, h * 0.5f, (12f + north) * 0.5f), new Vector3(2, h, north - 12f));
-            // east side: the big beach (x 533..700, z -552..140) replaces the old wall in front of the sea
-            AddWall(b.transform, new Vector3(558, h * 0.5f, 199), new Vector3(2, h, 118));
-            AddWall(b.transform, new Vector3(558, h * 0.5f, (337f + north) * 0.5f), new Vector3(2, h, north - 337f));
-            AddWall(b.transform, new Vector3(630, h * 0.5f, 140), new Vector3(144, h, 2));          // north edge of the beach
-            AddWall(b.transform, new Vector3(633, h * 0.5f, -558), new Vector3(146, h, 2));         // south edge of the beach
-            AddWall(b.transform, new Vector3(702, h * 0.5f, -381.5f), new Vector3(2, h, 353));       // sea edge, south of the pier
-            AddWall(b.transform, new Vector3(702, h * 0.5f, -27.5f), new Vector3(2, h, 335));        // sea edge, north of the pier (gap = the pier)
-            // island ring (leave a gap toward the bridge)
-            for (int i = 0; i < 28; i++)
-            {
-                float a = i * Mathf.PI * 2f / 28f;
-                if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 185f)) < 18f) continue;
-                Vector3 p = IslandCenter + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 153f;
-                GameObject seg = new GameObject("IslandWall");
-                seg.transform.SetParent(b.transform, false);
-                seg.transform.position = new Vector3(p.x, 3f, p.z);
-                seg.transform.rotation = Quaternion.Euler(0, -a * Mathf.Rad2Deg + 90f, 0);
-                BoxCollider bc = seg.AddComponent<BoxCollider>();
-                bc.size = new Vector3(42f, 6f, 2f);
-            }
+            WorldGuard.Clear();
+            WorldGuard.AddRect(b.transform, -560f, 560f, -560f, north + 2f, 0f);
+            WorldGuard.AddRect(b.transform, 559f, BeachX1, BeachZ0, BeachZ1, 0.03f);
+            WorldGuard.AddRect(b.transform, GangLandX0, GangLandX1 + 1f, -GangLandZ, GangLandZ, 0f);
+            WorldGuard.AddRect(b.transform, -NorthX - 20f, NorthX + 20f, NorthZ0 - 10f, NorthZ1 + 20f, 0f);
+            WorldGuard.AddDisc(b.transform, IslandCenter, 154f, 0.2f);
+            WorldGuard.AddDisc(b.transform, FarIslandCenter, FarIslandRadius, 0.17f);
+            if (GetComponent<WorldGuard>() == null) gameObject.AddComponent<WorldGuard>();
         }
 
         void AddWall(Transform parent, Vector3 pos, Vector3 size)
@@ -454,6 +438,153 @@ namespace ViceCity
             MapCamera.Render();
             MapCamera.enabled = false;
 
+        }
+    }
+}
+
+namespace ViceCity
+{
+    using System.Collections.Generic;
+    using UnityEngine;
+
+    /// <summary>
+    /// Keeps everybody on the right side of the ground: the land of Los Angeles is solid far down (nobody swims or falls in
+    /// from below), a player who still ends up under it is lifted back, cars that leave the land sink, and spots where a
+    /// character appears are checked so nobody starts inside a building.
+    /// </summary>
+    public class WorldGuard : MonoBehaviour
+    {
+        struct Land { public Vector4 rect; public Vector3 c; public float r, top; }
+        static readonly List<Land> lands = new List<Land>();
+        public static void Clear() { lands.Clear(); }
+
+        /// <summary>A rectangle of land: solid from its surface down to 40 m.</summary>
+        public static void AddRect(Transform parent, float x0, float x1, float z0, float z1, float top)
+        {
+            lands.Add(new Land { rect = new Vector4(x0, z0, x1, z1), top = top });
+            GameObject g = new GameObject("SolidLand"); g.transform.SetParent(parent, false); g.transform.position = new Vector3((x0 + x1) * 0.5f, top - 20.02f, (z0 + z1) * 0.5f);
+            g.AddComponent<BoxCollider>().size = new Vector3(x1 - x0, 40f, z1 - z0);
+        }
+
+        /// <summary>A round island: a convex disc, solid down to 40 m.</summary>
+        public static void AddDisc(Transform parent, Vector3 c, float r, float top)
+        {
+            lands.Add(new Land { c = c, r = r, top = top });
+            const int n = 36; Vector3[] v = new Vector3[n * 2 + 2]; int[] t = new int[n * 12];
+            v[n * 2] = Vector3.zero; v[n * 2 + 1] = Vector3.down * 40f;
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2f / n; v[i] = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r); v[i + n] = v[i] + Vector3.down * 40f;
+                int j = (i + 1) % n, k = i * 12;
+                t[k] = i; t[k + 1] = n * 2; t[k + 2] = j; t[k + 3] = i + n; t[k + 4] = j + n; t[k + 5] = n * 2 + 1;
+                t[k + 6] = i; t[k + 7] = j; t[k + 8] = i + n; t[k + 9] = j; t[k + 10] = j + n; t[k + 11] = i + n;
+            }
+            Mesh m = new Mesh { name = "SolidDisc", vertices = v, triangles = t }; m.RecalculateBounds();
+            GameObject g = new GameObject("SolidLand"); g.transform.SetParent(parent, false); g.transform.position = new Vector3(c.x, top - 0.02f, c.z);
+            MeshCollider mc = g.AddComponent<MeshCollider>(); mc.convex = true; mc.sharedMesh = m;
+        }
+
+        /// <summary>Surface height of the land here; false over the sea. pad &gt; 0 asks for a spot well inside the land.</summary>
+        public static bool LandAt(Vector3 p, float pad, out float top)
+        {
+            top = 0f;
+            if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null && p.z < -3000f) return OrtakoyMap.I.Dry(p, out top);
+            for (int i = 0; i < lands.Count; i++)
+            {
+                Land l = lands[i];
+                bool on = l.r > 0f ? (new Vector2(p.x - l.c.x, p.z - l.c.z)).magnitude < l.r - pad : p.x > l.rect.x + pad && p.x < l.rect.z - pad && p.z > l.rect.y + pad && p.z < l.rect.w - pad;
+                if (on) { top = l.top; return true; }
+            }
+            return false;
+        }
+
+        // ---------------------------------------------------------------- under the world, over the water
+        float tick;
+        readonly Dictionary<Vehicle, float> sinking = new Dictionary<Vehicle, float>();
+
+        void Update()
+        {
+            tick -= Time.deltaTime; if (tick > 0f) return; tick = 0.2f;
+            GameManager g = GameManager.I; if (g == null || g.Player == null || g.Phase != GamePhase.Playing) return;
+            PlayerController p = g.Player;
+            if (!(InteriorManager.I != null && InteriorManager.I.Inside) && p.transform.position.x < 2300f && p.CurrentVehicle == null && !Ferry.Riding && p.FunSeat == null) Lift(p);
+            for (int i = Vehicle.All.Count - 1; i >= 0; i--)
+            {
+                Vehicle v = Vehicle.All[i]; if (v == null || v.def == null || v.def.boat || v.air != null || v.rb == null || v.rb.isKinematic) continue;
+                Vector3 q = v.transform.position; float top;
+                if (q.y > -0.9f || q.x > 2300f) { if (sinking.Count > 0) sinking.Remove(v); continue; }
+                if (LandAt(q, 0.5f, out top))
+                {
+                    // pushed into the ground by a crash: back on top of it
+                    if (q.y < top - 1.2f) { v.rb.linearVelocity = Vector3.zero; v.rb.angularVelocity = Vector3.zero; v.transform.position = new Vector3(q.x, top + 1f, q.z); v.transform.rotation = Quaternion.Euler(0f, v.transform.eulerAngles.y, 0f); }
+                    continue;
+                }
+                float t; sinking.TryGetValue(v, out t); t += 0.2f; sinking[v] = t;
+                Vector3 vel = v.rb.linearVelocity; v.rb.linearVelocity = new Vector3(vel.x * 0.75f, Mathf.Max(vel.y, -1.1f), vel.z * 0.75f); v.rb.angularVelocity *= 0.7f;
+                if (t <= 0.25f && AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Splash, q, 1f);
+                if (v == p.CurrentVehicle)
+                {
+                    if (t < 1.4f) continue;
+                    p.ForceExitVehicle();
+                    p.Teleport(new Vector3(q.x, Swimmers.FloatFeet, q.z), v.transform.eulerAngles.y);
+                    g.Notify("Araç batıyor, yüz!", UITheme.Cyan);
+                }
+                else if (v.driver == null && t > 7f) { sinking.Remove(v); Destroy(v.gameObject); }
+            }
+        }
+
+        static void Lift(PlayerController p)
+        {
+            Vector3 q = p.transform.position; float top;
+            if (!LandAt(q, 0.6f, out top) || q.y > top - 0.9f) return;
+            // tunnels and sunken yards are part of the map: there is a floor right under the feet there
+            RaycastHit h;
+            if (OrtakoyMap.PlayerInside && q.y > top - 6f && Physics.Raycast(q + Vector3.up * 0.4f, Vector3.down, out h, 1.2f, ~(1 << 2), QueryTriggerInteraction.Ignore)) return;
+            float y = top + 0.15f;
+            if (Physics.Raycast(new Vector3(q.x, top + 2.4f, q.z), Vector3.down, out h, 3f, ~(1 << 2), QueryTriggerInteraction.Ignore)) y = h.point.y + 0.08f;
+            Debug.Log("[Guard] player under the ground at " + q + " -> " + y.ToString("0.00"));
+            p.Teleport(SafeSpot(new Vector3(q.x, y, q.z)), p.transform.eulerAngles.y);
+        }
+
+        // ---------------------------------------------------------------- free places to stand
+        static readonly Collider[] buf = new Collider[24];
+
+        static bool Free(Vector3 p, out Vector3 at)
+        {
+            at = p; RaycastHit h;
+            bool ort = p.z < -3000f && OrtakoyMap.I != null;
+            if (ort && OrtakoyMap.I.QaWhere(p) == 2) return false;
+            // from just above head height: a ray from higher up would find the roof of the house we are in
+            if (!Physics.Raycast(p + Vector3.up * 2.3f, Vector3.down, out h, 6f, ~(1 << 2), QueryTriggerInteraction.Ignore)) return false;
+            if (h.normal.y < 0.75f || h.point.y < Swimmers.SeaTop - 0.3f) return false;
+            if (h.collider.GetComponentInParent<Vehicle>() != null || h.collider.GetComponentInParent<Pedestrian>() != null) return false;
+            at = h.point + Vector3.up * 0.05f;
+            int n = Physics.OverlapCapsuleNonAlloc(at + Vector3.up * 0.55f, at + Vector3.up * 1.6f, 0.42f, buf, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                if (buf[i] is CharacterController || buf[i].GetComponentInParent<PlayerController>() != null || buf[i].name == "SwitchTwin") continue;
+                return false;
+            }
+            // houses are hollow shells: walls on at least three sides close by plus a roof mean we are in one
+            int walls = 0;
+            for (int i = 0; i < 8; i++) if (Physics.Raycast(at + Vector3.up * 1.2f, Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward, 9f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)) walls++;
+            if (walls >= 7) return false;
+            if (walls >= 5 && Physics.Raycast(at + Vector3.up * 1.9f, Vector3.up, 60f, ~(1 << 2), QueryTriggerInteraction.Ignore)) return false;
+            return true;
+        }
+
+        /// <summary>The nearest place to `want` where a person can stand in the open: not in a wall, a house, a car or the sea.</summary>
+        public static Vector3 SafeSpot(Vector3 want)
+        {
+            Vector3 at; Physics.SyncTransforms();
+            if (Free(want, out at)) return at;
+            for (float r = 1.2f; r < 30f; r *= 1.35f)
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = (i + (r * 7f) % 1f) * Mathf.PI / 6f;
+                    if (Free(want + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r), out at)) { Debug.Log("[Guard] spot " + want + " was blocked -> " + at); return at; }
+                }
+            return want;
         }
     }
 }

@@ -52,7 +52,7 @@ namespace ViceCity
 
         void Awake()
         {
-            I = this;
+            I = this; foreach (string q in Environment.GetCommandLineArgs()) if (q.StartsWith("-vcWp=")) StartCoroutine(QaPlay(q.Substring(6)));
             NetSession.Ensure().TvChanged += OnTvChanged;
         }
 
@@ -86,6 +86,40 @@ namespace ViceCity
             ct.position = sit ? b + new Vector3(2.8f, 1.32f, 5.5f) : b + new Vector3(2.8f, 1.25f, 7.9f);
             ct.LookAt(screen);
             ShowTvBar();
+        }
+
+        /// <summary>The button on the console: the television comes on by itself.</summary>
+        void PlayOn()
+        {
+            FlatTv tv; if (!tvs.TryGetValue(flatIndex, out tv) || tv == null) return;
+            if (NetSession.I != null && tv.Channel >= 0) NetSession.I.SetTv(flatIndex, -1);
+            WeeKPlay.Ensure().PowerOn(tv, flatIndex);
+            GameManager.I.Notify("WeeK Play 5 açıldı. Kanepeye otur ve oyna.", UITheme.Cyan);
+        }
+        /// <summary>Down on the sofa with the controller: the same seat as watching TV, a little closer.</summary>
+        public void SitPlay()
+        {
+            PlayerController pl = GameManager.I.Player; if (pl == null || WeeKPlay.I == null || !WeeKPlay.I.On) return;
+            Vector3 b = CurBase; pl.SetScripted(true); pl.transform.SetPositionAndRotation(b + new Vector3(2.8f, 0.45f, 5.35f), Quaternion.identity); pl.Avatar.anim.SetSeated(true); pl.Avatar.SetVisible(false);
+            CameraRig cam = CameraRig.Instance; if (cam != null) cam.SetCinematic(true);
+            Transform ct = Camera.main.transform; ct.position = b + new Vector3(2.8f, 1.22f, 7.8f); ct.LookAt(b + new Vector3(2.8f, 1.15f, 9.65f)); float fov = Camera.main.fieldOfView; Camera.main.fieldOfView = 46f;
+            WeeKPlay.I.Sit(() =>
+            {
+                if (Camera.main != null) Camera.main.fieldOfView = fov; pl.Avatar.SetVisible(true); pl.Avatar.anim.SetSeated(false); pl.transform.position = b + new Vector3(2.8f, 0.1f, 6.3f); pl.SetScripted(false);
+                if (cam != null) { cam.SetCinematic(false); cam.SetTarget(pl.transform, false); cam.SnapBehind(); }
+            });
+        }
+        /// <summary>QA: -vcWp=&lt;folder&gt;;home;shop;turbo:1@8;... one picture of each (name@seconds, "!" = full screen) and quit.</summary>
+        IEnumerator QaPlay(string what)
+        {
+            while (GameManager.I == null || GameManager.I.Phase != GamePhase.Playing) yield return null; yield return new WaitForSecondsRealtime(4f); StartOnline(4); yield return new WaitForSecondsRealtime(4f); string[] q = what.Split(';'); PlayOn(); float end = Time.realtimeSinceStartup + 2.2f; while (Time.realtimeSinceStartup < end) yield return null; ScreenCapture.CaptureScreenshot(q[0] + "/00_boot.png"); yield return null; SitPlay();
+            for (int i = 1; i < q.Length; i++)
+            {
+                string n = q[i].TrimEnd('!'); bool f = n != q[i]; float w = 3f; int at = n.IndexOf('@'); if (at > 0) { w = float.Parse(n.Substring(at + 1), System.Globalization.CultureInfo.InvariantCulture); n = n.Substring(0, at); }
+                WeeKPlay.I.Save.full = f; WeeKPlay.I.QaFull(); WeeKPlay.I.QaOpen(n); float t0 = Time.realtimeSinceStartup; int fr = 0; while (Time.realtimeSinceStartup - t0 < w) { fr++; yield return null; }
+                Debug.Log("[QA] wp " + n + " fps " + (fr / w).ToString("0")); ScreenCapture.CaptureScreenshot(q[0] + "/" + i.ToString("00") + "_" + n.Replace(':', '_') + ".png"); yield return null; yield return null;
+            }
+            Application.Quit();
         }
 
         void CloseTv()
@@ -329,7 +363,8 @@ namespace ViceCity
         {
             Current = Space.None;
             InteriorManager.I.EndExternal();
-            if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(EntrancePos + exitOffset, exitYaw);
+            OwnDoor();
+            if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(WorldGuard.SafeSpot(EntrancePos + exitOffset), exitYaw);
         }
 
         /// <summary>Flat 5's own door: swings into the flat when you come up to it.</summary>
@@ -351,6 +386,8 @@ namespace ViceCity
             if (pl == null || lift == null || !Connected) return;
             Vector3 p = pl.transform.position, c = p - CorridorBase;
             if (!busy && !intro) Current = c.y < -4f ? Space.Lobby : !Online && c.z > 3.4f && Mathf.Abs(c.x - DoorX(4)) < 12f ? Space.Apartment : Space.Corridor;
+            // Ortaköy: the house door there has no see-through doorway, walking up to the glass takes you out
+            if (OrtakoyMap.GameMode && !busy && !intro && Current == Space.Lobby) { Vector3 ld = p - LobbyBase; if (Mathf.Abs(ld.x) < 1.6f && ld.z < 0.8f && ld.y < 3f) { LeaveToStreet(); return; } }
             if (flatHinge == null || Online) return;
             bool want = Mathf.Abs(c.y) < 2f && Mathf.Abs(c.x - DoorX(4)) < 1.5f && Mathf.Abs(c.z - 3.2f) < 1.7f;
             if (want && flatOpen <= 0.01f && AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.5f);
@@ -382,7 +419,7 @@ namespace ViceCity
         {
             NearEntrance(OrtakoyMap.GameMode && altEntrance != Vector3.zero ? altEntrance : EntrancePos);
             if (!OrtakoyMap.GameMode && viceSaved) { EntrancePos = viceEntrance; exitOffset = viceExitOffset; exitYaw = viceExitYaw; }
-            pos = EntrancePos + exitOffset; yaw = exitYaw;
+            pos = WorldGuard.SafeSpot(EntrancePos + exitOffset); yaw = exitYaw;
         }
         public void StoryExit()
         {
@@ -433,13 +470,21 @@ namespace ViceCity
             StartCoroutine(LeaveRoutine());
         }
 
+        /// <summary>You come out in the city you are in: the house has a door in Los Angeles and one in Ortaköy.</summary>
+        void OwnDoor()
+        {
+            if (OrtakoyMap.GameMode) { if (altEntrance != Vector3.zero) { EntrancePos = altEntrance; exitOffset = altExitOffset; exitYaw = altExitYaw; } }
+            else if (viceSaved && EntrancePos == altEntrance) { EntrancePos = viceEntrance; exitOffset = viceExitOffset; exitYaw = viceExitYaw; }
+        }
+
         IEnumerator LeaveRoutine()
         {
             busy = true;
             yield return Fade(1f, 0.3f);
             Current = Space.None;
             InteriorManager.I.EndExternal();
-            GameManager.I.Player.Teleport(EntrancePos + exitOffset, exitYaw);
+            OwnDoor();
+            GameManager.I.Player.Teleport(WorldGuard.SafeSpot(EntrancePos + exitOffset), exitYaw);
             yield return Fade(0f, 0.35f);
             busy = false;
         }
@@ -505,7 +550,9 @@ namespace ViceCity
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(-4.2f, 7.4f)) < 3.0f) { if (e) StartCoroutine(SleepRoutine()); return "[E]  Yatak  ·  dinlen (sabaha kadar)"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(-1.5f, 3.9f)) < 2.2f) { if (e) StartCoroutine(BreakfastRoutine(false)); return "[E]  Mutfak masası  ·  yemek ye"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(5.0f, 2.2f)) < 2.2f) { if (e) ChangeOutfit(); return "[E]  Gardırop  ·  kıyafet değiştir"; }
+                if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(1.85f, 8.9f)) < 0.95f) { if (e) { if (WeeKPlay.I != null && WeeKPlay.I.On) WeeKPlay.I.PowerOff(); else PlayOn(); } return WeeKPlay.I != null && WeeKPlay.I.On ? "[E]  WeeK Play 5  ·  kapat" : "[E]  WeeK Play 5  ·  aç"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(2.8f, 8.9f)) < 1.9f) { if (e) OpenTv(false); return "[E]  Televizyon"; }
+                if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(2.8f, 5.6f)) < 1.7f && WeeKPlay.I != null && WeeKPlay.I.On) { if (e) SitPlay(); return "[E]  Kanepeye otur  ·  WeeK Play 5 oyna"; }
                 if (Vector2.Distance(new Vector2(l.x, l.z), new Vector2(2.8f, 5.6f)) < 1.7f) { if (e) OpenTv(true); return "[E]  Kanepe  ·  otur, TV izle"; }
             }
             return "";
@@ -927,6 +974,12 @@ namespace ViceCity
             B(b, "CoffeeTable", new Vector3(2.8f, 0.25f, 6.8f), new Vector3(1.2f, 0.5f, 0.7f), wood, true);
             B(b, "TVStand", new Vector3(2.8f, 0.3f, 9.6f), new Vector3(2.2f, 0.6f, 0.5f), wood, true);
             B(b, "TV", new Vector3(2.8f, 1.15f, 9.7f), new Vector3(1.8f, 1.0f, 0.08f), MaterialLibrary.Plastic);
+            {   // the WeeK Play 5: a white shell around a dark core, lying on the stand, and its controller
+                Material wh = MaterialLibrary.Cloth(new Color(0.94f, 0.95f, 0.97f)), bk = MaterialLibrary.Cloth(new Color(0.05f, 0.05f, 0.06f));
+                B(b, "Wp5Core", new Vector3(2.3f, 0.665f, 9.43f), new Vector3(0.5f, 0.05f, 0.26f), bk); B(b, "Wp5L", new Vector3(2.3f, 0.625f, 9.43f), new Vector3(0.54f, 0.03f, 0.3f), wh); B(b, "Wp5R", new Vector3(2.3f, 0.705f, 9.43f), new Vector3(0.54f, 0.03f, 0.3f), wh);
+                B(b, "Wp5Light", new Vector3(2.3f, 0.665f, 9.298f), new Vector3(0.42f, 0.012f, 0.006f), MaterialLibrary.Neon(new Color(0.2f, 0.6f, 1f)));
+                B(b, "Pad", new Vector3(2.75f, 0.53f, 6.7f), new Vector3(0.2f, 0.05f, 0.08f), wh); B(b, "PadL", new Vector3(2.66f, 0.52f, 6.64f), new Vector3(0.05f, 0.05f, 0.14f), wh); B(b, "PadR", new Vector3(2.84f, 0.52f, 6.64f), new Vector3(0.05f, 0.05f, 0.14f), wh); B(b, "PadMid", new Vector3(2.75f, 0.56f, 6.7f), new Vector3(0.09f, 0.012f, 0.05f), bk);
+            }
             // the picture is a quad (proper left-to-right UVs, 16:9) just in front of the TV body, facing the room (-z);
             // the old screen was a box face: mirrored and stretched
             GameObject screen = GameObject.CreatePrimitive(PrimitiveType.Quad);

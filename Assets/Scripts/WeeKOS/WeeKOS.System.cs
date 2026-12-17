@@ -179,7 +179,7 @@ namespace ViceCity
                 case "firewall": if (a1 == "off" || a1 == "on") st.SetB("def.firewall", a1 == "on"); p("güvenlik duvarı: " + (st.GetB("def.firewall", true) ? "açık" : "kapalı")); break;
                 case "sfc": { int m = st.MissingSystem; st.RestoreSystemFiles(); st.Save(); p(m > 0 ? m + " sistem dosyası onarıldı." : "Bütünlük ihlali yok."); } break;
                 case "theme": st.Set("theme", a1 == "light" || a1 == "acik" || a1 == "açık" ? "acik" : "koyu"); RebuildDesktop(); break;
-                case "wallpaper": { int n; if (int.TryParse(a1, out n)) { st.SetI("wall", Mathf.Clamp(n - 1, 0, Walls.Length - 1)); RebuildDesktop(); } else for (int i = 0; i < WallNames.Length; i++) p((i + 1) + ". " + WallNames[i]); } break;
+                case "wallpaper": { int n; if (int.TryParse(a1, out n)) { st.SetB("wall.custom", true); st.SetI("wall", Mathf.Clamp(n - 1, 0, Walls.Length - 1)); RebuildDesktop(); } else for (int i = 0; i < WallNames.Length; i++) p((i + 1) + ". " + WallNames[i]); } break;
                 case "accent": { int n; if (int.TryParse(a1, out n)) { st.SetI("accent", Mathf.Clamp(n - 1, 0, Accents.Length - 1)); RebuildDesktop(); } else for (int i = 0; i < AccentNames.Length; i++) p((i + 1) + ". " + AccentNames[i]); } break;
                 case "color": st.Set("term.color", a1.Length > 0 ? a1 : "yeşil"); p("renk: yeşil, beyaz, amber, mavi, pembe (pencereyi yeniden aç)"); break;
                 case "brightness": { float v; if (float.TryParse(a1, out v)) { st.SetF("bright", Mathf.Clamp(v / 100f, 0.25f, 1f)); ApplyLook(); } p("parlaklık: " + Mathf.RoundToInt(st.GetF("bright", 1f) * 100) + "%"); } break;
@@ -577,7 +577,7 @@ namespace ViceCity
                                 RectTransform cell = UIFactory.Rect(row, "W", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero); cell.sizeDelta = new Vector2(110, 90);
                                 Image img = UIFactory.Img(cell, "G", UIFactory.Gradient(Walls[i][0], Walls[i][1]), Color.white); img.raycastTarget = true;
                                 if (st.GetI("wall", 0) == i) { Outline o = img.gameObject.AddComponent<Outline>(); o.effectColor = Accent; o.effectDistance = new Vector2(4, -4); }
-                                Button b = img.gameObject.AddComponent<Button>(); b.onClick.AddListener(() => { st.SetI("wall", ii); st.Set("wall.text", VirusRunning("wallpaper") ? "HACKED" : st.Get("wall.text")); changed(); });
+                                Button b = img.gameObject.AddComponent<Button>(); b.onClick.AddListener(() => { st.SetB("wall.custom", true); st.SetI("wall", ii); st.Set("wall.text", VirusRunning("wallpaper") ? "HACKED" : st.Get("wall.text")); changed(); });
                                 Text t = UIFactory.Label(cell, "N", WallNames[i], 12, Color.white, TextAnchor.LowerCenter);
                             }
                         }

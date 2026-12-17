@@ -114,7 +114,7 @@ namespace ViceCity
             Distance = Mathf.Lerp(Distance, targetDistance, sensitivitySmooth);
             float anchorHeight = fp ? 1.64f : 1.5f;
             Vector3 anchor = Target.position + Vector3.up * anchorHeight;
-            Quaternion rot = Quaternion.Euler(PhoneView && !FirstPerson ? Mathf.Max(Pitch, 14f) : Pitch, Yaw, 0f);
+            Quaternion rot = Quaternion.Euler(PhoneView ? Mathf.Clamp(Pitch, 16f, 34f) : Pitch, Yaw, 0f);
 
             Vector3 desired;
             if (fp)

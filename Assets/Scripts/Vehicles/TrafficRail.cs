@@ -103,7 +103,7 @@ namespace ViceCity
             v = owner;
             rng = new System.Random(seed);
             Route = route;
-            path.Clear(); idx = 0; stops.Clear();
+            path.Clear(); idx = 0; stops.Clear(); Gates.Clear(); Base = 0;
             path.AddRange(start);
             route.Extend(path, rng);
             Engage(path[0], 0f);
@@ -114,6 +114,17 @@ namespace ViceCity
         public int Limiter { get; private set; }
         public float Speed { get; private set; }
         public float Cruise = 12f;
+        /// <summary>Points already dropped from the path: Base + index names a path point for good.</summary>
+        public int Base { get; private set; }
+        /// <summary>Junctions ahead on the curved streets (NorthNet), nearest first.</summary>
+        public readonly List<NorthNet.Gate> Gates = new List<NorthNet.Gate>();
+        /// <summary>Seconds without moving (the traffic system clears cars that are stuck for long).</summary>
+        public float StuckFor { get; private set; }
+        /// <summary>Somebody drove this car after its driver lost it: it never goes back to traffic by itself.</summary>
+        public bool Taken { get; private set; }
+        Vector3 cur;                        // the place on the lane line; the car may be beside it while it overtakes
+        float side, sideTo, passLeft, waitFor, curveCap = 99f, gapSpeed, carGapNow = 999f; Vehicle blocker; Pedestrian pedAhead;
+        bool North { get { return Route is NorthTrafficRoute; } }
 
         Vehicle v;
         readonly List<Vector3> path = new List<Vector3>(24);
@@ -153,7 +164,7 @@ namespace ViceCity
 
         void Engage(Vector3 at, float speed)
         {
-            Active = true;
+            Active = true; cur = at; side = sideTo = passLeft = waitFor = 0f; StuckFor = 0f;
             Speed = speed;
             v.rb.isKinematic = true;
             v.rb.interpolation = RigidbodyInterpolation.Interpolate;
@@ -240,10 +251,10 @@ namespace ViceCity
             float dt = Time.fixedDeltaTime;
 
             // keep the path a little ahead of the car
-            if (path.Count - idx < 4)
+            if (path.Count - idx < (Route != null ? 12 : 4))
             {
                 // drop what is behind us
-                if (idx > 2) { path.RemoveRange(0, idx - 1); idx = 1; }
+                if (idx > 2) { path.RemoveRange(0, idx - 1); Base += idx - 1; idx = 1; }
                 if (Route != null) Route.Extend(path, rng);
                 else ExtendPath(AlongOf(path[path.Count - 1]));
             }
@@ -253,8 +264,9 @@ namespace ViceCity
             Speed = Mathf.MoveTowards(Speed, target, accel * dt);
 
             // advance along the polyline
-            float step = Speed * dt;
-            Vector3 pos = v.rb.position; pos.y = RoadY;
+            StuckFor = Speed < 0.3f ? StuckFor + dt : 0f;
+            float step = Speed * dt, went = step;
+            Vector3 pos = cur; pos.y = RoadY;
             Vector3 heading = transform.forward;
             int guard = 0;
             while (step > 0f && idx < path.Count && guard++ < 32)
@@ -272,11 +284,21 @@ namespace ViceCity
                     pos += heading * step; step = 0f;
                 }
             }
+            cur = pos;
+            while (Gates.Count > 0 && Base + idx > Gates[0].exit && Vector3.Dot(pos - Gates[0].exitAt, Gates[0].exitFwd) > v.def.length * 0.5f) { Gates[0].j.Leave(this, Gates[0]); Gates.RemoveAt(0); }
+            // beside the lane while passing something that stands in the way
+            if (passLeft > 0f) { passLeft -= went; if (passLeft <= 0f) sideTo = 0f; }
+            float before = side; side = Mathf.MoveTowards(side, sideTo, went * 0.45f);
+            if (Mathf.Abs(side) > 0.001f || before != side)
+            {
+                Vector3 hr = new Vector3(heading.z, 0f, -heading.x).normalized; pos += hr * side;
+                if (went > 0.001f) heading = (heading.normalized + hr * (side - before) / went).normalized;
+            }
             while (hasStop && Vector3.Dot(pos - CurStop.point, CurStop.fwd) > 0.5f) stops.RemoveAt(0);   // committed to that junction
             float pitchY = 0f;
             if (Route != null)
             {
-                pos.y = Route.GroundY(pos);
+                pos.y = Route.GroundY(pos); if (!North) cur.y = pos.y;
                 Vector3 hf = new Vector3(heading.x, 0f, heading.z).normalized;
                 pitchY = (Route.GroundY(pos + hf * 2f) - Route.GroundY(pos - hf * 2f)) / 4f;
             }
@@ -311,7 +333,8 @@ namespace ViceCity
                 float dTurn = Mathf.Max(0f, Vector3.Distance(pos, CurStop.point) - 2f);
                 target = Mathf.Min(target, Mathf.Sqrt(TurnSpeed * TurnSpeed + 2f * decel * dTurn));
             }
-            if (InCurve()) target = Mathf.Min(target, TurnSpeed);
+            if (Route != null && !North) target = Mathf.Min(target, Route is OrtakoyMap.Way ? ((OrtakoyMap.Way)Route).Cap : 9f);
+            target = Mathf.Min(target, curveCap); if (passLeft > 0f) target = Mathf.Min(target, 6.5f);
 
             // red / amber light ahead
             if (hasStop)
@@ -327,23 +350,43 @@ namespace ViceCity
                 }
             }
 
-            // what is ahead on the lane
-            scanTimer -= dt;
-            if (scanTimer <= 0f) { scanTimer = 0.1f; pedGap = ScanPeople(pos, fwd); }
-            float carGap = ScanVehicles(pos, fwd, ghostTimer > 0f);
-            float gap = Mathf.Min(pedGap, carGap);
-            if (gap < 999f)
+            // junctions of the curved streets: ask, and stop at the line until there is room
+            for (int i = 0; i < Gates.Count && i < 2; i++)
             {
-                float b = BrakeTo(gap - 2.2f, decel);
-                if (b < target) { target = b; Limiter = carGap <= pedGap ? 2 : 3; }
+                NorthNet.Gate g = Gates[i]; if (g.granted) continue;
+                float d = ArcTo(g.entry - Base) - v.def.length * 0.5f;
+                if (d > Speed * Speed / (2f * decel) + 9f) break;
+                if (Time.time > g.asked) { g.asked = Time.time + 0.15f; g.granted = g.j.Ask(this, g); }
+                if (!g.granted) { float b = BrakeTo(d - 0.4f, decel); if (b < target) { target = b; Limiter = 1; } break; }
+            }
+
+            // what is ahead on the lane, along the way the street bends
+            scanTimer -= dt;
+            if (scanTimer <= 0f)
+            {
+                scanTimer = 0.1f; BuildAhead(8f + Speed * 2.4f, passLeft > 0f ? sideTo : side);
+                pedGap = ScanPeople(); carGapNow = ScanVehicles(ghostTimer > 0f); curveCap = CurveCap(decel); if (Route is OrtakoyMap.Way && ((OrtakoyMap.Way)Route).OnRamp) curveCap = Mathf.Max(curveCap, 9f);
+            }
+            else { pedGap -= Speed * dt; carGapNow -= (Speed - gapSpeed) * dt; }
+            float carGap = carGapNow > 900f ? 999f : carGapNow;
+            if (pedGap < 900f) { float b = BrakeTo(pedGap - 1.8f, decel); if (b < target) { target = b; Limiter = 3; } }
+            if (carGap < 900f)
+            {
+                float b = carGap < 1.6f ? 0f : Mathf.Sqrt(Mathf.Max(0f, gapSpeed * gapSpeed * 0.8f + 2f * decel * (carGap - 2.2f)));
+                if (b < target) { target = b; Limiter = 2; }
             }
 
             // never wait forever behind another stopped traffic car (two left-turners facing each other ...):
-            // after 4 s it squeezes past other traffic cars. Behind a crash or a parked player car it queues and honks.
-            bool waiting = target < 0.3f && Speed < 0.3f && carGap < 999f && carGap <= pedGap;
+            // after 4 s it squeezes past other traffic cars. Behind a crash or a parked player car it queues and honks,
+            // and drives round it when the other lane is free.
+            bool waiting = target < 0.3f && Speed < 0.3f && carGap < 900f && carGap <= pedGap;
             if (waiting && blockerIsRail) blockedTimer += dt; else blockedTimer = 0f;
             if (blockedTimer > 4f) { ghostTimer = 2.5f; blockedTimer = 0f; }
             if (ghostTimer > 0f) ghostTimer -= dt;
+            bool stands = target < 0.3f && Speed < 0.3f && (Limiter == 3 || waiting && blocker != null && !blocker.OnRail);
+            waitFor = stands ? waitFor + dt : 0f;
+            if (Limiter == 3 && waitFor > 1.2f && pedAhead != null && Route != null) pedAhead.MoveAside();
+            if (waitFor > (Limiter == 3 ? 6f : 2.5f) && North && passLeft <= 0f) { waitFor = 1f; TryPass(Limiter == 3 ? pedGap : carGap, Limiter == 3 ? 1f : blocker.def.length); }
             bool queued = waiting && !blockerIsRail && !(hasStop && TrafficSignals.State(CurStop.ix, CurStop.iz, CurStop.axisZ) != TrafficSignals.Light.Green);
             if (queued)
             {
@@ -366,80 +409,139 @@ namespace ViceCity
             return Mathf.Sqrt(2f * decel * dist);
         }
 
-        bool InCurve()
+        // ---- the way ahead: the next metres of the path as points with their distance from the car
+        static readonly Vector3[] way = new Vector3[40]; static readonly float[] arc = new float[40]; static int ways;
+        void BuildAhead(float reach, float off)
         {
-            if (idx <= 0 || idx >= path.Count) return false;
-            Vector3 a = path[idx - 1], b = path[idx];
-            // curve points sit off both lane lines; straight parts are axis aligned
-            return Mathf.Abs(a.x - b.x) > 0.05f && Mathf.Abs(a.z - b.z) > 0.05f;
+            Vector3 p = cur; float a = 0f; way[0] = Beside(p, idx < path.Count ? path[idx] - p : transform.forward, off); arc[0] = 0f; ways = 1;
+            for (int i = idx; i < path.Count && ways < way.Length && a < reach; i++)
+            {
+                Vector3 d = path[i] - p; d.y = 0f; float m = d.magnitude; if (m < 0.05f) continue;
+                a += m; way[ways] = Beside(path[i], d, off); arc[ways++] = a; p = path[i];
+            }
         }
-
-        /// <summary>Distance to the nearest vehicle in our lane corridor (bumper to bumper), 999 if clear.</summary>
-        float ScanVehicles(Vector3 pos, Vector3 fwd, bool ignoreRail)
+        static Vector3 Beside(Vector3 p, Vector3 d, float off) { if (Mathf.Abs(off) < 0.01f) return p; d.y = 0f; d.Normalize(); return p + new Vector3(d.z, 0f, -d.x) * off; }
+        /// <summary>Distance along the way to the point nearest to q, if q is no further than lat beside it.</summary>
+        static float OnWay(Vector3 q, float lat)
         {
             float best = 999f;
-            blockerIsRail = false;
-            Vector3 right = new Vector3(fwd.z, 0f, -fwd.x);
-            float reach = 8f + Speed * 2.2f;
+            for (int i = 0; i + 1 < ways; i++)
+            {
+                float ax = way[i].x, az = way[i].z, bx = way[i + 1].x - ax, bz = way[i + 1].z - az, l2 = bx * bx + bz * bz; if (l2 < 1e-4f) continue;
+                float t = ((q.x - ax) * bx + (q.z - az) * bz) / l2; if (t < 0f && (i == 0 || t < -0.3f) || t > 1.3f) continue;
+                t = Mathf.Clamp01(t); float dx = q.x - ax - bx * t, dz = q.z - az - bz * t;
+                if (dx * dx + dz * dz < lat * lat) best = Mathf.Min(best, Mathf.Lerp(arc[i], arc[i + 1], t));
+            }
+            return best;
+        }
+        float ArcTo(int i)
+        {
+            Vector3 p = cur; float a = 0f;
+            for (int k = idx; k <= i && k < path.Count; k++) { Vector3 d = path[k] - p; d.y = 0f; a += d.magnitude; p = path[k]; }
+            return a;
+        }
+        /// <summary>The speed the bends ahead allow, braking in time for each of them.</summary>
+        static float CurveCap(float decel)
+        {
+            float cap = 99f;
+            for (int i = 1; i + 1 < ways; i++)
+            {
+                Vector3 a = way[i] - way[i - 1], b = way[i + 1] - way[i]; float l = (a.magnitude + b.magnitude) * 0.5f, k = Vector3.Angle(a, b) * Mathf.Deg2Rad; if (l < 0.3f || k < 0.02f) continue;
+                float v2 = Mathf.Max(16f, 3.8f * l / k); cap = Mathf.Min(cap, Mathf.Sqrt(v2 + 2f * decel * 0.7f * Mathf.Max(0f, arc[i] - 1f)));
+            }
+            return cap;
+        }
+
+        /// <summary>Bumper-to-bumper distance to the next vehicle on our way, 999 if clear.</summary>
+        float ScanVehicles(bool ignoreRail)
+        {
+            float best = 999f, reach = arc[ways - 1]; blockerIsRail = false; blocker = null; gapSpeed = 0f;
+            Vector3 fwd = transform.forward, pos = way[0];
             List<Vehicle> all = Vehicle.All;
             for (int i = 0; i < all.Count; i++)
             {
                 Vehicle o = all[i];
                 if (o == null || o == v || o.def == null || o.def.boat) continue;
-                bool oRail = o.Rail != null && o.Rail.Active;
-                if (ignoreRail && oRail && Vector3.Angle(fwd, o.transform.forward) > 30f) continue;
-                Vector3 d = o.transform.position - pos; d.y = 0f;
-                if (d.sqrMagnitude > (reach + 6f) * (reach + 6f)) continue;
-                float along = Vector3.Dot(d, fwd);
-                if (along <= 0f) continue;
-                float lat = Mathf.Abs(Vector3.Dot(d, right));
-                float halfW = v.def.width * 0.5f + o.def.width * 0.5f + 0.35f;
-                // a car turning across our path shows up sideways: use its length as width too
-                float oHalf = Mathf.Abs(Vector3.Dot(o.transform.forward, right)) * o.def.length * 0.5f;
-                if (lat > Mathf.Max(halfW, v.def.width * 0.5f + oHalf + 0.3f)) continue;
-                float gap = along - v.def.length * 0.5f - o.def.length * 0.5f;
+                Vector3 c = o.transform.position, d = c - pos; if (Mathf.Abs(d.y) > 4f) continue; d.y = 0f;
+                if (d.sqrMagnitude > (reach + 7f) * (reach + 7f)) continue;
+                Vector3 of = o.transform.forward; bool oRail = o.Rail != null && o.Rail.Active;
+                if (ignoreRail && oRail && Vector3.Angle(fwd, of) > 30f) continue;
+                float lat = (v.def.width + o.def.width) * 0.5f + 0.35f, half = o.def.length * 0.42f, a = 999f;
+                for (int k = -1; k <= 1; k++) a = Mathf.Min(a, OnWay(c + of * half * k, lat));
+                if (a > 900f || a < 0.05f) continue;
+                float gap = a - v.def.length * 0.5f - 0.4f;
                 if (gap < best)
                 {
-                    best = gap;
+                    best = gap; blocker = o;
+                    Vector3 vel = oRail ? of * o.Rail.Speed : o.rb != null && !o.rb.isKinematic ? o.rb.linearVelocity : Vector3.zero;
+                    gapSpeed = Mathf.Max(0f, Vector3.Dot(vel, fwd));
                     // only a crossing / turning traffic car may be squeezed past; a queue in our own lane never is
-                    blockerIsRail = oRail && Vector3.Angle(fwd, o.transform.forward) > 30f;
+                    blockerIsRail = oRail && Vector3.Angle(fwd, of) > 30f;
                 }
             }
             return best;
         }
 
-        /// <summary>People (and the player on foot) in front of the car.</summary>
-        float ScanPeople(Vector3 pos, Vector3 fwd)
+        /// <summary>People (and the player on foot) on the way of the car.</summary>
+        float ScanPeople()
         {
-            float best = 999f;
-            float reach = 6f + Speed * 1.6f;
-            Vector3 center = pos + fwd * (v.def.length * 0.5f + reach * 0.5f) + Vector3.up;
-            Vector3 half = new Vector3(v.def.width * 0.5f + 0.6f, 1f, reach * 0.5f);
-            int n = Physics.OverlapBoxNonAlloc(center, half, buf, Quaternion.LookRotation(fwd), 1 << Pedestrian.PedestrianLayer, QueryTriggerInteraction.Ignore);
+            pedAhead = null; float best = 999f, reach = Mathf.Min(arc[ways - 1], 6f + Speed * 1.8f + v.def.length * 0.5f), lat = v.def.width * 0.5f + 0.65f;
+            int n = Physics.OverlapSphereNonAlloc(way[0] + transform.forward * reach * 0.5f + Vector3.up, reach * 0.5f + 2f, buf, 1 << Pedestrian.PedestrianLayer, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 Pedestrian p = buf[i].GetComponentInParent<Pedestrian>();
-                if (p == null || p.IsDead) continue;
-                float g = Vector3.Dot(p.transform.position - pos, fwd) - v.def.length * 0.5f;
-                if (g < best) best = g;
+                if (p == null || p.IsDead || Route is OrtakoyMap.Way && Mathf.Abs(p.transform.position.y - cur.y) > 2.5f) continue;
+                float g = OnWay(p.transform.position, lat); if (g > reach || g < 0.05f) continue;
+                if (g - v.def.length * 0.5f < best) { best = g - v.def.length * 0.5f; pedAhead = p; }
             }
             GameManager g0 = GameManager.I;
             if (g0 != null && g0.Player != null && !g0.InVehicle)
             {
-                Vector3 d = g0.Player.transform.position - pos; d.y = 0f;
-                float along = Vector3.Dot(d, fwd);
-                float lat = Mathf.Abs(Vector3.Dot(d, new Vector3(fwd.z, 0f, -fwd.x)));
-                if (along > 0f && along < reach + v.def.length && lat < v.def.width * 0.5f + 0.8f)
-                    best = Mathf.Min(best, along - v.def.length * 0.5f);
+                Vector3 q = g0.Player.transform.position; float g = Mathf.Abs(q.y - cur.y) < 3f ? OnWay(q, lat + 0.15f) : 999f;
+                if (g <= reach && g > 0.05f) best = Mathf.Min(best, g - v.def.length * 0.5f);
             }
             return best;
+        }
+
+        /// <summary>Stands before someone who is crossing: the next one on the kerb lets it go first.</summary>
+        public bool LetGo { get { return Active && waitFor > 0.8f && Limiter == 3; } }
+
+        /// <summary>No room behind the junction for this car and those already on their way there?</summary>
+        public bool ExitFull(NorthNet.Gate g, int ahead)
+        {
+            float need = v.def.length + 3f + ahead * 7.5f; Vector3 r = new Vector3(g.exitFwd.z, 0f, -g.exitFwd.x);
+            foreach (Vehicle o in Vehicle.All)
+            {
+                if (o == null || o == v || o.def == null) continue;
+                Vector3 d = o.transform.position - g.exitAt; float f = Vector3.Dot(d, g.exitFwd); if (f < -3f || f - o.def.length * 0.5f > need || Mathf.Abs(d.y) > 3f || Mathf.Abs(Vector3.Dot(d, r)) > 2.2f + f * 0.06f) continue;
+                float sp = o.OnRail ? o.Rail.Speed : o.rb != null && !o.rb.isKinematic ? o.rb.linearVelocity.magnitude : 0f; if (sp < 2.5f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Drives round something that stands in our lane when the other lane is free long enough.</summary>
+        void TryPass(float gap, float length)
+        {
+            float need = gap + length + v.def.length + 7f;
+            foreach (NorthNet.Gate g in Gates) if (!g.granted && ArcTo(g.entry - Base) < need + 6f) return;
+            BuildAhead(need + 26f, -5.9f);
+            float a = arc[ways - 1]; bool free = true;
+            foreach (Vehicle o in Vehicle.All)
+            {
+                if (o == null || o == v || o.def == null || o.def.boat || (o.transform.position - cur).sqrMagnitude > (a + 10f) * (a + 10f)) continue;
+                for (int k = -1; k <= 1 && free; k++) if (OnWay(o.transform.position + o.transform.forward * o.def.length * 0.42f * k, (v.def.width + o.def.width) * 0.5f + 0.2f) < 900f) free = false;
+                if (!free) break;
+            }
+            scanTimer = 0f;
+            if (!free) return;
+            sideTo = -5.9f; passLeft = need;
         }
 
         /// <summary>Hit, shot or jacked: become a free physics car (keeps its momentum).</summary>
         public void Release()
         {
             if (!Active) return;
-            Active = false;
+            Active = false; foreach (NorthNet.Gate g in Gates) g.j.Leave(this, g); Gates.Clear();
             v.rb.isKinematic = false;
             v.rb.linearVelocity = transform.forward * Speed;
             v.cruise = false;
@@ -450,8 +552,18 @@ namespace ViceCity
 
         void Update()
         {
-            if (Active || v == null || v.IsDead || v.driver != null) return;
-            if (Route != null) return;   // off-grid map: a released car stays where it is
+            if (Active || v == null || v.IsDead) return;
+            if (v.driver != null) { Taken = true; return; }
+            StuckFor += Time.deltaTime;
+            if (Route != null)
+            {
+                if (Route is OrtakoyMap.Way && !Taken && !v.claimed) { resumeTimer -= Time.deltaTime; if (resumeTimer > 0f) return; resumeTimer = 1.5f; if (v.rb.linearVelocity.sqrMagnitude < 1f) BackOnWay(); return; }
+                if (!North || Taken || v.claimed) return;   // off-grid map: a released car stays where it is
+                resumeTimer -= Time.deltaTime; if (resumeTimer > 0f) return; resumeTimer = 1.5f;
+                if (v.rb.linearVelocity.sqrMagnitude < 1f) Rejoin();
+                return;
+            }
+            if (Taken) return;
             // rejoin the traffic when the car stands straight in a lane again
             resumeTimer -= Time.deltaTime;
             if (resumeTimer > 0f) return;
@@ -478,5 +590,33 @@ namespace ViceCity
             ExtendPath(along);
             Engage(lane, 0f);
         }
+
+        /// <summary>Istanbul: back onto the way it was on when it was hit.</summary>
+        void BackOnWay()
+        {
+            if (transform.up.y < 0.85f) return; Vector3 p = transform.position; int b = -1; float bd = 100f;
+            for (int i = Mathf.Max(0, idx - 2); i < path.Count; i++) { float d = (path[i] - p).sqrMagnitude; if (d < bd) { bd = d; b = i; } }
+            if (b < 0) return; while (b + 1 < path.Count && (path[b] - p).sqrMagnitude < 49f) b++;
+            Vector3 f = path[b] - p; f.y = 0f; if (Vector3.Angle(f, transform.forward) > 75f) return;
+            path.RemoveRange(0, b); path.Insert(0, p); idx = 0; stops.Clear(); v.hold = false; v.cruise = true; Engage(p, 0f);
+        }
+
+        /// <summary>The shaken driver steers back into the nearest lane and drives on.</summary>
+        void Rejoin()
+        {
+            if (transform.up.y < 0.85f) return;
+            Vector3 p = transform.position; int road = -1; float at = 0f, bd = 13f;
+            for (int r = 0; r < CityGenerator.NorthRoads.Count; r++) { float s, d = NorthNet.Near(r, p, out s); if (d < bd) { bd = d; road = r; at = s; } }
+            if (road < 0 || NorthNet.InJunction(p)) return;
+            int dr = NorthNet.IsRing(road) || Vector3.Dot(NorthNet.Dir(road, at), transform.forward) >= 0f ? 1 : -1; float len = NorthNet.Len(road), to = at + dr * 9f;
+            if (!NorthNet.IsRing(road) && (to < 4f || to > len - 4f)) return;
+            Vector3 q = NorthNet.At(road, to, dr), f = q - p; f.y = 0f; if (Vector3.Angle(f, transform.forward) > 75f) return;
+            v.hold = false; v.cruise = true;
+            path.Clear(); idx = 0; stops.Clear(); Gates.Clear(); Base = 0;
+            p.y = NorthNet.Y; path.Add(p); path.Add(q);
+            Route = new NorthTrafficRoute(this, road, to, dr, true); Route.Extend(path, rng); Engage(p, 0f);
+        }
+
+        void OnDestroy() { foreach (NorthNet.Gate g in Gates) g.j.Leave(this, g); }
     }
 }

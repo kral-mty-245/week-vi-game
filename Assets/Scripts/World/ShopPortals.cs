@@ -272,6 +272,8 @@ namespace ViceCity
             if (inside && !InteriorManager.I.Inside) { inside = false; prevZ = -99f; }
             if (!inside && InteriorManager.I.Inside && HomeManager.I != null && HomeManager.I.Connected)
             {
+                // Ortaköy: the open doorway leads to the building in Los Angeles, so it stays shut there (Home.cs lets you out)
+                if (OrtakoyMap.GameMode) { if (live != null) Close(); return; }
                 // woke up in bed / came in with a key: the street door is open behind you all the same
                 if (live == null || !live.home) { if (live != null) Close(); foreach (Front hf in fronts) if (hf.home) { Open(hf); break; } }
                 if (live != null) { inside = true; prevZ = 99f; }

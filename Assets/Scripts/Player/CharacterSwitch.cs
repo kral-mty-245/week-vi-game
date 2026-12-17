@@ -120,7 +120,8 @@ namespace ViceCity
             if (I == null || I.twin == null || h == null) return;
             Vector3 p; float y; h.StoryDoor(out p, out y);
             I.twin.transform.SetParent(null, true);
-            I.twin.transform.position = p + Quaternion.Euler(0f, y, 0f) * new Vector3(3.2f, 0f, 0.6f);
+            I.twin.SetActive(false);
+            I.twin.transform.position = WorldGuard.SafeSpot(p + Quaternion.Euler(0f, y, 0f) * new Vector3(1.8f, 0f, 0.9f));
             I.twin.transform.rotation = Quaternion.Euler(0f, y, 0f);
         }
         public static void StoryFly() { if (I != null && !I.busy) { I.busy = true; I.StartCoroutine(I.Transition()); } }
@@ -157,7 +158,9 @@ namespace ViceCity
                 yaw = PlayerPrefs.GetFloat("vcSwYaw");
             }
             else { pos = PickStartSpot(p.transform.position); yaw = Random.Range(0f, 360f); }
-            twin.transform.position = pos;
+            twin.SetActive(false);
+            twin.transform.position = pos.z < -3000f && !OrtakoyMap.GameMode ? pos : WorldGuard.SafeSpot(pos);
+            twin.SetActive(true);
             twin.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
             active = 0;
@@ -335,6 +338,7 @@ namespace ViceCity
             twin.transform.position = pPos;
             twin.transform.rotation = Quaternion.Euler(0f, pYaw, 0f);
             if (save) OrtakoyMap.Follow(tPos);   // the two can be in different cities
+            float landY; if (takeCar == null && !StoryHold && WorldGuard.LandAt(tPos, 0.5f, out landY)) tPos = WorldGuard.SafeSpot(tPos);
             p.TeleportTo(tPos, tYaw);
             active = 1 - active;
             twinCar = leftCar;

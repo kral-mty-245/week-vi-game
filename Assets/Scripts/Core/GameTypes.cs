@@ -165,6 +165,8 @@ namespace ViceCity
         public static bool PadLightBar { get { return PlayerPrefs.GetInt("vc_padlight", 1) == 1; } set { PlayerPrefs.SetInt("vc_padlight", value ? 1 : 0); } }
         /// <summary>4.15: the new curved city (true) or the classic 60 m grid (false). Takes effect when the world is built.</summary>
         public static bool NewCity { get { return PlayerPrefs.GetInt("vc_new_city", 1) == 1; } set { PlayerPrefs.SetInt("vc_new_city", value ? 1 : 0); PlayerPrefs.Save(); } }
+        /// <summary>7.1: saving by itself (every 75 seconds, at checkpoints and after missions).</summary>
+        public static bool AutoSave { get { return PlayerPrefs.GetInt("vc_autosave", 1) == 1; } set { PlayerPrefs.SetInt("vc_autosave", value ? 1 : 0); PlayerPrefs.Save(); } }
         public static bool Notifications { get { return PlayerPrefs.GetInt("vc_notify", 1) == 1; } set { PlayerPrefs.SetInt("vc_notify", value ? 1 : 0); } }
         public static bool Subtitles { get { return PlayerPrefs.GetInt(KeySubtitles, 1) == 1; } set { PlayerPrefs.SetInt(KeySubtitles, value ? 1 : 0); } }
         public static float FieldOfView { get { return PlayerPrefs.GetFloat(KeyFov, 62f); } set { PlayerPrefs.SetFloat(KeyFov, value); } }

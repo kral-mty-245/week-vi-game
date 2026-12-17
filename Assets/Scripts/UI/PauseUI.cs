@@ -271,6 +271,13 @@ namespace ViceCity
                 notifyLabel.text = "ÜST BİLDİRİMLER · " + (GameSettings.Notifications ? "AÇIK" : "KAPALI");
             });
             notifyLabel.text = "ÜST BİLDİRİMLER · " + (GameSettings.Notifications ? "AÇIK" : "KAPALI");
+            Text autoLabel = null;
+            autoLabel = MakeToggle(card, "OTOKAYIT", -558, () =>
+            {
+                GameSettings.AutoSave = !GameSettings.AutoSave;
+                autoLabel.text = "OTOMATİK KAYIT · " + (GameSettings.AutoSave ? "AÇIK" : "KAPALI");
+            });
+            autoLabel.text = "OTOMATİK KAYIT · " + (GameSettings.AutoSave ? "AÇIK" : "KAPALI");
             Button full = UIFactory.Button(card, "Full", "TAM EKRAN", () =>
             {
                 GameSettings.Fullscreen = !GameSettings.Fullscreen;

@@ -109,6 +109,7 @@ namespace ViceCity
                 return;
             }
             StoryUI.Get.Fade(0f, 0.8f);
+            chilling = NextMain != null;
             g.Notify("Hikâye kaldığı yerden devam ediyor  ·  %" + Percent, UITheme.Cyan);
             if (pending != null && !string.IsNullOrEmpty(pending.storyMission))
             {
@@ -269,7 +270,7 @@ namespace ViceCity
                 G.Hud.ShowMissionComplete(m.title, Mathf.RoundToInt(m.money), m.xp);
             }
             G.SaveGame(false);
-            freeAt = Time.time + 1.5f;
+            freeAt = Time.time + 1.5f; PlanNext();
             if (auto) { StoryMission n = NextMain; if (n != null && Array.IndexOf(Environment.GetCommandLineArgs(), "-vcStoryChain") >= 0) StartMission(n, 0, true); }
         }
 
@@ -322,7 +323,8 @@ namespace ViceCity
                 if (ReplyPrompt.PadPressed(1)) skip = true;
                 if (g.Phase == GamePhase.Playing) g.SetPhase(GamePhase.Cutscene);
             }
-            if (cur == null) { FreeTick(g); return; }
+            if (cur == null) { FreeTick(g); if (cur == null) NextTick(g); return; }
+            if (nextHint != null) Hint(false, null);
             if (failText != null)
             {
                 if (!asking && Time.unscaledTime > failAt && g.Phase == GamePhase.Playing && !g.IsModalOpen) AskRetry();

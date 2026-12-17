@@ -85,12 +85,12 @@ namespace ViceCity
             if (built) return;
             float t0 = Time.realtimeSinceStartup;
             rnd = new System.Random(1853);   // the year the mosque was started
-            Load(); Landscape(); Graph(); Materials();
+            Load(); Landscape(); Graph(); DeckGraph(); TrafficGraph(); Materials(); AirportMaterials();
             root = new GameObject("Ortakoy").transform;
             root.position = Offset;
-            Terrain(); Roads(); Quay(); Houses(); Schools(); Mosque(); Bridge(); Greenery(); Square(); Parks(); Tesrifatci(); FarShore();
+            Terrain(); Roads(); Quay(); Houses(); Schools(); Mosque(); Bridge(); Greenery(); Square(); Parks(); Tesrifatci(); Decks(); FarLand(); Airport();
             Flush();
-            Boats(); StreetPlates(); Edges(); Roadworks(); ParkProps();
+            Boats(); StreetPlates(); Edges(); Roadworks(); ParkProps(); RoadSigns(); AirportStart();
             Physics.SyncTransforms();
             foreach (Spot s in spots) AddSpot(s);
             foreach (Transform t in root.GetComponentsInChildren<Transform>()) if (t.gameObject.layer == 0 && t.name != "Mesh" && t.GetComponent<Renderer>() != null) t.gameObject.layer = CityGenerator.SmallPropLayer;
@@ -99,7 +99,7 @@ namespace ViceCity
             parts.Clear();
         }
 
-        static readonly string[] Floors = { "grass", "pave", "road", "cobble", "walk", "sand", "rubber", "rubber2", "soil" };
+        static readonly string[] Floors = { "grass", "pave", "road", "cobble", "walk", "sand", "rubber", "rubber2", "soil", "apFloor", "apron" };
         void Flush()
         {
             foreach (KeyValuePair<string, Part> kv in parts)
@@ -115,6 +115,7 @@ namespace ViceCity
                 MeshRenderer r = g.AddComponent<MeshRenderer>();
                 r.sharedMaterial = mats[k[0]];
                 if (k[0] == "grass" || k[0] == "pave" || k[0] == "road" || k[0] == "cobble" || k[0] == "walk" || k[0] == "line" || k[0] == "lamp" || k[0] == "glass" || k[0] == "gold" || k[0] == "plinth" || k[0] == "hill" || k[0] == "iron" || k[0] == "cgAmber" || k[0] == "cgClear" || k[0] == "cgStained") r.shadowCastingMode = ShadowCastingMode.Off;
+                AddCull(r, k[0], new Vector3(float.Parse(k[2]) * Chunk, 0f, 0f));
                 if (k[1] == "1") { MeshCollider mc = g.AddComponent<MeshCollider>(); mc.sharedMesh = mesh; if (System.Array.IndexOf(Floors, k[0]) >= 0) CarContacts.AddGround(mc); }
             }
         }
@@ -249,6 +250,7 @@ namespace ViceCity
         {
             foreach (Road r in roads)
             {
+                if (r.hidden) continue;
                 string mat = r.kind <= 1 ? "road" : r.kind == 2 ? (r.w > 5f && !r.name.StartsWith("Çevirmeci") ? "road" : "cobble") : r.kind == 3 ? "cobble" : "walk";
                 float lift = Lift[r.kind], hw = r.w * 0.5f; int across = Mathf.Max(1, Mathf.CeilToInt(r.w / 2.2f));
                 List<Vector2> pts = new List<Vector2>();
@@ -304,7 +306,7 @@ namespace ViceCity
                 }
             }
         }
-        Vector3 On(Vector2 p, float lift) { return new Vector3(p.x, Land(p.x, p.y) + lift, p.y); }
+        Vector3 On(Vector2 p, float lift) { float oy; if (Over(p, out oy)) return new Vector3(p.x, oy + lift, p.y); return new Vector3(p.x, Land(p.x, p.y) + lift, p.y); }
 
         void Lamp(Vector2 p, Vector2 dir)
         {
@@ -495,53 +497,6 @@ namespace ViceCity
             for (int i = 0; i < 8; i++) { float a0 = i / 8f * Mathf.PI, a1 = (i + 1) / 8f * Mathf.PI; Tri(m, c, c + t * Mathf.Cos(a0) * r + up * Mathf.Sin(a0) * r, c + t * Mathf.Cos(a1) * r + up * Mathf.Sin(a1) * r, Vector2.zero, Vector2.zero, Vector2.zero, n); }
         }
 
-        // ---------------------------------------------------------------- the Bosphorus bridge
-        void Bridge()
-        {
-            Vector3 t0 = new Vector3(596f, 64f, -6f), t1 = new Vector3(1553f, 64f, -1220f), d = (t1 - t0).normalized, r = Vector3.Cross(Vector3.up, d), up = Vector3.up;
-            Vector3 far = new Vector3(99999f, 0f, 0f); Part s = M("steel", t0, true), s2 = M("steel", far, false), ro = M("road", far, false), red = M("red", far, false);
-            float span = (t1 - t0).magnitude;
-            OBox(s2, (t0 + t1) * 0.5f, r * 14f, up * 1.4f, d * span * 0.5f); OBox(ro, (t0 + t1) * 0.5f + up * 1.45f, r * 12.5f, up * 0.06f, d * span * 0.5f);
-            foreach (Vector3 t in new[] { t0, t1 })
-            {
-                Part q = t == t0 ? s : s2; float g = t == t0 ? Land(t.x, t.z) : 0f;
-                for (int k = -1; k <= 1; k += 2) OBox(q, new Vector3(t.x, (165f + g) * 0.5f, t.z) + r * k * 16.5f, r * 2.6f, up * (165f - g) * 0.5f, d * 3.4f);
-                foreach (float y in new[] { 60f, 112f, 160f }) OBox(q, new Vector3(t.x, y, t.z), r * 16f, up * 2.6f, d * 2.4f);
-                for (int k = -1; k <= 1; k += 2) Box(red, new Vector3(t.x, 166f, t.z) + r * k * 16.5f, new Vector3(1.2f, 1.2f, 1.2f));
-            }
-            const int N = 48;
-            for (int k = -1; k <= 1; k += 2)
-            {
-                Vector3 pv = Vector3.zero;
-                for (int i = 0; i <= N; i++)
-                {
-                    float u = i / (float)N, y = Mathf.Lerp(70f, 162f, (2f * u - 1f) * (2f * u - 1f));
-                    Vector3 p = Vector3.Lerp(t0, t1, u) + r * k * 15f; p.y = y;
-                    if (i > 0) OBox(s2, (p + pv) * 0.5f, r * 0.3f, Vector3.Cross(r, (p - pv).normalized) * 0.3f, (p - pv) * 0.5f);
-                    if (i > 0 && i < N) OBox(s2, new Vector3(p.x, (y + 65f) * 0.5f, p.z), r * 0.07f, up * (y - 65f) * 0.5f, d * 0.07f);
-                    pv = p;
-                }
-                for (int e = 0; e < 2; e++)   // back stays
-                {
-                    Vector3 p = (e == 0 ? t0 : t1) + r * k * 15f, q = p + d * (e == 0 ? -230f : 230f); p.y = 162f; q.y = 66f;
-                    OBox(s2, (p + q) * 0.5f, r * 0.3f, Vector3.Cross(r, (q - p).normalized) * 0.3f, (q - p) * 0.5f);
-                }
-            }
-            // the viaduct over the quarter
-            Vector3[] v = { t0, new Vector3(440f, 64f, 190f), new Vector3(240f, 66f, 420f), new Vector3(-8f, 70f, 566f), new Vector3(-420f, 90f, 690f) };
-            for (int i = 1; i < v.Length; i++)
-            {
-                Vector3 a = v[i - 1], b = v[i], e = (b - a).normalized, q = Vector3.Cross(Vector3.up, e).normalized; float l = (b - a).magnitude;
-                OBox(M("steel", (a + b) * 0.5f, false), (a + b) * 0.5f, q * 14f, up * 1.3f, e * (l * 0.5f + 2f)); OBox(M("road", (a + b) * 0.5f, false), (a + b) * 0.5f + up * 1.35f, q * 12.5f, up * 0.06f, e * (l * 0.5f + 2f));
-                for (float t = 30f; t < l; t += 52f) for (int k = -1; k <= 1; k += 2)
-                {
-                    Vector3 p = a + e * t + q * k * 8.5f; float g = Land(p.x, p.z);
-                    Vector2 at = new Vector2(p.x, p.z);
-                    if (p.y - g > 3f && !OnRoad(at, null, 1.5f) && !houses.Exists(x => (x.p[0] - at).sqrMagnitude < 6400f && (Inside(at, x.p) || EdgeDist(at, x.p) < 2.2f))) OBox(M("stone", p, true), new Vector3(p.x, (p.y + g) * 0.5f - 1f, p.z), q * 1.6f, up * (p.y - g) * 0.5f, e * 1.1f);
-                }
-            }
-        }
-
         // ---------------------------------------------------------------- trees, square, opposite shore
         void Blob(string mat, Vector3 key, Vector3 c, float r)
         {
@@ -594,31 +549,12 @@ namespace ViceCity
             }
         }
 
-        void FarShore()
-        {
-            Vector3 u = new Vector3(0.45f, 0f, 0.893f), o = new Vector3(0.893f, 0f, -0.45f), c = new Vector3(1480f, 0f, -1170f), far = new Vector3(99999f, 0f, 0f);
-            Part h = M("hill", far, false); float[] dd = { 0f, 60f, 260f, 560f, 1000f }; float[] hh = { 1.5f, 6f, 42f, 78f, 66f };
-            for (int i = -14; i < 14; i++) for (int k = 1; k < 5; k++)
-            {
-                Vector3 a = Sh(c, u, o, i, dd[k - 1], hh[k - 1]), b = Sh(c, u, o, i + 1, dd[k - 1], hh[k - 1]), d = Sh(c, u, o, i + 1, dd[k], hh[k]), e = Sh(c, u, o, i, dd[k], hh[k]);
-                Flat(h, a, b, d, 10f); Flat(h, a, d, e, 10f);
-                if (k < 4) for (int q = 0; q < 5; q++)
-                {
-                    Vector3 p = Vector3.Lerp(Vector3.Lerp(a, b, R(0f, 1f)), Vector3.Lerp(e, d, 0.5f), R(0.05f, 0.95f)); float y = R(7f, 15f); int m = rnd.Next(3);
-                    Vector3 size = new Vector3(R(10f, 18f), y, R(10f, 16f));
-                    Box(M(m == 0 ? "cream" : m == 1 ? "pink" : "white", far, false), p + Vector3.up * y * 0.35f, size, 27f); Box(M("tile", far, false), p + Vector3.up * (y * 0.85f + 0.5f), new Vector3(size.x + 1f, 1f, size.z + 1f), 27f);
-                }
-            }
-            Quad(M("stone", far, false), Sh(c, u, o, -14, 0f, -5f), Sh(c, u, o, 14, 0f, -5f), Sh(c, u, o, 14, 0f, 1.5f), Sh(c, u, o, -14, 0f, 1.5f), Vector2.zero, Vector2.one, -o);
-        }
-        static Vector3 Sh(Vector3 c, Vector3 u, Vector3 o, int i, float d, float h) { float q = h > 5f ? 1f + 0.35f * Mathf.Sin(i * 1.3f + d * 0.01f) : 1f; return c + u * (i * 130f) + o * d + Vector3.up * h * q; }
-
         // ---------------------------------------------------------------- separate objects
         void Boats()
         {
             GameObject w = new GameObject("Bogaz");   // its own water plane: the Los Angeles ocean ends far to the north
-            w.transform.SetParent(root, false); w.transform.localPosition = new Vector3(700f, Swimmers.SeaTop, -900f);
-            w.AddComponent<MeshFilter>().sharedMesh = MeshFactory.PlaneMesh(5200f, 4200f, 260f, 210f); w.AddComponent<MeshRenderer>().sharedMaterial = MaterialLibrary.Water;
+            w.transform.SetParent(root, false); w.transform.localPosition = new Vector3(1500f, Swimmers.SeaTop, -1700f);
+            w.AddComponent<MeshFilter>().sharedMesh = MeshFactory.PlaneMesh(9600f, 9600f, 480f, 480f); w.AddComponent<MeshRenderer>().sharedMaterial = MaterialLibrary.Water;
             // the ferry lies at the head of the pier, bow to the Bosphorus; the pier is on its right
             Vector3 d = (new Vector3(351f, 0f, -423f) - new Vector3(334f, 0f, -392f)).normalized, rt = Vector3.Cross(Vector3.up, d);
             Ferry.Create(root, Offset + new Vector3(351f, 0f, -423f) + d * (-1.6f - Ferry.DoorZ) - rt * 9.7f, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, true);
@@ -635,7 +571,7 @@ namespace ViceCity
             HashSet<string> done = new HashSet<string>(); Material blue = MaterialLibrary.Cloth(new Color(0.07f, 0.2f, 0.5f));
             foreach (Road r in roads)
             {
-                if (r.name == "" || r.kind == 0 || r.kind > 3 || !done.Add(r.name)) continue;
+                if (r.hidden || r.name == "" || r.kind == 0 || r.kind > 3 || !done.Add(r.name)) continue;
                 int m = r.p.Length / 2; Vector2 a = r.p[Mathf.Max(0, m - 1)], b = r.p[m], d = (b - a).normalized, n = new Vector2(d.y, -d.x), p = Vector2.Lerp(a, b, 0.5f) + n * (r.w * 0.5f + 0.5f);
                 Transform t = new GameObject("StreetPlate").transform; t.SetParent(root, false); t.localPosition = On(p, 0f); t.localRotation = Quaternion.LookRotation(V(d, 0f));
                 MeshFactory.Box(t, "Pole", new Vector3(0f, 1.4f, 0f), new Vector3(0.07f, 2.9f, 0.07f), mats["steel"]); MeshFactory.Box(t, "Plate", new Vector3(0f, 2.75f, 0f), new Vector3(1.7f, 0.42f, 0.05f), blue);
@@ -703,7 +639,7 @@ namespace ViceCity
         /// <summary>Invisible walls at the edge of the quarter.</summary>
         void Edges()
         {
-            float x0 = gx0 + 4f, x1 = gx0 + (nx - 1) * st - 4f, z0 = gz0 - 60f, z1 = gz0 + (nz - 1) * st - 4f;
+            float x0 = gx0 + 4f, x1 = 5000f, z0 = -5600f, z1 = gz0 + (nz - 1) * st - 4f;
             Wall(new Vector3(x0, 60f, (z0 + z1) * 0.5f), new Vector3(2f, 300f, z1 - z0)); Wall(new Vector3(x1, 60f, (z0 + z1) * 0.5f), new Vector3(2f, 300f, z1 - z0));
             Wall(new Vector3((x0 + x1) * 0.5f, 60f, z0), new Vector3(x1 - x0, 300f, 2f)); Wall(new Vector3((x0 + x1) * 0.5f, 60f, z1), new Vector3(x1 - x0, 300f, 2f));
         }

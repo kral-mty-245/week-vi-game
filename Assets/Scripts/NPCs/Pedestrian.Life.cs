@@ -517,6 +517,7 @@ namespace ViceCity
         /// <summary>Called when a civilian picks a new walk target: sometimes they stop to do something instead.</summary>
         bool TryStartActivity()
         {
+            if (onRoad || NorthNet.Clear(transform.position, -1) < 0.2f && CityGenerator.InNorth(transform.position) && !OrtakoyMap.PlayerInside) return false;   // not in the middle of the street
             if (!CanAct || activity != Act.None || NpcManager.I == null) return false;
             if (ActiveCount > NpcManager.I.pedestrians.Count * 0.35f) return false;
             float hour = GameManager.I.DayNight != null ? GameManager.I.DayNight.TimeOfDay : 14f;

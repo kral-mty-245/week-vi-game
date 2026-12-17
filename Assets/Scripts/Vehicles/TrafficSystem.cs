@@ -36,7 +36,7 @@ namespace ViceCity
         /// <summary>Fills the roads around the player at game start (needs the player to exist), and puts boats on the water.</summary>
         public void PopulateInitial()
         {
-            for (int i = 0; i < Mathf.RoundToInt(maxTraffic * 0.85f); i++) SpawnTrafficCar(true);
+            for (int i = 0; i < Mathf.RoundToInt(maxTraffic * 0.7f); i++) SpawnTrafficCar(true);
             for (int i = 0; i < boats.Count; i++) if (boats[i] != null) Destroy(boats[i].gameObject);
             boats.Clear();
             string[] ids = { "boat", "fastboat", "boat", "fastboat", "boat", "boat" };
@@ -105,6 +105,10 @@ namespace ViceCity
                     Destroy(v.gameObject);
                     continue;
                 }
+                if (v.Rail != null && v.Rail.StuckFor > (v.Rail.Active ? 45f : 20f) && !v.claimed && !v.missionTarget && v.Rail.Route is NorthTrafficRoute && !v.Rail.Taken && OutOfSight(v.transform.position, pp))
+                {
+                    traffic.RemoveAt(i); Destroy(v.gameObject); continue;   // a wreck or a car that found no way: tidied up when nobody looks
+                }
                 if (v.Rail != null) continue;   // lane-locked (or a released wreck waiting to rejoin): no waypoint planning
                 if (!v.hasNext && (v.aiTarget == Vector3.zero || Vector3.Distance(v.transform.position, v.aiTarget) < 9f))
                 {
@@ -116,7 +120,7 @@ namespace ViceCity
             if (spawnAcc >= 0.5f)
             {
                 spawnAcc = 0f;
-                int missing = mirror ? 0 : Mathf.RoundToInt(maxTraffic * Mathf.Min(1.8f, 0.6f + 0.4f * NetSession.CityPlayers)) - traffic.Count;
+                int missing = mirror ? 0 : Mathf.RoundToInt(maxTraffic * 0.78f * Mathf.Min(1.8f, 0.6f + 0.4f * NetSession.CityPlayers)) - traffic.Count;
                 for (int n = 0; n < Mathf.Min(3, missing); n++) SpawnTrafficCar();
             }
 
@@ -130,6 +134,13 @@ namespace ViceCity
                     Destroy(v.gameObject);
                 }
             }
+        }
+
+        static bool OutOfSight(Vector3 p, Vector3 pp)
+        {
+            float d = NetSession.NearestPlayerDist(p, pp); if (d > 110f) return true; if (d < 22f) return false;
+            Camera c = Camera.main; if (c == null || NetSession.HostingOthers) return false;
+            Vector3 q = c.WorldToViewportPoint(p + Vector3.up); return q.z < -4f || q.x < -0.15f || q.x > 1.15f;
         }
 
         void SpawnTrafficCar(bool initial = false)
@@ -205,7 +216,7 @@ namespace ViceCity
                 int d = ring || rng.NextDouble() < 0.5 ? 1 : -1;
                 Vector3 pos = NorthTrafficRoute.LanePoint(r, i, d);
                 float dist = Vector3.Distance(pos, pp);
-                if (dist < (initial ? 25f : 60f) || dist > 150f) continue;
+                if (dist < (initial ? 25f : 60f) || dist > 190f || NorthNet.InJunction(pos, 5f)) continue;
                 Vector3 fwd = pts[Mathf.Clamp(i + d, 0, pts.Count - 1)] - pts[Mathf.Clamp(i - d, 0, pts.Count - 1)]; fwd.y = 0f;
                 if (fwd.sqrMagnitude < 0.01f) continue;
                 float yaw = Quaternion.LookRotation(fwd).eulerAngles.y;

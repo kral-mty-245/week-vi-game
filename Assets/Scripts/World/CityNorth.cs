@@ -141,8 +141,6 @@ namespace ViceCity
             for (int i = 0; i + 1 < pts.Count; i++)
                 northSegs.Add(new Seg { a = new Vector2(pts[i].x, pts[i].z), b = new Vector2(pts[i + 1].x, pts[i + 1].z), half = half });
             Ribbon(parent, name, pts, -half, half, y, MaterialLibrary.Asphalt, true);
-            Ribbon(parent, name + "_WalkL", pts, -half - 4.2f, -half, y - 0.012f, MaterialLibrary.Sidewalk, false);
-            Ribbon(parent, name + "_WalkR", pts, half, half + 4.2f, y - 0.012f, MaterialLibrary.Sidewalk, false);
             if (!lamps) return;
             float acc = 0f; int side = 0;
             for (int i = 1; i < pts.Count; i++)
@@ -247,13 +245,6 @@ namespace ViceCity
         {
             Transform b = new GameObject("NorthBoundary").transform;
             b.SetParent(northRoot, false);
-            float h = 80f;
-            AddWall(b, new Vector3(0f, h * 0.5f, NorthZ1), new Vector3(NorthX * 2f + 40f, h, 2f));
-            AddWall(b, new Vector3(-NorthX - 10f, h * 0.5f, (NorthZ0 + NorthZ1) * 0.5f), new Vector3(2f, h, NorthZ1 - NorthZ0 + 20f));
-            AddWall(b, new Vector3(NorthX + 10f, h * 0.5f, (NorthZ0 + NorthZ1) * 0.5f), new Vector3(2f, h, NorthZ1 - NorthZ0 + 20f));
-            // the old city is narrower: close the corners where the new ground sticks out over the sea
-            AddWall(b, new Vector3(-(NorthX + 568f) * 0.5f, h * 0.5f, NorthZ0 - 6f), new Vector3(NorthX - 548f, h, 2f));
-            AddWall(b, new Vector3((NorthX + 568f) * 0.5f, h * 0.5f, NorthZ0 - 6f), new Vector3(NorthX - 548f, h, 2f));
             // a low sea wall look along the far north edge
             MeshFactory.Box(b, "SeaWall", new Vector3(0f, 0.6f, NorthZ1 - 1f), new Vector3(NorthX * 2f + 40f, 1.2f, 1.6f), MaterialLibrary.Concrete);
         }

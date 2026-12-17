@@ -183,7 +183,7 @@ namespace ViceCity
             {
                 float f = h <= 1 ? 0 : (float)y / (h - 1);
                 if (vertical) f = 1f - f;
-                for (int x = 0; x < w; x++) px[y * w + x] = Color.Lerp(bottom, top, f);
+                for (int x = 0; x < w; x++) px[y * w + x] = Color.Lerp(bottom, top, vertical ? f : 1f - (float)x / (w - 1));
             }
             t.SetPixels(px); t.Apply();
             return Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);

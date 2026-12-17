@@ -170,7 +170,7 @@ namespace ViceCity
             // at the computer every key belongs to WeeKOS (typing must not save, open the map, the phone...)
             if (PcOpen)
             {
-                if (GInput.GetKeyDown(KeyCode.Escape) && WeeKOS.I != null) WeeKOS.I.Escape();
+                if (GInput.GetKeyDown(KeyCode.Escape)) { if (WeeKPlay.Seated) WeeKPlay.I.Escape(); else if (WeeKOS.I != null) WeeKOS.I.Escape(); }
                 return;
             }
             if (GInput.GetKeyDown(KeyCode.F5) && Phase == GamePhase.Playing) SaveGame(true);
@@ -773,6 +773,7 @@ namespace ViceCity
         public void SaveGame(bool manual)
         {
             if (Phase != GamePhase.Playing || Player == null) return;
+            if (!manual && !GameSettings.AutoSave) return;
             if (OnlineMode) { if (manual) Notify("Online oyunda hikâye kaydı yapılmaz.", UITheme.Muted); return; }
             if (StoryMode.InMission && !StoryMode.Checkpointing) { if (manual) Notify("Görev sürerken kayıt yapılmaz. Son kontrol noktan kayıtlı.", UITheme.Muted); return; }
             GameSave s = BuildSave();

@@ -27,7 +27,7 @@ namespace ViceCity
         // message names
         const string MsgState = "vc.st", MsgStateFwd = "vc.st2", MsgHello = "vc.hi", MsgRoster = "vc.ro", MsgBye = "vc.by",
                      MsgHit = "vc.hit", MsgHitFwd = "vc.hit2", MsgTod = "vc.tod", MsgGo = "vc.go", MsgTv = "vc.tv", MsgTvFwd = "vc.tv2",
-                     MsgAdm = "vc.adm", MsgAdmFwd = "vc.adm2", MsgWorld = "vc.w", MsgWorldFwd = "vc.w2";
+                     MsgAdm = "vc.adm", MsgAdmFwd = "vc.adm2", MsgWorld = "vc.w", MsgWorldFwd = "vc.w2", MsgPlay = "vc.wp", MsgPlayFwd = "vc.wp2";
 
         public enum State { None, Busy, InSession }
         public State Status { get; private set; }
@@ -207,6 +207,8 @@ namespace ViceCity
             cm.RegisterNamedMessageHandler(MsgTvFwd, OnTvFwd);
             cm.RegisterNamedMessageHandler(MsgAdm, OnAdm);
             cm.RegisterNamedMessageHandler(MsgAdmFwd, OnAdmFwd);
+            cm.RegisterNamedMessageHandler(MsgPlay, OnPlayMsg);
+            cm.RegisterNamedMessageHandler(MsgPlayFwd, OnPlayFwd);
             cm.RegisterNamedMessageHandler(MsgWorld, OnWorld);
             cm.RegisterNamedMessageHandler(MsgWorldFwd, OnWorldFwd);
             RegisterSync(cm);
@@ -226,7 +228,7 @@ namespace ViceCity
                     var cm = nm.CustomMessagingManager;
                     if (cm != null)
                     {
-                        foreach (string n in new[] { MsgState, MsgStateFwd, MsgHello, MsgRoster, MsgBye, MsgHit, MsgHitFwd, MsgTod, MsgGo, MsgTv, MsgTvFwd, MsgAdm, MsgAdmFwd, MsgWorld, MsgWorldFwd })
+                        foreach (string n in new[] { MsgState, MsgStateFwd, MsgHello, MsgRoster, MsgBye, MsgHit, MsgHitFwd, MsgTod, MsgGo, MsgTv, MsgTvFwd, MsgAdm, MsgAdmFwd, MsgWorld, MsgWorldFwd, MsgPlay, MsgPlayFwd })
                             cm.UnregisterNamedMessageHandler(n);
                         foreach (string n in SyncMsgs) cm.UnregisterNamedMessageHandler(n);
                     }
@@ -659,6 +661,50 @@ namespace ViceCity
             r.ReadValueSafe(out ulong from); r.ReadValueSafe(out ulong to); r.ReadValueSafe(out byte kind); r.ReadValueSafe(out string text, true);
             if (kind == 3 && (sender != NetworkManager.ServerClientId || !AdminAccess.IsTrusted(from))) return;   // commands only from the owner's devices
             try { AdminReceived?.Invoke(from, to, kind, text); } catch (Exception e) { Debug.LogWarning("[Admin] " + e.Message); }
+        }
+
+        // ------------------------------------------------------------------ WeeK Play 5: bytes between the consoles
+
+        public event Action<ulong, byte[]> PlayReceived;
+        static NetworkDelivery PlayWay(bool sure, int n) { return sure ? NetworkDelivery.ReliableFragmentedSequenced : n > 1000 ? NetworkDelivery.ReliableFragmentedSequenced : NetworkDelivery.Unreliable; }
+
+        /// <summary>Sends a console packet to one player or Everyone (relayed by the host).</summary>
+        public void SendPlay(ulong to, byte[] d, bool sure)
+        {
+            if (!Live || d == null || d.Length == 0) return;
+            if (nm.IsServer) { RoutePlay(Me, to, d, sure); return; }
+            using (var w = new FastBufferWriter(d.Length + 32, Allocator.Temp))
+            {
+                w.WriteValueSafe(to); w.WriteValueSafe(sure); w.WriteValueSafe(d);
+                nm.CustomMessagingManager.SendNamedMessage(MsgPlay, NetworkManager.ServerClientId, w, PlayWay(sure, d.Length));
+            }
+        }
+
+        void OnPlayMsg(ulong sender, FastBufferReader r)
+        {
+            if (!nm.IsServer) return;
+            r.ReadValueSafe(out ulong to); r.ReadValueSafe(out bool sure); r.ReadValueSafe(out byte[] d);
+            RoutePlay(sender, to, d, sure);
+        }
+
+        void RoutePlay(ulong from, ulong to, byte[] d, bool sure)
+        {
+            if (from != Me && (to == Everyone || to == Me)) { try { PlayReceived?.Invoke(from, d); } catch (Exception e) { Debug.LogWarning("[WP5] " + e.Message); } }
+            foreach (ulong c in nm.ConnectedClientsIds)
+            {
+                if (c == Me || c == from || to != Everyone && to != c) continue;
+                using (var w = new FastBufferWriter(d.Length + 32, Allocator.Temp))
+                {
+                    w.WriteValueSafe(from); w.WriteValueSafe(d);
+                    nm.CustomMessagingManager.SendNamedMessage(MsgPlayFwd, c, w, PlayWay(sure, d.Length));
+                }
+            }
+        }
+
+        void OnPlayFwd(ulong sender, FastBufferReader r)
+        {
+            r.ReadValueSafe(out ulong from); r.ReadValueSafe(out byte[] d);
+            try { PlayReceived?.Invoke(from, d); } catch (Exception e) { Debug.LogWarning("[WP5] " + e.Message); }
         }
 
         // ------------------------------------------------------------------ shared world events

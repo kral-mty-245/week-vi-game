@@ -275,11 +275,6 @@ namespace ViceCity
             for (int i = 0; i + 1 < pts.Count; i++)
                 northSegs.Add(new Seg { a = new Vector2(pts[i].x, pts[i].z), b = new Vector2(pts[i + 1].x, pts[i + 1].z), half = half });
             Ribbon(parent, name, pts, -half, half, y, MaterialLibrary.Asphalt, true);
-            // pavements sit below every asphalt strip: where streets cross, the road always wins
-            Ribbon(parent, name + "_WalkL", pts, -half - 4.2f, -half, 0.03f, MaterialLibrary.Sidewalk, false);
-            Ribbon(parent, name + "_WalkR", pts, half, half + 4.2f, 0.03f, MaterialLibrary.Sidewalk, false);
-            Ribbon(parent, name + "_KerbL", pts, -half - 0.25f, -half, 0.036f, MaterialLibrary.Concrete, false);
-            Ribbon(parent, name + "_KerbR", pts, half, half + 0.25f, 0.036f, MaterialLibrary.Concrete, false);
             float acc = 0f; int side = 0;
             for (int i = 1; i < pts.Count; i++)
             {
@@ -862,6 +857,91 @@ namespace ViceCity
             }
             if ((o[o.Count - 1] - last).sqrMagnitude > 400f) o.Add(last);
             return o;
+        }
+    }
+}
+
+namespace ViceCity
+{
+    public partial class CityGenerator
+    {
+        /// <summary>
+        /// 7.1: real pavements along every curved street: a sloped kerb, a raised slab of 4.2 m and a soft edge to the lawn,
+        /// cut cleanly where another street comes in, with zebra crossings and stop lines at the mouths.
+        /// </summary>
+        void BuildPavements()
+        {
+            NorthNet.Reset(); NorthNet.Ready();
+            Transform root = new GameObject("Roads").transform; root.SetParent(StaticRoot, false);
+            float[] off = { 7f, 7.35f, 11.6f, 12.1f }, hy = { 0.05f, 0.16f, 0.16f, -0.02f }, cut = { 0f, 0.35f, 0.35f };
+            for (int r = 0; r < NorthRoads.Count; r++)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    bool ring = NorthNet.IsRing(r); if (ring && side < 0 && (NorthRoads[r][0] - Roundabout).sqrMagnitude < 60f * 60f) continue;   // the roundabout island has its own kerb
+                    float len = NorthNet.Len(r); int n = Mathf.Max(2, Mathf.CeilToInt(len / 2f));
+                    List<Vector3> slab = new List<Vector3>(), kerb = new List<Vector3>();
+                    Vector3[] pa = new Vector3[4], pb = new Vector3[4]; float[] fa = new float[4], fb = new float[4];
+                    for (int i = 0; i <= n; i++)
+                    {
+                        float s = len * i / n; if (ring && i == n) s = 0f; Vector3 m = NorthNet.Mid(r, s), t = NorthNet.Dir(r, s), nr = new Vector3(t.z, 0f, -t.x) * side;
+                        for (int k = 0; k < 4; k++) { pb[k] = m + nr * off[k]; fb[k] = NorthNet.Clear(pb[k], r); pb[k].y = hy[k]; }
+                        if (i > 0)
+                            for (int k = 0; k < 3; k++)
+                            {
+                                List<Vector3> o = k == 1 ? slab : kerb;
+                                Cut(o, pa[k], pb[k], pa[k + 1], fa[k] - cut[k], fb[k] - cut[k], fa[k + 1] - cut[k]); Cut(o, pa[k + 1], pb[k], pb[k + 1], fa[k + 1] - cut[k], fb[k] - cut[k], fb[k + 1] - cut[k]);
+                            }
+                        for (int k = 0; k < 4; k++) { pa[k] = pb[k]; fa[k] = fb[k]; }
+                    }
+                    Flat(root, "Pavement", slab, MaterialLibrary.Sidewalk, 4f, true); Flat(root, "Kerb", kerb, MaterialLibrary.Concrete, 3f, true);
+                }
+            // lamps and palms that another street runs over
+            List<GameObject> off2 = new List<GameObject>();
+            foreach (Transform t in StaticRoot.GetComponentsInChildren<Transform>(true)) if ((t.name == "Palm" || t.name == "StreetLight") && InNorth(t.position) && NorthNet.Clear(t.position, -1) < 0.4f) off2.Add(t.gameObject);
+            foreach (GameObject g in off2) DestroyImmediate(g);
+            List<Vector3> paint = new List<Vector3>(); int zebras = 0;
+            foreach (NorthNet.J j in NorthNet.Junctions)
+                foreach (NorthNet.Arm a in j.arms)
+                {
+                    if (a.mouth <= 0f || a.e < a.mouth + 3.5f) continue;
+                    float s = a.s + a.d * (a.mouth + 1.9f); Vector3 m = NorthNet.Mid(a.road, s), t = NorthNet.Dir(a.road, s), x = new Vector3(t.z, 0f, -t.x); m.y = 0.112f; zebras++;
+                    for (float o = -6.2f; o < 6.3f; o += 1.13f) Quad(paint, m + x * o, x * 0.29f, t * 1.45f);
+                    Vector3 l = m + t * a.d * 2.25f - x * a.d * 3.4f; Quad(paint, l, x * 3.1f, t * 0.16f);
+                }
+            Flat(root, "Zebra", paint, MaterialLibrary.PaintWhite, 1f, false);
+            Debug.Log("[Pavement] streets " + NorthRoads.Count + " zebras " + zebras);
+        }
+        static void Quad(List<Vector3> o, Vector3 c, Vector3 x, Vector3 z) { Vector3 a = c - x - z, b = c - x + z, d = c + x + z, e = c + x - z; o.Add(a); o.Add(b); o.Add(d); o.Add(a); o.Add(d); o.Add(e); }
+
+        /// <summary>The part of a triangle where the field is above zero.</summary>
+        static void Cut(List<Vector3> o, Vector3 a, Vector3 b, Vector3 c, float fa, float fb, float fc)
+        {
+            if (fa <= 0f && fb <= 0f && fc <= 0f) return;
+            if (fa >= 0f && fb >= 0f && fc >= 0f) { o.Add(a); o.Add(b); o.Add(c); return; }
+            Vector3[] p = { a, b, c }, q = new Vector3[4]; float[] f = { fa, fb, fc }; int n = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                int k = (i + 1) % 3; if (f[i] >= 0f) q[n++] = p[i];
+                if (f[i] >= 0f != f[k] >= 0f) q[n++] = Vector3.Lerp(p[i], p[k], f[i] / (f[i] - f[k]));
+            }
+            for (int i = 1; i + 1 < n; i++) { o.Add(q[0]); o.Add(q[i]); o.Add(q[i + 1]); }
+        }
+
+        /// <summary>A mesh from loose triangles, all facing up, with the texture laid over the world so neighbours match.</summary>
+        static void Flat(Transform root, string name, List<Vector3> v, Material mat, float tile, bool solid)
+        {
+            if (v.Count == 0) return;
+            Dictionary<Vector3, int> at = new Dictionary<Vector3, int>(); List<Vector3> p = new List<Vector3>(); List<Vector2> uv = new List<Vector2>(); List<int> t = new List<int>();
+            for (int i = 0; i + 2 < v.Count; i += 3)
+            {
+                bool up = Vector3.Cross(v[i + 1] - v[i], v[i + 2] - v[i]).y >= 0f;
+                for (int k = 0; k < 3; k++) { Vector3 q = v[i + (up ? k : 2 - k)]; int id; if (!at.TryGetValue(q, out id)) { id = p.Count; at[q] = id; p.Add(q); uv.Add(new Vector2(q.x / tile, q.z / tile)); } t.Add(id); }
+            }
+            Mesh m = new Mesh { name = name }; if (p.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.SetVertices(p); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds();
+            GameObject g = new GameObject(name); g.transform.SetParent(root, false); g.AddComponent<MeshFilter>().sharedMesh = m;
+            MeshRenderer r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (solid) g.AddComponent<MeshCollider>().sharedMesh = m;
         }
     }
 }

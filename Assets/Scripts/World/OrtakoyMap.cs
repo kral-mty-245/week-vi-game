@@ -21,7 +21,7 @@ namespace ViceCity
         public static Vector3 SpawnPoint { get { return I == null ? Offset : I.Ground(SpawnXZ.x, SpawnXZ.y, 0.4f); } }
         const float SpawnYaw = 126f;
 
-        class Road { public int kind; public float w; public bool bridge; public string name; public Vector2[] p; }
+        class Road { public int kind; public float w; public bool bridge, hidden; public string name; public Vector2[] p; }
         class House { public int floors, kind, mask; public string name; public Vector2[] p; }
         class Spot { public ShopKind kind; public string name; public Vector2 p, n; public float w; public Color c; }
 
@@ -47,7 +47,7 @@ namespace ViceCity
             GameManager g = GameManager.I;
             if (g == null) return;
             Waypoint.Clear();
-            if (g.City != null) g.City.RenderMapFor(new Vector2(Offset.x - 130f, Offset.z + 100f), 910f);
+            I.mapFar = false; I.CullAll(true); if (g.City != null) g.City.RenderMapFor(CityMap, CityHalf);
             if (toSpawn && g.Player != null)
             {
                 g.Player.ForceExitVehicle();
@@ -78,7 +78,7 @@ namespace ViceCity
             Waypoint.Clear();
             if (InteriorManager.I != null && InteriorManager.I.Inside) InteriorManager.I.ForceLeave();
             if (g != null && g.City != null) g.City.RenderMapFor(CityGenerator.MapCenter, CityGenerator.MapHalfExtent);
-            if (I != null && I.root != null) I.root.gameObject.SetActive(false);
+            if (I != null) I.CarsOff(); if (I != null && I.root != null) I.root.gameObject.SetActive(false);
         }
 
         /// <summary>Character switch: make sure the city around this point is the one that is switched on.</summary>
@@ -91,7 +91,7 @@ namespace ViceCity
 
         public void WorldEdges(out float x0, out float x1, out float z0, out float z1)
         {
-            x0 = Offset.x + gx0 + 4f; x1 = Offset.x + gx0 + (nx - 1) * st - 4f; z0 = Offset.z + gz0 - 60f; z1 = Offset.z + gz0 + (nz - 1) * st - 4f;
+            x0 = Offset.x + gx0 + 4f; x1 = Offset.x + 5000f; z0 = Offset.z - 5600f; z1 = Offset.z + gz0 + (nz - 1) * st - 4f;
         }
 
         /// <summary>The real shops of the quarter, in the order of the map data.</summary>
@@ -108,6 +108,7 @@ namespace ViceCity
                 foreach (ShopInstance s in places) s.landmark = s.kind == ShopKind.School || s.name == "MMM Migros" || s.name == "A101" || s.name == "ŞOK" || s.name == "BİM";
                 Place(MosqueKind, "Büyük Mecidiye Camii", new Vector2(420f, -378f)); Place(MosqueKind, TesrifatciName, MosqueDoor);
                 foreach (House h in houses) if (h.kind == 2 && h.name.Contains("Cami") && h.name != TesrifatciName) Place(MosqueKind, h.name, Centre(h.p));
+                Place(ShopKind.Airport, "İstanbul Havalimanı", F2(1188f, 0f)); Place(ShopKind.Airport, "15 Temmuz Köprüsü · rampa", new Vector2(-1081f, -39f));
                 Place(ParkKind, "Fındık Fatma Parkı", new Vector2(54f, 90f)); Place(ParkKind, "Yıldız Parkı", new Vector2(-202f, -163f));
                 return places;
             }
@@ -180,12 +181,13 @@ namespace ViceCity
         readonly List<Vector2> gone = new List<Vector2>();   // houses that stood in the middle of a street
         void Load()
         {
-            Read("ortakoy_data"); Read("ortakoy_north"); Read("ortakoy_park"); Read("ortakoy_fill");
+            Read("ortakoy_data"); Read("ortakoy_north"); Read("ortakoy_park"); Read("ortakoy_fill"); Read("ortakoy_wide"); PrepareDecks();
             houses.RemoveAll(h => gone.Exists(g => (g - h.p[0]).sqrMagnitude < 0.01f));
             FreeStreets();
             SchoolPlots();
             // trees never stand in a house or on a street of the added northern part
-            trees = Array.FindAll(trees, t => !houses.Exists(h => (h.p[0] - t).sqrMagnitude < 2500f && (Inside(t, h.p) || EdgeDist(t, h.p) < 1.2f)) && !Inside(t, GopYard) && !Inside(t, ReisYard));
+            int hn = houses.Count; houses.RemoveAll(h => HouseOnDeck(h.p)); Debug.Log("[Ortakoy] houses on the motorway removed " + (hn - houses.Count));
+            trees = Array.FindAll(trees, t => !DeckHere(t, 2.2f, 9f) && !houses.Exists(h => (h.p[0] - t).sqrMagnitude < 2500f && (Inside(t, h.p) || EdgeDist(t, h.p) < 1.2f)) && !Inside(t, GopYard) && !Inside(t, ReisYard));
         }
 
         static float Area(List<Vector2> p) { float s = 0f; for (int i = 0; i < p.Count; i++) { Vector2 a = p[i], b = p[(i + 1) % p.Count]; s += a.x * b.y - b.x * a.y; } return Mathf.Abs(s) * 0.5f; }
@@ -286,7 +288,9 @@ namespace ViceCity
                         spots.Add(new Spot { kind = (ShopKind)Enum.Parse(typeof(ShopKind), p[1]), name = p[2], p = new Vector2(F(p[3]), F(p[4])), n = new Vector2(F(p[5]), F(p[6])), w = F(p[7]), c = c });
                         break;
                     case "X": gone.AddRange(Pts(p[1])); break;
-                    case "T": trees = Pts(p[1]); break;
+                    case "T": { Vector2[] more = Pts(p[1]); int n0 = trees.Length; Array.Resize(ref trees, n0 + more.Length); more.CopyTo(trees, n0); break; }
+                    case "D": ReadDeck(p); break;
+                    case "N": { Vector2[] q = Pts(p[1]); for (int i = 1; i < q.Length; i++) oneway.Add(new KeyValuePair<Vector2, Vector2>(q[i - 1], q[i])); break; }
                     case "Q": coast = Pts(p[1]); break;
                     case "V": greens.Add(new KeyValuePair<string, Vector2[]>(p[1], Open(Pts(p[2])))); break;
                     case "W": ponds.Add(Open(Pts(p[2]))); break;
@@ -306,12 +310,20 @@ namespace ViceCity
             return fx > fz ? a + fx * (b - a) + fz * (d - b) : a + fz * (c - a) + fx * (d - c);
         }
         /// <summary>Land height: the shore cells slope down under the quay, people never stand below it.</summary>
-        float Land(float x, float z) { return Mathf.Max(1.3f, Height(x, z)); }
+        float Land(float x, float z) { return Far(x, z) ? FarH(FS(x, z), FT(x, z)) : Mathf.Max(1.3f, Height(x, z)); }
+        /// <summary>Is there land under this point, and how high? The sea between the shores is none.</summary>
+        public bool Dry(Vector3 w, out float top)
+        {
+            float x = w.x - Offset.x, z = w.z - Offset.z; top = 0f;
+            if (Far(x, z)) { top = FarH(FS(x, z), FT(x, z)); return top > 1f; }
+            if (x < gx0 || z < gz0 || x > gx0 + (nx - 1) * st || z > gz0 + (nz - 1) * st) return false;
+            float h = Height(x, z); top = Mathf.Max(1.3f, h); return h > 1f;
+        }
         Vector3 Ground(float x, float z, float up) { return Offset + new Vector3(x, Land(x, z) + up, z); }
         public float WorldHeight(Vector3 w) { return Land(w.x - Offset.x, w.z - Offset.z); }
 
         // ---------------------------------------------------------------- roads as a graph
-        class Seg { public Vector2 a, b; public Road r; public int na, nb; }
+        class Seg { public Vector2 a, b; public Road r; public int na, nb, one; }
         readonly List<Seg> segs = new List<Seg>();
         readonly Dictionary<long, List<Seg>> cells = new Dictionary<long, List<Seg>>();
         readonly List<Vector2> nodes = new List<Vector2>();
@@ -376,17 +388,17 @@ namespace ViceCity
         }
         static Vector2 Loc(Vector3 w) { return new Vector2(w.x - Offset.x, w.z - Offset.z); }
 
-        int NearestNode(Vector2 p)
+        int NearestNode(Vector2 p, float y)
         {
             int best = -1; float bd = 1e9f;
-            for (int i = 0; i < nodes.Count; i++) { float d = (nodes[i] - p).sqrMagnitude; if (d < bd) { bd = d; best = i; } }
+            for (int i = 0; i < nodes.Count; i++) { float d = (nodes[i] - p).sqrMagnitude; float ny; if (nodeY.TryGetValue(i, out ny)) { if (Mathf.Abs(ny - y) > 4f) continue; } else if (y > Land(p.x, p.y) + 9f) d += 250000f; if (d < bd) { bd = d; best = i; } }
             return best;
         }
 
         public bool FindRoute(Vector3 from, Vector3 to, List<Vector3> outPts)
         {
             if (!built || nodes.Count == 0) return false;
-            int a = NearestNode(Loc(from)), b = NearestNode(Loc(to));
+            int a = NearestNode(Loc(from), from.y), b = NearestNode(Loc(to), to.y);
             float[] d = new float[nodes.Count]; int[] prev = new int[nodes.Count];
             for (int i = 0; i < d.Length; i++) { d[i] = 1e9f; prev[i] = -1; }
             SortedSet<KeyValuePair<float, int>> open = new SortedSet<KeyValuePair<float, int>>(Comparer<KeyValuePair<float, int>>.Create((x, y) => x.Key != y.Key ? x.Key.CompareTo(y.Key) : x.Value.CompareTo(y.Value)));
@@ -405,7 +417,7 @@ namespace ViceCity
             }
             if (d[b] > 1e8f) return false;
             outPts.Clear();
-            for (int i = b; i >= 0; i = prev[i]) outPts.Add(Ground(nodes[i].x, nodes[i].y, 0.3f));
+            for (int i = b; i >= 0; i = prev[i]) { float ny; outPts.Add(nodeY.TryGetValue(i, out ny) ? Offset + new Vector3(nodes[i].x, ny + 0.3f, nodes[i].y) : Ground(nodes[i].x, nodes[i].y, 0.3f)); }
             outPts.Reverse();
             outPts.Add(to);
             return true;
@@ -535,8 +547,8 @@ namespace ViceCity
             if (g == null || g.Player == null || g.Phase != GamePhase.Playing) return;
             Vector3 w = g.Player.transform.position;
             if (!PlayerInside) return;
-            Glow(w); DuckTick(w);
-            Vector2 p = Loc(w);
+            Glow(w); DuckTick(w); CarTick(w); SkyTick(); CullTick(w);
+            Vector2 p = Loc(w); MapTick(g, p);
             if (Time.time > nameAt)
             {
                 nameAt = Time.time + 0.5f;
@@ -565,10 +577,19 @@ namespace ViceCity
                 }
                 break;
             }
+            if (prompt == null) prompt = AirportPrompt(g, p);
             if (prompt == null && StreetFootball.I != null) prompt = StreetFootball.I.Tick(w);
             if (prompt == null && Neighbours.I != null) prompt = Neighbours.I.Tick(w);
             if (prompt != null && g.Hud != null) { g.Hud.SetPrompt(prompt); prompted = true; }
             else if (prompted && g.Hud != null) { g.Hud.SetPrompt(""); prompted = false; }
+        }
+
+        // the satnav map shows the city or, over on the other side, the airport
+        static readonly Vector2 CityMap = new Vector2(-60f, -6000f + 130f); const float CityHalf = 1430f; bool mapFar;
+        void MapTick(GameManager g, Vector2 p)
+        {
+            bool far = FS(p.x, p.y) > (mapFar ? -900f : -700f); if (far == mapFar || g.City == null) return; mapFar = far; CullAll(true);
+            Vector3 c = FP(1250f, 0f, 0f); if (far) g.City.RenderMapFor(new Vector2(Offset.x + c.x, Offset.z + c.z), 2150f); else g.City.RenderMapFor(CityMap, CityHalf);
         }
 
         // a handful of real lights that sit in the street lamps nearest to the player at night

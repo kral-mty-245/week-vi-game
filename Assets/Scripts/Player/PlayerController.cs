@@ -748,15 +748,17 @@ namespace ViceCity
             {
                 // the world now reaches far out to sea (the far island lies east of the city)
                 Vector3 pos = transform.position;
-                bool outside = pos.x > 2150f || pos.x < -1060f || pos.z > CityGenerator.NorthZ1 + 120f || pos.z < -1000f;   // Kuzey Vice runs to z 2120
+                const float X0 = -1300f, X1 = 2150f, Z0 = -1000f; float Z1 = CityGenerator.NorthZ1 + 200f;
+                bool outside = pos.x > X1 || pos.x < X0 || pos.z > Z1 || pos.z < Z0;
                 if (outside && CurrentVehicle != null && CurrentVehicle.rb != null)
                 {
                     // turn a boat around at the edge of the playable sea instead of teleporting the player
                     Vector3 c = CurrentVehicle.transform.position;
-                    c.x = Mathf.Clamp(c.x, -1050f, 2140f); c.z = Mathf.Clamp(c.z, -990f, CityGenerator.NorthZ1 + 110f);
+                    c.x = Mathf.Clamp(c.x, X0 + 10f, X1 - 10f); c.z = Mathf.Clamp(c.z, Z0 + 10f, Z1 - 10f);
                     CurrentVehicle.transform.position = c;
                     CurrentVehicle.rb.linearVelocity = Vector3.zero;
                 }
+                else if (outside && pos.x < 2300f) { Vector3 c = new Vector3(Mathf.Clamp(pos.x, X0 + 2f, X1 - 2f), pos.y, Mathf.Clamp(pos.z, Z0 + 2f, Z1 - 2f)); TeleportTo(c, transform.eulerAngles.y + 180f); GameManager.I.Notify("Akıntı çok güçlü, geri dön.", UITheme.Cyan); }
                 else if (outside) Teleport(GameManager.I.City.SpawnPoint, 0f);
             }
         }

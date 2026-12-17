@@ -40,8 +40,7 @@ namespace ViceCity
             iconLayer = UIFactory.Full(screenRt, "Icons");
             BuildDesktopIcons();
             winLayer = UIFactory.Full(screenRt, "Windows");
-            BuildTopBar();
-            BuildDock();
+            if (!SkinPanels()) { BuildTopBar(); BuildDock(); }
             toastLayer = R(screenRt, "Toasts", 1, 1, 1, 1, -460, -600, 20, 70);
             VerticalLayoutGroup vl = toastLayer.gameObject.AddComponent<VerticalLayoutGroup>(); vl.spacing = 10; vl.childControlHeight = false; vl.childForceExpandHeight = false; vl.childControlWidth = true;
             overlayNight = Fill(screenRt, "Night", new Color(1f, 0.55f, 0.15f, 0f)); overlayNight.raycastTarget = false;
@@ -154,7 +153,7 @@ namespace ViceCity
         void BuildDesktopIcons()
         {
             if (!st.GetB("desk.icons", true)) return;
-            RectTransform grid = R(iconLayer, "Grid", 0, 0, 0, 1, 24, 140, -150, 80);
+            RectTransform grid = R(iconLayer, "Grid", 0, 0, 0, 1, Skin == 1 ? 100 : 24, 140, Skin == 1 ? -226 : -150, Skin == 1 || Skin == 4 ? 80 : 24);
             GridLayoutGroup gl = grid.gameObject.AddComponent<GridLayoutGroup>();
             float s = st.GetF("desk.iconSize", 1f);
             gl.cellSize = new Vector2(120 * s, 120 * s); gl.spacing = new Vector2(8, 14); gl.startAxis = GridLayoutGroup.Axis.Vertical;
@@ -211,7 +210,7 @@ namespace ViceCity
         void ToggleStart()
         {
             if (startMenu != null) { startMenu.SetActive(!startMenu.activeSelf); if (startMenu.activeSelf) startMenu.transform.SetAsLastSibling(); return; }
-            RectTransform m = R(screenRt, "Start", 0, 1, 0, 1, 14, -820, -640, 70);
+            RectTransform m = StartPlace();
             if (GInput.Mobile) { m.anchorMin = new Vector2(0.1f, 0.08f); m.anchorMax = new Vector2(0.9f, 0.92f); m.offsetMin = Vector2.zero; m.offsetMax = Vector2.zero; }
             startMenu = m.gameObject;
             Glass(m, "G", 1.4f, 30f);
@@ -313,7 +312,7 @@ namespace ViceCity
             RectTransform t = UIFactory.Rect(toastLayer, "Toast", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             t.sizeDelta = new Vector2(0, 86);
             Glass(t, "G", 1.3f, 20f);
-            Text tx = T(t, "<b>WeeKOS</b>\n" + text, 17, Fg, TextAnchor.MiddleLeft); tx.rectTransform.offsetMin = new Vector2(18, 0); tx.rectTransform.offsetMax = new Vector2(-12, 0);
+            Text tx = T(t, "<b>" + OsName + "</b>\n" + text, 17, Fg, TextAnchor.MiddleLeft); tx.rectTransform.offsetMin = new Vector2(18, 0); tx.rectTransform.offsetMax = new Vector2(-12, 0);
             GameObject go = t.gameObject;
             After(st.GetF("notif.time", 4f), () => { if (go != null) Destroy(go); });
             if (st.GetB("snd.notif", true)) Sfx2(global::ViceCity.Sfx.Phone, 0.25f, 1.4f);
@@ -353,10 +352,12 @@ namespace ViceCity
             Text tt = T(bar, "<color=#" + ColorUtility.ToHtmlStringRGB(color) + ">" + glyph + "</color>   <b>" + title + "</b>", 19, Fg, TextAnchor.MiddleLeft);
             tt.rectTransform.offsetMin = new Vector2(150, 0);
             win.titleText = tt;
-            // traffic-light buttons
+            if (!SkinFrame(win, root, bar, tt, () => root.gameObject.SetActive(false)))
+            {
             Dot(bar, 22, new Color(1f, 0.37f, 0.34f), "×", () => CloseWindow(win));
             Dot(bar, 60, new Color(1f, 0.74f, 0.2f), "–", () => root.gameObject.SetActive(false));
             Dot(bar, 98, new Color(0.25f, 0.8f, 0.35f), "+", () => ToggleMax(win));
+            }
             win.body = R(root, "Body", 0, 0, 1, 1, 12, 12, 12, 58);
             wins.Add(win);
             if (GInput.Mobile || st.GetB("win.max")) ToggleMax(win);
@@ -381,7 +382,7 @@ namespace ViceCity
             {
                 w.pos = w.root.anchoredPosition; w.size = w.root.sizeDelta;
                 w.root.anchorMin = Vector2.zero; w.root.anchorMax = Vector2.one;
-                w.root.offsetMin = new Vector2(8, GInput.Mobile ? 8 : 130); w.root.offsetMax = new Vector2(-8, -64);
+                w.root.offsetMin = new Vector2(Skin == 1 ? 92 : 8, GInput.Mobile ? 8 : Skin == 1 ? 8 : Skin == 2 || Skin == 3 ? 78 : 130); w.root.offsetMax = new Vector2(-8, Skin == 2 || Skin == 3 ? -8 : -64);
                 w.max = true;
             }
             else

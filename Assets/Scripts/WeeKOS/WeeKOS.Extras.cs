@@ -597,6 +597,11 @@ namespace ViceCity
             yield return new WaitForSecondsRealtime(3f);
             WeeKOS os = WeeKOS.Ensure();
             os.Open(4);
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcPcOs") >= 0)
+            {
+                for (int k = 1; k < 5; k++) { os.QaStep("os:" + k); yield return Shot("os" + k, 1.5f); os.QaStep("app:settings"); yield return Shot("os" + k + "_win", 1.5f); os.QaStep("start"); yield return Shot("os" + k + "_menu", 1.2f); }
+                os.QaStep("os:0"); Application.Quit(); yield break;
+            }
             yield return Shot("1_post", 1.2f);
             os.QaStep("bios"); yield return Shot("2_bios", 1f);
             os.QaStep("bios.tab1"); yield return Shot("3_bios_oc", 0.6f);
@@ -632,6 +637,7 @@ namespace ViceCity
         {
             if (s == "bios") OpenBiosUi();
             else if (s == "bios.tab1") { biosTab = 1; biosSel = 0; DrawBios(); }
+            else if (s.StartsWith("os:")) { st.SetBios("os.index", s.Substring(3)); st.SetI("accent", UsbSystems[int.Parse(s.Substring(3))].accent); skinCache = -1; st.D.setupDone = true; st.Set("pin", ""); screen = OSScreen.Desktop; ShowDesktop(); }
             else if (s == "recovery") ShowRecovery(false);
             else if (s == "desktop") { st.D.setupDone = true; st.Set("pin", ""); ShowDesktop(); }
             else if (s.StartsWith("app:")) OpenApp(s.Substring(4));

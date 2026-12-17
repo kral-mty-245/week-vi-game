@@ -115,13 +115,14 @@ namespace ViceCity
 
         Text T(Transform p, string text, int size, Color c, TextAnchor a = TextAnchor.UpperLeft, bool monoFont = false)
         {
-            Text t = UIFactory.Label(p, "T", text, Mathf.RoundToInt(size * TextScale), c, a, monoFont ? mono : UITheme.Body);
-            Shadow sh = t.GetComponent<Shadow>(); if (sh != null) sh.enabled = monoFont ? false : Dark;
+            Text t = UIFactory.Label(p, "T", Named(text), Mathf.RoundToInt(size * TextScale), c, a, monoFont ? mono : UITheme.Body);
+            Shadow sh = t.GetComponent<Shadow>(); if (sh != null) sh.enabled = monoFont || Skin == 3 ? false : Dark;
             return t;
         }
 
         Image Fill(Transform p, string n, Color c, float radius = 0f)
         {
+            if (Skin == 3) radius = 0f; else if (Skin == 4 || Skin == 2) radius = Mathf.Min(radius, 8f); else if (Skin == 1) radius = Mathf.Min(radius, 12f);
             RectTransform rt = UIFactory.Panel(p, n, c, radius);
             Image i = rt.GetComponent<Image>();
             if (radius > 0) i.pixelsPerUnitMultiplier = Mathf.Max(0.3f, 12f / radius);
@@ -134,11 +135,14 @@ namespace ViceCity
             float a = Mathf.Clamp01((Dark ? 0.16f : 0.52f) * strength * GlassMul);
             Color tint = Dark ? new Color(0.75f, 0.82f, 1f, a) : new Color(1f, 1f, 1f, a);
             if (HighContrast) tint = Dark ? new Color(0.05f, 0.05f, 0.08f, 0.97f) : new Color(1f, 1f, 1f, 0.98f);
+            if (Skin == 3) { Image g95 = Fill(p, n, new Color(Grey95.r, Grey95.g, Grey95.b, strength < 0.85f ? 0.5f : 1f), 0f); Bevel(g95.rectTransform); return g95; }
+            if (Skin == 4) tint = new Color(0.06f, 0f, 0.12f, Mathf.Clamp01(0.75f * strength)); else if (Skin == 2) tint = Dark ? new Color(0.14f, 0.17f, 0.24f, Mathf.Clamp01(0.8f * strength)) : new Color(0.96f, 0.98f, 1f, Mathf.Clamp01(0.85f * strength)); else if (Skin == 1) tint = new Color(0.17f, 0.15f, 0.18f, Mathf.Clamp01(0.85f * strength));
             Image img = Fill(p, n, tint, radius);
             Outline o = img.gameObject.AddComponent<Outline>();
             o.effectColor = new Color(1f, 1f, 1f, HighContrast ? 0.9f : (Dark ? 0.28f : 0.7f));
             o.effectDistance = new Vector2(1.2f, -1.2f);
-            if (!HighContrast && st.GetB("glass.shine", true))
+            if (Skin == 4) o.effectColor = new Color(0f, 0.95f, 1f, 0.8f); else if (Skin != 0) o.effectColor = new Color(0f, 0f, 0f, 0.25f);
+            if (Skin == 0 && !HighContrast && st.GetB("glass.shine", true))
             {
                 Image hi = UIFactory.Img(img.transform, "Shine", UIFactory.Gradient(new Color(1, 1, 1, Dark ? 0.16f : 0.35f), new Color(1, 1, 1, 0f)), Color.white);
                 RectTransform hr = hi.rectTransform; hr.anchorMin = new Vector2(0, shineFrom); hr.anchorMax = Vector2.one; hr.offsetMin = new Vector2(3, 0); hr.offsetMax = new Vector2(-3, -2);
@@ -189,7 +193,7 @@ namespace ViceCity
         bool SoundOn { get { return st.GetB("snd.on", true) && st.Bios("audio", "Açık") == "Açık" && st.GetB("dev.ses", true); } }
 
         // theme
-        public bool Dark { get { return st == null || st.Get("theme", "koyu") == "koyu"; } }
+        public bool Dark { get { return st == null || Skin != 3 && (Skin == 1 || Skin == 4 || st.Get("theme", Skin == 2 ? "acik" : "koyu") == "koyu"); } }
         bool HighContrast { get { return st.GetB("a11y.contrast"); } }
         float GlassMul { get { return st.GetF("glass.amount", 1f); } }
         float TextScale { get { return st == null ? 1f : st.GetF("a11y.text", 1f) * (GInput.Mobile ? 1.12f : 1f); } }
@@ -406,7 +410,7 @@ namespace ViceCity
             tm = Every(0.08f, () =>
             {
                 p = Mathf.Min(100, p + UnityEngine.Random.Range(2, 9));
-                msg.text = "WeeKOS bir sorunla karşılaştı ve yeniden başlatılması gerekiyor.\nBazı hata bilgilerini topluyoruz, ardından yeniden başlatacağız.\n\n%" + p + " tamamlandı";
+                msg.text = OsName + " bir sorunla karşılaştı ve yeniden başlatılması gerekiyor.\nBazı hata bilgilerini topluyoruz, ardından yeniden başlatacağız.\n\n%" + p + " tamamlandı";
                 if (p >= 100) { tm.dead = true; After(0.8f, () => { if (st.D.bootFails >= 2) ShowRecovery(true); else ShowPost(); }); }
             });
         }
@@ -555,6 +559,7 @@ namespace ViceCity
         {
             int w = Mathf.Clamp(st.GetI("wall", 0), 0, Walls.Length - 1);
             if (safeMode) { Fill(p, "Wall", Color.black); return; }
+            if (SkinWallpaper(p)) return;
             Color[] c = Walls[w];
             wallRt = UIFactory.Full(p, "Wall");
             Image g = UIFactory.Img(wallRt, "Grad", UIFactory.Gradient(c[0], c[1]), Color.white);

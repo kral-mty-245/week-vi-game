@@ -126,6 +126,7 @@ namespace ViceCity
             BuildFarIsland();
             BuildGangTerritory();
             BuildNorth();          // CityNorth.cs: curved roads, odd buildings, the big walk-in landmarks
+            BuildPavements();
             BuildBoundaries();
             // BuildDistantSkyline(): the grey slabs stood in the open sea and read as a glitch
             yield return null;
@@ -250,7 +251,7 @@ namespace ViceCity
             wa.Material = MaterialLibrary.Water;
 
             // the shore foam only runs north of the big beach (which has its own foam line further out)
-            GameObject foam = MeshFactory.Ground(envRoot, "Foam", new Vector3(566f, 0.07f, 350f), 8f, 420f, 2f, 40f, MaterialLibrary.Foam);
+            GameObject foam = MeshFactory.Ground(envRoot, "Foam", new Vector3(566.6f, 0.05f, 350f), 4.4f, 420f, 1f, 35f, MaterialLibrary.Foam);
             foam.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             // Beach dressing

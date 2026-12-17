@@ -24,7 +24,7 @@ namespace ViceCity
         public static readonly string[] StationNames = { "VERITY RADIO", "MANIFEST GIRLS RADIO", "APOYA BASIYOR" };
         public static readonly string[] StationGenres = { "Verity", "Manifest Girls", "Apoya Basıyor" };
         public static readonly Color[] StationColors = { new Color(0.4f, 1f, 0.55f), new Color(1f, 0.45f, 0.85f), new Color(1f, 0.75f, 0.2f) };
-        static readonly string[] RadioFiles = { "verity.mp3", "manifest.mp3", "apoya.mp3" };
+        static readonly string[] RadioFiles = { "verity.mp3", "manifest.mp3", "basayim.mp3" };
 
         private AudioSource musicA, musicB, engine, siren, ocean, rain, city, ui, skid, crowd, crickets;
         private AudioSource[] pool;
@@ -634,7 +634,7 @@ namespace ViceCity
             if (!radioClips.TryGetValue(station, out clip))
             {
                 // StreamingAssets/Radio/<file> (inside the APK on Android)
-                string url = MediaPack.Url(MediaPack.Pack.Radio, RadioFiles[station]);   // downloaded copy, else the shipped one
+                string url = MediaPack.Url(MediaPack.Pack.Radio, MediaPack.Song(RadioFiles[station]));   // downloaded copy, else the shipped one
                 using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.MPEG))
                 {
                     DownloadHandlerAudioClip dh = req.downloadHandler as DownloadHandlerAudioClip;

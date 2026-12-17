@@ -340,6 +340,7 @@ namespace ViceCity
                     t + 5f, n, rail, released, moving, stopped, n > 0 ? speedSum / n : 0f, offRoad, offLane, overlap, peds, crossing, Pedestrian.DeathCount - deaths0)
                     + " | stoppedBy free/light/car/person/hold=" + why[0] + "/" + why[1] + "/" + why[2] + "/" + why[3] + "/" + why[4]);
             }
+            Debug.Log(NorthNet.Dump());
             Debug.Log("[Traffic] SUMMARY worstOffRoad=" + worstOff + " worstOverlaps=" + worstOverlap + " pedDeaths=" + (Pedestrian.DeathCount - deaths0));
         }
 
@@ -894,7 +895,7 @@ namespace ViceCity
                         // a short burst of screenshots through the sequence
                         for (int si = 0; si < 8; si++)
                         {
-                            ScreenCapture.CaptureScreenshot("C:/Users/Kerem/OneDrive/qa_steal_b" + si + ".png");
+                            ScreenCapture.CaptureScreenshot(Application.persistentDataPath + "/qa_steal_b" + si + ".png");
                             yield return new WaitForSecondsRealtime(0.25f);
                         }
                     }

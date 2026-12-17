@@ -40,9 +40,59 @@ namespace ViceCity
         /// <summary>A pavement point beside a north road.</summary>
         public static Vector3 NorthSidewalkPoint(int road, int idx, float side, float y)
         {
-            Vector3 p = CityGenerator.NorthRoads[road][idx] + NorthNormal(road, idx) * side * NorthWalkOffset;
+            // never a point that lies on another street: the nearest free one along this pavement
+            int n = CityGenerator.NorthRoads[road].Count; Vector3 p = Vector3.zero;
+            for (int k = 0; k < 17; k++)
+            {
+                int i = Mathf.Clamp(idx + (k % 2 == 0 ? k / 2 : -(k + 1) / 2), 0, n - 1);
+                p = CityGenerator.NorthRoads[road][i] + NorthNormal(road, i) * side * NorthWalkOffset;
+                if (NorthNet.Clear(p, road) > 0.8f) break;
+            }
             p.y = y;
             return p;
+        }
+
+        float senseT, roadT, kerbT; bool onRoad, pushed, carNear; Vector3 asideTo;
+        /// <summary>A car has been waiting for this one: off the street, now.</summary>
+        public void MoveAside() { if (!pushed && onRoad) { pushed = true; int r, i; float s; if (NearestNorthRoad(transform.position, out r, out i, out s)) asideTo = NorthSidewalkPoint(r, i, s, transform.position.y); } }
+
+        /// <summary>Looks before stepping off the kerb, crosses without dawdling and never stands about in the street.</summary>
+        bool RoadSense(float dt)
+        {
+            if (isPolice || hostile || CityGenerator.NorthRoads.Count == 0 || OrtakoyMap.PlayerInside) return false;
+            Vector3 p = transform.position;
+            senseT -= dt;
+            if (senseT <= 0f)
+            {
+                senseT = 0.2f + (float)rng.NextDouble() * 0.1f;
+                if (!CityGenerator.InNorth(p) || p.y > 3f) { onRoad = carNear = false; }
+                else
+                {
+                    onRoad = NorthNet.Clear(p, -1) < -0.15f; carNear = false;
+                    if (!onRoad && activity == Act.None) { Vector3 q = p + transform.forward * 1.7f; if (NorthNet.Clear(q, -1) < 0f) carNear = CarComing(p + transform.forward * 5f); }
+                }
+            }
+            if (onRoad)
+            {
+                kerbT = 0f; roadT += dt; if (activity != Act.None) EndActivity(true);
+                if (roadT > 11f) MoveAside();
+                if (!pushed) return false;
+                Vector3 d = asideTo - p; d.y = 0f; if (d.magnitude < 0.6f) { roadT = 0f; pushed = false; return false; }
+                Move(d.normalized, 3.8f, dt); rig.anim.SetMove(3.8f, true); return true;
+            }
+            roadT = 0f; pushed = false;
+            if (carNear && kerbT < 9f) { kerbT += dt; rig.anim.SetMove(0f, true); return true; }
+            if (!carNear) kerbT = 0f;
+            return false;
+        }
+        static bool CarComing(Vector3 to)
+        {
+            foreach (Vehicle v in Vehicle.All)
+            {
+                if (v == null || v.SpeedKmh < 9f && !(v.Rail != null && v.Rail.LetGo)) continue; Vector3 d = to - v.transform.position; d.y = 0f; float m = d.magnitude;
+                if (m < 6f + v.SpeedKmh * 0.38f && Vector3.Dot(d, v.transform.forward) > m * 0.55f) return true;
+            }
+            return false;
         }
 
         Vector3 NorthWalkTarget()

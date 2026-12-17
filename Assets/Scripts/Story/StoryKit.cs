@@ -492,3 +492,88 @@ namespace ViceCity
         }
     }
 }
+
+namespace ViceCity
+{
+    using System.Collections.Generic;
+    using UnityEngine;
+    using UnityEngine.UI;
+
+    /// <summary>
+    /// 7.1: what happens between two missions. A little after a mission ends the game asks whether the next one should
+    /// start; with "keyif yapacağım" a reminder stays at the right of the screen and F4 starts the mission at any time.
+    /// When automatic saving is off, the same window first recommends turning it on.
+    /// </summary>
+    public partial class StoryMode
+    {
+        float askNextAt = -1f; bool chilling; GameObject nextHint; Text nextHintText;
+
+        void PlanNext() { askNextAt = NextMain != null && !auto ? Time.unscaledTime + 5.5f : -1f; chilling = NextMain != null && !auto; }
+
+        /// <summary>Every frame while no mission runs.</summary>
+        void NextTick(GameManager g)
+        {
+            bool free = g.Phase == GamePhase.Playing && !g.IsModalOpen && !g.InCutscene && g.CanControl;
+            StoryMission n = NextMain;
+            if (n == null) { chilling = false; askNextAt = -1f; }
+            if (askNextAt > 0f && Time.unscaledTime > askNextAt && free && g.Wanted == 0)
+            {
+                askNextAt = -1f;
+                if (!GameSettings.AutoSave) AskAutoSave(); else AskNext();
+                return;
+            }
+            Hint(chilling && free && askNextAt < 0f, n);
+            if (chilling && free && GInput.GetKeyDown(KeyCode.F4)) GoNext();
+        }
+
+        void AskAutoSave()
+        {
+            List<InteriorManager.ChoiceOption> o = new List<InteriorManager.ChoiceOption>();
+            o.Add(new InteriorManager.ChoiceOption("OTOMATİK KAYDI AÇ  ·  önerilir", () => { GameSettings.AutoSave = true; InteriorManager.I.CloseChoice(); G.SaveGame(true); AskNext(); }, UITheme.Good));
+            o.Add(new InteriorManager.ChoiceOption("KAPALI KALSIN", () => { InteriorManager.I.CloseChoice(); AskNext(); }, UITheme.Muted));
+            InteriorManager.I.ShowChoice("OTOMATİK KAYIT KAPALI", "Bitirdiğin görevler kaydedilmiyor.\n\nOyun kapanırsa ilerlemen gider. Otomatik kaydı açmanı öneririz.", o);
+        }
+
+        void AskNext()
+        {
+            StoryMission n = NextMain; if (n == null) return;
+            List<InteriorManager.ChoiceOption> o = new List<InteriorManager.ChoiceOption>();
+            o.Add(new InteriorManager.ChoiceOption("SIRADAKİ GÖREVE GEÇ", () => { InteriorManager.I.CloseChoice(); GoNext(); }, UITheme.Good));
+            o.Add(new InteriorManager.ChoiceOption("BİRAZ KEYİF YAPACAĞIM", () => { InteriorManager.I.CloseChoice(); chilling = true; }, UITheme.Cyan));
+            InteriorManager.I.ShowChoice("DİĞER GÖREVE GEÇİLSİN Mİ?", "Sıradaki görev:  <b>" + n.title + "</b>\n" + n.brief + "\n\nYoksa birazcık keyif mi yapacaksın?", o);
+        }
+
+        /// <summary>Takes the player to the start of the next main mission and begins it.</summary>
+        public void GoNext()
+        {
+            StoryMission n = NextMain; if (n == null || cur != null) return;
+            if (G.Wanted > 0) { G.Notify("Önce polisi atlat.", UITheme.Bad); return; }
+            chilling = false; askNextAt = -1f; Hint(false, null);
+            StoryUI.Get.Fade(1f, 0f);
+            try
+            {
+                Pl.ForceExitVehicle();
+                City(n.city);
+                if (n.steps.Count > 0 && n.steps[0].place == null && n.at != null) Pl.Teleport(WorldGuard.SafeSpot(n.at()) + Vector3.up * 0.1f, Pl.transform.eulerAngles.y);
+            }
+            catch (System.Exception e) { Debug.LogException(e); }
+            StartMission(n, 0, true);
+            StoryUI.Get.Fade(0f, 0.9f);
+            StoryUI.Get.Card(n.title.ToUpper(Tr), n.kind == "ANA" ? "ANA GÖREV" : "GÖREV", 3.2f);
+        }
+
+        void Hint(bool on, StoryMission n)
+        {
+            if (!on) { if (nextHint != null && nextHint.activeSelf) nextHint.SetActive(false); return; }
+            if (nextHint == null)
+            {
+                Button b = UIFactory.Button(StoryUI.Get.transform, "NextHint", "", GoNext, UITheme.Amber, 20);
+                RectTransform r = b.GetComponent<RectTransform>(); r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 0.5f); r.anchoredPosition = new Vector2(-26f, 0f); r.sizeDelta = new Vector2(390f, 84f);
+                nextHint = b.gameObject; nextHintText = UIFactory.ButtonText(b); nextHintText.supportRichText = true;
+            }
+            nextHint.SetActive(true);
+            string s = (GInput.Mobile ? "SIRADAKİ GÖREVE GEÇ" : "<b>[F4]</b>  Sıradaki göreve geç") + "\n<size=16>" + n.title + "</size>";
+            if (nextHintText.text != s) nextHintText.text = s;
+        }
+    }
+}

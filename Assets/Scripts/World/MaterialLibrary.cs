@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -53,7 +53,7 @@ namespace ViceCity
             Rubber = Lit("Rubber", new Color(0.035f, 0.035f, 0.04f), 0.12f, 0f);
             DarkGlass = Glass("GlassDark", new Color(0.02f, 0.05f, 0.08f, 0.78f), 0.96f);
             Water = MakeWater();
-            Foam = TransparentLit("Foam", new Color(0.86f, 0.96f, 1f, 0.5f), 0.8f);
+            Foam = TransparentLit("Foam", new Color(0.93f, 0.98f, 1f, 0.75f), 0.05f); Foam.SetTexture("_BaseMap", FoamTexture()); Foam.SetFloat("_SpecularHighlights", 0f); Foam.SetFloat("_EnvironmentReflections", 0f); Foam.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); Foam.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
             PalmTrunk = Lit("PalmTrunk", new Color(0.34f, 0.24f, 0.14f), 0.15f, 0f, MakeNoiseTexture(128, new Color(0.35f, 0.25f, 0.15f), 0.2f, 9));
             PalmLeaf = Lit("PalmLeaf", new Color(0.1f, 0.4f, 0.18f), 0.2f, 0f);
 
@@ -202,6 +202,20 @@ namespace ViceCity
             m.SetFloat("_Metallic", 0.25f);
             glassTints[key] = m;
             return m;
+        }
+
+        /// <summary>Broken, lacy foam: thick at the sand, torn into threads towards the open sea.</summary>
+        static Texture2D FoamTexture()
+        {
+            const int W = 64, H = 256; Texture2D t = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "Foam", wrapMode = TextureWrapMode.Repeat };
+            Color32[] c = new Color32[W * H];
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
+            {
+                float u = x / (float)W, v = y / (float)H, a = v * Mathf.PI * 2f, n = Mathf.PerlinNoise(Mathf.Cos(a) * 5f + 9f + u * 3f, Mathf.Sin(a) * 5f + 9f), f = Mathf.PerlinNoise(Mathf.Cos(a) * 22f + 40f + u * 9f, Mathf.Sin(a) * 22f + 40f);
+                float edge = 0.35f + n * 0.5f, k = Mathf.Clamp01((edge - u) * 5f) * Mathf.Clamp01(0.35f + f) * Mathf.Clamp01(u * 9f), lace = Mathf.Abs(f - 0.5f) < 0.06f ? 0.35f * (1f - u) : 0f;
+                c[y * W + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(Mathf.Max(k, lace)) * 255f));
+            }
+            t.SetPixels32(c); t.Apply(true); return t;
         }
 
         static Material TransparentLit(string name, Color color, float smooth)

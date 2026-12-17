@@ -110,10 +110,6 @@ namespace ViceCity
             for (int i = 0; i < ids.Length; i++)
                 VehicleFactory.Spawn(ids[i], new Vector3(c.x + 66f + (i % 2) * 7f, 0.3f, -14f + i * 9f), 90f + (i % 2) * 12f, true, false);
 
-            // invisible walls keep everybody on the flats
-            AddSolidWall(t, "GangWallN", new Vector3(landCx, 40f, GangLandZ), new Vector3(landW, 80f, 2f));
-            AddSolidWall(t, "GangWallS", new Vector3(landCx, 40f, -GangLandZ), new Vector3(landW, 80f, 2f));
-            AddSolidWall(t, "GangWallW", new Vector3(GangLandX0, 40f, 0f), new Vector3(2f, 80f, GangLandZ * 2f));
         }
 
         void BuildWatchtower(Transform t, Vector3 p)

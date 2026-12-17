@@ -180,7 +180,7 @@ namespace ViceCity
             GameObject sand = MeshFactory.Ground(t, "BeachSand", new Vector3(cx, 0.035f, cz), w, d, w / 5f, d / 5f, MaterialLibrary.Sand);
             AddBoxCollider(sand, new Vector3(w, 0.4f, d), new Vector3(0f, -0.2f, 0f));
             MeshFactory.Ground(t, "WetSand", new Vector3(BeachX1 - 5f, 0.045f, cz), 10f, d, 2f, d / 8f, SandDark);
-            GameObject foam = MeshFactory.Ground(t, "ShoreFoam", new Vector3(BeachX1 + 3f, 0.07f, cz), 7f, d, 1.5f, d / 8f, MaterialLibrary.Foam);
+            GameObject foam = MeshFactory.Ground(t, "ShoreFoam", new Vector3(BeachX1 + 1.2f, 0.05f, cz), 4.4f, d, 1f, d / 12f, MaterialLibrary.Foam);
             foam.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             // boardwalk, lamps, benches and palms along the city side
@@ -262,8 +262,6 @@ namespace ViceCity
                 {
                     MeshFactory.Cylinder(pier.transform, "Post", new Vector3(x, -0.4f, PierZ - 3.8f), 0.2f, 1.4f, MaterialLibrary.Wood, 6);
                     MeshFactory.Cylinder(pier.transform, "Post", new Vector3(x, -0.4f, PierZ + 3.8f), 0.2f, 1.4f, MaterialLibrary.Wood, 6);
-                    MeshFactory.Box(pier.transform, "RailA", new Vector3(x, 0.8f, PierZ - 3.9f), new Vector3(4f, 0.08f, 0.08f), MaterialLibrary.Metal);
-                    MeshFactory.Box(pier.transform, "RailB", new Vector3(x, 0.8f, PierZ + 3.9f), new Vector3(4f, 0.08f, 0.08f), MaterialLibrary.Metal);
                 }
             }
             GameObject deck = new GameObject("PierDeck");
@@ -271,10 +269,14 @@ namespace ViceCity
             deck.transform.position = new Vector3(720f, 0.2f, PierZ);
             BoxCollider bc = deck.AddComponent<BoxCollider>();
             bc.size = new Vector3(56f, 0.2f, 8f);
-            // invisible rails: keep people on the deck and boats off it
-            AddSolidWall(pier.transform, "PierRailA", new Vector3(720f, 1.5f, PierZ - 4.4f), new Vector3(56f, 3f, 0.4f));
-            AddSolidWall(pier.transform, "PierRailB", new Vector3(720f, 1.5f, PierZ + 4.4f), new Vector3(56f, 3f, 0.4f));
-            AddSolidWall(pier.transform, "PierEnd", new Vector3(748.5f, 1.5f, PierZ), new Vector3(0.4f, 3f, 9f));
+            // waist-high rails along both sides, all the way; jump over them to go for a swim
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float rz = PierZ + s * 3.9f;
+                for (int k = 0; k < 2; k++) MeshFactory.Box(pier.transform, "Rail", new Vector3(724f, 0.75f + k * 0.45f, rz), new Vector3(48f, 0.07f, 0.07f), MaterialLibrary.Metal);
+                for (float x = 700f; x <= 748f; x += 3f) MeshFactory.Box(pier.transform, "RailPost", new Vector3(x, 0.75f, rz), new Vector3(0.08f, 1f, 0.08f), MaterialLibrary.Metal);
+                AddSolidWall(pier.transform, "PierRail", new Vector3(724f, 0.75f, rz), new Vector3(48f, 1f, 0.1f));
+            }
             MeshFactory.StreetLight(pier.transform, new Vector3(740f, 0.3f, PierZ - 3.4f), 270f, true);
             MeshFactory.StreetLight(pier.transform, new Vector3(740f, 0.3f, PierZ + 3.4f), 90f, true);
             MeshFactory.NeonSign(pier.transform, "PierSign", "BOT & YAT KİRALA", new Color(0.2f, 0.85f, 1f), new Vector3(701f, 4.4f, PierZ - 8f), 8f, 1.2f, 90f);
@@ -403,26 +405,9 @@ namespace ViceCity
             deck.transform.SetParent(t, false);
             deck.transform.position = new Vector3(c.x - 210f, 0.2f, c.z);
             deck.AddComponent<BoxCollider>().size = new Vector3(56f, 0.2f, 8f);
-            AddSolidWall(t, "IslePierRailA", new Vector3(c.x - 210f, 1.5f, c.z - 4.4f), new Vector3(56f, 3f, 0.4f));
-            AddSolidWall(t, "IslePierRailB", new Vector3(c.x - 210f, 1.5f, c.z + 4.4f), new Vector3(56f, 3f, 0.4f));
-            AddSolidWall(t, "IslePierEnd", new Vector3(c.x - 238.5f, 1.5f, c.z), new Vector3(0.4f, 3f, 9f));
             MeshFactory.StreetLight(t, new Vector3(c.x - 200f, 0.3f, c.z - 3.4f), 270f, true);
             MeshFactory.StreetLight(t, new Vector3(c.x - 200f, 0.3f, c.z + 3.4f), 90f, true);
             MeshFactory.NeonSign(t, "IslandSign", "ADA LİMANI", new Color(1f, 0.6f, 0.2f), new Vector3(c.x - 190f, 5f, c.z - 6f), 7f, 1.2f, 90f);
-
-            // ring wall keeps people on the island (open at the pier)
-            int segs = 40;
-            for (int i = 0; i < segs; i++)
-            {
-                float a = i * Mathf.PI * 2f / segs;
-                if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 180f)) < 7f) continue;
-                Vector3 p = c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (FarIslandRadius - 2f);
-                GameObject seg = new GameObject("IsleWall");
-                seg.transform.SetParent(t, false);
-                seg.transform.position = new Vector3(p.x, 3f, p.z);
-                seg.transform.rotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg + 90f, 0f);
-                seg.AddComponent<BoxCollider>().size = new Vector3(2f * Mathf.PI * FarIslandRadius / segs + 1.5f, 6f, 2f);
-            }
 
             // palms around the shore
             for (int i = 0; i < 46; i++)

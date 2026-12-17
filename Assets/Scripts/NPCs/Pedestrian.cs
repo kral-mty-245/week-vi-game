@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 
 namespace ViceCity
@@ -457,6 +457,7 @@ namespace ViceCity
         void Wander(float dt, Vector3 playerPos)
         {
             float pd = Vector3.Distance(transform.position, playerPos);
+            if (RoadSense(dt)) return;
             if (!hostile && !isPolice && UpdateActivity(playerPos, pd, dt)) return;
             if (UpdateCrossing(dt)) { rig.anim.SetAiming(false); return; }
             if (!hostile && !isPolice) Awareness(playerPos, pd, dt);
