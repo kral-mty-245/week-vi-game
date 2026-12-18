@@ -26,7 +26,9 @@ if [ "$K" = menu ]; then
   # (ek komut verme: -screen-width / -logFile ile Unity ayarları "unknown" klasörüne yazıyor)
   K1="$HOME/.config/unity3d/WeeK/WeeK VI"; L="$K1/Player.log"
   sh "$G/oyna.sh" & P=$!
-  bekle 300 "Menü açıldı" "$L"; sleep 8; odak; foto menu; hiz
+  bekle 300 "Menü açıldı" "$L"; sleep 4; odak; foto menu
+  # ilk karelerde gölgelendiriciler derlenir: kare hızı oturana kadar bekle
+  for i in $(seq 60); do N=$(tail -qn 3 /tmp/hud/* 2>/dev/null | awk '$1>4{n++} END{print n+0}'); [ "$N" = 3 ] && break; sleep 1; done; hiz
   tik 960 474; sleep 1; foto klavye
   tik 400 843; tik 470 751; tik 1380 843; tik 260 843; tik 1240 935; tik 1520 843; hiz; foto yazdi   # Selamş
   tik 1635 1027; sleep 1; foto tamam
