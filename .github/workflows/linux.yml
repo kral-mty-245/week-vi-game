@@ -41,7 +41,7 @@ jobs:
       - name: DLSS'i çıkar (Linux'ta yok)
         run: |
           sed -i '/"com.unity.modules.nvidia"/d' Packages/manifest.json
-          sed -i 's/^\(    Standalone: \).*$/\1ENABLE_UPSCALER_FRAMEWORK/' ProjectSettings/ProjectSettings.asset
+          sed -i 's/ENABLE_UPSCALER_FRAMEWORK;ENABLE_NVIDIA;WEEK_DLSS/ENABLE_UPSCALER_FRAMEWORK/' ProjectSettings/ProjectSettings.asset
           grep -n "nvidia" Packages/manifest.json || true
           grep -n "    Standalone:" ProjectSettings/ProjectSettings.asset || true
 
