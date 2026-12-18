@@ -62,7 +62,7 @@ namespace ViceCity
             System.Random r = new System.Random(id * 131 + wi * 17 + 3);
 
             // ground floor: iron bars in front of every window
-            if (street && !GInput.Mobile) for (int k = 0; k < bays; k++)
+            if (street && !GInput.Light) for (int k = 0; k < bays; k++)
             {
                 float m = (k + 0.5f) * bw; Vector2 w = a + d * m;
                 if (spots.Exists(q => (q.p - w).sqrMagnitude < (q.w * 0.5f + 1.1f) * (q.w * 0.5f + 1.1f))) continue;
@@ -78,7 +78,7 @@ namespace ViceCity
                 for (int q = -1; q <= 1; q += 2) { Bx(bar, m + q * hw - 0.012f, m + q * hw + 0.012f, y0 + 0.02f, y0 + 0.05f, -0.13f, 0f); Bx(bar, m + q * hw - 0.012f, m + q * hw + 0.012f, y1 - 0.05f, y1 - 0.02f, -0.13f, 0f); }
             }
 
-            int cap = GInput.Mobile ? 150 : 750;
+            int cap = GInput.Light ? 150 : 750;
             for (int f = 1; f < h.floors; f++)
             {
                 float fy = bas + f * 3.1f, fe = f == h.floors - 1 ? top : fy + 3.1f; float run = 0f;

@@ -80,7 +80,7 @@ namespace ViceCity
             if (I != null && I != this) { Destroy(gameObject); return; }
             I = this;
 
-            Application.targetFrameRate = GInput.Mobile ? 30 : 120;
+            Application.targetFrameRate = GInput.Light ? 30 : 120;
             Application.runInBackground = true;
             // cars and pedestrians never collide physically; Vehicle.CheckRunOver resolves hits
             Physics.IgnoreLayerCollision(Pedestrian.PedestrianLayer, Pedestrian.VehicleLayer, true);
@@ -114,7 +114,7 @@ namespace ViceCity
         /// <summary>Phones get a lighter world: fewer pedestrians and cars, landscape lock, screen kept on.</summary>
         void ApplyMobileProfile()
         {
-            if (!GInput.Mobile) return;
+            if (!GInput.Light) return;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Screen.orientation = ScreenOrientation.AutoRotation;
             Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;
@@ -286,6 +286,7 @@ namespace ViceCity
             if (!string.IsNullOrEmpty(Arg("-vcFlatCam"))) StartCoroutine(QaFlatCamWait(Arg("-vcFlatCam")));
             else if (HasFlag("-vcLobby") && UI.Menu != null && UI.Menu.Lobby != null) UI.Menu.Lobby.Open();   // QA: online lobby
 
+            if (!string.IsNullOrEmpty(Arg("-vcMenuShot"))) StartCoroutine(MenuShot(Arg("-vcMenuShot")));   // QA: picture of the main menu
             string shot = Arg("-vcShot");
             if (!string.IsNullOrEmpty(shot)) StartCoroutine(CaptureRoutine(shot));
             if (HasFlag("-vcPosLog")) StartCoroutine(PosLogRoutine());
@@ -422,7 +423,8 @@ namespace ViceCity
             }
         }
 
-        IEnumerator CaptureRoutine(string path)
+        IEnumerator MenuShot(string path) { yield return new WaitForSecondsRealtime(6f); ScreenCapture.CaptureScreenshot(path); yield return new WaitForSecondsRealtime(1.5f); Application.Quit(); }
+                IEnumerator CaptureRoutine(string path)
         {
             float delay = 8f;
             string d = Arg("-vcShotDelay");

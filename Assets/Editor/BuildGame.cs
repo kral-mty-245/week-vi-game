@@ -25,6 +25,9 @@ namespace ViceCity.EditorTools
 
         public static void BuildWindowsBatch() { BuildWindows(true); }
         public static void BuildAndroidBatch() { BuildAndroid(true); }
+        public static void BuildLinuxBatch() { BuildLinux(true); }
+        /// <summary>GitHub Actions (GameCI, StandaloneLinux64).</summary>
+        public static void BuildLinuxCI() { BuildLinux(true, Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Build", "Linux", ProductName)); }
 
         /// <summary>
         /// GitHub Actions (GameCI): signs with the project's fixed keystore so every APK installs over the last one.
@@ -101,7 +104,7 @@ namespace ViceCity.EditorTools
         {
             PlayerSettings.productName = ProductName;
             PlayerSettings.companyName = "WeeK";
-            PlayerSettings.bundleVersion = "7.1.0";
+            PlayerSettings.bundleVersion = "7.2.0";
             Texture2D icon = PrepareIcon();
             // The Windows exe is NOT patched with an icon: patching changes the file hash and Windows Smart App Control
             // then refuses to start it. The Windows icon is applied through the shortcut instead (see WeeK VI.lnk).
@@ -202,6 +205,37 @@ namespace ViceCity.EditorTools
             Finish(report, quit);
         }
 
+        /// <summary>7.2: Linux x86_64 for Pardus smart boards. OpenGL first (old Intel graphics), Vulkan as the second choice.</summary>
+        static void BuildLinux(bool quit, string outDir = null)
+        {
+            ProjectSetup.Apply();
+            ApplyBranding();
+            UseRenderPipeline("Assets/Settings/PC_RPAsset.asset");
+            if (outDir == null) outDir = Path.Combine(WorkspaceRoot(), "Build", "Linux", ProductName);
+            if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
+            Directory.CreateDirectory(outDir);
+            string bin = Path.Combine(outDir, "WeeK-VI.x86_64");
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore, UnityEngine.Rendering.GraphicsDeviceType.Vulkan });
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.defaultScreenWidth = 1920;
+            PlayerSettings.defaultScreenHeight = 1080;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.week.vi");
+            BuildPlayerOptions options = new BuildPlayerOptions
+            {
+                scenes = new[] { "Assets/Scenes/SampleScene.unity" },
+                locationPathName = bin,
+                target = BuildTarget.StandaloneLinux64,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.None
+            };
+            Debug.Log("[Build] " + bin);
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            Finish(report, quit);
+        }
+
         /// <summary>Copies ExternalAssets/Radio (verity.mp3, manifest.mp3) to the player's StreamingAssets/Radio.</summary>
         public static void CopyRadio(string dataFolder)
         {
@@ -268,7 +302,7 @@ namespace ViceCity.EditorTools
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.week.vi");
-            PlayerSettings.Android.bundleVersionCode = 36;
+            PlayerSettings.Android.bundleVersionCode = 37;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

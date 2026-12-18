@@ -15,7 +15,7 @@ namespace ViceCity
         float timer;
         int renderId = -1;
 
-        public static bool Wanted => !GInput.Mobile && GameSettings.Quality >= 2;
+        public static bool Wanted => !GInput.Light && GameSettings.Quality >= 2;
 
         void LateUpdate()
         {

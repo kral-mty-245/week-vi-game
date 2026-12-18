@@ -69,7 +69,7 @@ namespace ViceCity
             if (smoke != null)
             {
                 var em = smoke.emission;
-                em.rateOverTime = on && !GInput.Mobile ? Mathf.Lerp(10f, 45f, slip) : (on ? 10f : 0f);
+                em.rateOverTime = on && !GInput.Light ? Mathf.Lerp(10f, 45f, slip) : (on ? 10f : 0f);
             }
             if (!player) slip = 0f;
         }

@@ -20,7 +20,7 @@ namespace ViceCity
 
         enum Stage { Idle, Asking, Downloading, Installing, Failed }
         Stage stage;
-        string newVersion, zipUrl, apkUrl, error;
+        string newVersion, zipUrl, apkUrl, linuxUrl, error;
         long sizeBytes;
         float progress;
         UnityWebRequest dl;
@@ -56,8 +56,9 @@ namespace ViceCity
                     string url = a.Groups[2].Value;
                     if (url.EndsWith(".zip") && url.ToLower().Contains("windows")) { zipUrl = url; long.TryParse(a.Groups[1].Value, out sizeBytes); }
                     else if (url.EndsWith(".apk")) apkUrl = url;
+                    else if (url.EndsWith(".tar.gz") && url.ToLower().Contains("linux")) linuxUrl = url;
                 }
-                bool can = Application.platform == RuntimePlatform.Android ? apkUrl != null : Application.platform == RuntimePlatform.WindowsPlayer && zipUrl != null;
+                bool can = Application.platform == RuntimePlatform.LinuxPlayer ? linuxUrl != null : Application.platform == RuntimePlatform.Android ? apkUrl != null : Application.platform == RuntimePlatform.WindowsPlayer && zipUrl != null;
                 UnityEngine.Debug.Log("[Update] new version " + newVersion + " zip=" + zipUrl + " apk=" + apkUrl);
                 if (can) stage = Stage.Asking;
             }
@@ -92,6 +93,7 @@ namespace ViceCity
 
         void Accept()
         {
+            if (Application.platform == RuntimePlatform.LinuxPlayer) { Application.OpenURL("https://week-vi.vercel.app/#indir"); stage = Stage.Idle; return; }   // Linux: the site, the new package is unpacked by hand
             if (Application.platform == RuntimePlatform.Android)
             {
                 WeekBrowser.Open(apkUrl);

@@ -44,6 +44,14 @@ namespace ViceCity
             bool vulkan = SystemInfo.graphicsDeviceType == GraphicsDeviceType.Vulkan;
             int px = Mathf.Max(Screen.width, Screen.height) * Mathf.Min(Screen.width, Screen.height);
 
+            if (GInput.Linux && !Application.isMobilePlatform)
+            {
+                // smart boards (Pardus, FATİH faz 2): mostly Intel graphics with little memory
+                string g = gpu.ToLowerInvariant(); bool weak = g.Contains("intel") || g.Contains("llvmpipe") || g.Contains("mesa") || g.Contains("softpipe") || g.Contains("mali");
+                int lt = weak || ramMb < 6000 || cores < 4 ? 0 : ramMb < 12000 ? 1 : 2;
+                why = gpu + " · Linux · " + (ramMb / 1024f).ToString("0.0") + " GB RAM · " + cores + " çekirdek · " + Screen.width + "x" + Screen.height;
+                return lt;
+            }
             if (!GInput.Mobile)
             {
                 why = gpu + " · PC";
@@ -237,7 +245,7 @@ namespace ViceCity
         {
             q = Mathf.Clamp(q, 0, 3);
             current = q;
-            bool mobile = GInput.Mobile;
+            bool mobile = GInput.Light;
             Tier t = Effective(q, mobile);
 
             QualitySettings.SetQualityLevel(q == 0 ? 0 : Mathf.Min(1, QualitySettings.names.Length - 1), true);
@@ -258,7 +266,7 @@ namespace ViceCity
                 if (mobile && t.targetHeight > 0)
                 {
                     float h = Mathf.Min(Screen.width, Screen.height);
-                    if (h > 1) scale = Mathf.Clamp(t.targetHeight / h, 0.5f, 1f);
+                    if (h > 1) scale = Mathf.Clamp(t.targetHeight / h, GInput.Linux ? 0.3f : 0.5f, 1f);
                 }
                 if (GraphicsOptions.Has(GraphicsOptions.RenderScale)) scale = GraphicsOptions.RenderScale.Value;
                 runtimeAsset.renderScale = scale;
@@ -289,7 +297,7 @@ namespace ViceCity
         public static void ApplyCamera(Camera cam)
         {
             if (cam == null) return;
-            Tier t = Effective(current < 0 ? GameSettings.Quality : current, GInput.Mobile);
+            Tier t = Effective(current < 0 ? GameSettings.Quality : current, GInput.Light);
             UniversalAdditionalCameraData data = cam.GetUniversalAdditionalCameraData();
             if (data != null)
             {
@@ -298,17 +306,17 @@ namespace ViceCity
                 data.renderShadows = t.shadowDistance > 0;
                 if (Dlss.On) data.antialiasing = AntialiasingMode.TemporalAntiAliasing;   // DLSS needs the temporal path (motion vectors, jitter)
                 data.renderPostProcessing = Dlss.On ? true : GraphicsOptions.Has(GraphicsOptions.Post) ? GraphicsOptions.Int(GraphicsOptions.Post) == 1
-                    : !(GInput.Mobile && (current < 0 ? GameSettings.Quality : current) == 0);   // no bloom/grading on the lowest tier
+                    : !(GInput.Light && (current < 0 ? GameSettings.Quality : current) == 0);   // no bloom/grading on the lowest tier
             }
             cam.allowHDR = t.hdr;
             cam.farClipPlane = t.farClip;
-            CityGenerator.ApplyCullDistances(cam, GInput.Mobile, current < 0 ? GameSettings.Quality : current);
+            CityGenerator.ApplyCullDistances(cam, GInput.Light, current < 0 ? GameSettings.Quality : current);
         }
 
         /// <summary>Phones: pedestrians and traffic follow the tier.</summary>
         public static void ApplyDensity()
         {
-            if (!GInput.Mobile || ViceCityBootstrap.I == null) return;
+            if (!GInput.Light || ViceCityBootstrap.I == null) return;
             Tier t = Effective(current < 0 ? GameSettings.Quality : current, true);
             if (ViceCityBootstrap.I.Npcs != null) ViceCityBootstrap.I.Npcs.maxPedestrians = t.peds;
             if (ViceCityBootstrap.I.Traffic != null) ViceCityBootstrap.I.Traffic.maxTraffic = t.cars;

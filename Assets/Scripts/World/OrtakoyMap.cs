@@ -601,7 +601,7 @@ namespace ViceCity
             glowAt = Time.time + 0.4f;
             if (glow == null)
             {
-                glow = new Light[GInput.Mobile ? 3 : 8];
+                glow = new Light[GInput.Light ? 3 : 8];
                 for (int i = 0; i < glow.Length; i++)
                 {
                     GameObject g = new GameObject("LampGlow"); g.transform.SetParent(root, false);
@@ -642,7 +642,7 @@ namespace ViceCity
             if (parked.Count > 10) return;
             System.Random rng = new System.Random(41);
             string[] ids = { "sedan", "suv", "sedan", "pickup", "sport", "sedan" };
-            int max = GInput.Mobile ? 12 : 28;
+            int max = GInput.Light ? 12 : 28;
             List<Vector2> used = new List<Vector2>();
             foreach (Vehicle v in parked) used.Add(Loc(v.transform.position));
             for (int t = 0; t < 900 && parked.Count < max; t++)

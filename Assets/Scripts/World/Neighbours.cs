@@ -47,7 +47,7 @@ namespace ViceCity
             if (g.Phase != GamePhase.Playing || Time.time < refreshAt || !OrtakoyMap.PlayerInside) return;
             refreshAt = Time.time + 0.6f;
             Vector3 p = g.Player.transform.position;
-            float range = GInput.Mobile ? 45f : 70f; int live = 0, max = GInput.Mobile ? 3 : 7;
+            float range = GInput.Light ? 45f : 70f; int live = 0, max = GInput.Light ? 3 : 7;
             foreach (Auntie a in known.Values) if (a.go != null) { if (Flat(p, W(a.b.floor)) > range + 12f && a != job) { Destroy(a.go); a.go = null; } else live++; }
             foreach (OrtakoyMap.Balcony b in m.balconies)
             {

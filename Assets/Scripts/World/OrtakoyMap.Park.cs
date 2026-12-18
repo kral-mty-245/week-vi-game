@@ -65,7 +65,7 @@ namespace ViceCity
             // the alley from Çevirmeci Sokağı into the park, and the steps from the playground down to the court
             roads.Add(new Road { kind = 4, w = 2.2f, name = "", p = new[] { new Vector2(23.6f, 84.4f), new Vector2(36.6f, 87.3f), new Vector2(44f, 89f), new Vector2(50.6f, 91.4f) } });
             roads.Add(new Road { kind = 5, w = 2f, name = "", p = new[] { new Vector2(60f, 104.9f), new Vector2(66.4f, 106f) } });
-            if (!GInput.Mobile) foreach (Vector2[] r in yildiz)
+            if (!GInput.Light) foreach (Vector2[] r in yildiz)
             {
                 Vector2 lo = r[0], hi = r[0]; foreach (Vector2 q in r) { lo = Vector2.Min(lo, q); hi = Vector2.Max(hi, q); }
                 for (int k = 0; k < 2600; k++) { Vector2 p = new Vector2(R(lo.x, hi.x), R(lo.y, hi.y)); if (Inside(p, r)) wood.Add(p); }
@@ -522,7 +522,7 @@ namespace ViceCity
         readonly List<Vector4> parkBenches = new List<Vector4>();
         void ParkWalks()
         {
-            string[] petals = { "red", "yellow", "flower", "white", "gold" }; int max = GInput.Mobile ? 18 : 44;
+            string[] petals = { "red", "yellow", "flower", "white", "gold" }; int max = GInput.Light ? 18 : 44;
             foreach (Road r in roads)
             {
                 if (r.kind < 3 || r.kind == 5 || yildiz.Count == 0 || !InYildiz(r.p[0]) || !InYildiz(r.p[r.p.Length - 1])) continue;

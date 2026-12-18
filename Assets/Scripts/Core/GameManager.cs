@@ -93,8 +93,8 @@ namespace ViceCity
         void Awake()
         {
             I = this;
-            if (!GInput.Mobile) Application.targetFrameRate = 120;   // phones: DeviceProfile picks the frame rate per tier
-            QualitySettings.vSyncCount = GInput.Mobile ? 0 : 1;
+            if (!GInput.Light) Application.targetFrameRate = 120;   // phones: DeviceProfile picks the frame rate per tier
+            QualitySettings.vSyncCount = GInput.Light ? 0 : 1;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
             GodMode = false;

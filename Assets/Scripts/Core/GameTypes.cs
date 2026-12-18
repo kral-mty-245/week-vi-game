@@ -175,7 +175,7 @@ namespace ViceCity
         {
             AudioListener.volume = MasterVolume;
             DeviceProfile.Apply(Quality);
-            QualitySettings.anisotropicFiltering = GInput.Mobile ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;   // sharp road markings and facades at grazing angles
+            QualitySettings.anisotropicFiltering = GInput.Light ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;   // sharp road markings and facades at grazing angles
             if (GraphicsOptions.Has(GraphicsOptions.Aniso)) { int a = GraphicsOptions.Int(GraphicsOptions.Aniso); QualitySettings.anisotropicFiltering = a == 0 ? AnisotropicFiltering.Disable : a == 1 ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable; }
             if (!GInput.Mobile && Screen.fullScreen != Fullscreen)
             {

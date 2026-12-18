@@ -48,7 +48,7 @@ namespace ViceCity
             get
             {
                 if (GraphicsOptions.Has(GraphicsOptions.Models)) return GraphicsOptions.Int(GraphicsOptions.Models) == 1;
-                return !(GInput.Mobile && GameSettings.Quality == 0);
+                return !(GInput.Light && GameSettings.Quality == 0);
             }
         }
 

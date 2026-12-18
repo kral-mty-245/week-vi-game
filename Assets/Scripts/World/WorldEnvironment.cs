@@ -283,7 +283,7 @@ namespace ViceCity
                 snow.transform.position = new Vector3(c.x, c.y + 16f, c.z);
                 float fall = indoors ? 0f : SnowFall;
                 var sem = snow.emission;
-                sem.rateOverTime = fall > 0f ? Mathf.Lerp(80f, 420f, fall) * (GInput.Mobile ? 0.6f : 1f) : 0f;
+                sem.rateOverTime = fall > 0f ? Mathf.Lerp(80f, 420f, fall) * (GInput.Light ? 0.6f : 1f) : 0f;
                 if (fall > 0f && !snow.isPlaying) snow.Play();
                 if (fall <= 0f && snow.isPlaying) snow.Stop(true, indoors ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting);
             }

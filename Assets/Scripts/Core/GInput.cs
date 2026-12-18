@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System.Diagnostics;
 
 namespace ViceCity
 {
@@ -23,10 +24,26 @@ namespace ViceCity
                 if (!init)
                 {
                     init = true;
-                    mobile = Application.isMobilePlatform || Array.IndexOf(Environment.GetCommandLineArgs(), "-vcTouch") >= 0;
+                    mobile = Application.isMobilePlatform || Array.IndexOf(Environment.GetCommandLineArgs(), "-vcTouch") >= 0 || Linux && PlayerPrefs.GetInt(TouchKey, 0) == 1;
                 }
                 return mobile;
             }
+        }
+
+        /// <summary>7.2: the Linux build (smart boards). -vcLinux plays it on Windows for QA.</summary>
+        public static bool Linux { get { return Application.platform == RuntimePlatform.LinuxPlayer || Array.IndexOf(Environment.GetCommandLineArgs(), "-vcLinux") >= 0; } }
+        /// <summary>Spare the machine (fewer people, cars, lights, lower resolution): phones and the Linux build.</summary>
+        public static bool Light { get { return Mobile || Linux; } }
+        public const string TouchKey = "wk_touch";
+        /// <summary>Linux: has the player picked touch or keyboard + mouse yet?</summary>
+        public static bool ControlsChosen { get { return PlayerPrefs.HasKey(TouchKey); } }
+        /// <summary>Linux: touch buttons (true) or keyboard + mouse. A change restarts the game, the whole UI is built for one of them.</summary>
+        public static void SetTouch(bool on)
+        {
+            PlayerPrefs.SetInt(TouchKey, on ? 1 : 0); PlayerPrefs.Save();
+            if (on == Mobile) return;
+            try { string exe = Environment.GetCommandLineArgs()[0]; Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }); } catch (Exception e) { UnityEngine.Debug.LogWarning("[Linux] restart: " + e.Message); }
+            Application.Quit();
         }
 
         /// <summary>

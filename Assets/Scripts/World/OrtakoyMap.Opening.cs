@@ -495,7 +495,7 @@ namespace ViceCity
                 float d = (v.transform.position - w).magnitude; Way y = v.Rail != null ? v.Rail.Route as Way : null;
                 if (d > 460f || y != null && y.Dead && (d > 60f || v.Rail.StuckFor > 1f) || v.Rail != null && v.Rail.StuckFor > 40f && d > 40f) { cars.RemoveAt(i); Destroy(v.gameObject); }
             }
-            int max = GInput.Mobile ? 9 : 30; for (int n = 0; n < 2 && cars.Count < max; n++) SpawnCar(w);
+            int max = GInput.Light ? 9 : 30; for (int n = 0; n < 2 && cars.Count < max; n++) SpawnCar(w);
         }
         void SpawnCar(Vector3 w)
         {
@@ -571,7 +571,7 @@ namespace ViceCity
             };
             grid(-100f, 900f, -800f, 800f, 20f); grid(-100f, 900f, -2400f, -800f, 50f); grid(-100f, 900f, 800f, 2400f, 50f); grid(900f, 4100f, -2400f, 2400f, 100f);
             // woods on the slopes beside the road
-            System.Random q = new System.Random(77); List<Vector2> keep = new List<Vector2>(); int want = GInput.Mobile ? 420 : 1300;
+            System.Random q = new System.Random(77); List<Vector2> keep = new List<Vector2>(); int want = GInput.Light ? 420 : 1300;
             for (int i = 0; i < want * 3 && keep.Count < want; i++)
             {
                 float s = 20f + 1000f * (float)q.NextDouble(), t = -900f + 1800f * (float)q.NextDouble(); if (Mathf.Abs(t) < 34f || s > 880f && Mathf.Abs(t) < 340f) continue;
@@ -778,7 +778,7 @@ namespace ViceCity
             {
                 g++; float s = Hs1 + 40f + j * 51f; AB("apDark", s, t + k * 10.5f, 5.4f, 5f, 0.3f, 1.5f); ATs(n + g, s, t + k * 10.3f, 5.4f, k, 3f, 1.2f, new Color(1f, 0.8f, 0.2f));
                 AB("apWhite", s - 4f, t + k * 8.6f, 0.85f, 2.4f, 0.8f, 1.1f, true); if ((g + i) % 2 == 0) Person(s - 4f, t + k * 9.5f, -90f * k, 0); Seats(s + 8f, t + k * 5.2f, 7, 1); Seats(s + 10f, t + k * 5.2f, 7, -1);
-                bool plane = j > 0 && !(i == 0 && k < 0 && j > 4) && !(i == 4 && k > 0); if (!plane || GInput.Mobile && j % 2 == 0) continue;
+                bool plane = j > 0 && !(i == 0 && k < 0 && j > 4) && !(i == 4 && k > 0); if (!plane || GInput.Light && j % 2 == 0) continue;
                 // the jet bridge reaches the plane's front door; the plane stands nose in, its tail towards the next pier
                 AB("steel", s, t + k * 15.5f, 5.2f, 3.4f, 9f, 3.2f); AB("apGlass", s, t + k * 15.5f, 5.4f, 3.5f, 8f, 1.4f); AB("iron", s, t + k * 18f, 2f, 0.8f, 0.8f, 4f, true);
                 Liner(root, AP(s + 3.4f, t + k * 37f, 0.14f), Quaternion.LookRotation(-BrR * k), (i * 5 + g) % 8, true, 0.82f);
@@ -894,7 +894,7 @@ namespace ViceCity
             foreach (string q in System.Environment.GetCommandLineArgs()) if (q.StartsWith("-vcLook=")) StartCoroutine(QaLook(q.Substring(8)));
             sky = new Transform[3]; for (int i = 0; i < 3; i++) sky[i] = Liner(root, AP(2000f, 0f, -200f), Quaternion.identity, i == 0 ? 0 : i + 2, false, 1f).transform;
             string[] id = { "taxi", "taxi", "taxi", "taxi", "sedan", "suv", "minivan", "luxury", "sedan", "pickup", "coupe", "suv" };
-            for (int i = 0; i < (GInput.Mobile ? 5 : 12); i++)
+            for (int i = 0; i < (GInput.Light ? 5 : 12); i++)
             {
                 bool tx = id[i] == "taxi"; Vector3 p = tx ? AP(1178.6f, 60f - i * 8f, 0.6f) : AP(1111f + (i % 3) * 23f, (i % 2 == 0 ? 1 : -1) * (54.9f + i * 11.6f), 0.5f); Vector3 f = tx ? -BrR : BrD;
                 Vehicle v = VehicleFactory.Spawn(id[i], Offset + p, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, true, false); if (v != null) parked.Add(v);
@@ -960,7 +960,7 @@ namespace ViceCity
         static readonly string[] Tiny = { "iron", "line", "gold", "flower", "lamp", "apScreen", "apBelt", "apSeat", "skinA", "skinB", "soil", "yellow", "pink" }, Middle = { "trunk", "leaf0", "leaf1", "leaf2", "stone", "walk", "cobble", "apWood", "apDark", "apGlass", "white", "red", "blue", "green", "purple", "softblue", "tile", "plinth" };
         void AddCull(Renderer r, string mat, Vector3 key)
         {
-            if (key.x > 90000f) return; float k = GInput.Mobile ? 0.45f : 1f, far = System.Array.IndexOf(Tiny, mat) >= 0 ? 520f : System.Array.IndexOf(Middle, mat) >= 0 ? 1100f : 2700f; Bounds b = r.bounds; culls.Add(new Cull { r = r, c = b.center, far = far * k + b.extents.magnitude });
+            if (key.x > 90000f) return; float k = GInput.Light ? 0.45f : 1f, far = System.Array.IndexOf(Tiny, mat) >= 0 ? 520f : System.Array.IndexOf(Middle, mat) >= 0 ? 1100f : 2700f; Bounds b = r.bounds; culls.Add(new Cull { r = r, c = b.center, far = far * k + b.extents.magnitude });
         }
         void CullTick(Vector3 w)
         {

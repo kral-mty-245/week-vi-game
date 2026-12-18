@@ -119,7 +119,7 @@ namespace ViceCity
                 float speed = 0f;
                 GameManager g = GameManager.I;
                 if (g != null && g.Player != null && g.Player.CurrentVehicle != null) speed = g.Player.CurrentVehicle.SpeedKmh;
-                float mb = (!GInput.Mobile && GameSettings.Quality >= 2) ? Mathf.InverseLerp(80f, 220f, speed) * 0.3f : 0f;
+                float mb = (!GInput.Light && GameSettings.Quality >= 2) ? Mathf.InverseLerp(80f, 220f, speed) * 0.3f : 0f;
                 motionBlur.intensity.Override(mb);
                 motionBlur.active = mb > 0.01f;
             }

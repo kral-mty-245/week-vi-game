@@ -404,7 +404,7 @@ namespace ViceCity
             MapCamera.allowMSAA = false;
             MapCamera.depth = -20;
             MapCamera.enabled = false;
-            int mapRes = GInput.Mobile ? 1536 : 2048;
+            int mapRes = GInput.Light ? 1536 : 2048;
             MapRT = new RenderTexture(mapRes, mapRes, 24, RenderTextureFormat.ARGB32);
             MapRT.name = "ViceCityMapRT";
             MapRT.Create();
@@ -424,7 +424,7 @@ namespace ViceCity
             MinimapCamera.allowHDR = false;
             MinimapCamera.allowMSAA = false;
             MinimapCamera.depth = -19;
-            MinimapRT = new RenderTexture(GInput.Mobile ? 256 : 320, GInput.Mobile ? 256 : 320, 16, RenderTextureFormat.ARGB32);
+            MinimapRT = new RenderTexture(GInput.Light ? 256 : 320, GInput.Light ? 256 : 320, 16, RenderTextureFormat.ARGB32);
             MinimapRT.name = "ViceCityMinimapRT";
             MinimapRT.Create();
             MinimapCamera.targetTexture = MinimapRT;

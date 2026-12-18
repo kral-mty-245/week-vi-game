@@ -245,7 +245,7 @@ namespace ViceCity
                 Mesher w = new Mesher(g.transform); w.Quad(MaterialLibrary.Foam, new Vector3(-a, 0f, 0f), new Vector3(-b, 0f, -34f), new Vector3(b, 0f, -34f), new Vector3(a, 0f, 0f), up, 6f); w.Flush();
                 wake[i] = g.transform; g.SetActive(false);
             }
-            lights = new Light[GInput.Mobile ? 1 : 3];
+            lights = new Light[GInput.Light ? 1 : 3];
             for (int i = 0; i < lights.Length; i++)
             {
                 GameObject g = new GameObject("CabinLight"); g.transform.SetParent(T, false); g.transform.localPosition = i == 2 ? new Vector3(0f, RoofY - 0.5f, 1f) : new Vector3(0f, Ceil - 0.5f, i == 0 ? -7f : 5f);
@@ -366,7 +366,7 @@ namespace ViceCity
             for (int i = 0; i < lights.Length; i++) { bool on = near && night > 0.15f; if (lights[i].enabled != on) lights[i].enabled = on; if (on) lights[i].intensity = 9f * night; }
             if (!near) return;
             if (made == 0) { Shuffle(); made = 1; }
-            int want = GInput.Mobile ? 20 : 58;
+            int want = GInput.Light ? 20 : 58;
             for (int n = 0; n < 2 && made <= want; n++) AddPerson(made++);   // two per frame: no hitch when walking up to the pier
             float dt = Time.deltaTime;
             for (int i = 0; i < people.Count; i++)

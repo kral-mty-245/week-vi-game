@@ -223,6 +223,7 @@ namespace ViceCity
 
             fullscreenLabel = AddSettingButton(card, GInput.Mobile ? "FPS" : "TAM EKRAN", 0.02f, GInput.Mobile ? (Action)ToggleFps : ToggleFullscreen);
             qualityLabel = AddSettingButton(card, "KALİTE", 0.13f, CycleQuality);
+            if (GInput.Linux) controlsLabel = AddSettingButton(card, "KONTROL", 0.35f, () => { settingsModal.SetActive(false); AskControls(true); });
             subtitleLabel = AddSettingButton(card, "ALTYAZILAR", 0.24f, ToggleSubtitles);
             Button gfx = UIFactory.Button(card, "Gfx", "GRAFİK AYARLARI ►", GraphicsMenu.Show, UITheme.Pink, 20);
             SetRect(gfx.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -330 - 0.02f * 400), new Vector2(-44, -280 - 0.02f * 400));
@@ -244,7 +245,35 @@ namespace ViceCity
             SetRect(s.GetComponent<RectTransform>(), new Vector2(0.3f, 1), new Vector2(0.85f, 1), new Vector2(0, -218 - y * 400), new Vector2(0, -192 - y * 400));
         }
 
-        Text cityLabel;
+        Text cityLabel, controlsLabel; GameObject controlsModal;
+
+        /// <summary>7.2, Linux only (smart boards have no keyboard): play with touch buttons like on Android, or keyboard + mouse.</summary>
+        void AskControls(bool fromSettings)
+        {
+            if (!GInput.Linux || controlsModal != null && controlsModal.activeSelf) return;
+            if (controlsModal == null)
+            {
+                Transform root = settingsModal.transform.parent;
+                controlsModal = UIFactory.Full(root, "ControlsModal").gameObject;
+                UIFactory.Panel(controlsModal.transform, "Dim", new Color(0, 0, 0, 0.85f), 0f);
+                RectTransform card = UIFactory.Panel(controlsModal.transform, "Card", new Color(0.025f, 0.035f, 0.055f, 0.99f), 20f);
+                card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f); card.sizeDelta = new Vector2(1000, 520);
+                Text title = UIFactory.Label(card, "Title", "NASIL OYNAMAK İSTERSİN?", 36, UITheme.White, TextAnchor.UpperCenter, UITheme.Display);
+                SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -100), new Vector2(-30, -40));
+                Text sub = UIFactory.Label(card, "Sub", "Sonra ana menüde AYARLAR → KONTROL'den değiştirebilirsin.", 19, UITheme.Muted, TextAnchor.UpperCenter);
+                SetRect(sub.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -140), new Vector2(-30, -106));
+                System.Action<float, float, string, string, Color, bool> opt = (x0, x1, head, body, c, touch) =>
+                {
+                    Button b = UIFactory.Button(card, head, head + "\n\n<size=19><color=#A3A9B9>" + body + "</color></size>", () => { controlsModal.SetActive(false); GInput.SetTouch(touch); RefreshSettingsLabels(); }, c, 34);
+                    SetRect(b.GetComponent<RectTransform>(), new Vector2(x0, 0), new Vector2(x1, 0), new Vector2(0, 50), new Vector2(0, 330));
+                };
+                opt(0.05f, 0.48f, "✋  DOKUNMATİK", "Ekranda Android'deki gibi düğmeler.\nAkıllı tahta için.", UITheme.Pink, true);
+                opt(0.52f, 0.95f, "⌨  KLAVYE + FARE", "Windows'taki gibi.\nKlavye ve fare takılıysa.", UITheme.Cyan, false);
+            }
+            controlsModal.transform.SetAsLastSibling(); controlsModal.SetActive(true);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+        }
+        void AskControlsFirstTime() { if (GInput.Linux && !GInput.ControlsChosen) AskControls(false); }
 
         /// <summary>4.15: one click between the new curved city and the classic grid (applies when the world is built).</summary>
         void ToggleCity()
@@ -267,6 +296,7 @@ namespace ViceCity
             if (fullscreenLabel != null) fullscreenLabel.text = GInput.Mobile ? "FPS · " + Application.targetFrameRate : "TAM EKRAN · " + (GameSettings.Fullscreen ? "AÇIK" : "KAPALI");
             if (qualityLabel != null) qualityLabel.text = "KALİTE · " + GameSettings.QualityLabel;
             if (subtitleLabel != null) subtitleLabel.text = "ALTYAZILAR · " + (GameSettings.Subtitles ? "AÇIK" : "KAPALI");
+            if (controlsLabel != null) controlsLabel.text = "KONTROL · " + (GInput.Mobile ? "DOKUNMATİK" : "KLAVYE + FARE");
             if (cityLabel != null) cityLabel.text = "ŞEHİR · " + (GameSettings.NewCity ? "YENİ L.A." : "KLASİK");
         }
 
@@ -397,7 +427,7 @@ namespace ViceCity
                 saveInfo.text = "KAYIT YOK\n<color=#A3A9B9>Los Angeles seni bekliyor.</color>";
             }
             if (firstRunBadge != null) firstRunBadge.SetActive(!has);
-            if (string.IsNullOrEmpty(GameSettings.ProfileName)) ShowProfile(true);
+            if (string.IsNullOrEmpty(GameSettings.ProfileName)) ShowProfile(true); else AskControlsFirstTime();
             if (AudioManager.I != null) AudioManager.I.StartMusic(3, 0.55f);
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcCityChoice") >= 0) OpenCityChoice();
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vcPlayChoice") >= 0) OnPlay();
@@ -445,6 +475,7 @@ namespace ViceCity
             profileLabel.text = "PROFİL · " + n.ToUpperInvariant();
             profileModal.SetActive(false);
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+            AskControlsFirstTime();
         }
 
         /// <summary>The invite link created the profile: update the label and drop the first-run login card.</summary>
@@ -460,6 +491,7 @@ namespace ViceCity
             if (string.IsNullOrEmpty(GameSettings.ProfileName)) GameSettings.ProfileName = "Leo";
             profileLabel.text = "PROFİL · " + GameSettings.ProfileName.ToUpperInvariant();
             profileModal.SetActive(false);
+            AskControlsFirstTime();
         }
 
         void ToggleFps()

@@ -49,7 +49,7 @@ namespace ViceCity
             if (lights == null)
             {
                 Vector3[] at = { new Vector3(0f, 6.4f, 4.6f), new Vector3(0f, 11f, 4.6f), new Vector3(0f, 3.4f, -9.3f), new Vector3(0f, 4.5f, 11.2f), new Vector3(7.6f, 3f, 4.6f), new Vector3(-7.6f, 3f, 4.6f), new Vector3(0f, 2.9f, -3f) };
-                lights = new Light[GInput.Mobile ? 3 : at.Length];
+                lights = new Light[GInput.Light ? 3 : at.Length];
                 for (int i = 0; i < lights.Length; i++)
                 {
                     GameObject l = new GameObject("CamiLight"); l.transform.SetParent(transform, false); l.transform.localPosition = at[i];
@@ -62,8 +62,8 @@ namespace ViceCity
             }
             foreach (Light l in lights) l.enabled = true;
             // the imam in front of the mihrab, one short row behind him, an old man sitting at the side
-            float[] row = { -2.16f, -1.44f, -0.72f, 0f, 0.72f, 1.44f, 2.88f }; int count = GInput.Mobile ? 4 : row.Length;
-            Add(new Vector3(0f, 0f, 11.4f), 900, 0f, false); for (int i = 0; i < count; i++) Add(new Vector3(row[GInput.Mobile ? i + 2 : i], 0f, 8.9f), 901 + i * 13, 0f, false); Add(new Vector3(6.9f, 0f, 1.2f), 977, -60f, true);
+            float[] row = { -2.16f, -1.44f, -0.72f, 0f, 0.72f, 1.44f, 2.88f }; int count = GInput.Light ? 4 : row.Length;
+            Add(new Vector3(0f, 0f, 11.4f), 900, 0f, false); for (int i = 0; i < count; i++) Add(new Vector3(row[GInput.Light ? i + 2 : i], 0f, 8.9f), 901 + i * 13, 0f, false); Add(new Vector3(6.9f, 0f, 1.2f), 977, -60f, true);
         }
         void Add(Vector3 at, int seed, float yaw, bool sits)
         {

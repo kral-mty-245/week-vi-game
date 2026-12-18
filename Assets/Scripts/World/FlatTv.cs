@@ -323,8 +323,8 @@ namespace ViceCity
             if (Cam != null) return;
             try { Save = JsonUtility.FromJson<WpSave>(PlayerPrefs.GetString("wp5", "")); } catch { }
             if (Save == null) Save = new WpSave();
-            int w = GInput.Mobile ? 1280 : 1920, h = w * 9 / 16;
-            Rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "WeeKPlay5", antiAliasing = GInput.Mobile ? 1 : 4 }; Rt.Create();
+            int w = GInput.Light ? 1280 : 1920, h = w * 9 / 16;
+            Rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "WeeKPlay5", antiAliasing = GInput.Light ? 1 : 4 }; Rt.Create();
             stage = new GameObject("WpStage").transform; stage.SetParent(transform, false); stage.position = Far;
             GameObject c = new GameObject("WpCam"); c.transform.SetParent(transform, false); Cam = c.AddComponent<Camera>(); Cam.targetTexture = Rt; Cam.clearFlags = CameraClearFlags.SolidColor; Cam.backgroundColor = Ink; Cam.nearClipPlane = 0.2f; Cam.farClipPlane = 700f; Cam.depth = -20; Cam.transform.position = Far;
             sun = new GameObject("WpSun").AddComponent<Light>(); sun.transform.SetParent(transform, false); sun.type = LightType.Directional; sun.shadows = LightShadows.Soft; sun.enabled = false;
