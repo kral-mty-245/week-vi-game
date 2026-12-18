@@ -11,7 +11,12 @@ W="-screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -vcNoOnline -vcNo
 tik() { xdotool mousemove "$1" "$2"; sleep 0.3; xdotool mousedown 1; sleep 0.3; xdotool mouseup 1; sleep 0.4; }
 foto() { xwd -root -silent -display :99 | gzip > "$O/$1.xwd.gz"; }
 odak() { xdotool search --onlyvisible --name "WeeK" windowfocus 2>/dev/null; sleep 1; }
-bekle() { for i in $(seq "$1"); do grep -q "$2" "$3" 2>/dev/null && return 0; sleep 1; done; echo "BEKLENEN GELMEDI: $2"; return 1; }
+donma() {   # oyun takıldıysa nerede?
+  for p in /proc/[0-9]*/exe; do case "$(readlink $p)" in */WeeK-VI.x86_64) q=${p#/proc/}; q=${q%/exe}
+    echo "== DONMA $q"; top -b -H -n1 -w200 | head -25
+    command -v gdb >/dev/null && timeout 60 gdb -p $q -batch -ex "thread apply all bt 14" 2>/dev/null | grep -E "^Thread|^#" | head -260 > "$O/donma-$1.txt"
+    ls -la "$O/donma-$1.txt"; sed -n '/^Thread 1 /,$p' "$O/donma-$1.txt" | head -30 ;; esac; done; uptime; tail -5 "$L"; }
+bekle() { for i in $(seq "$1"); do grep -q "$2" "$3" 2>/dev/null && return 0; [ $i = 45 ] && donma 45; sleep 1; done; echo "BEKLENEN GELMEDI: $2"; donma son; return 1; }
 if [ "$K" = menu ]; then
   # gerçek ilk açılış: isme dokun, yaz, giriş yap, DOKUNMATİK seç, oyun kendini yeniden açsın
   # (ek komut verme: -screen-width / -logFile ile Unity ayarları "unknown" klasörüne yazıyor)
@@ -25,8 +30,8 @@ if [ "$K" = menu ]; then
   U="$HOME/.config/unity3d"; dok() { for f in "$U/WeeK/WeeK VI/prefs" "$U/unknown/unknown/prefs"; do echo "PREFS $1 $(stat -c '%s %y' "$f" 2>&1) $(grep -c '<pref ' "$f" 2>/dev/null) $(grep -oE 'name="(wk_touch|[^"]*[Pp]rofile[^"]*)"' "$f" 2>/dev/null | tr '\n' ' ') $f"; done; }
   dok secimden-once
   tik 725 610
-  for i in 1 2 3 4 5 6 7 8; do dok "secim+$i"; sleep 1; done
-  bekle 60 "Menü açıldı" "$K1/Player-prev.log"; bekle 300 "Menü açıldı" "$L"; sleep 6; cp "$K1/Player-prev.log" "$O/menu.log"; cp "$L" "$O/menu2.log"; foto dokunmatik; dok ikinci-acilis
+  for i in 1 2 3; do dok "secim+$i"; sleep 1; done
+  bekle 60 "Menü açıldı" "$K1/Player-prev.log"; bekle 120 "Menü açıldı" "$L"; sleep 6; cp "$K1/Player-prev.log" "$O/menu.log"; cp "$L" "$O/menu2.log"; foto dokunmatik; dok ikinci-acilis
   find "$HOME/.config/unity3d" -type f | while read -r F; do echo "--- $F"; done
   F="$HOME/.config/unity3d/WeeK/WeeK VI/prefs"; tr '\n' ' ' < "$F" | head -c 3000; echo
   grep -q 'wk_touch" type="int">1<' "$F"; A=$?

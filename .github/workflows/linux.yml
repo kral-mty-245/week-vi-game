@@ -9,6 +9,12 @@ on:
       ham:
         description: O çalıştırmadaki çıktının adı
         default: ham
+      surum:
+        description: Denenecek Debian sürümleri (JSON)
+        default: '["10","11","12"]'
+      kopya:
+        description: Her deneme kaç kez (JSON)
+        default: '[1]'
   push:
     tags: ['v*']            # v4.9.1 gibi bir etiket gönderilince kendiliğinden
 
@@ -124,7 +130,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        surum: ['10', '11', '12']     # Pardus 19, 21, 23
+        surum: ${{ fromJSON(inputs.surum || '["10","11","12"]') }}     # Pardus 19, 21, 23
+        kopya: ${{ fromJSON(inputs.kopya || '[1]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -135,11 +142,11 @@ jobs:
       - name: Hiç yazı tipi olmayan Debian ${{ matrix.surum }} - menü ve ekran klavyesi
         run: |
           tar -xzf WeeK-VI-Linux.tar.gz; mkdir -p cikti
-          docker run --rm --shm-size=1g -v "$PWD:/w" debian:${{ matrix.surum }}-slim bash /w/tools/linux/debian.sh ${{ matrix.surum }}
+          docker run --rm --shm-size=1g -v "$PWD:/w" --cap-add SYS_PTRACE debian:${{ matrix.surum }}-slim bash /w/tools/linux/debian.sh ${{ matrix.surum }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: deneme-${{ matrix.surum }}
+          name: deneme-${{ matrix.surum }}${{ matrix.kopya > 1 && format('-{0}', matrix.kopya) || '' }}
           path: cikti
 
   fat32:
