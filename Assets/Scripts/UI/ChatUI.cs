@@ -94,7 +94,7 @@ namespace ViceCity
             input.onEndEdit.AddListener(s =>
             {
                 // Enter sends on PC; on phones the keyboard's done key sends too
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || (input.touchScreenKeyboard != null && input.touchScreenKeyboard.status == TouchScreenKeyboard.Status.Done))
+                if (TouchKeyboard.Submitting || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || (input.touchScreenKeyboard != null && input.touchScreenKeyboard.status == TouchScreenKeyboard.Status.Done))
                     Send();
             });
             RectTransform sendBox = UIFactory.Rect(panel, "SendBox", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-318, 16), new Vector2(-148, 80));

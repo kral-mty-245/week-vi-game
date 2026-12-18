@@ -103,8 +103,13 @@ namespace ViceCity
             for (int i = 0; i < labels.Length; i++) if (GInput.GetKeyDown(Keys[i]) || PadPressed(i)) { Pick(i); return; }
         }
 
+        Rect area;
+        /// <summary>Touch: is this screen point (origin bottom left) on an answer? The stick and the camera leave it alone.</summary>
+        public static bool Hit(Vector2 screen) { return Open && I.area.Contains(new Vector2(screen.x, Screen.height - screen.y)); }
+
         void OnGUI()
         {
+            UITheme.GuiFont();
             if (labels == null || Time.unscaledTime > until) return;
             if (box == null)
             {
@@ -118,10 +123,11 @@ namespace ViceCity
             int fs = Mathf.Max(touch ? 16 : 14, Mathf.RoundToInt(Screen.height * (touch ? 0.03f : 0.024f)));
             box.fontSize = keyStyle.fontSize = fs;
             // three answers side by side, low in the middle of the screen
-            float h = fs * 2.4f, gap = fs * 0.6f, w = Mathf.Min(Mathf.Max(fs * 11f, Screen.width * 0.2f), (Screen.width * 0.92f - 2f * gap) / 3f);
+            float h = fs * (touch ? 3.2f : 2.4f), gap = fs * 0.6f, w = Mathf.Min(Mathf.Max(fs * 11f, Screen.width * 0.2f), (Screen.width * 0.92f - 2f * gap) / 3f);
             int n = labels.Length;
             float x0 = (Screen.width - (n * w + (n - 1) * gap)) * 0.5f;
-            float y = Screen.height * 0.7f;
+            float y = Screen.height * (touch ? 0.4f : 0.7f);   // touch: above the round buttons, or the third answer also pressed KOŞ / ŞARJÖR
+            area = new Rect(x0, y, n * w + (n - 1) * gap, h);
             bool pad = !touch && GInput.PadConnected;
             float a = Mathf.Clamp01((until - Time.unscaledTime) * 2f) * Mathf.Clamp01((Time.unscaledTime - shownAt) * 6f);
             Color old = GUI.color;

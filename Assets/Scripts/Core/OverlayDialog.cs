@@ -51,7 +51,7 @@ namespace ViceCity
             {
                 input.text = value;
                 ((Text)input.placeholder).text = ph ?? "";
-                input.Select(); input.ActivateInputField();
+                UIFactory.Focus(input);
             }
             foreach (Transform c in buttons.transform) Destroy(c.gameObject);
             foreach (Choice ch in choices)

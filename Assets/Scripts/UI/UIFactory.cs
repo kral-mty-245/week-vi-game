@@ -43,8 +43,18 @@ namespace ViceCity
             }
         }
 
+        /// <summary>The OnGUI screens (answers, subtitles...) use Unity's own font by default; on Linux give them the shipped one.</summary>
+        public static void GuiFont() { if (GInput.Linux && GUI.skin.font == null) GUI.skin.font = Body; }
+
         static Font LoadFont(bool heavy)
         {
+            // Linux has none of the Windows fonts below: use the ones shipped with the game, or the texts may stay empty
+            if (GInput.Linux)
+            {
+                Font own = Resources.Load<Font>(heavy ? "Fonts/Roboto-Bold" : "Fonts/Roboto-Regular");
+                if (own != null) return own;
+                Debug.LogWarning("[Font] shipped font missing");
+            }
             string[] names = heavy
                 ? new[] { "Bahnschrift SemiBold", "Bahnschrift", "Segoe UI Semibold", "Arial" }
                 : new[] { "Segoe UI", "Bahnschrift", "Tahoma", "Arial" };
@@ -88,10 +98,10 @@ namespace ViceCity
         {
             if (EventSystem.current != null) return;
             // desktop: the Input System module also drives menus with a gamepad (d-pad / stick to move, cross to press)
-            GameObject es = GInput.Mobile ? new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule))
+            GameObject es = GInput.Mobile || GInput.Linux ? new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule))
                                           : new GameObject("EventSystem", typeof(EventSystem), typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule));
             // phones: a finger wobbles more than a mouse, so a swipe must not count as a tap on whatever it started on
-            if (GInput.Mobile) es.GetComponent<EventSystem>().pixelDragThreshold = Mathf.Max(12, Mathf.RoundToInt((Screen.dpi > 0 ? Screen.dpi : 320f) * 0.06f));
+            if (GInput.Mobile || TouchKeyboard.Needed) es.GetComponent<EventSystem>().pixelDragThreshold = Mathf.Max(12, Mathf.RoundToInt((Screen.dpi > 0 ? Screen.dpi : 320f) * 0.06f));
         }
 
         public static Sprite Rounded
@@ -342,12 +352,19 @@ namespace ViceCity
             return s;
         }
 
+        /// <summary>Puts the cursor in a text box (on a touch board: opens the on-screen keyboard for it).</summary>
+        public static void Focus(InputField f)
+        {
+            if (f is TouchField) { TouchKeyboard.Open(f); return; }
+            f.Select(); f.ActivateInputField();
+        }
+
         public static InputField Input(Transform parent, string name, string placeholderText, string value, int limit = 18)
         {
             RectTransform root = Full(parent, name);
             Image bg = root.gameObject.AddComponent<Image>();
             bg.sprite = Rounded; bg.type = Image.Type.Sliced; bg.color = new Color(1, 1, 1, 0.08f);
-            InputField f = root.gameObject.AddComponent<InputField>();
+            InputField f = TouchKeyboard.Needed ? root.gameObject.AddComponent<TouchField>() : root.gameObject.AddComponent<InputField>();
 
             Text text = Label(root, "Text", value, 26, UITheme.White, TextAnchor.MiddleLeft);
             text.rectTransform.offsetMin = new Vector2(18, 0);

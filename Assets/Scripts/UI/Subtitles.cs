@@ -35,6 +35,7 @@ namespace ViceCity
 
         void OnGUI()
         {
+            UITheme.GuiFont();
             if (line == null || Time.unscaledTime > until || StoryMode.InScene) return;
             if (style == null)
             {

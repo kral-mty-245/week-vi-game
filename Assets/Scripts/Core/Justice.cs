@@ -499,6 +499,7 @@ namespace ViceCity
         GUIStyle big, small, paper, btn;
         void OnGUI()
         {
+            UITheme.GuiFont();
             if (fade <= 0.001f && bigText == null && smallText == null && !paperOpen) return;
             if (big == null)
             {

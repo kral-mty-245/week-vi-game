@@ -70,6 +70,20 @@ namespace ViceCity
             catch (Exception e) { UnityEngine.Debug.LogWarning("[USB] " + e.Message); }
         }
 
+        /// <summary>True when the folder holds only what Unity writes at start-up: no saves, nobody ever played from it.</summary>
+        static bool OnlyLeftovers(string dir)
+        {
+            if (System.IO.Directory.GetDirectories(dir).Length > 0) return false;
+            foreach (string f in System.IO.Directory.GetFiles(dir))
+            {
+                string n = System.IO.Path.GetFileName(f);
+                if (n == "Player.log" || n == "Player-prev.log") continue;
+                if (n == "prefs" && !System.IO.File.ReadAllText(f).Contains(TouchKey)) continue;
+                return false;
+            }
+            return true;
+        }
+
         /// <summary>Removes WeeK's own folder that a direct (non-USB-mode) start wrote into the real home.</summary>
         static void CleanRealHome()
         {
@@ -83,7 +97,7 @@ namespace ViceCity
                 {
                     string company = System.IO.Path.Combine(cfg, "unity3d", companyName);
                     string product = System.IO.Path.Combine(company, productName);
-                    if (System.IO.Directory.Exists(product)) System.IO.Directory.Delete(product, true);
+                    if (System.IO.Directory.Exists(product) && OnlyLeftovers(product)) System.IO.Directory.Delete(product, true);
                     foreach (string d in new[] { company, System.IO.Path.Combine(cfg, "unity3d") })
                         if (System.IO.Directory.Exists(d) && System.IO.Directory.GetFileSystemEntries(d).Length == 0) System.IO.Directory.Delete(d);
                 }

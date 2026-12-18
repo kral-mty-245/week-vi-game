@@ -45,6 +45,19 @@ jobs:
           grep -n "nvidia" Packages/manifest.json || true
           grep -n "    Standalone:" ProjectSettings/ProjectSettings.asset || true
 
+      - name: Yazı tipleri (tahtada Windows yazı tipi yok, oyunun içine koy)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-dejavu-core fonts-symbola python3-fonttools
+          F=Assets/Resources/Fonts
+          cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf $F/
+          cp "$(dpkg -L fonts-symbola | grep -E '\.ttf$' | head -1)" $F/Symbola.ttf
+          cp /usr/share/doc/fonts-dejavu-core/copyright $F/DejaVu-LICENSE.txt
+          cp /usr/share/doc/fonts-symbola/copyright $F/Symbola-LICENSE.txt
+          cat $F/Symbola-LICENSE.txt
+          ls -la $F
+          /usr/bin/python3 tools/linux/glif.py
+
       - name: Linux build
         uses: game-ci/unity-builder@v4
         env:
@@ -78,4 +91,42 @@ jobs:
         with:
           name: WeeK-VI-Linux
           path: WeeK-VI-Linux*.tar.gz
+          retention-days: 7
+
+  dene:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: WeeK-VI-Linux
+      - name: Aç
+        run: |
+          tar -xzf WeeK-VI-Linux.tar.gz; tar -xzf WeeK-VI-Linux-USB.tar.gz
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool libgl1-mesa-dri libgl1 libglx-mesa0 dosfstools
+      - name: Debian 11 (Pardus 21 temeli), hiç yazı tipi yok - menü ve ekran klavyesi
+        run: |
+          mkdir -p cikti; chmod 777 cikti
+          docker run --rm --shm-size=1g -v "$PWD:/w" debian:11-slim bash -c '
+            apt-get update -qq && apt-get install -y -qq --no-install-recommends xvfb xdotool libgl1 libglx-mesa0 libgl1-mesa-dri libxcursor1 libxrandr2 libxinerama1 libxi6 libasound2 libudev1 procps >/dev/null
+            bash /w/tools/linux/dene.sh menu "/w/WeeK VI" /w/cikti'
+      - name: FAT32 USB - oyna.sh
+        if: always()
+        run: |
+          truncate -s 1500M usb.img; mkfs.vfat -F 32 usb.img
+          sudo mkdir -p /mnt/usb
+          sudo mount -o loop,uid=$(id -u),gid=$(id -g),showexec,utf8 usb.img /mnt/usb
+          cp -r "WeeK VII USB" "/mnt/usb/WeeK VII"
+          ls -la "/mnt/usb/WeeK VII"
+          bash tools/linux/dene.sh fat32 "/mnt/usb/WeeK VII" "$PWD/cikti"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deneme
+          path: cikti
           retention-days: 7

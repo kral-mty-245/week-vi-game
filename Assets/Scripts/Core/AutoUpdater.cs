@@ -162,6 +162,7 @@ namespace ViceCity
 
         void OnGUI()
         {
+            UITheme.GuiFont();
             if (stage == Stage.Idle) return;
             if (box == null)
             {

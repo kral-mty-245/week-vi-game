@@ -205,12 +205,34 @@ namespace ViceCity.EditorTools
             Finish(report, quit);
         }
 
+        /// <summary>Linux: the shipped fonts take the letters and symbols they lack from each other, then from the system.</summary>
+        static void LinkFonts()
+        {
+            string[] names = { "Roboto-Regular.ttf", "Roboto-Bold.ttf", "Inter-Regular.otf", "DejaVuSans.ttf", "DejaVuSansMono.ttf", "Symbola.ttf" };
+            foreach (string n in names)
+            {
+                TrueTypeFontImporter ti = AssetImporter.GetAtPath("Assets/Resources/Fonts/" + n) as TrueTypeFontImporter;
+                if (ti == null) { Debug.LogWarning("[Build] font not there: " + n); continue; }
+                System.Collections.Generic.List<Font> other = new System.Collections.Generic.List<Font>();
+                foreach (string m in new[] { "Inter-Regular.otf", "DejaVuSans.ttf", "Symbola.ttf" })
+                {
+                    Font f = m != n ? AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/Fonts/" + m) : null;
+                    if (f != null) other.Add(f);
+                }
+                ti.includeFontData = true;
+                ti.fontReferences = other.ToArray();
+                ti.SaveAndReimport();
+                Debug.Log("[Build] font " + n + " + " + other.Count);
+            }
+        }
+
         /// <summary>7.2: Linux x86_64 for Pardus smart boards. OpenGL first (old Intel graphics), Vulkan as the second choice.</summary>
         static void BuildLinux(bool quit, string outDir = null)
         {
             ProjectSetup.Apply();
             ApplyBranding();
             UseRenderPipeline("Assets/Settings/PC_RPAsset.asset");
+            LinkFonts();
             if (outDir == null) outDir = Path.Combine(WorkspaceRoot(), "Build", "Linux", ProductName);
             if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
             Directory.CreateDirectory(outDir);

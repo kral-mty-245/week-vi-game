@@ -267,12 +267,17 @@ namespace ViceCity
                     Button b = UIFactory.Button(card, head, head + "\n\n<size=19><color=#A3A9B9>" + body + "</color></size>", () => { controlsModal.SetActive(false); GInput.SetTouch(touch); RefreshSettingsLabels(); }, c, 34);
                     SetRect(b.GetComponent<RectTransform>(), new Vector2(x0, 0), new Vector2(x1, 0), new Vector2(0, 50), new Vector2(0, 330));
                 };
-                opt(0.05f, 0.48f, "✋  DOKUNMATİK", "Ekranda Android'deki gibi düğmeler.\nAkıllı tahta için.", UITheme.Pink, true);
-                opt(0.52f, 0.95f, "⌨  KLAVYE + FARE", "Windows'taki gibi.\nKlavye ve fare takılıysa.", UITheme.Cyan, false);
+                opt(0.05f, 0.48f, "DOKUNMATİK", "Ekranda Android'deki gibi düğmeler.\nAkıllı tahta için.", UITheme.Pink, true);
+                opt(0.52f, 0.95f, "KLAVYE + FARE", "Windows'taki gibi.\nKlavye ve fare takılıysa.", UITheme.Cyan, false);
             }
             controlsModal.transform.SetAsLastSibling(); controlsModal.SetActive(true);
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
+        /// <summary>QA (-vcOsk): the login box with the on-screen keyboard, then the controls question.</summary>
+        public void QaKeyboard() { ShowProfile(true); UIFactory.Focus(nameInput); }
+        public void QaControls() { TouchKeyboard.Close(); profileModal.SetActive(false); AskControls(true); }
+        public string QaName { get { return nameInput != null ? nameInput.text : ""; } }
+
         void AskControlsFirstTime() { if (GInput.Linux && !GInput.ControlsChosen) AskControls(false); }
 
         /// <summary>4.15: one click between the new curved city and the classic grid (applies when the world is built).</summary>

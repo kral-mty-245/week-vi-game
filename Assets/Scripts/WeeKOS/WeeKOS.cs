@@ -82,7 +82,7 @@ namespace ViceCity
 
         static Font LoadMono()
         {
-            try { return Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Cascadia Mono", "Courier New", "Droid Sans Mono", "monospace" }, 20); }
+            try { if (GInput.Linux) return Resources.Load<Font>("Fonts/DejaVuSansMono") ?? UITheme.Body; return Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Cascadia Mono", "Courier New", "Droid Sans Mono", "monospace" }, 20); }
             catch (Exception) { return UITheme.Body; }
         }
 
@@ -477,7 +477,7 @@ namespace ViceCity
                 RectTransform go = R(card, "Go", 0.25f, 0.05f, 0.75f, 0.19f);
                 Action tryIt = () => { if (f.text == pin) { Sfx2(Sfx.Success, 0.4f, 1.5f); ShowDesktop(); } else { err.text = "Yanlış PIN"; f.text = ""; Sfx2(Sfx.Fail, 0.4f); } };
                 Btn(go, "Giriş", tryIt, Accent, 22, Color.white);
-                f.onEndEdit.AddListener(_ => { if (Input.GetKey(KeyCode.Return)) tryIt(); });
+                f.onEndEdit.AddListener(_ => { if (TouchKeyboard.Submitting || Input.GetKey(KeyCode.Return)) tryIt(); });
                 RectTransform forgot = R(card, "F", 0.6f, 0.02f, 0.98f, 0.06f);
             }
             else

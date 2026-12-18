@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -32,6 +33,9 @@ namespace ViceCity
             I = go.AddComponent<TouchControls>();
             I.Build();
         }
+
+        /// <summary>True when this screen point is on a button, an answer or the on-screen keyboard.</summary>
+        public static bool OverButton(Vector2 screen) { return StickArea.OverButton(screen); }
 
         // ------------------------------------------------------------------ widgets
 
@@ -101,6 +105,7 @@ namespace ViceCity
             /// <summary>True when the touch starts on a real button (those keep the touch, the stick ignores it).</summary>
             public static bool OverButton(Vector2 screen)
             {
+                if (TouchKeyboard.IsOpen || ReplyPrompt.Hit(screen)) return true;
                 if (EventSystem.current == null) return false;
                 if (probe == null || probeOwner != EventSystem.current) { probeOwner = EventSystem.current; probe = new PointerEventData(probeOwner); }
                 probe.position = screen;
@@ -314,12 +319,12 @@ namespace ViceCity
             aimBtn = Btn(footRoot.transform, "NİŞAN", new Vector2(-440, 150), 124, UITheme.Cyan, () => { aimOn = !aimOn; GInput.SetAim(aimOn); aimBtn.SetLatched(aimOn); }, null, 20);
             Btn(footRoot.transform, "ŞARJÖR", new Vector2(-455, 292), 104, UITheme.Amber, () => GInput.Tap(KeyCode.R), null, 17);
             Btn(footRoot.transform, "ZIPLA", new Vector2(-130, 432), 128, UITheme.Good, () => { GInput.SetHeld(KeyCode.Space, true); GInput.Tap(KeyCode.Space); }, () => GInput.SetHeld(KeyCode.Space, false), 21);
-            TButton act = Btn(footRoot.transform, "EYLEM", new Vector2(-312, 440), 140, UITheme.Pink, () => GInput.Tap(KeyCode.E), null, 22);
+            TButton act = Btn(footRoot.transform, "EYLEM", new Vector2(-312, 440), 140, UITheme.Pink, () => { GInput.SetHeld(KeyCode.E, true); GInput.Tap(KeyCode.E); }, () => GInput.SetHeld(KeyCode.E, false), 22);
             actionLabel = act.GetComponentInChildren<Text>();
             Btn(footRoot.transform, "SİLAH", new Vector2(-500, 432), 96, UITheme.Violet, () => GInput.Tap(KeyCode.Tab), null, 16);
             sprintBtn = Btn(footRoot.transform, "KOŞ", new Vector2(-600, 250), 104, UITheme.Cyan, () => { sprintOn = !sprintOn; GInput.SetHeld(KeyCode.LeftShift, sprintOn); sprintBtn.SetLatched(sprintOn); }, null, 20);
             Btn(footRoot.transform, "SİPER", new Vector2(-700, 450), 90, UITheme.Amber, () => GInput.Tap(KeyCode.Q), null, 16);
-            crouchBtn = Btn(footRoot.transform, "EĞİL", new Vector2(-600, 360), 90, UITheme.Muted, () => { crouchOn = !crouchOn; GInput.SetHeld(KeyCode.C, crouchOn); crouchBtn.SetLatched(crouchOn); }, null, 17);
+            crouchBtn = Btn(footRoot.transform, "EĞİL", new Vector2(-600, 360), 90, UITheme.Muted, () => { crouchOn = !crouchOn; GInput.SetHeld(KeyCode.C, crouchOn); GInput.Tap(KeyCode.C); crouchBtn.SetLatched(crouchOn); }, null, 17);
 
             // ---- driving
             Btn(carRoot.transform, "GAZ", new Vector2(-215, 215), 220, UITheme.Good, () => GInput.Gas = true, () => GInput.Gas = false, 34);
@@ -567,6 +572,211 @@ namespace ViceCity
             {
                 sprintOn = false; GInput.SetHeld(KeyCode.LeftShift, false); sprintBtn.SetLatched(false);
             }
+        }
+    }
+
+    /// <summary>
+    /// 7.2.1 (Linux touch boards): a text box that opens the game's own keyboard when it is tapped. Linux has no
+    /// system touch keyboard Unity could ask for, and a smart board usually has no real one either.
+    /// </summary>
+    public class TouchField : InputField
+    {
+        public override void OnPointerDown(PointerEventData e) { }
+        public override void OnPointerClick(PointerEventData e) { if (IsActive() && IsInteractable()) TouchKeyboard.Open(this); }
+        public override void OnSelect(BaseEventData e) { }
+        public override void OnBeginDrag(PointerEventData e) { }
+        public override void OnDrag(PointerEventData e) { }
+        public override void OnEndDrag(PointerEventData e) { }
+    }
+
+    /// <summary>Turkish on-screen keyboard. Writes straight into the text box; a real keyboard works at the same time.</summary>
+    public class TouchKeyboard : MonoBehaviour
+    {
+        static TouchKeyboard I;
+
+        /// <summary>Touch mode on Linux, or the controls were not chosen yet (the very first login).</summary>
+        public static bool Needed { get { return GInput.Linux && (GInput.Mobile || !GInput.ControlsChosen); } }
+        public static bool IsOpen { get { return I != null && I.canvas != null && I.canvas.gameObject.activeSelf; } }
+        /// <summary>True while TAMAM ends the editing: the same as pressing Enter.</summary>
+        public static bool Submitting;
+
+        static readonly string[] Letters = { "1234567890", "qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç" };
+        static readonly string[] Symbols = { "1234567890", "!?@#$%&*()+=", "/\\:;'\"_-<>|", "[]{}~^€₺°" };
+
+        Canvas canvas;
+        Text preview, shiftText, pageText;
+        RectTransform lineKey;
+        readonly List<Key> keys = new List<Key>();
+        InputField target;
+        bool free;                      // no InputField: the text goes to onChange
+        string freeText = ""; int freeLimit; Action<string> onChange;
+        bool shift, symbols, erasing;
+        float eraseAt;
+
+        class Key : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+        {
+            public Action down, up;
+            public Image bg; public Color idle;
+            public Text label; public int row, col;
+            public void OnPointerDown(PointerEventData e) { bg.color = new Color(0.1f, 0.45f, 0.6f, 1f); if (down != null) down(); }
+            public void OnPointerUp(PointerEventData e) { Release(); }
+            void OnDisable() { Release(); }
+            void Release() { if (bg != null) bg.color = idle; if (up != null) up(); }
+        }
+
+        public static void Open(InputField f)
+        {
+            if (f == null) return;
+            TouchKeyboard k = Get();
+            if (IsOpen && k.target != f) k.Finish(false);
+            k.target = f; k.free = false; k.onChange = null;
+            k.ShowUp(f.contentType == InputField.ContentType.IntegerNumber || f.contentType == InputField.ContentType.Pin);
+        }
+
+        /// <summary>For screens that draw their own text (the console's account name, the character cards).</summary>
+        public static void OpenText(string value, int limit, Action<string> changed)
+        {
+            TouchKeyboard k = Get();
+            if (IsOpen) k.Finish(false);
+            k.target = null; k.free = true; k.freeText = value ?? ""; k.freeLimit = limit; k.onChange = changed;
+            k.ShowUp(false);
+        }
+
+        public static void Close() { if (IsOpen) I.Hide(); }
+
+        static TouchKeyboard Get()
+        {
+            if (I == null)
+            {
+                GameObject go = new GameObject("TouchKeyboard");
+                DontDestroyOnLoad(go);
+                I = go.AddComponent<TouchKeyboard>();
+                I.Build();
+            }
+            return I;
+        }
+
+        void ShowUp(bool numbers)
+        {
+            symbols = false; shift = !numbers && Value.Length == 0; erasing = false;
+            lineKey.gameObject.SetActive(target != null && target.multiLine);
+            canvas.gameObject.SetActive(true);
+            Labels(); Draw();
+        }
+        void Hide() { canvas.gameObject.SetActive(false); target = null; free = false; onChange = null; erasing = false; }
+
+        string Value
+        {
+            get { return free ? freeText : target != null ? target.text : ""; }
+            set
+            {
+                if (free) { freeText = freeLimit > 0 && value.Length > freeLimit ? value.Substring(0, freeLimit) : value; if (onChange != null) onChange(freeText); }
+                else if (target != null) target.text = value;   // the box applies its own limit and its digits-only rule
+                Draw();
+            }
+        }
+
+        void Finish(bool submit)
+        {
+            InputField f = target;
+            Hide();
+            if (f == null) return;
+            Submitting = submit;
+            try { f.onEndEdit.Invoke(f.text); }
+            finally { Submitting = false; }
+        }
+
+        static string Upper(char c) { return c == 'i' ? "İ" : c == 'ı' ? "I" : char.ToUpperInvariant(c).ToString(); }
+
+        void Type(string s)
+        {
+            if (s.Length == 0) return;
+            Value += s;
+            if (shift) { shift = false; Labels(); }
+        }
+        void Erase()
+        {
+            string v = Value;
+            if (v.Length == 0) return;
+            int n = v.Length > 1 && char.IsLowSurrogate(v[v.Length - 1]) ? 2 : 1;
+            Value = v.Substring(0, v.Length - n);
+        }
+
+        string CharOf(Key k)
+        {
+            string row = (symbols ? Symbols : Letters)[k.row];
+            if (k.col >= row.Length) return "";
+            return shift && !symbols ? Upper(row[k.col]) : row[k.col].ToString();
+        }
+        void Labels()
+        {
+            foreach (Key k in keys) { string c = CharOf(k); k.label.text = c; k.gameObject.SetActive(c.Length > 0); }
+            shiftText.text = shift ? "<color=#00E5FF>BÜYÜK</color>" : "BÜYÜK";
+            pageText.text = symbols ? "ABC" : "!?#";
+        }
+        void Draw()
+        {
+            string v = Value;
+            if (target != null && target.contentType == InputField.ContentType.Pin) v = new string('*', v.Length);
+            v = v.Replace("\n", " ");
+            if (v.Length > 60) v = "…" + v.Substring(v.Length - 60);
+            preview.text = v + "|";
+        }
+
+        void Update()
+        {
+            if (!IsOpen) return;
+            if (!free && (target == null || !target.isActiveAndEnabled)) { Hide(); return; }
+            if (erasing && Time.unscaledTime > eraseAt) { eraseAt = Time.unscaledTime + 0.07f; Erase(); }
+            foreach (char c in Input.inputString)
+            {
+                if (c == '\b') Erase();
+                else if (c == '\n' || c == '\r') { if (target != null && target.multiLine) Type("\n"); else { Finish(true); return; } }
+                else if (c >= ' ' && c != 127) Type(c.ToString());
+            }
+        }
+
+        void Build()
+        {
+            canvas = UIFactory.CreateCanvas("TouchKeyboardCanvas", 32000);
+            canvas.transform.SetParent(transform, false);
+            RectTransform panel = UIFactory.Rect(canvas.transform, "Panel", new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 560));
+            Image bg = panel.gameObject.AddComponent<Image>(); bg.color = new Color(0.03f, 0.04f, 0.07f, 0.97f);   // also stops taps from reaching the screen below
+            RectTransform line = UIFactory.Rect(panel, "Preview", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-860, -84), new Vector2(860, -14));
+            Image li = line.gameObject.AddComponent<Image>(); li.sprite = UIFactory.Rounded; li.type = Image.Type.Sliced; li.color = new Color(1, 1, 1, 0.08f); li.raycastTarget = false;
+            preview = UIFactory.Label(line, "Text", "", 34, Color.white, TextAnchor.MiddleLeft);
+            preview.supportRichText = false; preview.horizontalOverflow = HorizontalWrapMode.Overflow;
+            preview.rectTransform.offsetMin = new Vector2(24, 0); preview.rectTransform.offsetMax = new Vector2(-24, 0);
+
+            const float W = 130f, H = 82f, G = 10f;
+            float[] left = { -(10 * (W + G) - G) * 0.5f, -(12 * (W + G) - G) * 0.5f, -(11 * (W + G) - G) * 0.5f, -(9 * (W + G) - G) * 0.5f };
+            int[] count = { 10, 12, 11, 9 };
+            for (int r = 0; r < 4; r++)
+                for (int c = 0; c < count[r]; c++)
+                {
+                    Key k = Make(panel, left[r] + c * (W + G), r, W, H, "", 36, new Color(0.13f, 0.16f, 0.24f, 1f));
+                    k.row = r; k.col = c; k.down = () => Type(CharOf(k)); keys.Add(k);
+                }
+            float l3 = left[3];
+            Key sh = Make(panel, l3 - 190f - G, 3, 190f, H, "BÜYÜK", 24, new Color(0.2f, 0.24f, 0.35f, 1f)); shiftText = sh.label; sh.down = () => { shift = !shift; Labels(); };
+            Key er = Make(panel, -l3 + G, 3, 190f, H, "SİL", 28, new Color(0.45f, 0.14f, 0.2f, 1f)); er.down = () => { erasing = true; eraseAt = Time.unscaledTime + 0.45f; Erase(); }; er.up = () => erasing = false;
+            Key pg = Make(panel, -835f, 4, 190f, H, "!?#", 28, new Color(0.2f, 0.24f, 0.35f, 1f)); pageText = pg.label; pg.down = () => { symbols = !symbols; Labels(); };
+            Make(panel, -635f, 4, W, H, ",", 36, new Color(0.13f, 0.16f, 0.24f, 1f)).down = () => Type(",");
+            Make(panel, -495f, 4, 640f, H, "BOŞLUK", 24, new Color(0.13f, 0.16f, 0.24f, 1f)).down = () => Type(" ");
+            Make(panel, 155f, 4, W, H, ".", 36, new Color(0.13f, 0.16f, 0.24f, 1f)).down = () => Type(".");
+            Key nl = Make(panel, 295f, 4, 210f, H, "ALT SATIR", 24, new Color(0.2f, 0.24f, 0.35f, 1f)); nl.down = () => Type("\n"); lineKey = nl.GetComponent<RectTransform>();
+            Make(panel, 515f, 4, 320f, H, "TAMAM", 32, new Color(0.1f, 0.5f, 0.3f, 1f)).down = () => Finish(true);
+            canvas.gameObject.SetActive(false);
+        }
+
+        Key Make(RectTransform panel, float x, int row, float w, float h, string text, int size, Color color)
+        {
+            float top = -98f - row * (h + 10f);
+            RectTransform r = UIFactory.Rect(panel, "Key", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x, top - h), new Vector2(x + w, top));
+            Image im = r.gameObject.AddComponent<Image>(); im.sprite = UIFactory.Rounded; im.type = Image.Type.Sliced; im.color = color;
+            Key k = r.gameObject.AddComponent<Key>(); k.bg = im; k.idle = color;
+            k.label = UIFactory.Label(r, "L", text, size, Color.white, TextAnchor.MiddleCenter, UITheme.Display);
+            return k;
         }
     }
 }

@@ -178,6 +178,7 @@ namespace ViceCity
         GUIStyle box, title, body;
         void OnGUI()
         {
+            UITheme.GuiFont();
             if (cursorOn)
             {
                 if (ring == null) ring = MakeRing();
@@ -234,11 +235,21 @@ namespace ViceCity
         /// <summary>Swaps keyboard key names in a prompt for the pad's button names.</summary>
         public static string Label(string s)
         {
+            if (!string.IsNullOrEmpty(s) && GInput.Mobile)
+            {
+                // touch: name the round button on the screen, not a key
+                for (int i = 0; i < TouchNames.GetLength(0); i++) s = s.Replace(TouchNames[i, 0], TouchNames[i, 1]);
+                return s;
+            }
             if (string.IsNullOrEmpty(s) || !ShowPs) return s;
             string[,] map = Map(Current);
             for (int i = 0; i < map.GetLength(0); i++) s = s.Replace(map[i, 0], map[i, 1]);
             return s;
         }
+
+        static readonly string[,] TouchNames = {
+            { "[E]", "[EYLEM]" }, { "[BOŞLUK]", "[ZIPLA]" }, { "[Boşluk]", "[ZIPLA]" }, { "[H]", "[KORNA]" }, { "[Q]", "[RADYO]" }, { "[C]", "[EĞİL]" },
+            { "[B]", "[KAMERA]" }, { "[Sağ tık]", "[NİŞAN]" }, { "tuşuna bas", "düğmesine dokun" } };
 
         static string[,] Map(Style st)
         {

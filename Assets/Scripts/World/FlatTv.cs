@@ -454,7 +454,7 @@ namespace ViceCity
         WpPad pad; bool moved, tap; Vector3 lastMouse; float navWait; Vector2 lastNav; static readonly HashSet<string> tHeld = new HashSet<string>(), tDown = new HashSet<string>(); static Vector2 tStick, tLook; bool touchTap; Vector2 touchAt;
         void ReadPad()
         {
-            pad = new WpPad(); moved = tap = false; if (!seated || !Application.isFocused && !Application.isBatchMode) { tDown.Clear(); return; }
+            pad = new WpPad(); moved = tap = false; if (!seated || TouchKeyboard.IsOpen || !Application.isFocused && !Application.isBatchMode) { tDown.Clear(); return; }
             Func<KeyCode, bool> K = k => Input.GetKey(k), D = k => Input.GetKeyDown(k); UnityEngine.InputSystem.Gamepad g = GInput.Mobile ? null : UnityEngine.InputSystem.Gamepad.current;
             pad.move = new Vector2((K(KeyCode.D) || K(KeyCode.RightArrow) ? 1 : 0) - (K(KeyCode.A) || K(KeyCode.LeftArrow) ? 1 : 0), (K(KeyCode.W) || K(KeyCode.UpArrow) ? 1 : 0) - (K(KeyCode.S) || K(KeyCode.DownArrow) ? 1 : 0)) + tStick;
             bool mouse = !GInput.Mobile;
@@ -613,10 +613,11 @@ namespace ViceCity
             int col = Save.users.Count % Cols.Length; typing = true; Image[] f = new Image[Cols.Length]; It[] its = new It[Cols.Length];
             for (int i = 0; i < Cols.Length; i++) { int k = i; Image c = UIFactory.Img(page, "C", UIFactory.Circle, Cols[i]); At(c.rectTransform, 655 + i * 105, 490, 84, 84); f[i] = c; Add(c.rectTransform, () => { col = k; }, null, 0.6f); }
             Action done = () => { if (name.Trim().Length == 0) name = "Oyuncu " + (Save.users.Count + 1); typing = false; WpUser u = new WpUser { name = name.Trim(), color = col }; Save.users.Add(u); user = u; Save.last = Save.users.Count - 1; Store(); Toast("Hoş geldin", u.name); Home(); };
-            Btn(page, "HESABI AÇ", 760, 660, 400, 84, done, Acc, 30); sel = items.Count - 1; backTo = () => { typing = false; Users(); }; Hint("Adını klavyeyle yaz, bir renk seç");
+            if (TouchKeyboard.Needed) { Action write = () => TouchKeyboard.OpenText(name, 14, v => name = v); Btn(page, "KLAVYE", 1330, 346, 210, 84, write, new Color(0.25f, 0.3f, 0.45f), 26); write(); }
+            Btn(page, "HESABI AÇ", 760, 660, 400, 84, done, Acc, 30); sel = items.Count - 1; backTo = () => { typing = false; Users(); }; Hint(TouchKeyboard.Needed ? "KLAVYE'ye dokun, adını yaz, bir renk seç" : "Adını klavyeyle yaz, bir renk seç");
             tickPage = dt =>
             {
-                foreach (char c in Input.inputString) { if (c == '\b') { if (name.Length > 0) name = name.Substring(0, name.Length - 1); } else if (c >= ' ' && name.Length < 14) name += c; }
+                if (!TouchKeyboard.IsOpen) foreach (char c in Input.inputString) { if (c == '\b') { if (name.Length > 0) name = name.Substring(0, name.Length - 1); } else if (c >= ' ' && name.Length < 14) name += c; }
                 t.text = name + (clock % 1f < 0.5f ? "|" : " "); for (int i = 0; i < f.Length; i++) f[i].rectTransform.localScale = Vector3.one * (i == col ? 1.15f : 0.85f);
                 int nx = (Input.GetKeyDown(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKeyDown(KeyCode.LeftArrow) ? 1 : 0); if (nx != 0) { col = (col + nx + Cols.Length) % Cols.Length; Snd("move"); } if (Input.GetKeyDown(KeyCode.Space)) pad.aDown = false;
             };

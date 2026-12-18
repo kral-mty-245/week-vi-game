@@ -423,7 +423,22 @@ namespace ViceCity
             }
         }
 
-        IEnumerator MenuShot(string path) { yield return new WaitForSecondsRealtime(6f); ScreenCapture.CaptureScreenshot(path); yield return new WaitForSecondsRealtime(1.5f); Application.Quit(); }
+        IEnumerator MenuShot(string path)
+        {
+            yield return new WaitForSecondsRealtime(6f); ScreenCapture.CaptureScreenshot(path); yield return new WaitForSecondsRealtime(1.5f);
+            MainMenuUI menu = HasFlag("-vcOsk") ? FindAnyObjectByType<MainMenuUI>() : null;
+            if (menu != null)
+            {
+                menu.QaKeyboard(); yield return new WaitForSecondsRealtime(1f);
+                Debug.Log("[QA] keyboard open=" + TouchKeyboard.IsOpen + " screen=" + Screen.width + "x" + Screen.height);
+                float wait = 4f; float.TryParse(Arg("-vcOskWait") ?? "", out wait); yield return new WaitForSecondsRealtime(Mathf.Max(1f, wait));
+                ScreenCapture.CaptureScreenshot(path + ".klavye.png"); yield return new WaitForSecondsRealtime(1.5f);
+                Debug.Log("[QA] typed=[" + menu.QaName + "] os fonts=" + Font.GetOSInstalledFontNames().Length);
+                menu.QaControls(); yield return new WaitForSecondsRealtime(1f); ScreenCapture.CaptureScreenshot(path + ".kontrol.png"); yield return new WaitForSecondsRealtime(1.5f);
+            }
+            Application.Quit();
+        }
+
                 IEnumerator CaptureRoutine(string path)
         {
             float delay = 8f;

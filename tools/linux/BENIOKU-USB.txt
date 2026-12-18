@@ -1,10 +1,11 @@
-WeeK VII - Linux USB (akıllı tahta)
+WeeK VII - Linux USB (akıllı tahta) 20.2.0
 
-1) Bu "WeeK VII USB" klasörünü USB belleğe kopyala. USB exFAT ya da NTFS olsun
-   (FAT32'de çift tıkla açılmayabilir).
-2) Akıllı tahtada USB'yi aç, "oyna.sh"ye sağ tık → Çalıştır
-   (ya da WeeK-VI.x86_64'e çift tıkla).
-3) Kısayol eklenmez. Kayıtların ve ayarların USB'deki "veri" klasöründe kalır.
+1) "WeeK VII USB" klasörünü USB belleğe kopyala. FAT32, exFAT, NTFS: hepsi olur.
+2) Tahtada USB'yi tak, klasörü aç, boş yere sağ tık → "Burada uçbirim aç" (Terminal).
+3) Şunu yaz, Enter'a bas:   sh oyna.sh
+4) Bitince önce oyunu kapat, birkaç saniye bekle, USB'yi güvenle çıkar.
 
-İlk açılışta dokunmatik ya da klavye + fare seç. Sonra ana menü → AYARLAR → KONTROL.
-Görüntü siyah ya da bozuksa terminalde: sh oyna.sh -force-vulkan
+Kısayol eklenmez. Kayıtlar ve ayarlar USB'deki "veri" klasöründe kalır.
+WeeK-VI.x86_64'e çift tıklama, hep oyna.sh ile aç.
+İlk açılışta dokunmatik ya da klavye + fare seç. Sonra: ana menü → AYARLAR → KONTROL.
+Görüntü siyah ya da bozuksa: sh oyna.sh -force-vulkan

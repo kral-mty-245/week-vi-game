@@ -478,6 +478,7 @@ namespace ViceCity
 
         void OnGUI()
         {
+            UITheme.GuiFont();
             if (flash > 0.001f)
             {
                 Color o = GUI.color; GUI.color = new Color(1f, 1f, 1f, flash);
@@ -485,7 +486,7 @@ namespace ViceCity
                 GUI.color = o;
             }
             tint = Mathf.MoveTowards(tint, open ? 1f : 0f, Time.unscaledDeltaTime * 6f);
-            if (tint <= 0.001f) return;
+            if (tint <= 0.001f || TouchKeyboard.IsOpen) return;
             if (card == null)
             {
                 bg = new Texture2D(1, 1); bg.SetPixel(0, 0, Color.white); bg.Apply();
@@ -521,7 +522,13 @@ namespace ViceCity
                 Rect nameR = new Rect(r.x + w * 0.1f, r.y + h * 0.42f, w * 0.8f, fs * 1.8f);
                 if (sticky)
                 {
-                    string nn = GUI.TextField(nameR, names[i] ?? "", 16, field);
+                    string nn = names[i] ?? "";
+                    if (TouchKeyboard.Needed)
+                    {
+                        int k = i;
+                        if (GUI.Button(nameR, nn, field)) TouchKeyboard.OpenText(nn, 16, t => { names[k] = t; PlayerPrefs.SetString("vcSwName" + k, t); PlayerPrefs.Save(); });
+                    }
+                    else nn = GUI.TextField(nameR, nn, 16, field);
                     if (nn != names[i]) { names[i] = nn; PlayerPrefs.SetString("vcSwName" + i, nn); PlayerPrefs.Save(); }
                     if (string.IsNullOrEmpty(names[i])) { small.normal.textColor = new Color(1f, 1f, 1f, 0.45f); GUI.Label(nameR, DefaultNames[i] + " (değiştir)", small); }
                 }

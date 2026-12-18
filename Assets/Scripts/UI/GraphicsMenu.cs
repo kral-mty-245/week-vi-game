@@ -193,6 +193,7 @@ namespace ViceCity
         void Update() { fps = Mathf.Lerp(fps, 1f / Mathf.Max(0.0001f, Time.unscaledDeltaTime), 0.08f); }
         void OnGUI()
         {
+            UITheme.GuiFont();
             if (GraphicsOptions.ShowFps.Index == 0) return;
             if (style == null) { style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(Screen.height / 40f), fontStyle = FontStyle.Bold }; style.normal.textColor = Color.green; }
             GUI.Label(new Rect(Screen.width * 0.5f - 200, 6, 600, 60), Mathf.RoundToInt(fps) + " FPS  ·  " + DeviceProfile.RenderResolutionText, style);

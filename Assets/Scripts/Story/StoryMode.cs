@@ -319,7 +319,8 @@ namespace ViceCity
             {
                 if (auto) QaFilmShots();
                 if (GInput.GetKeyDown(KeyCode.Return) || GInput.GetKeyDown(KeyCode.KeypadEnter)) skip = true;
-                if (GInput.GetKeyDown(KeyCode.E) || GInput.GetKeyDown(KeyCode.Space) || ReplyPrompt.PadPressed(0)) nextLine = true;
+                if (GInput.GetKeyDown(KeyCode.E) || GInput.GetKeyDown(KeyCode.Space) || ReplyPrompt.PadPressed(0)
+                    || GInput.Mobile && Input.GetMouseButtonDown(0) && !TouchControls.OverButton(Input.mousePosition)) nextLine = true;
                 if (ReplyPrompt.PadPressed(1)) skip = true;
                 if (g.Phase == GamePhase.Playing) g.SetPhase(GamePhase.Cutscene);
             }
