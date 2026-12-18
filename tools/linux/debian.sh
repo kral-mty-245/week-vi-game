@@ -1,6 +1,6 @@
 #!/bin/bash
 # debian:10/11/12 kutusunun içinde: gerekenleri kurar, hiç yazı tipi olmadan oyunu dener. debian.sh <sürüm>
-P="xvfb xdotool libgl1 libglx-mesa0 libgl1-mesa-dri libxcursor1 libxrandr2 libxinerama1 libxi6 libasound2 libudev1 procps"
+P="xvfb xdotool x11-apps libgl1 libglx-mesa0 libgl1-mesa-dri libxcursor1 libxrandr2 libxinerama1 libxi6 libasound2 libudev1 procps"
 case "$1" in 10) K=buster; G=buster/updates ;; 11) K=bullseye; G=bullseye-security ;; *) K=bookworm; G=bookworm-security ;; esac
 rm -rf /etc/apt/sources.list.d/*
 for A in http://deb.debian.org http://archive.debian.org; do

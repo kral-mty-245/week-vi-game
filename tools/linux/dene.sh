@@ -9,16 +9,30 @@ trap 'kill $X 2>/dev/null' EXIT
 sleep 2
 W="-screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -vcNoOnline -vcNoUpdate -vcNoIntro"
 tik() { xdotool mousemove "$1" "$2"; sleep 0.3; xdotool mousedown 1; sleep 0.3; xdotool mouseup 1; sleep 0.4; }
+foto() { xwd -root -silent -display :99 | gzip > "$O/$1.xwd.gz"; }
+odak() { xdotool search --onlyvisible --name "WeeK" windowfocus 2>/dev/null; sleep 1; }
+bekle() { for i in $(seq "$1"); do grep -q "$2" "$3" 2>/dev/null && return 0; sleep 1; done; echo "BEKLENEN GELMEDI: $2"; return 1; }
 if [ "$K" = menu ]; then
-  L="$O/menu.log"; rm -f "$L"
-  timeout 900 sh "$G/oyna.sh" $W -vcOsk -vcOskWait=20 -vcMenuShot="$O/menu.png" -logFile "$L" & P=$!
-  for i in $(seq 400); do grep -q "QA\] keyboard open=True" "$L" 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep 1; done
-  # ekran klavyesine fareyle dokun: s, e, l, a, m  ->  Selam
-  tik 400 843; tik 470 751; tik 1380 843; tik 260 843; tik 1240 935
-  tik 1635 1027   # TAMAM
-  wait $P; C=$?; echo "cikis $C"; pgrep -a Xvfb
-  find "$HOME/.config/unity3d" -type f | while read -r F; do echo "--- $F"; head -c 1500 "$F"; echo; done
-  grep -q "typed=\[Selam\]" "$L" || { echo "KLAVYE OLMADI"; tail -40 "$L"; exit 1; }
+  # gerçek ilk açılış: isme dokun, yaz, giriş yap, DOKUNMATİK seç, oyun kendini yeniden açsın
+  L="$O/menu.log"; L2="$HOME/.config/unity3d/WeeK/WeeK VI/Player.log"; rm -f "$L"
+  sh "$G/oyna.sh" $W -logFile "$L" & P=$!
+  bekle 300 "Menü açıldı" "$L"; sleep 4; odak; foto menu
+  tik 960 474; sleep 1; foto klavye
+  tik 400 843; tik 470 751; tik 1380 843; tik 260 843; tik 1240 935; tik 1520 843; foto yazdi   # Selamş
+  tik 1635 1027; sleep 1; foto tamam
+  tik 800 725; sleep 2; foto kontrol
+  tik 725 610
+  bekle 300 "Menü açıldı" "$L2"; sleep 6; foto dokunmatik
+  find "$HOME/.config/unity3d" -type f | while read -r F; do echo "--- $F"; done
+  F="$HOME/.config/unity3d/WeeK/WeeK VI/prefs"; tr '\n' ' ' < "$F" | head -c 3000; echo
+  grep -q 'wk_touch" type="int">1<' "$F"; A=$?
+  ISIM=$(grep -oE 'type="string">[^<]+' "$F" | cut -d'>' -f2 | while read -r X; do echo "$X" | base64 -d 2>/dev/null; echo; done | tr '\n' '|'); echo "yazilar: $ISIM"
+  ls -d /tmp/weekvii.* 2>/dev/null
+  for p in /proc/[0-9]*/exe; do case "$(readlink $p)" in */WeeK-VI.x86_64) q=${p#/proc/}; kill ${q%/exe} ;; esac; done
+  wait $P; echo "cikis $?"; ls -d /tmp/weekvii.* 2>/dev/null && { echo "GECICI KLASOR KALDI"; exit 1; }
+  cp "$L2" "$O/menu2.log"; grep -n "Exception" "$L" "$L2" | head
+  [ $A = 0 ] || { echo "AYAR KAYDEDILMEDI"; exit 1; }
+  case "$ISIM" in *Selamş*) echo "klavye ve ayar TAMAM"; exit 0 ;; *) echo "KLAVYE OLMADI"; exit 1 ;; esac
 else
   L="$O/fat32.log"; rm -f "$L"
   timeout 600 sh "$G/oyna.sh" $W -vcMenuShot="$O/fat32.png" -logFile "$L"; echo "cikis $?"
