@@ -109,7 +109,15 @@ namespace ViceCity
         {
             PlayerPrefs.SetInt(TouchKey, on ? 1 : 0); PlayerPrefs.Save();
             if (on == Mobile) return;
-            try { string exe = Environment.GetCommandLineArgs()[0]; Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }); } catch (Exception e) { UnityEngine.Debug.LogWarning("[Linux] restart: " + e.Message); }
+            try
+            {
+                // the same arguments again: a board that needs -force-vulkan needs it after the restart too
+                string[] args = Environment.GetCommandLineArgs();
+                var psi = new ProcessStartInfo(args[0]) { UseShellExecute = false };
+                for (int i = 1; i < args.Length; i++) psi.Arguments += (i > 1 ? " " : "") + "\"" + args[i].Replace("\"", "\\\"") + "\"";
+                Process.Start(psi);
+            }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("[Linux] restart: " + e.Message); }
             Application.Quit();
         }
 

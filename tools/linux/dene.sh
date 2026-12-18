@@ -14,8 +14,9 @@ odak() { xdotool search --onlyvisible --name "WeeK" windowfocus 2>/dev/null; sle
 bekle() { for i in $(seq "$1"); do grep -q "$2" "$3" 2>/dev/null && return 0; sleep 1; done; echo "BEKLENEN GELMEDI: $2"; return 1; }
 if [ "$K" = menu ]; then
   # gerçek ilk açılış: isme dokun, yaz, giriş yap, DOKUNMATİK seç, oyun kendini yeniden açsın
-  L="$O/menu.log"; L2="$HOME/.config/unity3d/WeeK/WeeK VI/Player.log"; rm -f "$L"
-  sh "$G/oyna.sh" $W -logFile "$L" & P=$!
+  # (ek komut verme: -screen-width / -logFile ile Unity ayarları "unknown" klasörüne yazıyor)
+  K1="$HOME/.config/unity3d/WeeK/WeeK VI"; L="$K1/Player.log"
+  sh "$G/oyna.sh" & P=$!
   bekle 300 "Menü açıldı" "$L"; sleep 4; odak; foto menu
   tik 960 474; sleep 1; foto klavye
   tik 400 843; tik 470 751; tik 1380 843; tik 260 843; tik 1240 935; tik 1520 843; foto yazdi   # Selamş
@@ -25,7 +26,7 @@ if [ "$K" = menu ]; then
   dok secimden-once
   tik 725 610
   for i in 1 2 3 4 5 6 7 8; do dok "secim+$i"; sleep 1; done
-  bekle 300 "Menü açıldı" "$L2"; sleep 6; foto dokunmatik; dok ikinci-acilis
+  bekle 60 "Menü açıldı" "$K1/Player-prev.log"; bekle 300 "Menü açıldı" "$L"; sleep 6; cp "$K1/Player-prev.log" "$O/menu.log"; cp "$L" "$O/menu2.log"; foto dokunmatik; dok ikinci-acilis
   find "$HOME/.config/unity3d" -type f | while read -r F; do echo "--- $F"; done
   F="$HOME/.config/unity3d/WeeK/WeeK VI/prefs"; tr '\n' ' ' < "$F" | head -c 3000; echo
   grep -q 'wk_touch" type="int">1<' "$F"; A=$?
@@ -33,9 +34,9 @@ if [ "$K" = menu ]; then
   ls -d /tmp/weekvii.* 2>/dev/null
   for p in /proc/[0-9]*/exe; do case "$(readlink $p)" in */WeeK-VI.x86_64) q=${p#/proc/}; kill ${q%/exe} ;; esac; done
   wait $P; echo "cikis $?"; dok kapandi
-  sh "$G/oyna.sh" $W -logFile "$O/menu3.log" & P=$!; bekle 300 "Menü açıldı" "$O/menu3.log"; sleep 4; foto ucuncu; dok ucuncu-acilis
-  pkill -f WeeK-VI.x86_64; wait $P; grep -n "layer.\?[Pp]refs" "$O"/menu*.log "$L2"; ls -d /tmp/weekvii.* 2>/dev/null && { echo "GECICI KLASOR KALDI"; exit 1; }
-  cp "$L2" "$O/menu2.log"; grep -n "Exception" "$L" "$L2" | head
+  rm -f "$L"; sh "$G/oyna.sh" & P=$!; bekle 300 "Menü açıldı" "$L"; sleep 4; cp "$L" "$O/menu3.log"; foto ucuncu; dok ucuncu-acilis
+  pkill -f WeeK-VI.x86_64; wait $P; grep -n "layer.\?[Pp]refs" "$O"/menu*.log; ls -d /tmp/weekvii.* 2>/dev/null && { echo "GECICI KLASOR KALDI"; exit 1; }
+  grep -n "Exception" "$O"/menu*.log | head
   [ $A = 0 ] || { echo "AYAR KAYDEDILMEDI"; exit 1; }
   case "$ISIM" in *Selamş*) echo "klavye ve ayar TAMAM"; exit 0 ;; *) echo "KLAVYE OLMADI"; exit 1 ;; esac
 else
