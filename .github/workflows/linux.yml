@@ -41,9 +41,9 @@ jobs:
       - name: DLSS'i çıkar (Linux'ta yok)
         run: |
           sed -i '/"com.unity.modules.nvidia"/d' Packages/manifest.json
-          sed -i 's/WEEK_DLSS;\?//g' ProjectSettings/ProjectSettings.asset
+          sed -i 's/^\(    Standalone: \).*$/\1ENABLE_UPSCALER_FRAMEWORK/' ProjectSettings/ProjectSettings.asset
           grep -n "nvidia" Packages/manifest.json || true
-          grep -n "WEEK_DLSS" ProjectSettings/ProjectSettings.asset || true
+          grep -n "    Standalone:" ProjectSettings/ProjectSettings.asset || true
 
       - name: Linux build
         uses: game-ci/unity-builder@v4
