@@ -1,0 +1,9 @@
+WeeK VII - Linux (Pardus, akıllı tahta)
+
+1) Bu klasörde "kur.sh" dosyasına sağ tıkla → "Program olarak çalıştır"
+   (ya da terminalde:  sh kur.sh). Masaüstüne "WeeK VII" kısayolu gelir.
+2) Kısayola dokun, oyun açılır. İlk açılışta dokunmatik ya da klavye + fare seç.
+   Sonra ana menü → AYARLAR → KONTROL'den değiştirebilirsin.
+
+Kısayol çalışmazsa terminalde:  sh oyna.sh
+Görüntü siyah ya da bozuksa:      sh oyna.sh -force-vulkan

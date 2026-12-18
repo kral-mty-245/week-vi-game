@@ -62,7 +62,7 @@ jobs:
         run: |
           D="Build/Linux/WeeK VI"
           sudo chown -R $(id -u):$(id -g) Build
-          cp Tools/linux/kur.sh Tools/linux/oyna.sh Tools/linux/BENİOKU.txt Tools/linux/weekvii.png "$D/"
+          cp tools/linux/kur.sh tools/linux/oyna.sh tools/linux/BENIOKU.txt tools/linux/weekvii.png "$D/"
           chmod +x "$D/WeeK-VI.x86_64" "$D/kur.sh" "$D/oyna.sh"
           rm -rf "$D"/*_BurstDebugInformation_DoNotShip
           tar -C Build/Linux -czf WeeK-VI-Linux.tar.gz "WeeK VI"
