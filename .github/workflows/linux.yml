@@ -2,11 +2,19 @@ name: Linux
 
 on:
   workflow_dispatch:        # Actions sekmesinden "Run workflow" ile elle başlat
+    inputs:
+      run_id:
+        description: Oyunu yeniden derleme, bu çalıştırmanın çıktısını paketle (boş = derle)
+        default: ''
+      ham:
+        description: O çalıştırmadaki çıktının adı
+        default: ham
   push:
     tags: ['v*']            # v4.9.1 gibi bir etiket gönderilince kendiliğinden
 
 jobs:
   linux:
+    if: inputs.run_id == '' || inputs.run_id == null
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -71,32 +79,52 @@ jobs:
           dockerMemoryLimit: 20g
           buildMethod: ViceCity.EditorTools.BuildGame.BuildLinuxCI
 
+      - name: Ham oyunu yükle
+        run: sudo chown -R $(id -u):$(id -g) Build && tar -C Build/Linux -czf ham.tar.gz "WeeK VI"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ham
+          path: ham.tar.gz
+          retention-days: 14
+
+  paket:
+    needs: linux
+    if: always() && (needs.linux.result == 'success' || inputs.run_id != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.ham || 'ham' }}
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Paketle
         run: |
-          sudo chown -R $(id -u):$(id -g) Build
-          D="Build/Linux/WeeK VI"
-          rm -rf "$D"/*_BurstDebugInformation_DoNotShip
-          cp -a "$D" "Build/Linux/WeeK VII USB"
-          U="Build/Linux/WeeK VII USB"
-          cp tools/linux/kur.sh tools/linux/oyna.sh tools/linux/BENIOKU.txt tools/linux/weekvii.png "$D/"
-          cp tools/linux/oyna-usb.sh "$U/oyna.sh"; cp tools/linux/BENIOKU-USB.txt "$U/BENIOKU.txt"; cp tools/linux/weekvii.png "$U/"
-          echo "WeeK VII USB paketi" > "$U/usb.txt"
-          chmod +x "$D/WeeK-VI.x86_64" "$D/kur.sh" "$D/oyna.sh" "$U/WeeK-VI.x86_64" "$U/oyna.sh"
-          tar -C Build/Linux -czf WeeK-VI-Linux.tar.gz "WeeK VI"
-          tar -C Build/Linux -czf WeeK-VI-Linux-USB.tar.gz "WeeK VII USB"
-          ls -la WeeK-VI-Linux*.tar.gz
-
-      - name: Paketi yükle
-        uses: actions/upload-artifact@v4
+          sudo apt-get install -y -qq patchelf || { sudo apt-get update -qq; sudo apt-get install -y -qq patchelf; }
+          [ -f ham.tar.gz ] || mv WeeK-VI-Linux.tar.gz ham.tar.gz
+          rm -f WeeK-VI-Linux*.tar.gz; mkdir ham; tar -C ham -xzf ham.tar.gz
+          bash tools/linux/paketle.sh "ham/WeeK VI"
+      - uses: actions/upload-artifact@v4
         with:
           name: WeeK-VI-Linux
           path: WeeK-VI-Linux*.tar.gz
-          retention-days: 7
+          retention-days: 14
 
-  dene:
-    needs: linux
+  debian:
+    needs: paket
+    if: always() && needs.paket.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        surum: ['10', '11', '12']     # Pardus 19, 21, 23
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,20 +132,33 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: WeeK-VI-Linux
-      - name: Aç
+      - name: Hiç yazı tipi olmayan Debian ${{ matrix.surum }} - menü ve ekran klavyesi
         run: |
-          tar -xzf WeeK-VI-Linux.tar.gz; tar -xzf WeeK-VI-Linux-USB.tar.gz
+          tar -xzf WeeK-VI-Linux.tar.gz; mkdir -p cikti
+          docker run --rm --shm-size=1g -v "$PWD:/w" debian:${{ matrix.surum }}-slim bash /w/tools/linux/debian.sh ${{ matrix.surum }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deneme-${{ matrix.surum }}
+          path: cikti
+
+  fat32:
+    needs: paket
+    if: always() && needs.paket.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: WeeK-VI-Linux
+      - name: FAT32 USB - oyna.sh
+        run: |
+          tar -xzf WeeK-VI-Linux-USB.tar.gz
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xdotool libgl1-mesa-dri libgl1 libglx-mesa0 dosfstools
-      - name: Debian 11 (Pardus 21 temeli), hiç yazı tipi yok - menü ve ekran klavyesi
-        run: |
-          mkdir -p cikti; chmod 777 cikti
-          docker run --rm --shm-size=1g -v "$PWD:/w" debian:11-slim bash -c '
-            apt-get update -qq && apt-get install -y -qq --no-install-recommends xvfb xdotool libgl1 libglx-mesa0 libgl1-mesa-dri libxcursor1 libxrandr2 libxinerama1 libxi6 libasound2 libudev1 procps >/dev/null
-            bash /w/tools/linux/dene.sh menu "/w/WeeK VI" /w/cikti'
-      - name: FAT32 USB - oyna.sh
-        if: always()
-        run: |
           truncate -s 1500M usb.img; mkfs.vfat -F 32 usb.img
           sudo mkdir -p /mnt/usb
           sudo mount -o loop,uid=$(id -u),gid=$(id -g),showexec,utf8 usb.img /mnt/usb
@@ -127,6 +168,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: deneme
+          name: deneme-fat32
           path: cikti
-          retention-days: 7

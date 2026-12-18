@@ -15,12 +15,16 @@ if [ "$K" = menu ]; then
   for i in $(seq 400); do grep -q "QA\] keyboard open=True" "$L" 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep 1; done
   # ekran klavyesine fareyle dokun: s, e, l, a, m  ->  Selam
   tik 400 843; tik 470 751; tik 1380 843; tik 260 843; tik 1240 935
-  wait $P; echo "cikis $?"
+  tik 1635 1027   # TAMAM
+  wait $P; C=$?; echo "cikis $C"; pgrep -a Xvfb
+  find "$HOME/.config/unity3d" -type f | while read -r F; do echo "--- $F"; head -c 1500 "$F"; echo; done
+  grep -q "typed=\[Selam\]" "$L" || { echo "KLAVYE OLMADI"; tail -40 "$L"; exit 1; }
 else
   L="$O/fat32.log"; rm -f "$L"
   timeout 600 sh "$G/oyna.sh" $W -vcMenuShot="$O/fat32.png" -logFile "$L"; echo "cikis $?"
-  echo "--- veri"; find "$G/veri" -maxdepth 6 | head -30
-  echo "--- gecici kalan:"; ls -d /tmp/weekvii.* /dev/shm/weekvii.* 2>/dev/null
+  echo "--- veri"; find "$G/veri" -maxdepth 6 | head -12
+  echo "--- gecici kalan:"; ls -d /tmp/weekvii.* /dev/shm/weekvii.* 2>/dev/null && exit 1
   echo "--- ev:"; find "$HOME/.config/unity3d" 2>/dev/null | head
 fi
 grep -nE "\[QA\]|\[Font\]|\[USB\]|Exception|GfxDevice|Renderer:|Version:|rror" "$L" | head -60
+[ -s "$O/$K.png" ] || { echo "GORUNTU YOK"; exit 1; }
