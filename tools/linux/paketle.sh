@@ -9,9 +9,8 @@ E="$D/eski"; rm -rf "$E"; mkdir -p "$E/lib"
 docker run --rm debian:12-slim tar -C /lib/x86_64-linux-gnu -ch ld-linux-x86-64.so.2 libc.so.6 libm.so.6 libpthread.so.0 libdl.so.2 librt.so.1 libresolv.so.2 libutil.so.1 libanl.so.1 | tar -x -C "$E/lib"
 docker run --rm debian:12-slim cat /usr/share/doc/libc6/copyright > "$E/lib/glibc-LICENSE.txt"
 cp "$D/WeeK-VI.x86_64" "$E/"
-patchelf --set-interpreter ./eski-lib/ld-linux-x86-64.so.2 "$E/WeeK-VI.x86_64"
-patchelf --force-rpath --set-rpath '$ORIGIN:$ORIGIN/eski-lib' "$E/WeeK-VI.x86_64"
-for S in libutil.so.1 libresolv.so.2 librt.so.1 libdl.so.2 libpthread.so.0 libm.so.6; do patchelf --add-needed $S "$E/WeeK-VI.x86_64"; done
+A=(); for S in libutil.so.1 libresolv.so.2 librt.so.1 libdl.so.2 libpthread.so.0 libm.so.6; do A+=(--add-needed $S); done
+patchelf --set-interpreter ./eski-lib/ld-linux-x86-64.so.2 --force-rpath --set-rpath '$ORIGIN:$ORIGIN/eski-lib' "${A[@]}" "$E/WeeK-VI.x86_64"
 readelf -ld "$E/WeeK-VI.x86_64" | grep -E "interpreter|NEEDED|RPATH|RUNPATH"; readelf -d "$D/UnityPlayer.so" | grep -E "NEEDED|RPATH|RUNPATH"
 cp -a "$D" "$U"
 cp $L/kur.sh $L/oyna.sh $L/BENIOKU.txt $L/weekvii.png "$D/"
