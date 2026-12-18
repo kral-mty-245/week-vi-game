@@ -60,17 +60,22 @@ jobs:
 
       - name: Paketle
         run: |
-          D="Build/Linux/WeeK VI"
           sudo chown -R $(id -u):$(id -g) Build
-          cp tools/linux/kur.sh tools/linux/oyna.sh tools/linux/BENIOKU.txt tools/linux/weekvii.png "$D/"
-          chmod +x "$D/WeeK-VI.x86_64" "$D/kur.sh" "$D/oyna.sh"
+          D="Build/Linux/WeeK VI"
           rm -rf "$D"/*_BurstDebugInformation_DoNotShip
+          cp -a "$D" "Build/Linux/WeeK VII USB"
+          U="Build/Linux/WeeK VII USB"
+          cp tools/linux/kur.sh tools/linux/oyna.sh tools/linux/BENIOKU.txt tools/linux/weekvii.png "$D/"
+          cp tools/linux/oyna-usb.sh "$U/oyna.sh"; cp tools/linux/BENIOKU-USB.txt "$U/BENIOKU.txt"; cp tools/linux/weekvii.png "$U/"
+          echo "WeeK VII USB paketi" > "$U/usb.txt"
+          chmod +x "$D/WeeK-VI.x86_64" "$D/kur.sh" "$D/oyna.sh" "$U/WeeK-VI.x86_64" "$U/oyna.sh"
           tar -C Build/Linux -czf WeeK-VI-Linux.tar.gz "WeeK VI"
-          ls -la WeeK-VI-Linux.tar.gz
+          tar -C Build/Linux -czf WeeK-VI-Linux-USB.tar.gz "WeeK VII USB"
+          ls -la WeeK-VI-Linux*.tar.gz
 
       - name: Paketi yükle
         uses: actions/upload-artifact@v4
         with:
           name: WeeK-VI-Linux
-          path: WeeK-VI-Linux.tar.gz
+          path: WeeK-VI-Linux*.tar.gz
           retention-days: 7

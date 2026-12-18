@@ -38,7 +38,7 @@ namespace ViceCity
         /// <summary>Linux: has the player picked touch or keyboard + mouse yet?</summary>
         public static bool ControlsChosen { get { return PlayerPrefs.HasKey(TouchKey); } }
         /// <summary>Linux: touch buttons (true) or keyboard + mouse. A change restarts the game, the whole UI is built for one of them.</summary>
-        /// <summary>7.2: Linux USB mode. A copy started from a USB stick (/media, /run/media) keeps its saves,
+        /// <summary>7.2: Linux USB mode. The USB package (marker usb.txt next to the game) keeps its saves,
         /// settings and log on the stick: the game restarts itself once with HOME pointing at "veri" next to it,
         /// then removes the folder the first start left in the real home. oyna.sh does the same without the restart.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
@@ -51,7 +51,7 @@ namespace ViceCity
                 string exe = Environment.GetCommandLineArgs()[0];
                 if (!System.IO.Path.IsPathRooted(exe)) exe = System.IO.Path.GetFullPath(exe);
                 string dir = System.IO.Path.GetDirectoryName(exe);
-                if (!(dir.StartsWith("/media/") || dir.StartsWith("/run/media/") || dir.StartsWith("/mnt/"))) return;
+                if (!System.IO.File.Exists(System.IO.Path.Combine(dir, "usb.txt"))) return;   // only the USB package (20.x) carries usb.txt
                 string home = System.IO.Path.Combine(dir, "veri");
                 System.IO.Directory.CreateDirectory(home);
                 var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir };
