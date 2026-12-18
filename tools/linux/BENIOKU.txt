@@ -1,9 +1,15 @@
-WeeK VII - Linux (Pardus, akıllı tahta)
+WeeK VII - Linux (Pardus)
 
-1) Bu klasörde "kur.sh" dosyasına sağ tıkla → "Program olarak çalıştır"
-   (ya da terminalde:  sh kur.sh). Masaüstüne "WeeK VII" kısayolu gelir.
-2) Kısayola dokun, oyun açılır. İlk açılışta dokunmatik ya da klavye + fare seç.
-   Sonra ana menü → AYARLAR → KONTROL'den değiştirebilirsin.
+EVDEKİ BİLGİSAYAR
+1) "kur.sh" dosyasına sağ tık → "Program olarak çalıştır" (ya da terminalde: sh kur.sh).
+   Masaüstüne ve menüye "WeeK VII" kısayolu gelir.
 
-Kısayol çalışmazsa terminalde:  sh oyna.sh
-Görüntü siyah ya da bozuksa:      sh oyna.sh -force-vulkan
+USB'DEN OYNAMAK (kısayol yok, iz yok)
+1) Bu "WeeK VI" klasörünü USB belleğe kopyala. USB'yi exFAT ya da NTFS biçiminde kullan
+   (FAT32'de çift tıkla açılmayabilir).
+2) Bilgisayarda USB'yi aç, "oyna.sh"ye sağ tık → Çalıştır (ya da WeeK-VI.x86_64'e çift tıkla).
+3) Kayıtların ve ayarların USB'deki "veri" klasöründe kalır, bilgisayara bir şey yazılmaz.
+   kur.sh'yi ÇALIŞTIRMA.
+
+İlk açılışta dokunmatik ya da klavye + fare seç. Sonra ana menü → AYARLAR → KONTROL.
+Görüntü siyah ya da bozuksa terminalde: sh oyna.sh -force-vulkan

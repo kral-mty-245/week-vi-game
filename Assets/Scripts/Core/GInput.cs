@@ -38,6 +38,59 @@ namespace ViceCity
         /// <summary>Linux: has the player picked touch or keyboard + mouse yet?</summary>
         public static bool ControlsChosen { get { return PlayerPrefs.HasKey(TouchKey); } }
         /// <summary>Linux: touch buttons (true) or keyboard + mouse. A change restarts the game, the whole UI is built for one of them.</summary>
+        /// <summary>7.2: Linux USB mode. A copy started from a USB stick (/media, /run/media) keeps its saves,
+        /// settings and log on the stick: the game restarts itself once with HOME pointing at "veri" next to it,
+        /// then removes the folder the first start left in the real home. oyna.sh does the same without the restart.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
+        static void LinuxPortable()
+        {
+            if (Application.platform != RuntimePlatform.LinuxPlayer) return;
+            try
+            {
+                if (Environment.GetEnvironmentVariable("WK_PORTABLE") == "1") { CleanRealHome(); return; }
+                string exe = Environment.GetCommandLineArgs()[0];
+                if (!System.IO.Path.IsPathRooted(exe)) exe = System.IO.Path.GetFullPath(exe);
+                string dir = System.IO.Path.GetDirectoryName(exe);
+                if (!(dir.StartsWith("/media/") || dir.StartsWith("/run/media/") || dir.StartsWith("/mnt/"))) return;
+                string home = System.IO.Path.Combine(dir, "veri");
+                System.IO.Directory.CreateDirectory(home);
+                var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = dir };
+                string[] args = Environment.GetCommandLineArgs();
+                for (int i = 1; i < args.Length; i++) psi.Arguments += (i > 1 ? " " : "") + "\"" + args[i].Replace("\"", "\\\"") + "\"";
+                string realHome = Environment.GetEnvironmentVariable("HOME") ?? "";
+                var env = psi.EnvironmentVariables;
+                if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("XAUTHORITY"))) env["XAUTHORITY"] = realHome + "/.Xauthority";
+                env["WK_REALCFG"] = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") ?? (realHome + "/.config");
+                env["HOME"] = home; env["XDG_CONFIG_HOME"] = home + "/.config"; env["XDG_CACHE_HOME"] = home + "/.cache"; env["XDG_DATA_HOME"] = home + "/.local/share";
+                env["WK_PORTABLE"] = "1";
+                Process.Start(psi);
+                Application.Quit();
+                Environment.Exit(0);
+            }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("[USB] " + e.Message); }
+        }
+
+        /// <summary>Removes WeeK's own folder that a direct (non-USB-mode) start wrote into the real home.</summary>
+        static void CleanRealHome()
+        {
+            string cfg = Environment.GetEnvironmentVariable("WK_REALCFG");
+            if (string.IsNullOrEmpty(cfg)) return;
+            string companyName = Application.companyName, productName = Application.productName;
+            new System.Threading.Thread(() =>
+            {
+                System.Threading.Thread.Sleep(6000);
+                try
+                {
+                    string company = System.IO.Path.Combine(cfg, "unity3d", companyName);
+                    string product = System.IO.Path.Combine(company, productName);
+                    if (System.IO.Directory.Exists(product)) System.IO.Directory.Delete(product, true);
+                    foreach (string d in new[] { company, System.IO.Path.Combine(cfg, "unity3d") })
+                        if (System.IO.Directory.Exists(d) && System.IO.Directory.GetFileSystemEntries(d).Length == 0) System.IO.Directory.Delete(d);
+                }
+                catch { }
+            }) { IsBackground = true }.Start();
+        }
+
         public static void SetTouch(bool on)
         {
             PlayerPrefs.SetInt(TouchKey, on ? 1 : 0); PlayerPrefs.Save();
