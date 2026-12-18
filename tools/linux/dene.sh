@@ -21,15 +21,20 @@ if [ "$K" = menu ]; then
   tik 400 843; tik 470 751; tik 1380 843; tik 260 843; tik 1240 935; tik 1520 843; foto yazdi   # Selamş
   tik 1635 1027; sleep 1; foto tamam
   tik 800 725; sleep 2; foto kontrol
+  U="$HOME/.config/unity3d"; dok() { for f in "$U/WeeK/WeeK VI/prefs" "$U/unknown/unknown/prefs"; do echo "PREFS $1 $(stat -c '%s %y' "$f" 2>&1) $(grep -c '<pref ' "$f" 2>/dev/null) $(grep -oE 'name="(wk_touch|[^"]*[Pp]rofile[^"]*)"' "$f" 2>/dev/null | tr '\n' ' ') $f"; done; }
+  dok secimden-once
   tik 725 610
-  bekle 300 "Menü açıldı" "$L2"; sleep 6; foto dokunmatik
+  for i in 1 2 3 4 5 6 7 8; do dok "secim+$i"; sleep 1; done
+  bekle 300 "Menü açıldı" "$L2"; sleep 6; foto dokunmatik; dok ikinci-acilis
   find "$HOME/.config/unity3d" -type f | while read -r F; do echo "--- $F"; done
   F="$HOME/.config/unity3d/WeeK/WeeK VI/prefs"; tr '\n' ' ' < "$F" | head -c 3000; echo
   grep -q 'wk_touch" type="int">1<' "$F"; A=$?
   ISIM=$(grep -oE 'type="string">[^<]+' "$F" | cut -d'>' -f2 | while read -r X; do echo "$X" | base64 -d 2>/dev/null; echo; done | tr '\n' '|'); echo "yazilar: $ISIM"
   ls -d /tmp/weekvii.* 2>/dev/null
   for p in /proc/[0-9]*/exe; do case "$(readlink $p)" in */WeeK-VI.x86_64) q=${p#/proc/}; kill ${q%/exe} ;; esac; done
-  wait $P; echo "cikis $?"; ls -d /tmp/weekvii.* 2>/dev/null && { echo "GECICI KLASOR KALDI"; exit 1; }
+  wait $P; echo "cikis $?"; dok kapandi
+  sh "$G/oyna.sh" $W -logFile "$O/menu3.log" & P=$!; bekle 300 "Menü açıldı" "$O/menu3.log"; sleep 4; foto ucuncu; dok ucuncu-acilis
+  pkill -f WeeK-VI.x86_64; wait $P; grep -n "layer.\?[Pp]refs" "$O"/menu*.log "$L2"; ls -d /tmp/weekvii.* 2>/dev/null && { echo "GECICI KLASOR KALDI"; exit 1; }
   cp "$L2" "$O/menu2.log"; grep -n "Exception" "$L" "$L2" | head
   [ $A = 0 ] || { echo "AYAR KAYDEDILMEDI"; exit 1; }
   case "$ISIM" in *Selamş*) echo "klavye ve ayar TAMAM"; exit 0 ;; *) echo "KLAVYE OLMADI"; exit 1 ;; esac
