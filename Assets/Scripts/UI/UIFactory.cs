@@ -44,7 +44,7 @@ namespace ViceCity
         }
 
         /// <summary>The OnGUI screens (answers, subtitles...) use Unity's own font by default; on Linux give them the shipped one.</summary>
-        public static void GuiFont() { if (GInput.Linux && GUI.skin.font == null) GUI.skin.font = Body; }
+        public static void GuiFont() { if (GInput.Linux && GUI.skin.font != Body) GUI.skin.font = Body; }
 
         static Font LoadFont(bool heavy)
         {

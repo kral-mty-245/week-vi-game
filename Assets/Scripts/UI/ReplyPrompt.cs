@@ -73,7 +73,7 @@ namespace ViceCity
             I.onPick = onPick;
             I.owner = owner;
             I.shownAt = Time.unscaledTime;
-            I.until = Time.unscaledTime + seconds;
+            I.until = Time.unscaledTime + seconds * (GInput.Mobile ? 1.5f : 1f);   // a finger needs longer than a key
             I.SlowDown();
         }
 
