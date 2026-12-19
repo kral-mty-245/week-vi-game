@@ -325,19 +325,12 @@ namespace ViceCity
             RectTransform cr = crosshair.AddComponent<RectTransform>();
             cr.anchorMin = new Vector2(0.5f, 0.5f); cr.anchorMax = new Vector2(0.5f, 0.5f);
             cr.sizeDelta = new Vector2(26, 26);
-            AddLine(cr, "Top", new Vector2(0, 9), new Vector2(2, 8));
-            AddLine(cr, "Bottom", new Vector2(0, -9), new Vector2(2, 8));
-            AddLine(cr, "Left", new Vector2(-9, 0), new Vector2(8, 2));
-            AddLine(cr, "Right", new Vector2(9, 0), new Vector2(8, 2));
-            Image dot = UIFactory.Img(cr, "Dot", UIFactory.Circle, new Color(1, 1, 1, 0.65f));
-            dot.rectTransform.sizeDelta = new Vector2(3, 3);
-        }
-
-        void AddLine(Transform parent, string name, Vector2 pos, Vector2 size)
-        {
-            Image i = UIFactory.Img(parent, name, UIFactory.White, new Color(1, 1, 1, 0.85f));
-            i.rectTransform.anchorMin = new Vector2(0.5f, 0.5f); i.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            i.rectTransform.anchoredPosition = pos; i.rectTransform.sizeDelta = size;
+            // one small white dot with a thin dark edge, so it also shows on a white wall
+            foreach (float d in new[] { 7f, 4.5f })
+            {
+                Image dot = UIFactory.Img(cr, "Dot", UIFactory.Circle, d > 5f ? new Color(0f, 0f, 0f, 0.45f) : new Color(1f, 1f, 1f, 0.95f)); RectTransform r = dot.rectTransform;
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = Vector2.zero; r.sizeDelta = new Vector2(d, d);
+            }
         }
 
         void BuildNotices(Transform root)
@@ -442,7 +435,7 @@ namespace ViceCity
                     if (footAmmo != null) footAmmo.text = "";
                     speedText.text = Mathf.RoundToInt(v.SpeedKmh).ToString("0");
                     gearText.text = v.Gear > 0 ? v.Gear.ToString("0") : (v.Gear < 0 ? "R" : "N");
-                    if (crosshair != null) crosshair.SetActive(false);
+                    if (crosshair != null) crosshair.SetActive(g.Player.VehicleAim);
                     weaponText.text = v.def != null ? v.def.name.ToUpperInvariant() : "ARAÇ";
                     float hp = v.maxHealth > 0f ? v.health / v.maxHealth * 100f : v.health;
                     ammoText.text = v.Burning ? "<color=#FF5030>ALEV ALDI · İN!</color>" : "KAPORTA  " + Mathf.CeilToInt(hp) + "%";
@@ -457,7 +450,7 @@ namespace ViceCity
                 else
                 {
                     speedPanel.SetActive(false);
-                    crosshair.SetActive(true);
+                    crosshair.SetActive(!FpView.Scoped);
                     if (g.Player.Combat != null)
                     {
                         WeaponDef w = g.Player.Combat.Equipped;

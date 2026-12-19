@@ -555,6 +555,7 @@ namespace ViceCity
             if (Active || v == null || v.IsDead) return;
             if (v.driver != null) { Taken = true; return; }
             StuckFor += Time.deltaTime;
+            if (v.DriverGone) return;   // nobody left to drive it
             if (Route != null)
             {
                 if (Route is OrtakoyMap.Way && !Taken && !v.claimed) { resumeTimer -= Time.deltaTime; if (resumeTimer > 0f) return; resumeTimer = 1.5f; if (v.rb.linearVelocity.sqrMagnitude < 1f) BackOnWay(); return; }

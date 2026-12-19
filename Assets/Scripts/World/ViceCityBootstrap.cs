@@ -470,6 +470,31 @@ namespace ViceCity
                 yield return new WaitForSecondsRealtime(2.2f);
             }
 
+            if (HasFlag("-vcDirectorUI")) { Director.Unlocked = true; DirectorPanel.Ensure().Open(); }
+            string fpArg = Arg("-vcFpTest"); if (!string.IsNullOrEmpty(fpArg) && Game.Player != null) { FpTest ft = new GameObject("FpTest").AddComponent<FpTest>(); ft.shots = fpArg; ft.onlyList = Arg("-vcFpOnly") ?? ""; }
+            string crewArg = Arg("-vcCrewTest"); if (!string.IsNullOrEmpty(crewArg) && Game.Player != null) { new GameObject("CrewTest").AddComponent<CrewTest>().shots = crewArg; }
+            // -vcCrashTest=<vehicleId> : drives it into a wall again and again (glass, being thrown out, getting up)
+            string crashArg = Arg("-vcCrashTest");
+            if (!string.IsNullOrEmpty(crashArg) && Game.Player != null)
+            {
+                Vector3 o = Game.Player.transform.position + new Vector3(0f, 60f, 0f);
+                GameObject slab = GameObject.CreatePrimitive(PrimitiveType.Cube); slab.name = "QaSlab"; slab.transform.position = o + new Vector3(0f, -0.5f, 40f); slab.transform.localScale = new Vector3(60f, 1f, 160f); slab.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.Concrete;
+                GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube); wall.name = "QaWall"; float wh = HasFlag("-vcLowWall") ? 0.9f : 5f; wall.transform.position = o + new Vector3(0f, wh * 0.5f, 40f); wall.transform.localScale = new Vector3(20f, wh, 1f); wall.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.PaintWhite;
+                Vehicle cv = VehicleFactory.Spawn(crashArg, o + Vector3.up * 0.3f, 0f, false, false);
+                yield return new WaitForSeconds(0.3f);
+                Game.Player.EnterVehicle(cv);
+                float[] speeds = { 12.5f, 13f, 21f, 21f, 21f, 21f };
+                foreach (float sp in speeds)
+                {
+                    if (Game.Player.CurrentVehicle != cv) break;
+                    cv.rb.position = o + new Vector3(0f, 0.3f, 34f); cv.rb.rotation = Quaternion.identity; cv.rb.linearVelocity = Vector3.forward * sp; cv.rb.angularVelocity = Vector3.zero;
+                    float ct = 0f; int shot = 0; string shots = Arg("-vcCrashShots"); float[] at = { 0.3f, 0.6f, 1.0f, 2.1f };
+                    while (ct < 2.2f) { ct += Time.deltaTime; if (!string.IsNullOrEmpty(shots) && shot < 4 && ct > at[shot]) { ScreenCapture.CaptureScreenshot(shots + "_" + System.Array.IndexOf(speeds, sp) + "_" + (int)Time.time + "_" + shot + ".png"); shot++; } yield return null; }
+                    Debug.Log("[QA crash] run " + sp + " inCar=" + (Game.Player.CurrentVehicle == cv) + " flying=" + Game.Player.Flying + " hp=" + Game.Health + " car=" + cv.health.ToString("0"));
+                }
+                for (int ci = 0; ci < 12; ci++) { yield return new WaitForSeconds(0.5f); Debug.Log("[QA crash] after flying=" + Game.Player.Flying + " pos=" + (Game.Player.transform.position - o) + " hp=" + Game.Health + " phase=" + Game.Phase + " scale=" + Game.Player.Avatar.transform.localScale.x); }
+            }
+
             // -vcRide=<vehicleId> [-vcAim=gun|fist] [-vcStation=n] [-vcWheel] : sit in a parked vehicle (rider / window-aim / radio checks)
             string rideArg = Arg("-vcRide");
             if (!string.IsNullOrEmpty(rideArg) && Game.Player != null)

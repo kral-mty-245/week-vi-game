@@ -58,9 +58,21 @@ namespace ViceCity
             for (int i = 0; i < renderers.Count; i++) if (renderers[i] != null) renderers[i].enabled = v;
         }
 
-        public void SetFirstPerson(bool first)
+        readonly Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode> hidden = new Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode>(); bool fp, fpArms; int fpCount;
+        /// <summary>Seen from the own eyes: head, chest and arms only leave a shadow (the legs stay). withArms: only the head goes (phone in the hand).</summary>
+        public void SetFirstPerson(bool first, bool withArms = false)
         {
-            if (head != null) head.gameObject.SetActive(!first);
+            if (torso == null || head == null) return;
+            int n = first ? torso.childCount + (handR != null ? handR.childCount * 100 : 0) + head.childCount * 10000 : 0;
+            if (first == fp && withArms == fpArms && n == fpCount) return;
+            fp = first; fpArms = withArms; fpCount = n;
+            foreach (KeyValuePair<Renderer, UnityEngine.Rendering.ShadowCastingMode> k in hidden) if (k.Key != null) k.Key.shadowCastingMode = k.Value;
+            hidden.Clear(); if (!first) return;
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            {
+                Transform t = r.transform; if (legL != null && t.IsChildOf(legL) || legR != null && t.IsChildOf(legR) || withArms && !t.IsChildOf(head)) continue;
+                hidden[r] = r.shadowCastingMode; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            }
         }
 
         public void SetLayerRecursive(int layer)
@@ -167,8 +179,8 @@ namespace ViceCity
                 case 1: Box(head, "Hair", new Vector3(0, 0.33f, 0.01f), new Vector3(0.27f, 0.14f, 0.27f), hairM, rig); Box(head, "Quiff", new Vector3(0, 0.38f, 0.08f), new Vector3(0.22f, 0.08f, 0.12f), hairM, rig); break;
                 case 2: Box(head, "Hair", new Vector3(0, 0.315f, -0.01f), new Vector3(0.255f, 0.03f, 0.255f), hairM, rig); break;
                 case 3: Box(head, "Hair", new Vector3(0, 0.34f, -0.01f), new Vector3(0.33f, 0.16f, 0.33f), hairM, rig); break;
-                case 4: Box(head, "Hair", new Vector3(0, 0.3f, -0.01f), new Vector3(0.27f, 0.1f, 0.27f), hairM, rig); Box(head, "Part", new Vector3(-0.08f, 0.33f, 0.02f), new Vector3(0.12f, 0.06f, 0.24f), hairM, rig); break;
-                default: Box(head, "Hair", new Vector3(0, 0.3f, -0.01f), new Vector3(0.27f, 0.1f, 0.27f), hairM, rig); break;
+                case 4: Box(head, "Hair", new Vector3(0, 0.3f, -0.005f), new Vector3(0.27f, 0.1f, 0.28f), hairM, rig); Box(head, "Part", new Vector3(-0.08f, 0.33f, 0.02f), new Vector3(0.12f, 0.06f, 0.24f), hairM, rig); break;
+                default: Box(head, "Hair", new Vector3(0, 0.3f, -0.005f), new Vector3(0.27f, 0.1f, 0.28f), hairM, rig); break;
             }
             if (!style.hatOn && style.hairStyle != 2) Box(head, "HairBack", new Vector3(0, 0.22f, -0.12f), new Vector3(0.265f, 0.16f, 0.04f), hairM, rig);
             Material eyeM = MaterialLibrary.Cloth(style.eyeColor);
@@ -406,8 +418,9 @@ namespace ViceCity
             if (seated && !aiming)
             {
                 // hands on the handlebars / wheel
-                armLTarget = Quaternion.Euler(-58f, 6f, -6f);
-                armRTarget = Quaternion.Euler(-58f, -6f, 6f);
+                float reach = seatLean > 20f ? -98f : seatLean > 1f ? -82f : -58f;   // leaning forward turns the arms down with the chest
+                armLTarget = Quaternion.Euler(reach, 6f, -6f);
+                armRTarget = Quaternion.Euler(reach, -6f, 6f);
             }
             if (flip)
             {

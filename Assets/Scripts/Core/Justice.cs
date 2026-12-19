@@ -83,10 +83,11 @@ namespace ViceCity
         static float lockUntil;
         static bool arresting;
         /// <summary>Tasered or handcuffed: the player can't move.</summary>
+        /// <summary>No control for a while (thrown out of a car, getting up).</summary>
+        public static void Lock(float seconds) { lockUntil = Time.time + seconds; }
         public static bool PlayerLocked { get { return arresting || Time.time < lockUntil; } }
 
-        float recognizeTimer, recognizeCooldown, patrolTimer = 25f, carStarCooldown, provokeCooldown;
-        bool wasInVehicle;
+        float recognizeTimer, recognizeCooldown, patrolTimer = 25f, provokeCooldown;
 
         // overlay
         float fade;
@@ -132,17 +133,6 @@ namespace ViceCity
                 memCar[ch] = false; memVehicle[ch] = null;
                 if (painted) g.Notify("Araba boyandı: polis artık bu arabayı aramıyor.", UITheme.Good);
             }
-
-            // fleeing in a car while wanted: one more star
-            bool inCar = pl.CurrentVehicle != null;
-            carStarCooldown -= Time.deltaTime;
-            if (inCar && !wasInVehicle && g.Wanted > 0 && g.Wanted < 5 && carStarCooldown <= 0f && !CharacterSwitch.Busy)
-            {
-                carStarCooldown = 40f;
-                g.SetWanted(g.Wanted + 1);
-                g.Notify("Araçla kaçıyorsun: aranma seviyen arttı!", UITheme.Bad);
-            }
-            wasInVehicle = inCar;
 
             UpdatePatrols(g, pl);
             UpdateProvocation(g, pl);

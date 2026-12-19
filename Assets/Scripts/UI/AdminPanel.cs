@@ -522,4 +522,147 @@ namespace ViceCity
             UIFactory.Button(back, "Back", "◄ Oyunculara dön", () => { tab = "oyuncular"; Redraw(); }, UITheme.Cyan, 18);
         }
     }
+
+    /// <summary>
+    /// Director Mode: the owner's big test panel (offline Sandbox only; 676767 to Mimbus, then F8 or the code again).
+    /// Left: quick switches, character, time, weather, teleports. Right: every cheat by category.
+    /// </summary>
+    public class DirectorPanel : MonoBehaviour
+    {
+        static DirectorPanel I;
+        GameObject root; RectTransform left, right; string cat; float keep; ScrollRect leftScroll;
+        public static bool IsOpen { get { return I != null && I.root != null && I.root.activeSelf; } }
+
+        public static DirectorPanel Ensure()
+        {
+            if (I != null) return I;
+            GameObject go = new GameObject("DirectorPanel"); DontDestroyOnLoad(go); I = go.AddComponent<DirectorPanel>(); return I;
+        }
+
+        public static void TryToggle()
+        {
+            if (!Director.Unlocked || GameManager.I == null || GameManager.I.Phase != GamePhase.Playing) return;
+            if (IsOpen) { I.Close(); return; }
+            if (Cheats.Blocked) { GameManager.I.Notify(Cheats.BlockedWhy, UITheme.Muted); return; }
+            if (GameManager.I.IsModalOpen) return;
+            Ensure().Open();
+        }
+
+        public void Open()
+        {
+            GameManager g = GameManager.I; if (g == null || Cheats.Blocked) return;
+            if (root == null) Build();
+            root.SetActive(true); g.OpenModal("admin"); Redraw();
+        }
+
+        public void Close()
+        {
+            if (root != null) root.SetActive(false);
+            if (GameManager.I != null && GameManager.I.AdminOpen) GameManager.I.CloseModal();
+        }
+
+        void Build()
+        {
+            Canvas c = UIFactory.CreateCanvas("DirectorCanvas", 940); DontDestroyOnLoad(c.gameObject); UIFactory.EnsureEventSystem(); root = c.gameObject;
+            RectTransform r = UIFactory.Full(c.transform, "Root"); Image bg = r.gameObject.AddComponent<Image>(); bg.color = new Color(0.03f, 0.025f, 0.02f, 0.94f);
+            RectTransform head = UIFactory.Rect(r, "Head", new Vector2(0, 1), Vector2.one, new Vector2(0, -80), Vector2.zero);
+            UIFactory.Panel(head, "H", new Color(0.62f, 0.3f, 0.04f, 0.96f), 0);
+            UIFactory.Label(head, "T", "  <b>DİREKTÖR MODU</b>   <size=20>test paneli" + (GInput.Mobile ? "" : " · F8 aç / kapat") + "</size>", 32, Color.white, TextAnchor.MiddleLeft, UITheme.Display);
+            RectTransform x = UIFactory.Rect(head, "X", new Vector2(0.84f, 0), Vector2.one, new Vector2(0, 12), new Vector2(-12, -12));
+            UIFactory.Button(x, "Close", "KAPAT ✕", Close, UITheme.Bad, 20);
+            left = UIFactory.Rect(r, "Left", Vector2.zero, new Vector2(0.5f, 1), new Vector2(12, 12), new Vector2(-6, -92));
+            right = UIFactory.Rect(r, "Right", new Vector2(0.5f, 0), Vector2.one, new Vector2(6, 12), new Vector2(-12, -92));
+        }
+
+        RectTransform Row(RectTransform content, float h)
+        {
+            RectTransform r = UIFactory.Rect(content, "Row", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            LayoutElement le = r.gameObject.AddComponent<LayoutElement>(); le.preferredHeight = h; le.minHeight = h; return r;
+        }
+        void Title(RectTransform content, string t) { UIFactory.Label(Row(content, 40), "T", "<b>" + t + "</b>", 19, UITheme.Amber, TextAnchor.LowerLeft, UITheme.Display); }
+        void Wide(RectTransform content, string label, Action a, Color col, float h = 56) { UIFactory.Button(Row(content, h), "B", label, a, col, 19); }
+        void Line(RectTransform content, Color col, params object[] pairs)
+        {
+            RectTransform r = Row(content, 50); int n = pairs.Length / 2;
+            for (int i = 0; i < n; i++)
+            {
+                RectTransform q = UIFactory.Rect(r, "C" + i, new Vector2(i / (float)n, 0), new Vector2((i + 1) / (float)n, 1), new Vector2(i == 0 ? 0 : 3, 0), new Vector2(i == n - 1 ? 0 : -3, 0));
+                UIFactory.Button(q, "B", (string)pairs[i * 2], (Action)pairs[i * 2 + 1], col, 16);
+            }
+        }
+        static Action Do(Action a) { return a; }
+        static string OnOff(bool b) { return b ? "<color=#4EE38E>AÇIK</color>" : "<color=#FF6A6A>KAPALI</color>"; }
+        Action Go(Vector3 p, float yaw = 0f) { return () => { Close(); Cheats.TeleportTo(p, yaw); }; }
+        Action Time_(float h) { return () => { if (GameManager.I.DayNight != null) GameManager.I.DayNight.SetTime(h); Redraw(); }; }
+        Action Sky(WeatherType w) { return () => { if (GameManager.I.Weather != null) GameManager.I.Weather.SetWeather(w); Redraw(); }; }
+        Action Spawn(string id) { return () => { Close(); Cheats.SpawnVehicle(id, true); }; }
+
+        void Redraw()
+        {
+            if (root == null) return;
+            keep = leftScroll != null ? leftScroll.verticalNormalizedPosition : 1f;
+            UIFactory.Clear(left); UIFactory.Clear(right); DrawLeft(); DrawCheats();
+        }
+
+        void DrawLeft()
+        {
+            GameManager g = GameManager.I; PlayerController pl = g.Player; Vehicle cur = pl != null ? pl.CurrentVehicle : null;
+            UIFactory.Panel(left, "Bg", new Color(1, 1, 1, 0.04f), 12); RectTransform c = UIFactory.ScrollList(left, "L", out leftScroll);
+            Title(c, "ARAÇ TESTİ");
+            Wide(c, "Araç testi: " + OnOff(Director.CarTest) + (Director.CarTest ? "   <size=15>yeni araçlar</size>" : "   <size=15>eski araçlar</size>"), () => { Director.CarTest = !Director.CarTest; Redraw(); }, UITheme.Pink, 64);
+            Wide(c, "L.A. GT çağır ve bin", Spawn("sport"), UITheme.Pink);
+            Line(c, UITheme.Violet, "Sedan", Spawn("sedan"), "Taksi", Spawn("taxi"), "Polis", Spawn("police"), "Lüks", Spawn("luxury"), "Coupe", Spawn("coupe"));
+            Line(c, UITheme.Violet, "Süper", Spawn("super"), "Arazi", Spawn("suv"), "Minivan", Spawn("minivan"), "Pikap", Spawn("pickup"), "Kamyon", Spawn("truck"));
+            Line(c, UITheme.Violet, "Ambulans", Spawn("ambulance"), "İtfaiye", Spawn("firetruck"), "Kart", Spawn("kart"), "Tank", Spawn("tank"), "ATV", Spawn("atv"));
+            Line(c, UITheme.Violet, "Motor", Spawn("motorcycle"), "Yarış motoru", Spawn("sportbike"), "Chopper", Spawn("chopper"), "Helikopter", Spawn("helicopter"), "Jet", Spawn("jet"));
+            Line(c, UITheme.Violet, "Tekne", Spawn("boat"), "Sürat teknesi", Spawn("fastboat"), "Jet ski", Spawn("jetski"), "Yat", Spawn("yacht"));
+            Line(c, UITheme.Cyan, "Aracı onar", Do(() => { if (cur != null) cur.Repair(9999f); Redraw(); }), "Camları kır", Do(() => { if (cur != null && cur.body != null) { cur.body.HitGlass(cur.transform.position + cur.transform.forward * 2f, 26f, cur.transform.forward * 5f); Close(); } else g.Notify("Önce araç testi açıkken bir arabaya bin.", UITheme.Muted); }),
+                "Dışarı fırlat", Do(() => { if (cur != null && pl != null) { Close(); pl.ThrownFrom(cur, cur.transform.forward * 12f + Vector3.up * 4.5f, 5f); } }));
+            Title(c, "KARAKTER");
+            Wide(c, "Karakter değiştir   <size=15>(şu an: " + CharacterSwitch.ActiveName + ")</size>", () => { Close(); CharacterSwitch.TogglePanel(); }, UITheme.Cyan);
+            Line(c, UITheme.Cyan, "Ölümsüzlük: " + OnOff(g.GodMode), Do(() => { g.GodMode = !g.GodMode; Redraw(); }), "Can + zırh doldur", Do(() => { g.HealPlayer(100); g.HealPlayer(100, true); Redraw(); }), "Aranmayı sil", Do(() => { g.ClearWanted(); Redraw(); }));
+            Title(c, "ZAMAN   <size=15>" + (g.DayNight != null ? UIFactory.Clock(g.DayNight.TimeOfDay) : "") + "</size>");
+            Line(c, UITheme.Amber, "Sabah 07", Time_(7f), "Öğle 12", Time_(12f), "Akşam 19:30", Time_(19.5f), "Gece 00", Time_(0f));
+            Line(c, UITheme.Amber, "Saat -1", Do(() => { if (g.DayNight != null) g.DayNight.SetTime(Mathf.Repeat(g.DayNight.TimeOfDay - 1f, 24f)); Redraw(); }), "Saat +1", Do(() => { if (g.DayNight != null) g.DayNight.SetTime(Mathf.Repeat(g.DayNight.TimeOfDay + 1f, 24f)); Redraw(); }),
+                "Zaman: " + (g.DayNight != null && g.DayNight.Running ? "akıyor" : "donuk"), Do(() => { if (g.DayNight != null) g.DayNight.Running = !g.DayNight.Running; Redraw(); }));
+            Line(c, UITheme.Amber, "Ağır çekim", Do(() => { Time.timeScale = 0.25f; Close(); Time.timeScale = 0.25f; }), "Normal hız", Do(() => { Close(); Time.timeScale = 1f; }), "2 kat hız", Do(() => { Close(); Time.timeScale = 2f; }));
+            Title(c, "HAVA");
+            List<object> w = new List<object>();
+            foreach (WeatherType t in Enum.GetValues(typeof(WeatherType)))
+            {
+                string nm = t == WeatherType.Clear ? "Açık" : t == WeatherType.Cloudy ? "Bulutlu" : t == WeatherType.Rain ? "Yağmur" : t == WeatherType.Storm ? "Fırtına" : t == WeatherType.Fog ? "Sis" : t == WeatherType.Snow ? "Kar" : "Tipi";
+                w.Add(nm); w.Add(Sky(t)); if (w.Count == 8) { Line(c, UITheme.Violet, w.ToArray()); w.Clear(); }
+            }
+            if (w.Count > 0) Line(c, UITheme.Violet, w.ToArray());
+            Title(c, "IŞINLAN");
+            Line(c, UITheme.Cyan, "Los Angeles", Do(() => { Close(); OrtakoyMap.ToLosAngeles(); }), "İstanbul: Ortaköy", Do(() => { Close(); OrtakoyMap.Activate(true); }));
+            Line(c, UITheme.Cyan, "Şehir merkezi", Go(new Vector3(30f, 0f, 30f)), "Büyük sahil", Go(new Vector3(615f, 0f, -200f)), "Tekne iskelesi", Go(new Vector3(660f, 0f, -200f)));
+            if (g.City != null) Line(c, UITheme.Cyan, "Villa", Go(g.City.VillaPosition + new Vector3(0f, 0f, -12f)), "Catalina", Go(g.City.IslandCenter), "Uzak ada", Go(g.City.FarIslandCenter + new Vector3(0f, 0f, 20f)));
+            Line(c, UITheme.Cyan, "Haritada işaretli yer", Do(() => { if (!Waypoint.Has) { g.Notify("Önce haritada bir yere işaret koy.", UITheme.Muted); return; } Vector3 p = Waypoint.Target; Close(); Cheats.TeleportTo(p); }), "50 m ileri", Do(() => { if (pl == null) return; Vector3 p = pl.transform.position + pl.transform.forward * 50f; Close(); Cheats.TeleportTo(p, pl.transform.eulerAngles.y); }));
+            Line(c, UITheme.Cyan, "Bölgeler ►", Do(() => { cat = Cheats.Categories[8]; Redraw(); }), "Dükkânlar ►", Do(() => { cat = Cheats.Categories[9]; Redraw(); }), "Özel yerler ►", Do(() => { cat = Cheats.Categories[11]; Redraw(); }));
+            Title(c, "ŞEHİR");
+            Line(c, UITheme.Muted, "Trafik yok", Do(() => { if (g.Traffic != null) { g.Traffic.maxTraffic = 0; g.Traffic.ClearAll(); } }), "Trafik normal", Do(() => { if (g.Traffic != null) g.Traffic.maxTraffic = 70; }), "Yaya yok", Do(() => { if (g.Npcs != null) { g.Npcs.maxPedestrians = 0; g.Npcs.ClearAll(); } }), "Yaya normal", Do(() => { if (g.Npcs != null) g.Npcs.maxPedestrians = 90; }));
+            Line(c, UITheme.Muted, "FPS göstergesi", Do(() => { GraphicsOptions.ShowFps.Index = GraphicsOptions.ShowFps.Index == 0 ? 1 : 0; Redraw(); }), "Fotoğraf modu", Do(() => { Close(); if (g.Photos != null) g.Photos.Open(); }), "Grafik ayarları", Do(() => { Close(); GraphicsMenu.Show(); }));
+            Wide(c, "Direktör Modunu kapat (kod yeniden gerekir)", () => { Director.Unlocked = false; Close(); g.Notify("Direktör Modu kapandı.", UITheme.Muted); }, UITheme.Bad);
+            Canvas.ForceUpdateCanvases(); leftScroll.verticalNormalizedPosition = keep;
+        }
+
+        void DrawCheats()
+        {
+            UIFactory.Panel(right, "Bg", new Color(1, 1, 1, 0.04f), 12); ScrollRect sr; RectTransform c = UIFactory.ScrollList(right, "C", out sr); List<Cheats.Cheat> all = Cheats.All;
+            UIFactory.Label(Row(c, 50), "H", "<b>TÜM HİLELER</b>  ·  " + all.Count + (cat != null ? "   <size=16>(" + cat + ")</size>" : ""), 20, UITheme.Amber, TextAnchor.MiddleLeft, UITheme.Display);
+            if (cat == null)
+            {
+                foreach (string k in Cheats.Categories) { string kk = k; int n = 0; foreach (Cheats.Cheat ch in all) if (ch.cat == k) n++; Wide(c, k + "   <color=#54657A>" + n + "</color>", () => { cat = kk; Redraw(); }, UITheme.Violet); }
+                return;
+            }
+            Wide(c, "◄ Kategoriler", () => { cat = null; Redraw(); }, UITheme.Muted, 52);
+            foreach (Cheats.Cheat ch in all)
+            {
+                if (ch.cat != cat) continue;
+                Cheats.Cheat q = ch; bool away = ch.cat.StartsWith("IŞINLAN") || ch.cat == Cheats.Categories[3];
+                Wide(c, ch.name + (ch.state != null ? "   " + OnOff(ch.state()) : ""), () => { if (away) Close(); Cheats.Run(q); if (!away && q.state != null) Redraw(); }, ch.state != null ? UITheme.Amber : UITheme.Violet, 50);
+            }
+        }
+    }
 }

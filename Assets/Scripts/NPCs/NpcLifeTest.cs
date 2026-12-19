@@ -399,4 +399,117 @@ namespace ViceCity
             p.transform.position = new Vector3(t.x, p.transform.position.y, t.z) - p.ActFace * 0.3f;
         }
     }
+    /// <summary>QA (-vcCrewTest): people in cars, bullets through glass, tyres and panels, a car without a driver, getting in and out.</summary>
+    public class CrewTest : MonoBehaviour
+    {
+        public string shots = "crew"; Vector3 o; Camera cam; PlayerController pl;
+        IEnumerator Shot(string n, Vector3 from, Vector3 at) { cam.transform.position = from; cam.transform.LookAt(at); cam.fieldOfView = 40f; yield return null; yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(shots + "_" + n + ".png"); yield return null; yield return null; }
+        static void Log(string s) { Debug.Log("[QA crew] " + s); }
+        static GameObject Slab(Vector3 p, Vector3 s) { GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube); g.transform.position = p; g.transform.localScale = s; g.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.Concrete; return g; }
+        Vehicle Put(string id, Vector3 p, float yaw) { Vehicle v = VehicleFactory.Spawn(id, o + p, yaw, false, true); v.hold = true; v.cruise = true; return v; }
+        bool Fire(Vehicle v, Vector3 from, Vector3 at, string gun, string what)
+        {
+            WeaponDef w = null; foreach (WeaponDef d in GameData.Weapons) if (d.id == gun) w = d; Vector3 end = at;
+            bool hit = CarShot.Fire(v, from, (at - from).normalized, w.range, w, pl.gameObject, true, ref end);
+            Log(what + " " + gun + " hit=" + hit + " end=" + v.transform.InverseTransformPoint(end).ToString("0.00") + " crew=" + (v.crew != null ? v.crew.State : "-") + " flats=" + v.FlatTyres + " hp=" + v.health.ToString("0") + " loose=" + v.Loose + " " + (v.body != null ? v.body.GlassState : "old")); return hit;
+        }
+        Vector3 Head(Vehicle v, int seat) { Transform t = v.body != null ? v.body.Car : v.transform; return t.TransformPoint(v.body.SeatLocal(seat) + (Vector3.up * 0.68f - Vector3.forward * 0.17f) * v.body.SeatScale); }
+
+        IEnumerator Start()
+        {
+            pl = GameManager.I.Player; o = pl.transform.position + new Vector3(0f, 80f, 0f); cam = Camera.main; GameManager.I.SetWanted(0);
+            Slab(o + new Vector3(0f, -0.5f, 30f), new Vector3(120f, 1f, 200f)); Slab(o + new Vector3(0f, 3f, 80f), new Vector3(120f, 6f, 1f)); Slab(o + new Vector3(-50f, 3f, 30f), new Vector3(1f, 6f, 100f));
+            pl.Teleport(o + new Vector3(-8f, 0.1f, -20f), 0f); yield return new WaitForSeconds(0.5f);
+            if (CameraRig.Instance != null) CameraRig.Instance.enabled = false;
+            string[] ids = { "sedan", "taxi", "police", "luxury", "coupe", "super", "sport", "suv", "minivan", "pickup", "truck", "ambulance", "firetruck" }; List<Vehicle> vs = new List<Vehicle>();
+            for (int i = 0; i < ids.Length; i++) vs.Add(Put(ids[i], new Vector3(-24f + i * 4f, 0.1f, 0f), 0f));
+            yield return new WaitForSeconds(1.5f);
+            foreach (Vehicle v in vs) Log(v.def.id + " crew=" + (v.crew != null ? v.crew.State : "NONE") + " body=" + (v.body != null));
+            for (int i = 0; i < vs.Count; i++) { Vector3 p = vs[i].transform.position; yield return Shot("a" + i.ToString("00") + ids[i], p + new Vector3(-1.5f, 1.9f, vs[i].def.length * 0.5f + 2.2f), p + new Vector3(0f, 1.1f, 0f)); }
+            for (int i = 1; i < vs.Count; i++) Destroy(vs[i].gameObject);
+            yield return new WaitForSeconds(0.3f);
+            Vehicle s = vs[0]; Vector3 c = s.transform.position, L = new Vector3(-5f, 1.5f, 0f);
+            Fire(s, c + new Vector3(-5f, 2.4f, 0f), c + new Vector3(0f, 2.2f, 0f), "pistol", "over the roof");
+            Fire(s, c + new Vector3(-5f, 1.2f, 1.8f), c + new Vector3(0f, 0.95f, 1.8f), "pistol", "wing");
+            for (int i = 0; i < 3; i++) Fire(s, c + new Vector3(-5f, 1.3f, 0.2f * i - 1.2f), c + new Vector3(0f, 0.3f, 0.2f * i - 1.2f), "ak47", "door");
+            Fire(s, c + new Vector3(-5f, 1.2f, 1.36f), c + new Vector3(-0.8f, 0.33f, 1.36f), "pistol", "front left tyre");
+            Fire(s, c + new Vector3(0.5f, 1.6f, 6f), c + new Vector3(0.45f, 1.05f, 0f), "pistol", "windscreen");
+            yield return Shot("b1", c + new Vector3(-3.4f, 1.6f, 4f), c + new Vector3(0f, 0.8f, 0.3f));
+            Fire(s, c + L, Head(s, 0), "pistol", "driver head"); yield return new WaitForSeconds(0.1f); yield return Shot("b2", c + new Vector3(-3f, 1.7f, 2f), c + new Vector3(0f, 0.9f, 0f));
+            float t = 0f; int k = 0; while (t < 11f) { t += Time.deltaTime; Vector3 p = s.transform.position; cam.transform.position = p + new Vector3(-7f, 4.5f, -9f); cam.transform.LookAt(p); if (t > k * 1.1f) { Log("loose t=" + t.ToString("0.0") + " pos=" + (p - o).ToString("0.0") + " kmh=" + s.SpeedKmh.ToString("0") + " loose=" + s.Loose + " gone=" + s.DriverGone + " hp=" + s.health.ToString("0") + " crew=" + (s.crew != null ? s.crew.State : "-")); if (k % 2 == 1) ScreenCapture.CaptureScreenshot(shots + "_c" + k + ".png"); k++; } yield return null; }
+            // a full car: driver shot from behind, passengers run
+            CarCrew.QaPeople = 4; Vehicle m = Put("suv", new Vector3(10f, 0.1f, 0f), 0f); yield return new WaitForSeconds(0.4f); CarCrew.QaPeople = 0;
+            c = m.transform.position; yield return Shot("d0", c + new Vector3(-3.2f, 1.9f, 2.6f), c + new Vector3(0f, 1.1f, -0.3f)); yield return Shot("d1", c + new Vector3(3.4f, 1.8f, -1.2f), c + new Vector3(0f, 1.1f, -0.4f));
+            Fire(m, c + new Vector3(5f, 1.9f, -0.9f), Head(m, 3), "ak47", "back right"); Fire(m, c + new Vector3(-5f, 1.8f, 0f), m.transform.TransformPoint(new Vector3(-0.4f, 0.95f, -0.05f)), "sniper", "driver through the door");
+            for (t = 0f; t < 8f; t += Time.deltaTime) { Vector3 p = m.transform.position; cam.transform.position = p + new Vector3(6f, 4f, -8f); cam.transform.LookAt(p); yield return null; }
+            Log("suv after crew=" + (m.crew != null ? m.crew.State : "-") + " pos=" + (m.transform.position - o)); yield return Shot("d2", m.transform.position + new Vector3(7f, 4f, -7f), m.transform.position);
+            // bike
+            Vehicle b = Put("motorcycle", new Vector3(-14f, 0.1f, 0f), 0f); yield return new WaitForSeconds(0.4f); c = b.transform.position; Fire(b, c + new Vector3(-5f, 1.4f, -0.1f), c + new Vector3(0f, 1.2f, -0.05f), "ak47", "rider"); Fire(b, c + new Vector3(-5f, 1.4f, -0.1f), c + new Vector3(0f, 1.2f, -0.05f), "ak47", "rider"); Log("rider left=" + (b.rider != null)); yield return new WaitForSeconds(0.5f); yield return Shot("e0", c + new Vector3(-4f, 2f, 3f), c); Destroy(b.gameObject);
+            // the real trigger: camera, weapon, spread and all
+            pl.Combat.AddWeapon("ak47", 120, true); GameManager.I.SetWanted(0);
+            for (int round = 0; round < 3; round++)
+            {
+                Vehicle r = Put(round == 0 ? "coupe" : round == 1 ? "pickup" : "sedan", new Vector3(-14f, 0.1f, 0f), 0f); yield return new WaitForSeconds(0.4f); c = r.transform.position; pl.Teleport(c + new Vector3(-9f, 0f, -3f), 90f); yield return new WaitForSeconds(0.3f);
+                for (int i = 0; i < 5; i++)
+                {
+                    cam.transform.position = c + new Vector3(-7f, 1.7f, -0.5f); cam.transform.LookAt(round == 1 ? r.transform.TransformPoint(new Vector3(-0.85f, 0.4f, 1.66f)) : round == 2 ? c + new Vector3(0f, 3.4f, 0f) : Head(r, 0));
+                    pl.Combat.TryFire(true); yield return new WaitForSeconds(0.2f);
+                }
+                Log("trigger " + r.def.id + " crew=" + (r.crew != null ? r.crew.State : "-") + " flats=" + r.FlatTyres + " hp=" + r.health.ToString("0") + " loose=" + r.Loose + " " + r.body.GlassState); Destroy(r.gameObject); yield return null;
+            }
+            // taking a car from somebody, and getting out again
+            int stars = GameManager.I.Wanted; GameManager.I.SetWanted(0);
+            foreach (string id in new[] { "sedan", "motorcycle" })
+            {
+                Vehicle q = Put(id, new Vector3(-14f, 0.1f, -14f), 0f); q.hold = true; yield return new WaitForSeconds(0.5f); c = q.transform.position; pl.Teleport(c + new Vector3(-2.4f, 0f, 1f), 90f); yield return new WaitForSeconds(0.3f);
+                pl.BeginEnterVehicle(q); int f = 0; for (t = 0f; t < 4.4f; t += Time.deltaTime) { cam.transform.position = c + new Vector3(-4.2f, 2.1f, 3.2f); cam.transform.LookAt(c + new Vector3(-0.3f, 0.9f, 0f)); if (t > f * 0.22f) { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(shots + "_f" + id + f.ToString("00") + ".png"); f++; } yield return null; }
+                Log("hips above seat " + (pl.Avatar.hips.position.y - (q.body.HasSeat ? q.body.Seat.y : q.transform.position.y)).ToString("0.00") + " head y=" + (pl.Avatar.head.position.y - c.y).ToString("0.00")); Log(id + " taken=" + (pl.CurrentVehicle == q) + " stars=" + GameManager.I.Wanted);
+                pl.ExitCurrentVehicle(); f = 0; for (t = 0f; t < 1.8f; t += Time.deltaTime) { cam.transform.position = c + new Vector3(-4.2f, 2.1f, 3.2f); cam.transform.LookAt(c + new Vector3(-0.3f, 0.9f, 0f)); if (t > f * 0.2f) { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(shots + "_g" + id + f.ToString("00") + ".png"); f++; } yield return null; }
+                Log(id + " out=" + (pl.CurrentVehicle == null) + " scripted=" + pl.Scripted + " avatar=" + pl.Avatar.transform.localPosition + " pos=" + (pl.transform.position - c) + " doorless"); Destroy(q.gameObject); yield return new WaitForSeconds(0.3f);
+            }
+            int moving = 0, manned = 0; foreach (Vehicle v in Vehicle.All) if (v != null && v.isAI && !v.def.boat && v.air == null) { moving++; if (v.crew != null || v.rider != null) manned++; }
+            Log("street: self-driving=" + moving + " with people=" + manned); Log("DONE");
+        }
+    }
+
+
+    /// <summary>QA: -vcFpTest=prefix photographs every gun and every car from the own eyes (-vcFpOnly=ak47,sedan,third for some of them).</summary>
+    public class FpTest : MonoBehaviour
+    {
+        public string shots = "fp", onlyList = "";
+        void LateUpdate() { CharacterSwitch.CloseFromEscape(); }
+        IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(shots + "_" + n + ".png"); yield return null; yield return null; }
+        IEnumerator Start()
+        {
+            PlayerController pl = GameManager.I.Player; CameraRig r = CameraRig.Instance; r.FirstPerson = true; float yaw = 0f; string[] only = onlyList.Split(','); bool all = only[0] == "";
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube); floor.transform.position = new Vector3(30f, 59.5f, 0f); floor.transform.localScale = new Vector3(60f, 1f, 60f); floor.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.Concrete;   // high over the town: nobody walks into the picture
+            pl.Teleport(new Vector3(30f, 60.2f, -10f), yaw); GInput.SetAim(false); yield return new WaitForSeconds(1.2f);
+            foreach (string id in new[] { "ak47", "m4", "rifle", "shotgun", "sniper", "minigun", "smg", "uzi", "pistol", "glock", "taser", "rpg", "grenade", "knife", "bat", "fist" })
+            {
+                if (!all && System.Array.IndexOf(only, id) < 0) continue;
+                pl.Combat.AddWeapon(id, 60, true); pl.Combat.Equip(id); r.Yaw = yaw; r.Pitch = 2f; yield return new WaitForSeconds(0.35f); yield return Shot("g_" + id); GInput.SetAim(true); yield return new WaitForSeconds(0.5f); yield return Shot("h_" + id);
+                if (id == "ak47")
+                {
+                    for (int i = 0; i < 4; i++) { pl.Combat.TryFire(true); yield return new WaitForSeconds(0.13f); }
+                    yield return Shot("x_fire"); pl.Combat.Reload(); GInput.SetAim(false); yield return new WaitForSeconds(0.45f); yield return Shot("x_reload"); yield return new WaitForSeconds(0.8f); r.Pitch = 70f; yield return new WaitForSeconds(0.3f); yield return Shot("x_down");
+                }
+                GInput.SetAim(false); if (id == "bat" || id == "fist" || id == "knife") { yield return new WaitForSeconds(0.2f); pl.Combat.TryFire(true); yield return new WaitForSeconds(0.14f); yield return Shot("x_" + id); }
+            }
+            if (all || System.Array.IndexOf(only, "third") >= 0)
+            {
+                r.FirstPerson = false; pl.Avatar.SetFirstPerson(false); pl.Combat.AddWeapon("ak47", 60, true); r.Yaw = yaw; r.Pitch = 4f; yield return new WaitForSeconds(0.6f); yield return Shot("t_walk"); GInput.SetAim(true); yield return new WaitForSeconds(0.9f); yield return Shot("t_aim");
+                pl.Combat.Equip("pistol"); yield return new WaitForSeconds(0.3f); yield return Shot("t_aim2"); GInput.SetAim(false); r.FirstPerson = true;
+            }
+            pl.Combat.Equip("pistol");
+            foreach (string id in new[] { "sedan", "sport", "super", "coupe", "luxury", "police", "suv", "minivan", "pickup", "truck", "ambulance", "firetruck", "kart", "tank", "motorcycle", "sportbike", "chopper", "atv", "jetski", "boat", "helicopter" })
+            {
+                if (!all && System.Array.IndexOf(only, id) < 0) continue;
+                Vehicle v = VehicleFactory.Spawn(id, new Vector3(30f, 60.4f, -6f), 0f, false, false); if (v == null) continue;
+                pl.EnterVehicle(v); yield return new WaitForSeconds(0.8f); yield return Shot("v_" + id);
+                if (id == "sedan" || id == "motorcycle") { GInput.SetAim(true); yield return new WaitForSeconds(0.5f); yield return Shot("w_" + id); GInput.SetAim(false); }
+                pl.ForceExitVehicle(); yield return null; pl.StandUp(); Destroy(v.gameObject); yield return null; pl.Teleport(new Vector3(30f, 60.2f, -10f), yaw); yield return new WaitForSeconds(0.2f);
+            }
+            Debug.Log("[QA crew] DONE");
+        }
+    }
 }

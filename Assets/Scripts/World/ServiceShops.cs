@@ -36,7 +36,7 @@ namespace ViceCity
             Transform h = rig.head;
             switch (style)
             {
-                case 0: Part(rig, h, new Vector3(0, 0.3f, -0.01f), new Vector3(0.27f, 0.1f, 0.27f), m); break;
+                case 0: Part(rig, h, new Vector3(0, 0.3f, -0.005f), new Vector3(0.27f, 0.1f, 0.28f), m); break;
                 case 1:
                     Part(rig, h, new Vector3(0, 0.315f, 0f), new Vector3(0.2f, 0.05f, 0.24f), m);
                     Part(rig, h, new Vector3(-0.127f, 0.26f, 0f), new Vector3(0.012f, 0.08f, 0.2f), dark);
@@ -44,13 +44,13 @@ namespace ViceCity
                     break;
                 case 2: Part(rig, h, new Vector3(0, 0.38f, 0f), new Vector3(0.06f, 0.15f, 0.27f), m); break;
                 case 3:
-                    Part(rig, h, new Vector3(0, 0.3f, -0.01f), new Vector3(0.27f, 0.1f, 0.27f), m);
+                    Part(rig, h, new Vector3(0, 0.3f, -0.005f), new Vector3(0.27f, 0.1f, 0.28f), m);
                     Part(rig, h, new Vector3(0, 0.13f, -0.14f), new Vector3(0.27f, 0.38f, 0.06f), m);
                     Part(rig, h, new Vector3(-0.135f, 0.18f, -0.03f), new Vector3(0.03f, 0.3f, 0.2f), m);
                     Part(rig, h, new Vector3(0.135f, 0.18f, -0.03f), new Vector3(0.03f, 0.3f, 0.2f), m);
                     break;
                 case 4:
-                    Part(rig, h, new Vector3(0, 0.3f, -0.01f), new Vector3(0.27f, 0.1f, 0.27f), m);
+                    Part(rig, h, new Vector3(0, 0.3f, -0.005f), new Vector3(0.27f, 0.1f, 0.28f), m);
                     Part(rig, h, new Vector3(0, 0.42f, -0.08f), new Vector3(0.13f, 0.13f, 0.13f), m);
                     break;
                 case 5: break;
@@ -59,7 +59,7 @@ namespace ViceCity
                     Part(rig, h, new Vector3(0, 0.26f, -0.1f), new Vector3(0.38f, 0.2f, 0.2f), m);
                     break;
                 case 7:
-                    Part(rig, h, new Vector3(0, 0.3f, -0.01f), new Vector3(0.27f, 0.1f, 0.27f), m);
+                    Part(rig, h, new Vector3(0, 0.3f, -0.005f), new Vector3(0.27f, 0.1f, 0.28f), m);
                     Part(rig, h, new Vector3(0, 0.38f, 0.08f), new Vector3(0.2f, 0.11f, 0.15f), m);
                     break;
             }

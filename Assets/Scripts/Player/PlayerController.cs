@@ -1,3 +1,4 @@
+using System.Collections;
 using System;
 using UnityEngine;
 
@@ -116,7 +117,7 @@ namespace ViceCity
 
         void Update()
         {
-            if (GameManager.I == null || cc == null || Scripted) return;
+            if (GameManager.I == null || cc == null || Scripted || Flying) return;
             if (GameManager.I.Phase == GamePhase.Dead)
             {
                 if (Avatar != null) Avatar.anim.SetMove(0, true, false, false);
@@ -287,9 +288,11 @@ namespace ViceCity
             if (motion.sqrMagnitude > 0.01f)
             {
                 Vector3 flat = new Vector3(moveDir.x, 0, moveDir.z);
-                if (flat.sqrMagnitude > 0.01f)
+                if (flat.sqrMagnitude > 0.01f && !(Cam != null && (Cam.FirstPerson || IsAiming)))
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(flat), Time.deltaTime * 12f);
             }
+            // aiming, or seen from the own eyes: the body faces where the camera looks and steps sideways
+            if (Cam != null && (Cam.FirstPerson || IsAiming)) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, Cam.Yaw, 0f), Time.deltaTime * 18f);
 
             if (Avatar != null) { Avatar.anim.Swimming = false; Avatar.anim.SetMove(new Vector2(h, v).magnitude * speed, cc.isGrounded, IsCrouching, IsAiming); }
             if (cc.isGrounded && input.magnitude > 0.1f)
@@ -342,13 +345,18 @@ namespace ViceCity
             bool gun = Combat != null && Combat.HasGunInHand;
             VehicleAim = aimHeld && gun;
             bool rude = aimHeld && !gun;
-            bool show = bike || aimHeld;
+            bool cab = !bike && v.body != null && v.body.HasSeat;   // our own cars: real glass, so the driver is seen at the wheel
+            bool fpv = Cam != null && Cam.FirstPerson;
+            bool show = bike || aimHeld && !fpv || cab;
             if (Avatar.gameObject.activeSelf != show) Avatar.gameObject.SetActive(show);
+            // seen from the own eyes: stays in the seat, FpView shows the hands and the gun
+            if (fpv) { Avatar.SetFirstPerson(true, v.body == null || v.body.Steer == null); if (!bike) aimHeld = false; }
             if (Combat != null) { Combat.SetVisible(aimHeld && show); Combat.SetFlipHide(rude); }
             Avatar.anim.SetFlip(rude && show);
             if (!show) return;
 
-            Avatar.anim.SetSeated(true, bike ? 26f : 0f);
+            Avatar.anim.SetSeated(true, bike ? 26f : cab && !aimHeld ? v.body.Astride ? 26f : 8f : 0f);
+            Avatar.transform.localScale = Vector3.one * (cab ? v.body.SeatScale : 1f);
             Avatar.anim.SetAiming(VehicleAim);
             Avatar.anim.AimDir = VehicleAim && Cam != null ? AimDirection() : Vector3.zero;
             Vector3 flatLook = Cam != null ? Cam.LookDirection : v.transform.forward;
@@ -360,6 +368,11 @@ namespace ViceCity
             {
                 at.position = v.transform.TransformPoint(v.BikeSeat);
                 at.rotation = aimHeld ? face : v.transform.rotation;
+            }
+            else if (cab && !aimHeld)
+            {
+                at.rotation = v.body.SeatRotation;
+                at.position = v.body.Seat - at.up * (0.98f * v.body.SeatScale);
             }
             else
             {
@@ -388,6 +401,7 @@ namespace ViceCity
             if (Avatar == null) return;
             Avatar.transform.localPosition = Vector3.zero;
             Avatar.transform.localRotation = Quaternion.identity;
+            Avatar.transform.localScale = Vector3.one;
             Avatar.anim.SetSeated(false);
             Avatar.anim.SetFlip(false);
             if (Combat != null) Combat.SetFlipHide(false);
@@ -630,7 +644,7 @@ namespace ViceCity
         public void BeginEnterVehicle(Vehicle v)
         {
             if (v == null) return;
-            if (!CarJack.HasDoor(v) || v.driver != null || !v.IsAlive) { EnterVehicle(v); return; }
+            if (!CarJack.HasDoor(v) && !CarJack.ClimbsOn(v) || v.driver != null || !v.IsAlive) { EnterVehicle(v); return; }
             if (jack == null) jack = gameObject.AddComponent<CarJack>();
             if (jack.Busy) return;
             jack.Begin(this, v);
@@ -646,7 +660,7 @@ namespace ViceCity
             enteredAt = Time.realtimeSinceStartup;
             if (GameManager.I != null) GameManager.I.TipOnce("car", "Radyo istasyonunu değiştirmek için [Q] tuşuna bas. Araçtan inmek için [E].");
             if (cc != null) cc.enabled = false;
-            if (Avatar != null) Avatar.gameObject.SetActive(false);
+            if (Avatar != null && !(v.def.cls == VehicleClass.Bike || v.body != null && v.body.HasSeat)) Avatar.gameObject.SetActive(false);   // seen at the wheel: stays
             if (Combat != null) Combat.SetVisible(false);
             if (Cam != null) Cam.SetVehicle(v);
             if (GameManager.I != null)
@@ -692,6 +706,58 @@ namespace ViceCity
                 AudioManager.I.SetSkid(0f);
                 AudioManager.I.PlaySfx2D(Sfx.CarDoor, 0.7f);
             }
+            // climbs out visibly (only from a standing vehicle and on the driver's side)
+            bool seat = v.def != null && (v.def.cls == VehicleClass.Bike && !v.def.boat || (CarJack.HasDoor(v) || v.def.id == "kart") && v.body != null && v.body.HasSeat);
+            if (force || !seat || !v.IsAlive || v.SpeedKmh > 12f || v.transform.InverseTransformPoint(exit).x > 0f) return;
+            transform.rotation = Quaternion.Euler(0f, v.transform.eulerAngles.y, 0f);
+            if (jack == null) jack = gameObject.AddComponent<CarJack>();
+            jack.BeginExit(this, v);
+        }
+
+        /// <summary>Back to normal after climbing in or out was cut short or finished.</summary>
+        public void StandUp() { ResetRider(); if (Avatar != null && CurrentVehicle == null) Avatar.gameObject.SetActive(true); if (Combat != null && CurrentVehicle == null) Combat.SetVisible(true); }
+
+        /// <summary>Thrown out of a car or off a bike: the body is flying or lying on the road.</summary>
+        public bool Flying { get; private set; }
+
+        public void ThrownFrom(Vehicle v, Vector3 velocity, float hurt)
+        {
+            if (v == null || CurrentVehicle != v || Avatar == null || Flying) return;
+            bool bike = v.def.cls == VehicleClass.Bike;
+            Vector3 from = v.transform.TransformPoint(bike ? new Vector3(0f, 0.25f, 0.2f) : new Vector3(-0.2f, v.def.height * 0.35f, v.def.length * 0.16f));
+            Quaternion rot = Quaternion.Euler(0f, v.transform.eulerAngles.y, 0f);
+            ExitCurrentVehicle(true);
+            if (cc != null) cc.enabled = false;
+            transform.SetPositionAndRotation(from, rot);
+            Flying = true;
+            StartCoroutine(Fly(v, velocity, hurt));
+        }
+
+        IEnumerator Fly(Vehicle v, Vector3 velocity, float hurt)
+        {
+            Justice.Lock(9f);
+            if (Combat != null) Combat.SetVisible(false);
+            CharacterRig rig = Avatar; Ragdoll rd = Ragdoll.Of(rig);
+            rd.Activate(velocity, transform.right * Mathf.Clamp(velocity.magnitude * 0.45f, 2f, 9f));
+            if (v != null)
+            {
+                Collider[] mine = rig.GetComponentsInChildren<Collider>(), car = v.GetComponentsInChildren<Collider>();
+                foreach (Collider a in mine) foreach (Collider b in car) if (a != null && b != null) Physics.IgnoreCollision(a, b, true);
+            }
+            if (Cam != null) Cam.Target = rig.hips;
+            if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Scream, transform.position, 0.6f, 0.95f);
+            if (GameManager.I != null) GameManager.I.DamagePlayer(hurt, "kaza");
+            float t = 0f;
+            while (t < 7f && rd.Active && GameManager.I != null && GameManager.I.Phase != GamePhase.Dead && !(t > 1.1f && rd.StillTime > 0.45f)) { t += Time.deltaTime; yield return null; }
+            bool dead = GameManager.I != null && GameManager.I.Phase == GamePhase.Dead;
+            while (dead && GameManager.I != null && GameManager.I.Phase == GamePhase.Dead) yield return null;
+            if (!dead && rd != null && rd.Active) rd.Deactivate(transform);
+            verticalVelocity = 0f; lastFallSpeed = 0f;
+            if (Cam != null) Cam.Target = transform;
+            if (cc != null && CurrentVehicle == null) cc.enabled = true;
+            Flying = false;
+            Justice.Lock(dead ? 0f : 1.1f);   // getting up
+            if (Combat != null && CurrentVehicle == null) Combat.SetVisible(true);
         }
 
         public void ForceExitVehicle()

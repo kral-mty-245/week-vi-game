@@ -361,6 +361,7 @@ namespace ViceCity
         {
             int n = car.carryOfficers;
             car.carryOfficers = 0;
+            if (car.crew != null) car.crew.OfficersOut();
             if (GameManager.I == null || GameManager.I.Npcs == null) return;
             for (int i = 0; i < n; i++)
             {
@@ -390,8 +391,8 @@ namespace ViceCity
             {
                 Vehicle pv = police[i];
                 if (pv == null || !pv.IsAlive) continue;
-                if (pv.driver == null) { pv.aiTarget = pp; pv.roadChase = true; }
-                if (pv.isTank) tanks++; else cars++;
+                if (pv.driver == null && !pv.DriverGone) { pv.aiTarget = pp; pv.roadChase = true; }
+                if (pv.isTank) tanks++; else if (!pv.DriverGone) cars++;
                 // squad cars that have reached the player let their officers out
                 if (pv.carryOfficers > 0 && pv.driver == null)
                 {

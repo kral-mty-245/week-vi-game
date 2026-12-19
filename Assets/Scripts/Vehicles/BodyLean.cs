@@ -19,20 +19,21 @@ namespace ViceCity
         {
             if (v == null || v.def == null || v.def.boat || v.def.id == "tank") return;
             Transform root = v.transform;
-            float pivotY = v.def.cls == VehicleClass.Bike ? 0.05f : 0.45f;
+            float pivotY = v.def.cls == VehicleClass.Bike && !(v.body != null && v.def.id == "atv") ? 0.05f : 0.45f;
             GameObject go = new GameObject("Lean");
             go.transform.SetParent(root, false);
             go.transform.localPosition = new Vector3(0f, pivotY, 0f);
+            bool own = v.body != null, whole = own && v.def.cls == VehicleClass.Bike && v.def.id != "atv";   // our own two-wheelers lean with their wheels
             for (int i = root.childCount - 1; i >= 0; i--)
             {
                 Transform c = root.GetChild(i);
-                if (c == go.transform || c.name == "WheelPivot") continue;
+                if (c == go.transform || c.name == "WheelPivot" && !whole) continue;
                 if (c.GetComponent<Collider>() != null) continue;
                 c.SetParent(go.transform, true);
             }
             BodyLean b = v.gameObject.AddComponent<BodyLean>();
             b.v = v; b.lean = go.transform;
-            b.bike = v.def.cls == VehicleClass.Bike;
+            b.bike = v.def.cls == VehicleClass.Bike && !(own && v.def.id == "atv");
         }
 
         void LateUpdate()

@@ -188,6 +188,7 @@ namespace ViceCity
                 if (PhotoModeOpen) { if (Photos != null) Photos.Close(); return; }
                 if (SwitchOpen) { CharacterSwitch.CloseFromEscape(); return; }
                 if (ChoiceOpen) { if (InteriorManager.I != null) InteriorManager.I.CloseChoice(); return; }
+                if (DirectorPanel.IsOpen) { DirectorPanel.Ensure().Close(); return; }
                 if (AdminOpen) { AdminPanel.Ensure().Close(); return; }
                 if (ChatOpen) { if (ChatUI.I != null) ChatUI.I.Close(); else CloseModal(); return; }
                 if (PhoneOpen) { Phone.Close(); return; }
@@ -201,6 +202,7 @@ namespace ViceCity
                 Photos.Toggle();
                 return;
             }
+            if (GInput.GetKeyDown(KeyCode.F8)) { DirectorPanel.TryToggle(); return; }
             bool ctrl = GInput.GetKey(KeyCode.LeftControl) || GInput.GetKey(KeyCode.RightControl);
             if (((ctrl && GInput.GetKeyDown(KeyCode.O) && !(GInput.GetKey(KeyCode.A) && GInput.GetKey(KeyCode.Q))) || GInput.PhoneDown()) && Phase == GamePhase.Playing && !AdminOpen)
             {
@@ -686,12 +688,19 @@ namespace ViceCity
             if (Missions != null) Missions.OnKill(npc);
         }
 
+        /// <summary>Somebody inside a car (or on a bike) was shot by the player.</summary>
+        public void OnCrewKilled(bool police, bool atWheel)
+        {
+            TotalKills++;
+            if (StoryMode.InMission) return;
+            if (police) { AddHeat(40f, "Bir polis memurunu vurdun!"); Justice.AddProfile(-10f, null); }
+            else ReportCrime(2, "Sivil birini öldürdün!");
+            if (atWheel) Notify("Sürücü vuruldu: araç kontrolden çıktı!", UITheme.Amber);
+        }
+
         public void OnVehicleStolen(Vehicle v)
         {
-            if (v == null || v.missionTarget || v.claimed) { if (v != null) v.claimed = true; return; }
-            v.claimed = true;
-            if (v.def.cls == VehicleClass.Emergency) ReportCrime(2, "Polis aracını çaldın!");
-            else if (UnityEngine.Random.value < 0.35f) ReportCrime(1, null);
+            if (v != null) v.claimed = true;   // taking a vehicle does not bring the police any more
         }
 
         public void StartNewGame()

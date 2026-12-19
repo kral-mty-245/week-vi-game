@@ -37,7 +37,7 @@ namespace ViceCity
             if (v == null || v.def == null || !Is(v.def.id)) return;
             Aircraft a = v.gameObject.AddComponent<Aircraft>();
             a.v = v; a.jet = v.def.id == "jet";
-            a.rotor = v.transform.Find("MainRotor"); a.tail = v.transform.Find("TailRotor"); a.flame = v.transform.Find("Flame");
+            a.rotor = Vehicle.FindDeep(v.transform, "MainRotor"); a.tail = Vehicle.FindDeep(v.transform, "TailRotor"); a.flame = Vehicle.FindDeep(v.transform, "Flame");
             a.yaw = v.transform.eulerAngles.y;
             v.air = a;
         }

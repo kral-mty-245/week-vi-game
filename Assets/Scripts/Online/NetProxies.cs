@@ -99,7 +99,7 @@ namespace ViceCity
         Vehicle v;
         Vector3 target;
         Quaternion targetRot;
-        float fwd, lastAt, seenAt;
+        float fwd, lastAt, seenAt; bool manned;
         byte flags;
         public bool IsProxy { get; private set; }
 
@@ -119,6 +119,7 @@ namespace ViceCity
         public void Push(Vector3 pos, Quaternion rot, float forwardSpeed, byte f)
         {
             target = pos; targetRot = rot; fwd = forwardSpeed; flags = f;
+            if (!manned && v != null && Mathf.Abs(fwd) > 2f && CarCrew.Fits(v)) { manned = true; if (v.crew == null) v.crew = CarCrew.Create(v, id); }
             lastAt = seenAt = Time.time;
         }
 

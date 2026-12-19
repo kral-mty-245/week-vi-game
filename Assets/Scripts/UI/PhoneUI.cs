@@ -471,6 +471,15 @@ namespace ViceCity
         {
             code = (code ?? "").Trim();
             if (code.Length == 0) return;
+            if (code.Replace(" ", "") == Director.Code)
+            {
+                if (Cheats.Blocked) { mimbusReply = Cheats.BlockedWhy; Rebuild(); return; }
+                Director.Unlocked = true;
+                mimbusReply = "Direktör Modu açıldı, patron. Paneli açmak için bana yine " + Director.Code + " yaz" + (GInput.Mobile ? "." : " ya da F8'e bas.");
+                Close();
+                DirectorPanel.Ensure().Open();
+                return;
+            }
             mimbusReply = "Artık hileler ana menüde evlat! bana artık yazmayacaksın :(";
             Rebuild();
         }

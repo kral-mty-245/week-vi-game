@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ViceCity
 {
@@ -68,7 +69,7 @@ namespace ViceCity
         /// <summary>Puts the model for this vehicle on top of its box visual (boxes become the far LOD).</summary>
         public static void DressVehicle(Transform root, VehicleDef def)
         {
-            if (!Enabled || def == null) return;
+            if (!Enabled || def == null || root.GetComponent<CarBody>() != null) return;
             Entry e;
             if (!Vehicles.TryGetValue(def.id, out e)) return;
             GameObject prefab = Get(e.file);
@@ -306,7 +307,12 @@ namespace ViceCity
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color"), BaseColorFactor = Shader.PropertyToID("baseColorFactor");
 
         /// <summary>Multiplies the (white) model's colour by the vehicle's paint.</summary>
-        public static void TintVehicle(GameObject root, Color paint) { if (root != null) Tint(root, paint); }
+        public static void TintVehicle(GameObject root, Color paint)
+        {
+            if (root == null) return;
+            CarBody cb = root.GetComponent<CarBody>();
+            if (cb != null) cb.SetPaint(paint); else Tint(root, paint);
+        }
 
         static void Tint(GameObject m, Color paint)
         {
@@ -344,5 +350,507 @@ namespace ViceCity
             });
             g.RecalculateBounds();
         }
+    }
+
+    /// <summary>
+    /// Our own vehicle models, made in Blender (LA GT 3D/Kaynak) and stored as compact .bytes files in Resources/Cars.
+    /// Every part is a readable mesh (dents, shattering glass), shared by all cars of that kind.
+    /// </summary>
+    public static class CarModels
+    {
+        public class Part { public string name; public int lod, kind; public Vector3 pivot; public Mesh mesh; }
+        public class Data
+        {
+            public readonly List<Part> parts = new List<Part>();
+            public readonly Dictionary<string, string> meta = new Dictionary<string, string>();
+            public bool Has(string k) { return meta.ContainsKey(k); }
+            static bool Num(string s, out float v) { return float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v); }
+            public float F(string k, float d) { string s; float v; return meta.TryGetValue(k, out s) && Num(s, out v) ? v : d; }
+            public Vector3 V(string k, Vector3 d)
+            {
+                string s; if (!meta.TryGetValue(k, out s)) return d;
+                string[] p = s.Split(','); Vector3 r = d; if (p.Length != 3) return d;
+                for (int i = 0; i < 3; i++) { float v; if (!Num(p[i], out v)) return d; r[i] = v; }
+                return r;
+            }
+            public Part Get(string name, int lod) { for (int i = 0; i < parts.Count; i++) if (parts[i].lod == lod && parts[i].name == name) return parts[i]; return null; }
+        }
+
+        static readonly Dictionary<string, string> files = new Dictionary<string, string>
+        {
+            { "sport", "gt" },
+            { "sedan", "sedan" }, { "taxi", "taxi" }, { "police", "police" }, { "luxury", "luxury" }, { "coupe", "coupe" }, { "super", "super" },
+            { "suv", "suv" }, { "minivan", "minivan" }, { "pickup", "pickup" }, { "truck", "truck" }, { "ambulance", "ambulance" }, { "firetruck", "firetruck" },
+            { "kart", "kart" }, { "tank", "tank" }, { "motorcycle", "motorcycle" }, { "sportbike", "sportbike" }, { "chopper", "chopper" }, { "atv", "atv" },
+            { "helicopter", "helicopter" }, { "jet", "jet" }, { "boat", "boat" }, { "fastboat", "fastboat" }, { "jetski", "jetski" }, { "yacht", "yacht" }
+        };
+        public static bool Own(string id) { return id != null && files.ContainsKey(id); }
+        static bool warming;
+        /// <summary>Reads the models one by one in the background, so no new kind of car makes the game stutter when it first drives by.</summary>
+        static System.Collections.IEnumerator Warm()
+        {
+            foreach (string id in new List<string>(files.Keys)) { For(id); yield return new WaitForSecondsRealtime(0.15f); }
+        }
+        static readonly Dictionary<string, Data> cache = new Dictionary<string, Data>();
+
+        /// <summary>The own model for this vehicle, or null: then the old one is used. For now they only come with the Director's car test.</summary>
+        public static Data For(string id)
+        {
+            string f;
+            if (string.IsNullOrEmpty(id) || !files.TryGetValue(id, out f) || !ModelLibrary.Enabled || !Director.CarTest) return null;
+            if (!warming && GameManager.I != null) { warming = true; GameManager.I.StartCoroutine(Warm()); }
+            Data d;
+            if (cache.TryGetValue(f, out d)) return d;
+            TextAsset ta = Resources.Load<TextAsset>("Cars/" + f);
+            d = null;
+            if (ta != null)
+            {
+                try { d = Read(ta.bytes); } catch (System.Exception e) { Debug.LogWarning("[CarModels] " + f + ": " + e.Message); d = null; }
+                Resources.UnloadAsset(ta);
+            }
+            else Debug.LogWarning("[CarModels] missing " + f);
+            cache[f] = d;
+            return d;
+        }
+
+        static Data Read(byte[] b)
+        {
+            Data d = new Data();
+            using (System.IO.BinaryReader r = new System.IO.BinaryReader(new System.IO.MemoryStream(b)))
+            {
+                if (r.ReadByte() != 'W' || r.ReadByte() != 'K' || r.ReadByte() != 'C' || r.ReadByte() != '1') throw new System.Exception("bad file");
+                int n = r.ReadUInt16();
+                for (int i = 0; i < n; i++)
+                {
+                    Part p = new Part(); p.name = System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadByte())); p.lod = r.ReadByte(); p.kind = r.ReadByte();
+                    p.pivot = V3(r); Vector3 lo = V3(r), sz = V3(r); int nv = r.ReadUInt16(), ni = r.ReadInt32();
+                    Vector3[] v = new Vector3[nv], nm = new Vector3[nv]; Color32[] c = new Color32[nv]; Vector4[] m = new Vector4[nv];
+                    for (int k = 0; k < nv; k++)
+                    {
+                        float x = r.ReadUInt16() / 65535f, y = r.ReadUInt16() / 65535f, z = r.ReadUInt16() / 65535f;
+                        v[k] = new Vector3(lo.x + sz.x * x, lo.y + sz.y * y, lo.z + sz.z * z);
+                        float nx = r.ReadSByte(), ny = r.ReadSByte(), nz = r.ReadSByte(); nm[k] = new Vector3(nx, ny, nz).normalized;
+                        float ao = r.ReadByte() / 255f; byte cr = r.ReadByte(), cg = r.ReadByte(), cb = r.ReadByte(), ca = r.ReadByte(); c[k] = new Color32(cr, cg, cb, ca);
+                        float mx = r.ReadByte() / 255f, my = r.ReadByte() / 255f, mz = r.ReadByte() / 255f; m[k] = new Vector4(mx, my, mz, ao); r.ReadByte();
+                    }
+                    ushort[] ix = new ushort[ni]; for (int k = 0; k < ni; k++) ix[k] = r.ReadUInt16();
+                    Mesh ms = new Mesh { name = p.name + "_" + p.lod };
+                    ms.vertices = v; ms.normals = nm; ms.colors32 = c;
+                    if (p.kind == 1 || p.kind == 3 || p.kind == 4)
+                    {
+                        // flat picture coordinates for the cracks: leave out the thinnest direction
+                        Vector2[] uv = new Vector2[nv]; bool side = sz.x < sz.y && sz.x < sz.z, flat = sz.y < sz.z; float f = 1f / Mathf.Max(0.3f, Mathf.Max(side ? sz.z : sz.x, sz.y));
+                        Vector3 mid = lo + sz * 0.5f;
+                        for (int k = 0; k < nv; k++) { Vector3 q = (v[k] - mid) * f; uv[k] = new Vector2((side ? q.z : q.x) + 0.5f, (side ? q.y : flat ? q.z : q.y) + 0.5f); }
+                        ms.uv = uv;
+                    }
+                    else ms.SetUVs(0, m);
+                    ms.SetIndices(ix, MeshTopology.Triangles, 0); ms.RecalculateBounds();
+                    p.mesh = ms; d.parts.Add(p);
+                }
+                string js = System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadUInt16()));
+                foreach (string line in js.Split('\n')) { int e = line.IndexOf('='); if (e > 0) d.meta[line.Substring(0, e)] = line.Substring(e + 1).Trim(); }
+            }
+            return d;
+        }
+        static Vector3 V3(System.IO.BinaryReader r) { float x = r.ReadSingle(), y = r.ReadSingle(), z = r.ReadSingle(); return new Vector3(x, y, z); }
+
+        // ---- materials (few, shared: one for every paint colour)
+        static readonly Dictionary<int, Material> paints = new Dictionary<int, Material>();
+        static Shader bodyShader, glassShader;
+        static Material tailOn, tailOff, burnt, glass, lampGlass, tailGlass;
+        static Material Body(string name, Color c, float glow)
+        {
+            if (bodyShader == null) bodyShader = Resources.Load<Shader>("CarBody");
+            Material m = new Material(bodyShader) { name = name }; m.SetColor("_BaseColor", c); m.SetFloat("_Glow", glow); m.enableInstancing = true; return m;
+        }
+        public static Material Paint(Color c)
+        {
+            Color32 k = c; int key = k.r << 16 | k.g << 8 | k.b; Material m;
+            if (paints.TryGetValue(key, out m) && m != null) return m;
+            m = Body("Car_" + key.ToString("X6"), c, 1f); paints[key] = m; return m;
+        }
+        public static Material Tail(bool on) { if (tailOn == null) { tailOn = Body("CarTailOn", Color.white, 4.5f); tailOff = Body("CarTailOff", Color.white, 1.3f); } return on ? tailOn : tailOff; }
+        static Material person;
+        /// <summary>Baked people and bullet holes: colours come from the mesh.</summary>
+        public static Material Person { get { if (person == null) person = Body("CarPerson", Color.white, 0f); return person; } }
+        public static Material Burnt { get { if (burnt == null) { burnt = Body("CarBurnt", Color.black, 0f); burnt.SetFloat("_Burnt", 1f); } return burnt; } }
+        public static Material Glass(int kind)
+        {
+            if (glass == null)
+            {
+                if (glassShader == null) glassShader = Resources.Load<Shader>("CarGlass");
+                glass = new Material(glassShader) { name = "CarGlass" }; glass.SetTexture("_CrackTex", MakeCracks());
+                lampGlass = new Material(glass) { name = "CarLampGlass" }; lampGlass.SetColor("_Tint", new Color(0.6f, 0.65f, 0.7f, 0.05f));
+                tailGlass = new Material(glass) { name = "CarTailGlass" }; tailGlass.SetColor("_Tint", new Color(0.6f, 0.02f, 0.02f, 0.3f));
+            }
+            return kind == 3 ? lampGlass : kind == 4 ? tailGlass : glass;
+        }
+
+        /// <summary>A hit in the middle: rays and broken rings (r), single splinters catching the light (g).</summary>
+        static Texture2D MakeCracks()
+        {
+            const int N = 512, rays = 30; float[] line = new float[N * N]; System.Random rnd = new System.Random(67);
+            System.Func<float, float, float> R = (a, b) => a + (float)rnd.NextDouble() * (b - a);
+            float[,] ang = new float[rays, 9]; float[] rad = new float[9];
+            for (int k = 0; k < 9; k++) rad[k] = 10f + Mathf.Pow(k / 8f, 1.5f) * 330f;
+            for (int i = 0; i < rays; i++) { float a = (i + R(-0.35f, 0.35f)) / rays * Mathf.PI * 2f; for (int k = 0; k < 9; k++) { a += R(-0.05f, 0.05f); ang[i, k] = a; } }
+            System.Action<Vector2, Vector2, float> draw = (p, q, w) =>
+            {
+                int steps = Mathf.CeilToInt((q - p).magnitude * 1.5f) + 1;
+                for (int s = 0; s <= steps; s++)
+                {
+                    Vector2 c = Vector2.Lerp(p, q, s / (float)steps); int x0 = Mathf.FloorToInt(c.x), y0 = Mathf.FloorToInt(c.y);
+                    for (int y = y0 - 1; y <= y0 + 2; y++) for (int x = x0 - 1; x <= x0 + 2; x++)
+                    {
+                        if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue;
+                        float d = Mathf.Clamp01(w - Vector2.Distance(c, new Vector2(x, y))); if (d > line[y * N + x]) line[y * N + x] = d;
+                    }
+                }
+            };
+            System.Func<int, int, Vector2> P = (i, k) => new Vector2(N / 2 + Mathf.Cos(ang[i % rays, k]) * rad[k], N / 2 + Mathf.Sin(ang[i % rays, k]) * rad[k]);
+            for (int i = 0; i < rays; i++)
+            {
+                int far = R(0f, 1f) < 0.45f ? 8 : rnd.Next(3, 8);
+                for (int k = 0; k < far; k++) draw(P(i, k), P(i, k + 1), 1.35f - k * 0.07f);
+                for (int k = 0; k < 8; k++) if (R(0f, 1f) < 0.85f - k * 0.09f) { Vector2 a = P(i, k), b = P(i + 1, k); if ((a - b).magnitude < 150f) draw(a, b, 1.2f - k * 0.05f); }
+            }
+            Color32[] px = new Color32[N * N];
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            {
+                float dx = x - N / 2, dy = y - N / 2, d = Mathf.Sqrt(dx * dx + dy * dy); int s = Mathf.FloorToInt((Mathf.Atan2(dy, dx) / (Mathf.PI * 2f) + 1f) * rays), q = 0; while (q < 8 && rad[q] < d) q++;
+                float h = Mathf.Repeat(Mathf.Sin(s * 12.9898f + q * 78.233f) * 4375.55f, 1f), cell = h * h * Mathf.Clamp01(1.15f - d / 250f) + Mathf.Clamp01(1f - d / 26f);
+                px[y * N + x] = new Color32((byte)(line[y * N + x] * 255f), (byte)(Mathf.Clamp01(cell) * 255f), 0, 255);
+            }
+            Texture2D t = new Texture2D(N, N, TextureFormat.RGBA32, true, true) { name = "CarCracks", wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 }; t.SetPixels32(px); t.Apply(true, true); return t;
+        }
+    }
+
+    /// <summary>One car built from our own model: paint, glass panes that crack and shatter, turning steering wheel, brake lamps, doors, a bonnet that flies up.</summary>
+    public class CarBody : MonoBehaviour
+    {
+        class Pane { public string name; public GameObject go; public MeshRenderer r; public Mesh mesh; public Vector3 mid; public int state, holes; }
+        CarModels.Data data; Transform car, steer, hood; GameObject engine; MeshRenderer tail;
+        readonly List<Renderer> painted = new List<Renderer>(); readonly List<Pane> panes = new List<Pane>();
+        Vector3 steerAxis; float steerNow, hoodNow, hoodVel; bool hoodLoose, braking;
+        public Transform DoorL, DoorR; public Color PaintColor;
+        static readonly int HitId = Shader.PropertyToID("_Hit"), CrackId = Shader.PropertyToID("_Crack");
+
+        public static CarBody TryBuild(Transform root, VehicleDef def)
+        {
+            CarModels.Data d = def != null ? CarModels.For(def.id) : null;
+            if (d == null) return null;
+            CarBody b = root.gameObject.AddComponent<CarBody>(); b.Build(d, def); return b;
+        }
+
+        MeshRenderer Add(Transform parent, CarModels.Part p, Vector3 pos, Material m, bool shadow)
+        {
+            GameObject g = new GameObject(p.name); g.transform.SetParent(parent, false); g.transform.localPosition = pos; g.layer = gameObject.layer;
+            g.AddComponent<MeshFilter>().sharedMesh = p.mesh; MeshRenderer r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m;
+            r.shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off; return r;
+        }
+
+        void Build(CarModels.Data d, VehicleDef def)
+        {
+            data = d; PaintColor = def.color; Material paint = CarModels.Paint(def.color);
+            car = new GameObject("Car").transform; car.SetParent(transform, false);
+            List<Renderer>[] lod = { new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };
+            // hinged parts first, so their glass can hang on them
+            Dictionary<string, Transform> hang = new Dictionary<string, Transform>(); Dictionary<string, Vector3> at = new Dictionary<string, Vector3>();
+            foreach (CarModels.Part p in d.parts)
+            {
+                if (p.name.StartsWith("teker") || p.kind != 0 && p.kind != 2) continue;
+                MeshRenderer r = Add(car, p, p.pivot, p.kind == 2 ? CarModels.Tail(false) : paint, p.name != "motor" && p.name != "direksiyon" && p.kind != 2);
+                lod[p.lod].Add(r); if (p.kind != 2) painted.Add(r); else tail = r;
+                if (p.lod != 0) continue;
+                if (p.name == "kaput") hood = r.transform;
+                else if (p.name == "direksiyon") steer = r.transform;
+                else if (p.name == "motor") { engine = r.gameObject; engine.SetActive(false); }
+                else if (p.name == "kapiSol") DoorL = r.transform;
+                else if (p.name == "kapiSag") DoorR = r.transform;
+                hang[p.name] = r.transform; at[p.name] = p.pivot;
+            }
+            foreach (CarModels.Part p in d.parts)
+            {
+                if (p.kind != 1 && p.kind != 3 && p.kind != 4) continue;
+                string on = p.name == "camSol" ? "kapiSol" : p.name == "camSag" ? "kapiSag" : p.name == "camArka" ? "bagaj" : ""; Transform h;
+                hang.TryGetValue(on, out h);
+                MeshRenderer r = Add(h != null ? h : car, p, h != null ? p.pivot - at[on] : p.pivot, CarModels.Glass(p.kind), false); lod[p.lod].Add(r);
+                if (p.kind == 1) panes.Add(new Pane { name = p.name, go = r.gameObject, r = r, mesh = p.mesh, mid = p.pivot + p.mesh.bounds.center });
+            }
+            float tilt = d.F("direksiyonEgim", 24f) * Mathf.Deg2Rad; steerAxis = new Vector3(0f, Mathf.Sin(tilt), -Mathf.Cos(tilt));
+            List<WheelVisual> wheels = new List<WheelVisual>(); Quaternion flat = Quaternion.Euler(0f, 0f, 90f);
+            foreach (string w in new[] { "tekerOn", "tekerArka" })
+            {
+                CarModels.Part hi = d.Get(w, 0), lo = d.Get(w, 1); if (hi == null) continue;
+                bool mid = Mathf.Abs(hi.pivot.x) < 0.05f;   // two-wheelers
+                for (int s = -1; s <= (mid ? -1 : 1); s += 2)
+                {
+                    GameObject pv = new GameObject("WheelPivot"); pv.transform.SetParent(transform, false); pv.transform.localPosition = new Vector3(mid ? 0f : Mathf.Abs(hi.pivot.x) * s, hi.pivot.y, hi.pivot.z);
+                    Transform spin = new GameObject("Wheel").transform; spin.SetParent(pv.transform, false); spin.localRotation = flat;
+                    Quaternion q = Quaternion.Inverse(flat) * Quaternion.Euler(0f, s > 0 ? 180f : 0f, 0f);
+                    MeshRenderer r = Add(spin, hi, Vector3.zero, paint, true); r.transform.localRotation = q; r.name = "WheelNear"; lod[0].Add(r); painted.Add(r);
+                    if (lo != null) { r = Add(spin, lo, Vector3.zero, paint, true); r.transform.localRotation = q; r.name = "WheelFar"; lod[1].Add(r); painted.Add(r); }
+                    wheels.Add(new WheelVisual { pivot = pv.transform, spin = spin, front = w == "tekerOn" });
+                }
+            }
+            VehicleWheelHolder holder = gameObject.GetComponent<VehicleWheelHolder>(); if (holder == null) holder = gameObject.AddComponent<VehicleWheelHolder>(); holder.Wheels = wheels;
+            LODGroup g = gameObject.GetComponent<LODGroup>(); if (g == null) g = gameObject.AddComponent<LODGroup>(); bool light = GInput.Light;
+            g.SetLODs(new[] { new LOD(light ? 0.26f : 0.12f, lod[0].ToArray()), new LOD(light ? 0.07f : 0.04f, lod[1].ToArray()), new LOD(light ? 0.02f : 0.013f, lod[2].ToArray()) });
+            g.RecalculateBounds();
+        }
+
+        public void SetPaint(Color c)
+        {
+            PaintColor = c; Material m = CarModels.Paint(c);
+            foreach (Renderer r in painted) if (r != null) r.sharedMaterial = m;
+        }
+
+        /// <summary>Sits astride (jet ski).</summary>
+        public bool Astride { get { return data.Has("surus"); } }
+        public bool HasEye { get { return data.Has("goz"); } }
+        public float WheelRadius { get { return data.F("yaricap", 0.34f); } }
+        public bool HasSeat { get { return data != null && data.Has("surucu"); } }
+        public float SeatScale { get { return data.F("boy", 0.72f); } }
+        /// <summary>Where the driver's hips are.</summary>
+        public Vector3 Seat { get { return car.TransformPoint(data.V("surucu", new Vector3(-0.36f, 0.34f, -0.37f)) + Vector3.up * (Astride ? 0f : 0.2f * SeatScale)); } }   // the sitting clip sinks the hips by 0.46
+        public Quaternion SeatRotation { get { return car.rotation; } }
+        public Transform Car { get { return car; } }
+        public int Seats { get { return Mathf.Max(1, (int)data.F("kisi", 1f)); } }
+        static readonly Dictionary<string, float> backRow = new Dictionary<string, float> { { "luxury", 0.9f }, { "suv", 0.93f }, { "minivan", 0.9f }, { "pickup", 0.64f }, { "firetruck", 1.1f } };
+        /// <summary>Hips in the car's own space: 0 driver, 1 beside the driver, 2 and 3 behind.</summary>
+        public Vector3 SeatLocal(int seat)
+        {
+            Vector3 h = data.V("surucu", new Vector3(-0.36f, 0.34f, -0.37f)); float b; if (seat == 0) return h;
+            string id = GetComponent<Vehicle>() != null && GetComponent<Vehicle>().def != null ? GetComponent<Vehicle>().def.id : ""; if (!backRow.TryGetValue(id, out b)) b = 0.8f;
+            return new Vector3(seat == 2 ? h.x : -h.x, h.y + (seat > 1 ? (b < 0.91f && id != "minivan" && id != "pickup" ? -0.13f : 0.02f) : 0f), h.z - (seat > 1 ? b : 0f));
+        }
+        /// <summary>Only drawn close up, together with the real glass.</summary>
+        public void ShowNear(Renderer r)
+        {
+            LODGroup g = GetComponent<LODGroup>(); if (g == null) return;
+            LOD[] l = g.GetLODs(); List<Renderer> n = new List<Renderer>(l[0].renderers); n.RemoveAll(x => x == null); n.Add(r); l[0].renderers = n.ToArray(); g.SetLODs(l);
+        }
+        float leanX, leanZ;
+        /// <summary>Burst tyres: the body sinks towards them.</summary>
+        public void Lean(float pitch, float roll) { if (pitch == leanX && roll == leanZ) return; leanX = pitch; leanZ = roll; if (car != null) car.localRotation = Quaternion.Euler(pitch, 0f, roll); }
+
+        // ---- bullets: the real triangles, sorted into slices along the car so that one shot only looks at a few of them
+        class Solid { public Vector3[] v; public int[][] slice; public Bounds box; public float z0, step; }
+        static readonly Dictionary<Mesh, Solid> solids = new Dictionary<Mesh, Solid>();
+        static Solid SolidOf(Mesh m)
+        {
+            Solid s; if (solids.TryGetValue(m, out s)) return s;
+            const int N = 48; int[] t = m.triangles; s = new Solid { v = m.vertices, box = m.bounds }; s.z0 = s.box.min.z; s.step = Mathf.Max(0.01f, s.box.size.z / N);
+            List<int>[] l = new List<int>[N]; for (int i = 0; i < N; i++) l[i] = new List<int>();
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                float a = s.v[t[i]].z, b = s.v[t[i + 1]].z, c = s.v[t[i + 2]].z; int lo = Mathf.Clamp((int)((Mathf.Min(a, Mathf.Min(b, c)) - s.z0) / s.step), 0, N - 1), hi = Mathf.Clamp((int)((Mathf.Max(a, Mathf.Max(b, c)) - s.z0) / s.step), 0, N - 1);
+                for (int k = lo; k <= hi; k++) { l[k].Add(t[i]); l[k].Add(t[i + 1]); l[k].Add(t[i + 2]); }
+            }
+            s.slice = new int[N][]; for (int i = 0; i < N; i++) s.slice[i] = l[i].ToArray(); solids[m] = s; return s;
+        }
+
+        /// <summary>Nearest triangle on a line given in the mesh's own space.</summary>
+        static bool Cross(Mesh m, Vector3 o, Vector3 d, ref float best, ref Vector3 normal)
+        {
+            Solid s = SolidOf(m); float t0 = 0f, t1 = best; Vector3 lo = s.box.min - Vector3.one * 0.002f, hi = s.box.max + Vector3.one * 0.002f;
+            for (int a = 0; a < 3; a++)
+            {
+                if (Mathf.Abs(d[a]) < 1e-7f) { if (o[a] < lo[a] || o[a] > hi[a]) return false; continue; }
+                float x = (lo[a] - o[a]) / d[a], y = (hi[a] - o[a]) / d[a]; if (x > y) { float w = x; x = y; y = w; } t0 = Mathf.Max(t0, x); t1 = Mathf.Min(t1, y); if (t0 > t1) return false;
+            }
+            float za = o.z + d.z * t0, zb = o.z + d.z * t1; int n = s.slice.Length, i0 = Mathf.Clamp((int)((Mathf.Min(za, zb) - s.z0) / s.step), 0, n - 1), i1 = Mathf.Clamp((int)((Mathf.Max(za, zb) - s.z0) / s.step), 0, n - 1); bool hit = false;
+            for (int k = i0; k <= i1; k++)
+            {
+                int[] ix = s.slice[k];
+                for (int i = 0; i < ix.Length; i += 3)
+                {
+                    Vector3 a = s.v[ix[i]], b = s.v[ix[i + 1]], c = s.v[ix[i + 2]];
+                    float e1x = b.x - a.x, e1y = b.y - a.y, e1z = b.z - a.z, e2x = c.x - a.x, e2y = c.y - a.y, e2z = c.z - a.z;
+                    float px = d.y * e2z - d.z * e2y, py = d.z * e2x - d.x * e2z, pz = d.x * e2y - d.y * e2x, det = e1x * px + e1y * py + e1z * pz; if (det > -1e-9f && det < 1e-9f) continue;
+                    float inv = 1f / det, sx = o.x - a.x, sy = o.y - a.y, sz = o.z - a.z, u = (sx * px + sy * py + sz * pz) * inv; if (u < 0f || u > 1f) continue;
+                    float qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, w = (d.x * qx + d.y * qy + d.z * qz) * inv; if (w < 0f || u + w > 1f) continue;
+                    float t = (e2x * qx + e2y * qy + e2z * qz) * inv; if (t <= 0f || t >= best) continue;
+                    best = t; normal = new Vector3(e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x); hit = true;
+                }
+            }
+            return hit;
+        }
+
+        /// <summary>First solid part on the line (glass, wheels and the steering wheel do not count). `dist` stays at `max` when the bullet misses the car.</summary>
+        public bool Trace(Ray ray, float max, out float dist, out Vector3 normal)
+        {
+            dist = max; normal = -ray.direction; bool hit = false; if (car == null) return false;
+            Vector3 o = car.InverseTransformPoint(ray.origin), d = car.InverseTransformDirection(ray.direction), n = Vector3.up;
+            foreach (CarModels.Part p in data.parts)
+                if (p.lod == 0 && p.kind == 0 && !p.name.StartsWith("teker") && p.name != "motor" && p.name != "direksiyon" && Cross(p.mesh, o - p.pivot, d, ref dist, ref n)) hit = true;
+            if (hit) { normal = car.TransformDirection(n.normalized); if (Vector3.Dot(normal, ray.direction) > 0f) normal = -normal; }
+            return hit;
+        }
+
+        /// <summary>Every pane the bullet crosses before `max`: side and rear windows burst, the windscreen first gets holes and cracks. True when glass fell out.</summary>
+        public bool Bullet(Ray ray, float max, Vector3 dir, bool heavy)
+        {
+            bool gone = false;
+            foreach (Pane p in panes)
+            {
+                if (p.state >= 2) continue;
+                Transform t = p.go.transform; float d = max; Vector3 n = Vector3.up; if (!Cross(p.mesh, t.InverseTransformPoint(ray.origin), t.InverseTransformDirection(ray.direction), ref d, ref n)) continue;
+                p.holes++; bool front = p.name == "camOn"; Vector3 at = ray.GetPoint(d);
+                if (!front || heavy || p.holes >= 4) { p.holes = 0; gone |= Damage(p, 2, dir * 3f); continue; }
+                if (p.state == 0) Damage(p, 1, Vector3.zero);
+                // the cracks run out from the bullet hole
+                Vector3 l = t.InverseTransformPoint(at), sz = p.mesh.bounds.size, q = (l - p.mesh.bounds.center) / Mathf.Max(0.3f, Mathf.Max(sz.x, sz.y)); bool flat = sz.y < sz.z;
+                MaterialPropertyBlock m = new MaterialPropertyBlock(); m.SetFloat(CrackId, 1f); m.SetVector(HitId, new Vector4(q.x + 0.5f, (flat ? q.z : q.y) + 0.5f, 0f, 0f)); p.r.SetPropertyBlock(m);
+                Vector3 wn = t.TransformDirection(n.normalized); if (Vector3.Dot(wn, dir) > 0f) wn = -wn; CarShot.Hole(t, at, wn, true, 1f);
+            }
+            return gone;
+        }
+        /// <summary>Upper edge of the windscreen, in car space.</summary>
+        public bool WindscreenTop(out Vector3 top)
+        {
+            top = Vector3.zero; Pane p = Front; if (p == null) return false;
+            Vector3 off = p.mid - p.mesh.bounds.center; bool any = false; foreach (Vector3 q in p.mesh.vertices) if (!any || q.y + off.y > top.y) { top = q + off; any = true; }
+            return any;
+        }
+        public Transform Steer { get { return steer; } }
+        public Vector3 SteerAxis { get { return steerAxis; } }
+        public float SteerDeg { get { return steerNow; } }
+        /// <summary>The steering wheel's radius.</summary>
+        public float SteerRadius { get { return steer.GetComponent<MeshFilter>().sharedMesh.bounds.max.x - 0.0135f; } }
+        public Vector3 Eye { get { return data.V("goz", new Vector3(-0.36f, 0.96f, -0.18f)); } }
+
+        public void Tick(float steerDeg, bool brake, float speed, float dt)
+        {
+            if (steer != null) { steerNow = Mathf.Lerp(steerNow, steerDeg * data.F("direksiyonKat", 3.4f), 1f - Mathf.Exp(-12f * dt)); steer.localRotation = Quaternion.AngleAxis(-steerNow, steerAxis); }
+            if (brake != braking && tail != null) { braking = brake; tail.sharedMaterial = CarModels.Tail(brake); }
+            if (hood != null && hoodLoose && dt > 0f)
+            {
+                // the lock is broken: the wind lifts the bonnet and shakes it
+                float h = Mathf.Min(dt, 0.04f), want = 16f + Mathf.Clamp(speed, 0f, 45f) * 0.75f + Mathf.Sin(Time.time * 23f) * Mathf.Min(6f, speed * 0.25f);
+                hoodVel += ((want - hoodNow) * 60f - hoodVel * 7f) * h; hoodNow = Mathf.Clamp(hoodNow + hoodVel * h, 0f, 62f); hood.localRotation = Quaternion.Euler(-hoodNow, 0f, 0f);
+            }
+        }
+
+        public void PopHood() { if (hood == null || hoodLoose) return; hoodLoose = true; hoodVel = 160f; if (engine != null) engine.SetActive(true); }
+
+        Pane Front { get { foreach (Pane p in panes) if (p.name == "camOn") return p; return null; } }
+        public bool HasWindscreen { get { return Front != null; } }
+        public bool WindscreenGone { get { Pane p = Front; return p != null && p.state >= 2; } }
+        public string GlassState { get { string s = ""; foreach (Pane p in panes) s += p.name + "=" + p.state + " "; return s; } }
+
+        /// <summary>A crash at `world` (m/s): the nearest pane cracks first, a second or a harder hit shatters it.</summary>
+        public bool HitGlass(Vector3 world, float impact, Vector3 velocity)
+        {
+            if (impact < 10f || panes.Count == 0) return false;
+            Vector3 l = car.InverseTransformPoint(world); Pane best = null; float bd = 99f; bool gone = false;
+            foreach (Pane p in panes)
+            {
+                if (p.state >= 2) continue;
+                float q = new Vector2(p.mid.x - l.x, p.mid.z - l.z).magnitude; if (p.name == "camOn" && l.z > 0.9f) q *= 0.35f;
+                if (q < bd) { bd = q; best = p; }
+            }
+            if (best != null) gone |= Damage(best, impact > 19f ? 2 : 1, velocity);
+            foreach (Pane p in panes)
+                if (p != best && p.state < 2 && impact > 15f && Random.value < (impact - 13f) / 22f) gone |= Damage(p, impact > 24f && Random.value < 0.6f ? 2 : 1, velocity);
+            return gone;
+        }
+
+        bool Damage(Pane p, int by, Vector3 velocity)
+        {
+            p.state = Mathf.Min(2, p.state + by);
+            if (p.state == 1)
+            {
+                MaterialPropertyBlock m = new MaterialPropertyBlock();
+                m.SetFloat(CrackId, 1f); m.SetVector(HitId, new Vector4(Random.Range(0.3f, 0.7f), Random.Range(0.35f, 0.65f), 0f, 0f)); p.r.SetPropertyBlock(m); return false;
+            }
+            p.go.SetActive(false);
+            GlassBurst.Make(p.mesh, p.go.transform, velocity);
+            return true;
+        }
+
+        /// <summary>The driver goes out through the windscreen: whatever is left of it goes too.</summary>
+        public void BreakWindscreen(Vector3 velocity) { Pane p = Front; if (p != null && p.state < 2) Damage(p, 2, velocity); }
+
+        public void Fix()
+        {
+            foreach (Pane p in panes) { p.state = p.holes = 0; p.r.SetPropertyBlock(null); p.go.SetActive(true); foreach (Transform h in p.go.transform) if (h.name == "BulletHole") Destroy(h.gameObject); }
+            Lean(0f, 0f);
+            hoodLoose = false; hoodNow = hoodVel = 0f; if (hood != null) hood.localRotation = Quaternion.identity; if (engine != null) engine.SetActive(false);
+        }
+
+        public void Burn()
+        {
+            foreach (Pane p in panes) { p.state = 2; p.go.SetActive(false); }
+            PopHood(); foreach (Renderer r in painted) if (r != null) r.sharedMaterial = CarModels.Burnt;
+            if (tail != null) tail.sharedMaterial = CarModels.Burnt;
+        }
+    }
+
+    /// <summary>A pane flying apart: its triangles are cut into splinters that tumble, fall and stay on the road for a while (one draw call).</summary>
+    public class GlassBurst : MonoBehaviour
+    {
+        Vector3[] home, pos, vel, axis, vert; float[] ang, spin; Mesh mesh; float age, ground; int n; bool done;
+        static Material shard;
+        public static Material Shard { get { if (shard == null) { shard = new Material(CarModels.Glass(1)) { name = "CarShard" }; shard.SetColor("_Tint", new Color(0.62f, 0.74f, 0.76f, 0.5f)); } return shard; } }
+
+        public static void Make(Mesh src, Transform at, Vector3 velocity)
+        {
+            Camera cam = Camera.main; if (cam != null && (cam.transform.position - at.position).sqrMagnitude > 80f * 80f) return;
+            GameObject g = new GameObject("GlassBurst"); GlassBurst b = g.AddComponent<GlassBurst>();
+            Vector3[] v = src.vertices; int[] t = src.triangles; List<Vector3> tri = new List<Vector3>(); bool light = GInput.Light;
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                Vector3 a = at.TransformPoint(v[t[i]]), c = at.TransformPoint(v[t[i + 1]]), d = at.TransformPoint(v[t[i + 2]]);
+                if (light) { tri.Add(a); tri.Add(c); tri.Add(d); continue; }
+                // four uneven splinters out of every triangle
+                Vector3 x = Vector3.Lerp(a, c, Random.Range(0.3f, 0.7f)), y = Vector3.Lerp(c, d, Random.Range(0.3f, 0.7f)), z = Vector3.Lerp(d, a, Random.Range(0.3f, 0.7f));
+                tri.AddRange(new[] { a, x, z, x, c, y, z, y, d, x, y, z });
+            }
+            int n = b.n = Mathf.Min(tri.Count / 3, 1400); b.home = new Vector3[n * 3]; b.pos = new Vector3[n]; b.vel = new Vector3[n]; b.axis = new Vector3[n]; b.ang = new float[n]; b.spin = new float[n]; b.vert = new Vector3[n * 3];
+            int[] ix = new int[n * 3]; Vector3[] up = new Vector3[n * 3]; Vector3 flat = velocity; flat.y *= 0.3f;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 m = (tri[i * 3] + tri[i * 3 + 1] + tri[i * 3 + 2]) / 3f; b.pos[i] = m; Vector3 nr = Random.onUnitSphere; nr.y = Mathf.Abs(nr.y);
+                for (int k = 0; k < 3; k++) { b.home[i * 3 + k] = (tri[i * 3 + k] - m) * 0.92f; ix[i * 3 + k] = i * 3 + k; up[i * 3 + k] = nr; }
+                b.vel[i] = flat * Random.Range(0.35f, 0.8f) + Random.insideUnitSphere * 2.2f + Vector3.up * Random.Range(0.3f, 2.4f); b.axis[i] = Random.onUnitSphere; b.spin[i] = Random.Range(120f, 900f);
+            }
+            b.ground = at.position.y - 1f; RaycastHit hit;
+            if (Physics.Raycast(at.position + Vector3.up, Vector3.down, out hit, 12f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)) b.ground = hit.point.y + 0.015f;
+            b.mesh = new Mesh { name = "GlassBurst" }; b.mesh.MarkDynamic(); b.Fill(); b.mesh.uv = new Vector2[n * 3]; b.mesh.normals = up; b.mesh.triangles = ix; b.mesh.bounds = new Bounds(at.position, Vector3.one * 60f);
+            g.AddComponent<MeshFilter>().sharedMesh = b.mesh; MeshRenderer r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = Shard; r.shadowCastingMode = ShadowCastingMode.Off;
+            Destroy(g, 14f);
+        }
+
+        void Fill()
+        {
+            for (int i = 0; i < n; i++) { Quaternion q = Quaternion.AngleAxis(ang[i], axis[i]); for (int k = 0; k < 3; k++) vert[i * 3 + k] = pos[i] + q * home[i * 3 + k]; }
+            mesh.vertices = vert;
+        }
+
+        void Update()
+        {
+            if (done) return;
+            float dt = Mathf.Min(0.04f, Time.deltaTime); if (dt <= 0f) return;
+            age += dt; bool any = false;
+            for (int i = 0; i < n; i++)
+            {
+                if (spin[i] <= 0f) continue;
+                any = true; vel[i].y -= 9.81f * dt; pos[i] += vel[i] * dt; ang[i] += spin[i] * dt;
+                if (pos[i].y >= ground) continue;
+                pos[i].y = ground;
+                if (vel[i].y < -1.2f) { vel[i].y *= -0.22f; vel[i].x *= 0.55f; vel[i].z *= 0.55f; spin[i] *= 0.5f; }
+                else
+                {
+                    // comes to rest flat on the road
+                    Quaternion q = Quaternion.AngleAxis(ang[i], axis[i]); for (int k = 0; k < 3; k++) { Vector3 h = q * home[i * 3 + k]; h.y *= 0.1f; home[i * 3 + k] = h; }
+                    spin[i] = 0f; ang[i] = 0f; axis[i] = Vector3.up;
+                }
+            }
+            Fill(); if (!any || age > 6f) done = true;
+        }
+
+        void OnDestroy() { if (mesh != null) Destroy(mesh); }
     }
 }

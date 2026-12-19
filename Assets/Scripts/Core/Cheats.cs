@@ -5,6 +5,45 @@ using UnityEngine;
 namespace ViceCity
 {
     /// <summary>Switches read by the game code (god car, speed multipliers, ...). Set from the phone's cheat app.</summary>
+    /// <summary>Director Mode (the owner's test mode): 676767 to Mimbus in an offline Sandbox opens it. Off while cheats are blocked.</summary>
+    public static class Director
+    {
+        public const string Code = "676767";
+        static int carTest = -1;
+        public static bool Unlocked { get { return PlayerPrefs.GetInt("vcDirector", 0) == 1; } set { PlayerPrefs.SetInt("vcDirector", value ? 1 : 0); PlayerPrefs.Save(); } }
+
+        /// <summary>Our new vehicle models instead of the old ones (every vehicle but the ferry). Never online.</summary>
+        public static bool CarTest
+        {
+            get
+            {
+                if (carTest < 0) carTest = PlayerPrefs.GetInt("vcCarTest", 1) == 1 || Environment.CommandLine.Contains("-vcCarTest") ? 1 : 0;
+                return carTest == 1 && !(GameManager.I != null && GameManager.I.OnlineMode);
+            }
+            set { carTest = value ? 1 : 0; PlayerPrefs.SetInt("vcCarTest", carTest); PlayerPrefs.Save(); SwapAll(); }
+        }
+
+        /// <summary>The player's own and the parked vehicles change over at once; moving traffic follows with the next cars.</summary>
+        static void SwapAll()
+        {
+            PlayerController pl = GameManager.I != null ? GameManager.I.Player : null;
+            for (int i = Vehicle.All.Count - 1; i >= 0; i--)
+            {
+                Vehicle v = Vehicle.All[i];
+                if (v == null || v.def == null || !CarModels.Own(v.def.id) || v.air != null && v.driver != null || !v.IsAlive || v.missionTarget) continue;
+                bool mine = pl != null && pl.CurrentVehicle == v;
+                if (!mine && !v.parked) continue;
+                Vector3 p = v.transform.position, vel = v.rb != null && !v.rb.isKinematic ? v.rb.linearVelocity : Vector3.zero; float yaw = v.transform.eulerAngles.y; bool parked = v.parked; Color paint = v.CurrentPaint;
+                if (mine) pl.ForceExitVehicle();
+                UnityEngine.Object.Destroy(v.gameObject);
+                Vehicle n = VehicleFactory.Spawn(v.def.id, p, yaw, parked, false);
+                if (n == null) continue;
+                if (paint.a > 0.01f) n.Repaint(paint);
+                if (mine) { pl.EnterVehicle(n); if (n.rb != null) n.rb.linearVelocity = vel; }
+            }
+        }
+    }
+
     public static class Cheats
     {
         public static bool GodCar, InfStamina, InfAmmo, NeverWanted;
@@ -111,6 +150,7 @@ namespace ViceCity
         {
             Vehicle v = Current != null ? Current : Vehicle.Nearest(G.Player.transform.position, 12f);
             if (v == null) { Say("Yakında araç yok."); return; }
+            if (v.body != null) { v.Repaint(c); return; }
             Material m = MaterialLibrary.CarPaint(c);
             string[] parts = { "Body", "Hood", "Trunk", "Roof", "Frame", "Tank", "Hull", "Hull2", "Bow", "Cargo", "UpperDeck" };
             Renderer[] rs = v.GetComponentsInChildren<Renderer>();

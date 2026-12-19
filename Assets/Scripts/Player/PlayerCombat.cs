@@ -227,7 +227,8 @@ namespace ViceCity
 
             Vector3 origin = player.Cam != null && player.Cam.Cam != null ? player.Cam.Cam.transform.position : transform.position + Vector3.up * 1.6f;
             Vector3 direction = player.Cam != null && player.Cam.Cam != null ? player.Cam.Cam.transform.forward : transform.forward;
-            Vector3 muzzlePos = muzzle != null ? muzzle.position : origin + direction * 0.5f;
+            Vector3 muzzlePos = FpView.Active ? FpView.Muzzle : muzzle != null ? muzzle.position : origin + direction * 0.5f;
+            FpView.Shot(def.recoil);
             VFX.Muzzle(muzzlePos, direction, def.tracer);
 
             int pellets = Mathf.Max(1, def.pellets);
@@ -241,7 +242,8 @@ namespace ViceCity
                 Ray ray = new Ray(origin, dir);
                 RaycastHit hit;
                 Vector3 end = origin + dir * def.range;
-                if (CastIgnoringPlayer(ray.origin, ray.direction, def.range, out hit))
+                if (ShootCars(ray, def, p == 0, out hit, ref end)) { }
+                else if (hit.collider != null)
                 {
                     end = hit.point;
                     IDamageable dmg = hit.collider.GetComponentInParent<IDamageable>();
@@ -264,7 +266,7 @@ namespace ViceCity
 
             if (def.cls == WeaponClass.Heavy && def.id == "rpg")
             {
-                RaycastHit hit;
+                RaycastHit hit; passed.Clear();
                 if (CastIgnoringPlayer(origin, direction, def.range, out hit))
                     VFX.Explosion(hit.point, 8f, def.damage, true);
                     NetSession.World(NetSession.WorldEv.Blast, hit.point, Vector3.zero, 8f, null);
@@ -274,6 +276,34 @@ namespace ViceCity
             if (GameManager.I.Wanted == 0 && UnityEngine.Random.value < 0.16f)
                 GameManager.I.ReportCrime(1, "Silah sesi duyuldu!");
             SpreadBloom = Mathf.Max(0f, SpreadBloom - 0.03f);
+        }
+
+        static readonly List<Vehicle> passed = new List<Vehicle>();
+        /// <summary>
+        /// The bullet's way past and through cars. True: it ended in one (everything is done). False: `hit` is the next thing behind,
+        /// without a collider when there is nothing.
+        /// </summary>
+        bool ShootCars(Ray ray, WeaponDef def, bool sound, out RaycastHit hit, ref Vector3 end)
+        {
+            passed.Clear(); Vehicle mine = player != null ? player.CurrentVehicle : null; hit = default(RaycastHit);
+            for (int n = 0; n < 4; n++)
+            {
+                bool any = CastIgnoringPlayer(ray.origin, ray.direction, def.range, out hit); if (!any) hit = default(RaycastHit);
+                float limit = any ? hit.distance : def.range; Vehicle v = any ? hit.collider.GetComponentInParent<Vehicle>() : null;
+                // low wheels stick out of the collider: look for a car whose tyre comes first
+                if (v == null)
+                    foreach (Vehicle o in Vehicle.All)
+                    {
+                        if (o == null || o == mine || !o.IsAlive || passed.Contains(o)) continue;
+                        Vector3 to = o.transform.position - ray.origin; float along = Vector3.Dot(to, ray.direction), r = o.def.length * 0.6f; float t;
+                        if (along < -r || along > limit + r || (to - ray.direction * along).sqrMagnitude > r * r || o.TyreHit(ray, limit, out t) < 0) continue;
+                        v = o; break;
+                    }
+                if (v == null || !v.IsAlive) return false;
+                if (CarShot.Fire(v, ray.origin, ray.direction, v.body != null || !any ? def.range : def.range, def, gameObject, sound, ref end)) return true;
+                passed.Add(v);
+            }
+            hit = default(RaycastHit); return false;
         }
 
         private static readonly RaycastHit[] castBuffer = new RaycastHit[24];
@@ -294,6 +324,7 @@ namespace ViceCity
                 RaycastHit h = castBuffer[i];
                 if (h.collider == null || h.collider.transform.IsChildOf(transform)) continue;
                 if (player != null && player.CurrentVehicle != null && h.collider.transform.IsChildOf(player.CurrentVehicle.transform)) continue;
+                if (passed.Count > 0) { Vehicle pv = h.collider.GetComponentInParent<Vehicle>(); if (pv != null && passed.Contains(pv)) continue; }
                 if (h.distance < bd) { bd = h.distance; best = h; found = true; }
             }
             return found;
@@ -302,6 +333,7 @@ namespace ViceCity
         void Melee(WeaponDef def)
         {
             nextFire = Time.time + 1f / Mathf.Max(0.1f, def.fireRate);
+            FpView.Swing();
             if (AudioManager.I != null) AudioManager.I.PlayGun(WeaponClass.Melee);
             if (player.Avatar != null)
             {
@@ -396,9 +428,13 @@ namespace ViceCity
             if (def.cls == WeaponClass.Heavy && def.id == "rpg")
             {
                 for (int i = root.transform.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(root.transform.GetChild(i).gameObject);
-                GameObject tube = MeshFactory.Cylinder(root.transform, "Tube", new Vector3(0, 0f, 0.1f), 0.09f, 1.2f, MaterialLibrary.Neon(new Color(0.3f, 0.45f, 0.25f)), 12);
-                tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                MeshFactory.Box(root.transform, "Warhead", new Vector3(0, 0f, 0.8f), new Vector3(0.16f, 0.16f, 0.26f), MaterialLibrary.Metal);
+                // tube with a wooden heat guard, funnel at the back, round nose, two grips and a sight
+                Material olive = MaterialLibrary.Cloth(new Color(0.17f, 0.21f, 0.12f));
+                System.Action<string, float, float, float, Material> ring = (n, z, r, l, m) => MeshFactory.Cylinder(root.transform, n, new Vector3(0f, 0f, z), r, l, m, 16).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                ring("Tube", 0.08f, 0.040f, 1.00f, metal); ring("Guard", 0.14f, 0.050f, 0.42f, MaterialLibrary.Wood); ring("Band1", 0.36f, 0.054f, 0.03f, dark); ring("Band2", -0.08f, 0.054f, 0.03f, dark); ring("Back1", -0.44f, 0.055f, 0.08f, metal); ring("Back2", -0.50f, 0.070f, 0.06f, metal);
+                ring("Nose0", 0.62f, 0.034f, 0.12f, olive); for (int i = 0; i < 9; i++) { float a = i / 8f; ring("Nose", 0.69f + a * 0.22f, 0.036f + 0.044f * Mathf.Sin(Mathf.Pow(a, 0.6f) * Mathf.PI * 0.92f + 0.1f), 0.032f, olive); }
+                MeshFactory.Box(root.transform, "Grip", new Vector3(0f, -0.105f, 0f), new Vector3(0.036f, 0.14f, 0.045f), MaterialLibrary.Wood); MeshFactory.Box(root.transform, "Trigger", new Vector3(0f, -0.050f, 0.04f), new Vector3(0.014f, 0.03f, 0.05f), metal); MeshFactory.Box(root.transform, "Grip2", new Vector3(0f, -0.105f, -0.20f), new Vector3(0.034f, 0.13f, 0.04f), MaterialLibrary.Wood);
+                MeshFactory.Box(root.transform, "Sight", new Vector3(-0.0f, 0.085f, 0.30f), new Vector3(0.008f, 0.085f, 0.012f), dark); MeshFactory.Box(root.transform, "Sight2", new Vector3(-0.018f, 0.085f, 0.02f), new Vector3(0.010f, 0.09f, 0.014f), dark); MeshFactory.Box(root.transform, "Sight3", new Vector3(0.018f, 0.085f, 0.02f), new Vector3(0.010f, 0.09f, 0.014f), dark);
             }
             GameObject muzzle = new GameObject("Muzzle");
             muzzle.transform.SetParent(root.transform, false);
@@ -419,8 +455,9 @@ namespace ViceCity
             }
             else if (id == "knife")
             {
-                MeshFactory.Box(root.transform, "Blade", new Vector3(0, 0, 0.24f), new Vector3(0.025f, 0.06f, 0.3f), MaterialLibrary.Metal);
-                MeshFactory.Box(root.transform, "Handle", new Vector3(0, 0, 0.02f), new Vector3(0.04f, 0.05f, 0.12f), MaterialLibrary.Plastic);
+                MeshFactory.Box(root.transform, "Blade", new Vector3(0, 0.004f, 0.19f), new Vector3(0.008f, 0.032f, 0.20f), MaterialLibrary.Metal);
+                MeshFactory.Box(root.transform, "Guard", new Vector3(0, 0, 0.088f), new Vector3(0.022f, 0.056f, 0.012f), MaterialLibrary.Metal);
+                MeshFactory.Box(root.transform, "Handle", new Vector3(0, 0, 0.02f), new Vector3(0.026f, 0.034f, 0.13f), MaterialLibrary.Plastic);
             }
             GameObject muzzle = new GameObject("Muzzle");
             muzzle.transform.SetParent(root.transform, false);

@@ -1,4 +1,4 @@
-WeeK VII - Linux USB (akıllı tahta) 20.2.0
+WeeK VII - Linux USB (akıllı tahta) 20.3.0
 
 1) "WeeK VII USB" klasörünü USB belleğe kopyala. FAT32, exFAT, NTFS: hepsi olur.
 2) Tahtada USB'yi tak, klasörü aç, boş yere sağ tık → "Burada uçbirim aç" (Terminal).
