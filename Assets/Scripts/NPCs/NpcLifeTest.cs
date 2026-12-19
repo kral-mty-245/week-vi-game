@@ -506,6 +506,7 @@ namespace ViceCity
                 if (!all && System.Array.IndexOf(only, id) < 0) continue;
                 Vehicle v = VehicleFactory.Spawn(id, new Vector3(30f, 60.4f, -6f), 0f, false, false); if (v == null) continue;
                 pl.EnterVehicle(v); yield return new WaitForSeconds(0.8f); yield return Shot("v_" + id);
+                if (id == "sedan" || id == "sport") for (int k = 0; k < 2; k++) { GInput.Stick = new Vector2(k * 2 - 1, 0f); yield return new WaitForSeconds(0.9f); yield return Shot("s" + k + "_" + id); GInput.Stick = Vector2.zero; yield return new WaitForSeconds(0.4f); }
                 if (id == "sedan" || id == "motorcycle") { GInput.SetAim(true); yield return new WaitForSeconds(0.5f); yield return Shot("w_" + id); GInput.SetAim(false); }
                 pl.ForceExitVehicle(); yield return null; pl.StandUp(); Destroy(v.gameObject); yield return null; pl.Teleport(new Vector3(30f, 60.2f, -10f), yaw); yield return new WaitForSeconds(0.2f);
             }

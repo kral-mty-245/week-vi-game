@@ -603,7 +603,7 @@ namespace ViceCity
         }
 
         // ------------------------------------------------------------------ at the wheel
-        Vehicle wheelOf; Transform turn, dash, nSpeed, nRev, nFuel, nHeat; float rev, spd; Material wheelShirt; CharacterRig wheelWho;
+        readonly Quaternion[] rest = new Quaternion[2]; Vehicle wheelOf; Transform turn, dash, nSpeed, nRev, nFuel, nHeat; float rev, spd; Material wheelShirt; CharacterRig wheelWho;
         static Texture2D dials;
         static void Plate(Transform parent, Vector3 at, Vector2 size, float roll, Material m)
         {
@@ -625,7 +625,8 @@ namespace ViceCity
             bool cab = b.HasSeat && !b.Astride && v.def.cls != VehicleClass.Bike;
             if (turn == null) Sit(v, p, b, cab, sm);
             // the hands go round with the wheel until the arms would cross
-            float deg = Mathf.Clamp(b.SteerDeg, -62f, 62f); turn.localPosition = b.Steer.localPosition; turn.localRotation = cab ? Quaternion.AngleAxis(-deg, b.SteerAxis) : b.Steer.localRotation;
+            float deg = Mathf.Clamp(b.SteerDeg * 0.7f, -48f, 48f); turn.localPosition = b.Steer.localPosition; turn.localRotation = cab ? Quaternion.AngleAxis(-deg, b.SteerAxis) : b.Steer.localRotation;
+            if (cab) for (int i = 0; i < 2; i++) turn.GetChild(i).localRotation = Quaternion.AngleAxis(deg * 0.62f, b.SteerAxis) * rest[i];   // the elbows stay down
             GameObject right = turn.GetChild(1).gameObject; if (right.activeSelf == p.VehicleAim) right.SetActive(!p.VehicleAim);
             if (dash == null) return;
             float dt = Mathf.Min(0.05f, Time.deltaTime), kmh = v.SpeedKmh, part = Mathf.Clamp01(kmh / Mathf.Max(1f, v.def.maxSpeed)) * 5f, inGear = part >= 5f ? 1f : part - Mathf.Floor(part);
@@ -660,7 +661,7 @@ namespace ViceCity
                     at = new Vector3(g[0].x * s, g[0].y, g[0].z); q = Quaternion.LookRotation(Vector3.ProjectOnPlane(new Vector3(0f, -0.3f, 1f), along), -along); bar = 0.021f;
                 }
                 Vector3 el = eye + new Vector3(0.24f * s, -0.40f, -0.02f) * k - turn.localPosition - at; float hs = cab ? Mathf.Clamp(k * 0.86f, 0.7f, 1.1f) : 1f;
-                Transform h = HandMesh.Make(s < 0 ? "L" : "R", turn, p.Avatar, bar / hs, bar / hs, Quaternion.Inverse(q) * el / hs, s < 0, false, false).transform; h.localPosition = at; h.localRotation = q; h.localScale = Vector3.one * hs;
+                Transform h = HandMesh.Make(s < 0 ? "L" : "R", turn, p.Avatar, bar / hs, bar / hs, Quaternion.Inverse(q) * el / hs, s < 0, false, false).transform; h.localPosition = at; h.localRotation = rest[s < 0 ? 0 : 1] = q; h.localScale = Vector3.one * hs;
             }
             if (cab)
             {
