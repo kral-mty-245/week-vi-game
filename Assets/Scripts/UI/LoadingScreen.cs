@@ -15,26 +15,10 @@ namespace ViceCity
         private Text title;
         private Text sub;
         private Text percent;
-        private Text tip;
         private RectTransform fillRect;
         private bool visible;
         private float progress;
-        private float tipTimer;
-        private int tipIndex;
         private bool simpleMode;
-        private readonly string[] tips =
-        {
-            "Los Angeles'ta kimse bedava bir şey vermez.",
-            "Araç çalarken polis sirenlerine dikkat et.",
-            "Telefonundan (Ctrl+O) borsayı takip edebilirsin.",
-            "Sağlık ve zırhını mağazalarda yenile.",
-            "Görev işaretlerine E ile etkileşime geç.",
-            "Gece, neon ışıkların ve tehlikenin zamanıdır.",
-            "Banka kredisi hayallerini hızlandırır, borcunu unutma.",
-            "Los Angeles'ın her köşesinde bir hikâye var.",
-            "Araçta Shift nitro gibi çalışır; hız göstergesini izle.",
-            "Catalina Island'a köprüden ulaşabilirsin."
-        };
 
         public void Build(Transform canvas)
         {
@@ -81,9 +65,6 @@ namespace ViceCity
             fillRect.pivot = new Vector2(0, 0.5f);
             fillRect.offsetMin = new Vector2(0, 0);
             fillRect.offsetMax = new Vector2(0, 0);
-
-            tip = UIFactory.Label(root, "Tip", "", 22, UITheme.Muted, TextAnchor.MiddleCenter);
-            SetRect(tip.rectTransform, new Vector2(0.1f, 0.04f), new Vector2(0.9f, 0.04f), new Vector2(0, 38), new Vector2(0, 80));
             group.alpha = 0;
             group.interactable = false;
             group.blocksRaycasts = false;
@@ -102,8 +83,6 @@ namespace ViceCity
             title.text = titleText;
             sub.text = subtitle;
             progress = 0f;
-            tipIndex = Random.Range(0, tips.Length);
-            tip.text = tips[tipIndex];
             backdrop.color = overVideo ? new Color(0.005f, 0.008f, 0.015f, 0.12f) : new Color(0.005f, 0.008f, 0.015f, 0.94f);
             spinner.gameObject.SetActive(overVideo);
             if (art != null) art.gameObject.SetActive(!overVideo);
@@ -161,13 +140,6 @@ namespace ViceCity
             }
             if (spinner != null && spinner.gameObject.activeSelf)
                 spinner.rectTransform.Rotate(0, 0, -220f * Time.unscaledDeltaTime);
-            tipTimer += Time.unscaledDeltaTime;
-            if (tipTimer > 4.5f)
-            {
-                tipTimer = 0;
-                tipIndex = (tipIndex + 1) % tips.Length;
-                tip.text = tips[tipIndex];
-            }
         }
 
         static void SetRect(RectTransform rt, Vector2 amin, Vector2 amax, Vector2 omin, Vector2 omax)

@@ -85,7 +85,7 @@ namespace ViceCity
             if (built) return;
             float t0 = Time.realtimeSinceStartup;
             rnd = new System.Random(1853);   // the year the mosque was started
-            Load(); Landscape(); Graph(); DeckGraph(); TrafficGraph(); Materials(); AirportMaterials();
+            Load(); Landscape(); Graph(); DeckGraph(); TrafficGraph(); Materials(); AirportMaterials(); WinterMaterials();
             root = new GameObject("Ortakoy").transform;
             root.position = Offset;
             Terrain(); Roads(); Quay(); Houses(); Schools(); Mosque(); Bridge(); Greenery(); Square(); Parks(); Tesrifatci(); Decks(); FarLand(); Airport();
@@ -154,7 +154,21 @@ namespace ViceCity
             }
         }
 
-        static Texture2D Stones(Color c, int cols, int rows, bool stagger)
+        bool wintry;
+        /// <summary>Snow on the streets, roofs, trees and lawns of Ortaköy while winter mode is on.</summary>
+        void WinterMaterials()
+        {
+            if (wintry) return; wintry = true;
+            MaterialLibrary.Snowy(mats["pave"], 1f, Stones(new Color(0.60f, 0.58f, 0.55f), 4, 4, false, 0.8f)); MaterialLibrary.Snowy(mats["cobble"], 1f, Stones(new Color(0.42f, 0.41f, 0.40f), 8, 12, true, 0.68f));
+            MaterialLibrary.Snowy(mats["walk"], 1f, Stones(new Color(0.70f, 0.68f, 0.64f), 4, 8, true, 0.78f)); MaterialLibrary.Snowy(mats["apron"], 1f, Stones(new Color(0.6f, 0.6f, 0.58f), 2, 2, false, 0.75f));
+            foreach (string k in new[] { "tile:0.86", "lead:0.5", "leaf0:0.74", "leaf1:0.7", "leaf2:0.66", "schedge:0.66", "hill:0.88", "turf:0.9", "soil:0.85", "sand:0.9", "rubber:0.8", "rubber2:0.8", "flower:0.6" })
+            {
+                string[] p = k.Split(':'); Material m; if (!mats.TryGetValue(p[0], out m)) continue;
+                mats[p[0]] = MaterialLibrary.Snowy(new Material(m), F(p[1]));   // a copy: the same colour also dresses people
+            }
+        }
+
+        static Texture2D Stones(Color c, int cols, int rows, bool stagger, float snow = 0f)
         {
             const int S = 256; Color32[] px = new Color32[S * S]; System.Random r = new System.Random(cols * 31 + rows);
             float[] tone = new float[cols * rows]; for (int i = 0; i < tone.Length; i++) tone[i] = 0.88f + 0.2f * (float)r.NextDouble();
@@ -163,7 +177,8 @@ namespace ViceCity
                 int row = y * rows / S; float fy = (y * rows / (float)S) % 1f;
                 float xx = x * cols / (float)S + (stagger && row % 2 == 1 ? 0.5f : 0f); int col = (int)xx % cols; float fx = xx % 1f;
                 bool gap = fy < 0.05f * rows / 8f || fx < 0.04f * cols / 8f;
-                Color q = c * (gap ? 0.68f : tone[row * cols + col] * (0.97f + 0.06f * (float)r.NextDouble())); q.a = 1f; px[y * S + x] = q;
+                Color q = c * (gap ? 0.68f : tone[row * cols + col] * (0.97f + 0.06f * (float)r.NextDouble())); if (snow > 0f) { float lie = snow * (gap ? 0.8f : 0.92f + 0.6f * (tone[row * cols + col] - 0.98f)); q = Color.Lerp(q, new Color(0.85f, 0.88f, 0.94f), lie); }
+                q.a = 1f; px[y * S + x] = q;
             }
             return Tex(px, S);
         }

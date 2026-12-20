@@ -29,11 +29,13 @@ namespace ViceCity
         {
             public Transform block, bay; public Vector3 local; public float width; public ShopInstance shop;
             public Transform hingeL, hingeR; public GameObject pane; public bool windows; public float door; public bool home;
+            public BoxCollider stop; public float shutUntil;   // the doorway is solid until the shop behind it can be entered
         }
         class Pending { public Transform block; public Vector3 pos; public float width; public Color color; public float yaw; public bool home; public ShopInstance shop; }
 
         static readonly List<Pending> pending = new List<Pending>();
-        readonly List<Front> fronts = new List<Front>();
+        readonly List<Front> fronts = new List<Front>(), bays = new List<Front>();
+        float bayCheck;
         Front live;
         Vector3 roomBase; float roomW;
         bool inside;
@@ -111,6 +113,7 @@ namespace ViceCity
                 f.windows = best == null || HasWindows(best.kind);
                 f.width = Mathf.Clamp(p.width * 0.8f, 4.4f, 14f);
                 BuildBay(f, p.color, p.yaw);
+                bays.Add(f);
                 if (f.home) { fronts.Add(f); return true; }
                 if (best == null || !Walkable(best.kind)) return false;
                 fronts.Add(f);
@@ -199,6 +202,10 @@ namespace ViceCity
                 bc.center = new Vector3(cx, Height * 0.5f, 0.05f); bc.size = new Vector3(sw, Height, 0.16f);
             }
             f.pane = MeshFactory.Box(t, "BayPane", new Vector3(0f, Height * 0.5f, 0.05f), new Vector3(DoorHalf * 2f, Height, 0.02f), MaterialLibrary.DarkGlass);
+            GameObject stop = new GameObject("BayStop");
+            stop.transform.SetParent(t, false);
+            f.stop = stop.AddComponent<BoxCollider>();
+            f.stop.center = new Vector3(0f, Height * 0.5f, 0.05f); f.stop.size = new Vector3(DoorHalf * 2f, Height, 0.1f);
             f.hingeL = Leaf(t, -1f); f.hingeR = Leaf(t, 1f);
             foreach (GameObject g in st) g.layer = CityGenerator.SmallPropLayer;
             try { StaticBatchingUtility.Combine(st.ToArray(), bay); } catch (Exception) { }
@@ -267,6 +274,7 @@ namespace ViceCity
             if (g == null || g.Player == null || cam == null || InteriorManager.I == null) return;
             PlayerController p = g.Player;
             Vector3 pp = p.transform.position;
+            if (!InteriorManager.I.Inside) FreeFromBay(p, pp);
 
             // left or entered some other way (E key, arrest, respawn)
             if (inside && !InteriorManager.I.Inside) { inside = false; prevZ = -99f; }
@@ -305,6 +313,7 @@ namespace ViceCity
             alpha = Mathf.MoveTowards(alpha, 1f, Time.deltaTime * 2.5f);
             portalMat.SetFloat("_Alpha", alpha);
             live.pane.SetActive(alpha < 1f);
+            live.stop.enabled = alpha <= 0.5f || Time.time < live.shutUntil;
 
             // the doors swing out to the street as you come up to them, from either side
             bool want = Mathf.Abs(l.x) < 2.6f && Mathf.Abs(l.z) < 3.2f && p.CurrentVehicle == null;
@@ -312,10 +321,60 @@ namespace ViceCity
             live.door = Mathf.MoveTowards(live.door, want ? 1f : 0f, Time.deltaTime * 3.2f);
             SetDoors(live);
 
-            bool inDoor = Mathf.Abs(l.x) < DoorHalf && l.y < Height && l.y > -1f && p.CurrentVehicle == null && alpha > 0.5f;
+            bool inDoor = Mathf.Abs(l.x) < DoorHalf && l.y < Height && l.y > -1f && p.CurrentVehicle == null && !live.stop.enabled;
             if (!inside && inDoor && l.z > 0f && l.z < 1.2f && prevZ <= 0.02f && prevZ > -2f) Cross(p, true);
             else if (inside && inDoor && l.z < 0f && l.z > -1.5f && prevZ >= -0.02f) Cross(p, false);
             else prevZ = l.z;
+        }
+
+        /// <summary>Between the glass and the building's wall there is no room to stand: anyone who ends up there (pushed by a
+        /// car, or too fast for the shop to open) is put back in front of the door.</summary>
+        void FreeFromBay(PlayerController p, Vector3 pp)
+        {
+            bayCheck -= Time.deltaTime;
+            if (bayCheck > 0f || p.CurrentVehicle != null || p.Scripted) return;
+            bayCheck = 0.2f;
+            foreach (Front f in bays)
+            {
+                if (f.bay == null || (f.bay.position - pp).sqrMagnitude > 120f) continue;
+                Vector3 l = Rigid(f.bay).inverse.MultiplyPoint3x4(pp);
+                if (l.z < 0.12f || l.z > Protrude + 0.45f || Mathf.Abs(l.x) > f.width * 0.5f + 0.1f || l.y < -0.6f || l.y > 2.4f) continue;
+                if (f == live && !f.stop.enabled && Mathf.Abs(l.x) < DoorHalf && prevZ <= 0.02f) continue;   // on the way in
+                StepOut(p, f);
+                return;
+            }
+        }
+
+        void StepOut(PlayerController p, Front f)
+        {
+            Vector3 l = Rigid(f.bay).inverse.MultiplyPoint3x4(p.transform.position);
+            float side = Mathf.Max(DoorHalf - 0.4f, f.width * 0.5f - 0.4f);
+            Vector3 to = f.bay.TransformPoint(new Vector3(Mathf.Clamp(l.x, -side, side), 0f, -0.95f));
+            RaycastHit hit;
+            if (Physics.Raycast(to + Vector3.up * 1.6f, Vector3.down, out hit, 4f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)) to.y = hit.point.y;
+            Debug.Log("[Portal] freed from behind the glass of " + (f.shop != null ? f.shop.name : f.home ? "home" : "bay") + " at " + l.ToString("0.00"));
+            p.PortalMove(Matrix4x4.Translate(to + Vector3.up * 0.06f - p.transform.position));
+            if (f == live) prevZ = -99f;
+        }
+
+        /// <summary>QA: puts the player behind the glass of every bay near Ortaköy or Los Angeles and checks that they get out.</summary>
+        public System.Collections.IEnumerator QaBays(int max)
+        {
+            PlayerController p = GameManager.I.Player; int n = 0, stuck = 0, entered = 0;
+            foreach (Front f in bays.ToArray())
+            {
+                if (f.bay == null || f.home || (f.bay.position.z < -3000f) != OrtakoyMap.PlayerInside) continue;
+                if (n >= max) break;
+                for (int k = 0; k < 2; k++)
+                {
+                    n++; p.Teleport(f.bay.TransformPoint(new Vector3(k == 0 ? 0f : f.width * 0.5f - 0.5f, 0.1f, 0.4f)), f.bay.eulerAngles.y);
+                    for (float t = 0f; t < 1f; t += Time.deltaTime) yield return null;
+                    if (InteriorManager.I.Inside) { entered++; InteriorManager.I.ForceLeave(); yield return null; continue; }
+                    Vector3 l = Rigid(f.bay).inverse.MultiplyPoint3x4(p.transform.position);
+                    if (l.z > 0.05f) { stuck++; Debug.Log("[QA] portal STUCK " + (f.shop != null ? f.shop.name : "-") + " " + l); }
+                }
+            }
+            Debug.Log("[QA] portal bays tried=" + n + " stuck=" + stuck + " entered=" + entered);
         }
 
         static void SetDoors(Front f)
@@ -367,6 +426,7 @@ namespace ViceCity
             cam.enabled = false;
             if (f == null) return;
             f.door = 0f;
+            if (f.stop != null) f.stop.enabled = true;
             if (f.hingeL != null) SetDoors(f);
             if (f.pane != null) f.pane.SetActive(true);
             if (!f.home) InteriorManager.I.Release(f.shop);
@@ -378,7 +438,12 @@ namespace ViceCity
             Crossing = true;
             try { if (goIn) { if (live.home) HomeManager.I.EnterByDoor(); else InteriorManager.I.EnterAny(live.shop); } else InteriorManager.I.ForceLeave(); }
             finally { Crossing = false; }
-            if (InteriorManager.I.Inside != goIn) { prevZ = goIn ? -99f : 99f; return; }
+            if (InteriorManager.I.Inside != goIn)
+            {
+                prevZ = goIn ? -99f : 99f;
+                if (goIn) { live.shutUntil = Time.time + 1.5f; live.stop.enabled = true; StepOut(p, live); }   // not let in: back in front of the door
+                return;
+            }
             p.PortalMove(m);
             inside = goIn;
             prevZ = goIn ? 0.01f : -0.01f;

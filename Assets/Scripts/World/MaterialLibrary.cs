@@ -92,12 +92,12 @@ namespace ViceCity
         // from half cover on, every ground material swaps to a white snow texture (and back when it melts)
         static Texture2D snowTex, slushTex;
         static readonly System.Collections.Generic.Dictionary<Material, Texture> origTex = new System.Collections.Generic.Dictionary<Material, Texture>();
-        static bool snowSwapped;
+        static bool snowSwapped; 
         static void SwapSnowTextures(bool on)
         {
             if (on == snowSwapped) return;
             snowSwapped = on;
-            if (snowTex == null) { snowTex = MakeNoiseTexture(256, new Color(0.93f, 0.95f, 0.99f), 0.07f, 91); slushTex = MakeNoiseTexture(256, new Color(0.62f, 0.64f, 0.68f), 0.16f, 92); }
+            if (snowTex == null) { snowTex = MakeSnowTexture(new Color(0.84f, 0.87f, 0.91f), 0.06f, 91); slushTex = MakeSnowTexture(new Color(0.62f, 0.64f, 0.66f), 0.13f, 92); }
             Material[] ground = { Grass, Sand, Roof, Concrete, Sidewalk, Asphalt, AsphaltPlain };
             foreach (Material m in ground)
             {
@@ -111,16 +111,53 @@ namespace ViceCity
             }
         }
 
+        // other materials that whiten in winter (Ortaköy, tree crowns): a snowy texture of their own, or their colour turned white
+        class Snowed { public Material m; public Color c, to; public Texture t, snow; }
+        static readonly System.Collections.Generic.List<Snowed> snowed = new System.Collections.Generic.List<Snowed>();
+        public static Material Snowy(Material m, float amount, Texture2D snow = null)
+        {
+            Color c = m.GetColor("_BaseColor");
+            Snowed s = new Snowed { m = m, c = c, t = m.GetTexture("_BaseMap"), snow = snow, to = snow != null ? Color.white : Color.Lerp(c, new Color(0.86f, 0.89f, 0.94f), amount) };
+            snowed.Add(s); Whiten(s, snowSwapped); return m;
+        }
+        static float snowNightAt = -1f;
+        /// <summary>White snow would glow in the dark: after sunset it turns a deep blue-grey.</summary>
+        static Color SnowNight { get { return Color.Lerp(Color.white, new Color(0.40f, 0.46f, 0.60f), night); } }
+        static void Whiten(Snowed s, bool on) { if (s.m == null) return; s.m.SetColor("_BaseColor", on ? s.to * SnowNight : s.c); if (s.snow != null) s.m.SetTexture("_BaseMap", on ? s.snow : s.t); }
+
+        /// <summary>Trodden snow: soft, seamless light and dark patches with fine grain.</summary>
+        static Texture2D MakeSnowTexture(Color c, float depth, int seed)
+        {
+            const int S = 256; System.Random r = new System.Random(seed); Color[] px = new Color[S * S]; float[][] g = new float[3][]; int[] cells = { 5, 13, 37 }; float[] k = { 0.5f, 0.3f, 0.2f };
+            for (int o = 0; o < 3; o++) { g[o] = new float[cells[o] * cells[o]]; for (int i = 0; i < g[o].Length; i++) g[o][i] = (float)r.NextDouble() - 0.5f; }
+            for (int y = 0; y < S; y++) for (int x = 0; x < S; x++)
+            {
+                float n = 0f;
+                for (int o = 0; o < 3; o++)
+                {
+                    int q = cells[o]; float fx = x * q / (float)S, fy = y * q / (float)S; int x0 = (int)fx, y0 = (int)fy, x1 = (x0 + 1) % q, y1 = (y0 + 1) % q; fx = Mathf.SmoothStep(0f, 1f, fx - x0); fy = Mathf.SmoothStep(0f, 1f, fy - y0);
+                    n += k[o] * Mathf.Lerp(Mathf.Lerp(g[o][y0 * q + x0], g[o][y0 * q + x1], fx), Mathf.Lerp(g[o][y1 * q + x0], g[o][y1 * q + x1], fx), fy);
+                }
+                n = n * 2f * depth + ((float)r.NextDouble() - 0.5f) * 0.03f; px[y * S + x] = new Color(c.r + n, c.g + n, c.b + n, 1f);
+            }
+            Texture2D t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+            t.SetPixels(px); t.Apply(true, true); return t;
+        }
+
         static void ApplySurfaces()
         {
+            bool was = snowSwapped;
             SwapSnowTextures(snowCover >= 0.5f);
+            if (was != snowSwapped) foreach (Snowed q in snowed) Whiten(q, snowSwapped);
             if (snowSwapped)
             {
                 // snow textures carry the colour; the tint only fades it in a little and adds the icy gloss on roads
                 float k = Mathf.InverseLerp(0.5f, 1f, snowCover);
-                Color white = Color.Lerp(new Color(0.8f, 0.82f, 0.85f), Color.white, k);
-                foreach (Material m in new[] { Grass, Sand, Roof, Concrete, Sidewalk, PalmLeaf }) if (m != null) m.SetColor("_BaseColor", white);
-                foreach (Material m in new[] { Asphalt, AsphaltPlain }) if (m != null) { m.SetColor("_BaseColor", white); m.SetFloat("_Smoothness", 0.55f + 0.2f * k); }
+                Color white = Color.Lerp(new Color(0.8f, 0.82f, 0.85f), Color.white, k) * SnowNight;
+                foreach (Material m in new[] { Grass, Sand, Roof, Concrete, Sidewalk }) if (m != null) m.SetColor("_BaseColor", white);
+                if (PalmLeaf != null) PalmLeaf.SetColor("_BaseColor", new Color(0.66f, 0.75f, 0.74f) * SnowNight);
+                if (Mathf.Abs(night - snowNightAt) > 0.02f) { snowNightAt = night; foreach (Snowed q in snowed) Whiten(q, true); }
+                foreach (Material m in new[] { Asphalt, AsphaltPlain }) if (m != null) { m.SetColor("_BaseColor", white); m.SetFloat("_Smoothness", 0.34f); }
                 return;
             }
             float w = Mathf.Max(0f, wetness), s = snowCover;
@@ -328,7 +365,7 @@ namespace ViceCity
 
         public static void SetNight(float night01)
         {
-            night = Mathf.Clamp01(night01);
+            night = Mathf.Clamp01(night01); if (snowSwapped) ApplySurfaces();
             foreach (var kv in facades)
             {
                 Color c = facadeEmissive[kv.Key];

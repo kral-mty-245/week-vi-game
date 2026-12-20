@@ -18,6 +18,15 @@ namespace ViceCity
         public static bool Starting;   // a new game that opens here: no waking up in the Los Angeles flat
         public static bool PlayerInside { get { return I != null && I.built && ShopPortals.StreetPlayerPos.z < -3000f; } }
         static readonly Vector2 SpawnXZ = new Vector2(404f, -383f);
+        /// <summary>Trailer shoot: a place in map coordinates, the airport door and the beginning of the bridge.</summary>
+        public static Vector3 At(float x, float z) { return I == null ? Offset : I.Ground(x, z, 0.4f); }
+        public static Vector3 AirportDoor(out float yaw) { yaw = Mathf.Atan2(BrD.x, BrD.z) * Mathf.Rad2Deg; return Offset + FP(1176f, 0f, Plain + 0.8f); }
+        public bool BridgeStart(out Vector3 p, out float yaw)
+        {
+            p = Offset; yaw = 0f; Deck d = decks.Find(q => q.kind == 'M'); if (d == null) return false;
+            int b = 1; float bd = 1e9f; for (int i = 1; i < d.p.Length - 3; i++) { float k = (d.p[i] - BrA).sqrMagnitude; if (k < bd) { bd = k; b = i; } }
+            Vector3 t = d.p[b + 2] - d.p[b]; p = Offset + d.p[b]; yaw = Mathf.Atan2(t.x, t.z) * Mathf.Rad2Deg; return true;
+        }
         public static Vector3 SpawnPoint { get { return I == null ? Offset : I.Ground(SpawnXZ.x, SpawnXZ.y, 0.4f); } }
         const float SpawnYaw = 126f;
 

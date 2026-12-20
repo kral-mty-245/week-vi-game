@@ -21,6 +21,8 @@ namespace ViceCity
         /// <summary>Where a save puts a player who is out at sea: back on the pier.</summary>
         public static Vector3 PierOf(Vector3 fallback) { return riding != null ? riding.pier + Vector3.up * 0.2f : fallback; }
 
+        public Vector3 Pier { get { return pier; } }
+
         enum State { Docked, Boarding, Sailing, Arrived }
         State state = State.Docked;
         bool toLa;                 // this ship goes to Los Angeles

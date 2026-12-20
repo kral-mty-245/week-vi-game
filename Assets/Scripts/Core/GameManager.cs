@@ -174,7 +174,7 @@ namespace ViceCity
                 return;
             }
             if (GInput.GetKeyDown(KeyCode.F5) && Phase == GamePhase.Playing) SaveGame(true);
-            if (GInput.GetKeyDown(KeyCode.F9) && SaveSystem.Exists(SaveSystem.Slot) && Phase == GamePhase.Playing) { LoadGame(); }
+            if (GInput.GetKeyDown(KeyCode.F9) && !FilmSet.Active && SaveSystem.Exists(SaveSystem.Slot) && Phase == GamePhase.Playing) { LoadGame(); }
 
             if (GInput.GetKeyDown(KeyCode.Escape) && Application.isFocused)
             {
@@ -782,6 +782,7 @@ namespace ViceCity
         public void SaveGame(bool manual)
         {
             if (Phase != GamePhase.Playing || Player == null) return;
+            if (FilmSet.Active && !StoryMode.On) { if (manual) Notify("Çekim modunda oyun kaydedilmez.", UITheme.Muted); return; }   // the shoot leaves the player's own save alone
             if (!manual && !GameSettings.AutoSave) return;
             if (OnlineMode) { if (manual) Notify("Online oyunda hikâye kaydı yapılmaz.", UITheme.Muted); return; }
             if (StoryMode.InMission && !StoryMode.Checkpointing) { if (manual) Notify("Görev sürerken kayıt yapılmaz. Son kontrol noktan kayıtlı.", UITheme.Muted); return; }

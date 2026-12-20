@@ -223,7 +223,7 @@ namespace ViceCity
             gameGo.transform.SetParent(transform, false);
             Game = gameGo.AddComponent<GameManager>();
             Waypoint.Ensure();
-            TrailerRecorder.TryStart();
+            TrailerRecorder.TryStart(); FilmSet.TryStart();
             CompassBar.Ensure();
 
             GameObject cineGo = new GameObject("CutsceneDirector");
@@ -727,6 +727,13 @@ namespace ViceCity
                     for (float done = 0f; done < back; done += 2.5f * Time.deltaTime) { pcc.Move(Game.Player.transform.forward * 2.5f * Time.deltaTime); yield return null; }
                     Debug.Log("[QA] portal back inside=" + ShopPortals.Inside + " pos=" + Game.Player.transform.position);
                 }
+            }
+            // -vcBays=<n> : behind the glass of n shop fronts of the current city, and walled in on the street: both must let go
+            if (!string.IsNullOrEmpty(Arg("-vcBays")) && ShopPortals.I != null)
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                yield return Game.Player.QaWedge();
+                yield return ShopPortals.I.QaBays(int.Parse(Arg("-vcBays")));
             }
             // -vcHome=<walk> : from the street into the lobby, the lift, the corridor and flat 5, on foot
             if (!string.IsNullOrEmpty(Arg("-vcHome")) && ShopPortals.I != null)

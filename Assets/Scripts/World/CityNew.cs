@@ -106,7 +106,7 @@ namespace ViceCity
             root.SetParent(StaticRoot, false);
             Color[] leafTints = { new Color(0.22f, 0.45f, 0.16f), new Color(0.30f, 0.52f, 0.18f), new Color(0.16f, 0.38f, 0.20f), new Color(0.42f, 0.55f, 0.20f) };
             Material[] leaves = new Material[leafTints.Length];
-            for (int i = 0; i < leaves.Length; i++) { leaves[i] = new Material(MaterialLibrary.PalmLeaf); leaves[i].SetColor("_BaseColor", leafTints[i]); leaves[i].name = "TreeLeaf" + i; }
+            for (int i = 0; i < leaves.Length; i++) { leaves[i] = new Material(MaterialLibrary.PalmLeaf); leaves[i].SetColor("_BaseColor", leafTints[i]); leaves[i].name = "TreeLeaf" + i; MaterialLibrary.Snowy(leaves[i], 0.72f); }
             Material bark = MaterialLibrary.PalmTrunk;
             Color[] flowerTints = { new Color(0.95f, 0.3f, 0.55f), new Color(1f, 0.82f, 0.25f), new Color(0.75f, 0.35f, 0.95f), new Color(1f, 0.5f, 0.25f) };
             Material[] flowers = new Material[flowerTints.Length];

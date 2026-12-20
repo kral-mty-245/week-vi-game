@@ -356,11 +356,5 @@ namespace ViceCity
             if (PadConnected) s +="\n\nKOL: sol çubuk hareket · sağ çubuk kamera · RT ateş / gaz · LT nişan / fren\nA zıpla · X etkileşim · B eğil · Y silah · LB şarjör · RB koş · D-pad aşağı telefon";
             return s;
         }
-
-        public static string MenuHint()
-        {
-            if (Mobile) return "Sol joystick hareket   ·   sağ ekran kamera   ·   EYLEM düğmesi etkileşim";
-            return "WASD  hareket   ·   E  etkileşim   ·   CTRL+O  telefon   ·   ESC  duraklat";
-        }
     }
 }

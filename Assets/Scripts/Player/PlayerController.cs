@@ -283,8 +283,9 @@ namespace ViceCity
             wasGrounded = cc.isGrounded;
             verticalVelocity = Mathf.Max(verticalVelocity, -50f);
 
-            Vector3 motion = moveDir * speed + Vector3.up * verticalVelocity;
+            Vector3 motion = moveDir * speed + Vector3.up * verticalVelocity, was = transform.position;
             cc.Move(motion * Time.deltaTime);
+            WatchStuck(moveDir * speed, transform.position - was, Time.deltaTime);
             if (motion.sqrMagnitude > 0.01f)
             {
                 Vector3 flat = new Vector3(moveDir.x, 0, moveDir.z);
@@ -306,6 +307,53 @@ namespace ViceCity
             }
             if (GameManager.I != null) GameManager.I.TotalDistance += new Vector2(cc.velocity.x, cc.velocity.z).magnitude * Time.deltaTime;
             if (cc.isGrounded && input.magnitude < 0.1f) GameManager.I.SafePosition(transform.position);
+        }
+
+        // ---- wedged in somewhere: walking into walls on three sides without getting away puts the player back where they last walked freely
+        readonly System.Collections.Generic.List<Vector3> trail = new System.Collections.Generic.List<Vector3>();
+        readonly float[] blocked = new float[4];
+        Vector3 stuckAt; float idle;
+
+        void WatchStuck(Vector3 want, Vector3 moved, float dt)
+        {
+            if (InteriorManager.I != null && InteriorManager.I.Inside) { ClearStuck(); trail.Clear(); return; }
+            want.y = 0f; moved.y = 0f;
+            Vector3 pos = transform.position;
+            if ((pos - stuckAt).sqrMagnitude > 6.25f) { stuckAt = pos; ClearStuck(); }
+            if (want.sqrMagnitude < 1f || dt <= 0f) { idle += dt; if (idle > 6f) ClearStuck(); return; }
+            idle = 0f;
+            float part = Vector3.Dot(moved, want.normalized) / (want.magnitude * dt);
+            if (part > 0.8f && cc.isGrounded)
+            {
+                if (trail.Count > 0 && (trail[trail.Count - 1] - pos).sqrMagnitude > 900f) trail.Clear();   // got here some other way
+                if (trail.Count == 0 || (trail[trail.Count - 1] - pos).sqrMagnitude > 1f) { trail.Add(pos); if (trail.Count > 40) trail.RemoveAt(0); }
+            }
+            if (part > 0.25f) return;
+            blocked[(Mathf.RoundToInt(Mathf.Atan2(want.x, want.z) * Mathf.Rad2Deg / 90f) + 4) % 4] += dt;
+            int sides = 0;
+            foreach (float b in blocked) if (b > 0.7f) sides++;
+            if (sides < 3) return;
+            ClearStuck();
+            Vector3 to = Vector3.zero;
+            for (int i = trail.Count - 1; i >= 0 && to == Vector3.zero; i--)
+                if ((trail[i] - pos).sqrMagnitude > 9f && !Physics.CheckCapsule(trail[i] + Vector3.up * 0.7f, trail[i] + Vector3.up * 1.6f, 0.3f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer)), QueryTriggerInteraction.Ignore)) to = trail[i];
+            if (to == Vector3.zero) return;
+            Debug.Log("[Player] wedged at " + pos + ", back to " + to);
+            trail.Clear(); Teleport(to + Vector3.up * 0.06f, transform.eulerAngles.y);
+        }
+        void ClearStuck() { for (int i = 0; i < 4; i++) blocked[i] = 0f; }
+
+        /// <summary>QA: walks a little, gets walled in, pushes against all sides.</summary>
+        public System.Collections.IEnumerator QaWedge()
+        {
+            Vector3 from = transform.position;
+            for (float t = 0f; t < 2f; t += Time.deltaTime) { Vector3 a = transform.position; cc.Move((transform.forward * 5f + Vector3.down * 3f) * Time.deltaTime); WatchStuck(transform.forward * 5f, transform.position - a, Time.deltaTime); yield return null; }
+            GameObject cage = new GameObject("QaCage"); cage.transform.position = transform.position;
+            for (int i = 0; i < 4; i++) { BoxCollider b = cage.AddComponent<BoxCollider>(); Vector3 d = Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward; b.center = d * 0.6f + Vector3.up; b.size = new Vector3(Mathf.Abs(d.x) > 0.5f ? 0.2f : 1.4f, 4f, Mathf.Abs(d.z) > 0.5f ? 0.2f : 1.4f); }
+            Physics.SyncTransforms(); Vector3 held = transform.position;
+            for (float t = 0f; t < 5f && (transform.position - held).magnitude < 2f; t += Time.deltaTime) { Vector3 w = Quaternion.Euler(0f, Mathf.Floor(t) * 90f, 0f) * Vector3.forward * 5f, a = transform.position; cc.Move((w + Vector3.down * 3f) * Time.deltaTime); WatchStuck(w, transform.position - a, Time.deltaTime); yield return null; }
+            Debug.Log("[QA] portal wedge walked=" + (held - from).magnitude.ToString("0.0") + " freed=" + ((transform.position - held).magnitude > 2f) + " moved=" + (transform.position - held).magnitude.ToString("0.0"));
+            Destroy(cage);
         }
 
         void UpdateCombatInput()

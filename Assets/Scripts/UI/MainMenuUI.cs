@@ -80,12 +80,8 @@ namespace ViceCity
         {
             Text logo = UIFactory.Label(root, "Logo", "<color=#00E5FF>WeeK</color> <color=#FF2B80>VII</color>", 92, Color.white, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(logo.rectTransform, new Vector2(0, 1), new Vector2(0.75f, 1), new Vector2(82, -190), new Vector2(0, -65));
-            Text rise = UIFactory.Label(root, "Rise", "V I C E   C I T Y", 24, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
-            SetRect(rise.rectTransform, new Vector2(0, 1), new Vector2(0.4f, 1), new Vector2(90, -246), new Vector2(0, -202));
-            Text tag = UIFactory.Label(root, "Tagline", "NEON  ·  SUÇ  ·  İMPARATORLUK", 16, UITheme.Muted, TextAnchor.UpperLeft);
-            SetRect(tag.rectTransform, new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(94, -282), new Vector2(0, -250));
             Image line = UIFactory.Img(root, "Line", UIFactory.White, UITheme.Cyan);
-            SetRect(line.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(92, -300), new Vector2(420, -298));
+            SetRect(line.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(92, -212), new Vector2(420, -210));
         }
 
         void BuildMenu(Transform root)
@@ -139,7 +135,7 @@ namespace ViceCity
             panel.anchorMax = new Vector2(1, 0.5f);
             panel.pivot = new Vector2(1, 0.5f);
             panel.anchoredPosition = new Vector2(-64, 24);
-            panel.sizeDelta = new Vector2(430, 530);
+            panel.sizeDelta = new Vector2(430, 290);
 
             Text header = UIFactory.Label(panel, "Header", "WeeK VII AĞI", 24, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(header.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -62), new Vector2(-24, -22));
@@ -150,17 +146,6 @@ namespace ViceCity
             SetRect(profileLabel.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -120), new Vector2(-26, -82));
             saveInfo = UIFactory.Label(panel, "SaveInfo", "KAYIT YOK\nLos Angeles seni bekliyor.", 18, UITheme.Muted, TextAnchor.UpperLeft);
             SetRect(saveInfo.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -218), new Vector2(-26, -128));
-
-            Text newsHeader = UIFactory.Label(panel, "NewsHeader", "SON HABERLER", 18, UITheme.Pink, TextAnchor.UpperLeft, UITheme.Display);
-            SetRect(newsHeader.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -270), new Vector2(-26, -236));
-            Text news = UIFactory.Label(panel, "News",
-                "<color=#00E5FF>●</color>  Catalina Island'da yeni bir gece kulübü açıldı.\n\n" +
-                "<color=#FF2B80>●</color>  VCPD, liman bölgesinde denetimlerini artırdı.\n\n" +
-                "<color=#FFBB40>●</color>  Vega Holdings hisseleri rekor seviyede.\n\n" +
-                "<color=#A948FF>●</color>  Ocean Avenue'da neon festivali bu hafta sonu.",
-                16, UITheme.White, TextAnchor.UpperLeft);
-            SetRect(news.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -470), new Vector2(-26, -280));
-            news.lineSpacing = 1.1f;
 
             firstRunBadge = new GameObject("FirstRun");
             firstRunBadge.transform.SetParent(panel, false);
@@ -175,8 +160,6 @@ namespace ViceCity
         {
             Text version = UIFactory.Label(root, "Version", GameData.GameTitle + "  ·  v" + GameData.Version, 15, new Color(1, 1, 1, 0.42f), TextAnchor.LowerLeft);
             SetRect(version.rectTransform, new Vector2(0, 0), new Vector2(0.7f, 0), new Vector2(82, 28), new Vector2(0, 62));
-            Text hint = UIFactory.Label(root, "Hint", GInput.MenuHint(), 15, new Color(1, 1, 1, 0.35f), TextAnchor.LowerRight);
-            SetRect(hint.rectTransform, new Vector2(0.3f, 0), new Vector2(1, 0), new Vector2(0, 28), new Vector2(-64, 62));
         }
 
         Text resetText; string resetNote;

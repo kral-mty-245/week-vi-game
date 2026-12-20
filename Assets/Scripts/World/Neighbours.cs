@@ -431,6 +431,18 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ QA: -vcTeyze=ask|basket|home|no|shop
         int force;
+        /// <summary>Trailer shoot: the player stands under a balcony. 0 = she can be talked to, 1 = she has already invited the player up.</summary>
+        public IEnumerator Film(int mode)
+        {
+            GameManager g = GameManager.I; if (OrtakoyMap.I.balconies.Count < 4) yield break;
+            OrtakoyMap.Balcony b = OrtakoyMap.I.balconies[3]; Vector3 at = W(mode == 1 ? b.door : b.ground) + b.outward * 3f + Vector3.up * 0.3f;
+            if (basket != null) Destroy(basket.gameObject); if (rope != null) Destroy(rope.gameObject); stage = Stage.None; job = null; busy = false;
+            g.Player.Teleport(at, Quaternion.LookRotation(-b.outward).eulerAngles.y);
+            Auntie a = null; for (float t = Time.time + 5f; Time.time < t && (!known.TryGetValue(b, out a) || a.go == null);) yield return null;
+            if (a == null || a.go == null) { Debug.Log("[Cekim] teyze yok"); yield break; }
+            a.called = a.served = false; a.quiet = 0f; waitAt = Time.time + 999f; if (mode == 1) { job = a; stage = Stage.Invited; }
+        }
+
         IEnumerator Qa(string mode)
         {
             GameManager g; while ((g = GameManager.I) == null || g.Player == null || g.Phase != GamePhase.Playing || OrtakoyMap.I == null || OrtakoyMap.I.balconies.Count == 0 || !OrtakoyMap.PlayerInside) yield return null;
