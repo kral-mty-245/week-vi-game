@@ -286,6 +286,30 @@ namespace ViceCity
         float Rate(string n, float sp, float need) { float v = clips[n].speed * need; return v > 0.2f ? Mathf.Clamp(sp / v, 0.55f, 1.7f) : 1f; }
         void Put(Vector3 hip) { b[0].localPosition = hip; b[0].localRotation = W[0]; for (int i = 1; i < 22; i++) b[i].localRotation = Quaternion.Inverse(W[Parent[i]]) * W[i]; }
 
+        // ---- guests of the coast: people without a brain who lie, sit, stand and talk at a marker
+        static readonly string[] Beach = { "e1", "k1", "e4", "k4", "e5", "k5", "e6", "k6", "e8", "k8", "e3", "k2" }; string guest; float seat;
+        public static NomiInsan Guest(Transform at, string what, int seed)
+        {
+            if (GInput.Light || !Load()) return null; Transform all = Templates(); if (all == null) return null; System.Random r = new System.Random(seed * 7919 + 13); string id = Beach[r.Next(Beach.Length)]; Transform src = all.Find(id); if (src == null) return null;
+            GameObject g = Instantiate(src.gameObject, at, false); g.name = "Misafir"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = what == "yat" || what == "otur" ? Quaternion.identity : Quaternion.Euler(0f, (float)r.NextDouble() * 24f - 12f, 0f); g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.Bind(); h.guest = what;
+            float tall = h.P(5).y + 0.17f, want = id[0] == 'k' ? Mathf.Lerp(1.60f, 1.74f, (float)r.NextDouble()) : Mathf.Lerp(1.70f, 1.87f, (float)r.NextDouble()); h.k = want / tall; g.transform.localScale = Vector3.one * h.k; h.mat = new Material(h.sk[0].sharedMaterial); foreach (SkinnedMeshRenderer q in h.sk) { q.sharedMaterial = h.mat; if (what == "su") q.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+            h.Tint("_Ust", Color.HSVToRGB((float)r.NextDouble(), 0.15f + 0.5f * (float)r.NextDouble(), 0.35f + 0.45f * (float)r.NextDouble())); if (r.NextDouble() < 0.6) h.Tint("_Alt", Color.HSVToRGB((float)r.NextDouble(), 0.12f + 0.25f * (float)r.NextDouble(), 0.25f + 0.45f * (float)r.NextDouble()));
+            h.own = (float)r.NextDouble(); h.t = h.own * 60f; h.rate = 0.85f + 0.3f * h.own; h.seat = what == "otur" ? 0.55f : 0.52f; if (what == "yat") h.Lie(r); else { clips.TryGetValue(what == "konus" ? "talk" : what == "otur" ? "sit" : "idle", out h.cur); h.Live(0f, true); } return h;
+        }
+        /// <summary>On a sun bed: back on the raised part, legs out, sometimes one knee up.</summary>
+        void Lie(System.Random r)
+        {
+            float j = (float)r.NextDouble() * 6f - 3f; W[0] = Quaternion.Euler(-72f, 0f, 0f); W[1] = Quaternion.Euler(-66f, 0f, 0f); W[2] = Quaternion.Euler(-61f, 0f, 0f); W[3] = Quaternion.Euler(-58f, 0f, 0f); W[4] = Quaternion.Euler(-50f, j, 0f); W[5] = Quaternion.Euler(-40f, j * 4f, 0f); int up = r.Next(4);
+            for (int s = 0; s < 2; s++) { int o = s * 8; float m = s == 0 ? -1f : 1f; bool knee = up == s; W[6 + o] = W[3]; W[7 + o] = Quaternion.Euler(-46f, 0f, 13f * m); W[8 + o] = Quaternion.Euler(-80f, -8f * m, 4f * m); W[9 + o] = Quaternion.Euler(-84f, -8f * m, 0f); W[10 + o] = Quaternion.Euler(knee ? -132f : -89f, 5f * m, 0f); W[11 + o] = Quaternion.Euler(knee ? -42f : -91f, 4f * m, 0f); W[12 + o] = W[13 + o] = Quaternion.Euler(knee ? -4f : -66f, 6f * m, 0f); }
+            Put(new Vector3(0f, seat / k, 0f));
+        }
+        /// <summary>Breathing and talking, only when somebody can see it.</summary>
+        public void Live(float dt, bool always)
+        {
+            if (cur == null || guest == "yat") return; pend += dt; if (!always) { bool seen = false; for (int i = 0; i < sk.Length; i++) if (sk[i].isVisible) seen = true; if (!seen || (Time.frameCount + (int)(own * 97f)) % 2 != 0) return; }
+            t += pend * 30f * rate; pend = 0f; Vector3 hip = Vector3.zero; Sample(cur, t, W, 1f, ref hip); if (guest != "otur") Relax(W, ref hip, 1f); ArmsIn(W); Vector3 p = pelvis + hip * leg; if (guest == "otur") p = new Vector3(0f, seat / k, -0.04f); else if (guest == "su") p.y += Mathf.Sin(t * 0.05f + own * 6f) * 0.05f; Put(p);
+        }
+
         /// <summary>For pictures from the editor: a row of all people, everyone in the middle of some movement.</summary>
         public static GameObject Row(Transform city, Transform cam, float dist, float step, string film = null)
         {

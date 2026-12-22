@@ -417,7 +417,7 @@ namespace ViceCity
             System.Collections.Generic.List<Vector4> l = new System.Collections.Generic.List<Vector4>(); System.Func<Vector3, float, Vector4> lp = (v, w) => { v = root.transform.InverseTransformPoint(v); return new Vector4(v.x, v.y, v.z, w); }; System.Collections.Generic.List<Renderer> c = new System.Collections.Generic.List<Renderer>();
             foreach (Transform g in root.transform) foreach (Transform t in g)
             {
-                if (t.name == "lamba") l.Add(lp(t.TransformPoint(new Vector3(0f, 8.8f, 2.5f)), 1f)); else if (t.name == "fener") l.Add(lp(t.position + Vector3.up * 3.6f, 1f)); else if (t.name == "ls_direk") l.Add(lp(t.position + Vector3.up * 27.5f, 8f));
+                if (t.name == "lamba") l.Add(lp(t.TransformPoint(new Vector3(0f, 8.8f, 2.5f)), t.localScale.x < 0.8f ? 0.35f : 1f)); else if (t.name == "fener") l.Add(lp(t.position + Vector3.up * 3.6f, 1f)); else if (t.name == "ls_direk") l.Add(lp(t.position + Vector3.up * 27.5f, 8f));
                 if (g.name == "Sokak" || g.name == "Doga" || g.name == "Uzak") c.AddRange(t.GetComponentsInChildren<Renderer>());
             }
             n.lamps = l.ToArray(); n.crowd = c.ToArray(); n.skyKey = -99f; n.Apply(); return n;
@@ -526,7 +526,7 @@ namespace ViceCity
         public const float SpawnYaw = 180f;
         public static string Zone(Vector3 p)
         {
-            p -= Offset; string n = null; if (p.z > 630f) n = p.z > 648f && (p.x < -84f && !(p.z > 1104f && p.x > -226f) || p.x > 546f || p.z > 1122f) ? "SİS KÖRFEZİ" : p.x < -84f ? p.z > 1100f ? "SİS DÜDÜĞÜ FENERİ" : "KÖRFEZ KORDONU" : p.z < 735f ? "ANTREPOLAR · SİSLİ LİMAN" : p.x < 26f ? "BALIKÇI RIHTIMI · SİSLİ LİMAN" : "KONTEYNER TERMİNALİ · SİSLİ LİMAN";
+            p -= Offset; string n = null; if (p.x < -262f && p.z > 640f) n = Coast(p); else if (p.z > 630f) n = p.z > 648f && (p.x < -84f && !(p.z > 1104f && p.x > -226f) || p.x > 546f || p.z > 1122f) ? "SİS KÖRFEZİ" : p.x < -84f ? p.z > 1100f ? "SİS DÜDÜĞÜ FENERİ" : "KÖRFEZ KORDONU" : p.z < 735f ? "ANTREPOLAR · SİSLİ LİMAN" : p.x < 26f ? "BALIKÇI RIHTIMI · SİSLİ LİMAN" : "KONTEYNER TERMİNALİ · SİSLİ LİMAN";
             else n = Mathf.Abs(p.x) < 210f && Mathf.Abs(p.z) < 210f ? p.x > 12f && p.x < 98f && p.z > 7f && p.z < 98f ? "SİS MEYDANI" : "MERKEZ" : "DIŞ MAHALLELER"; return n + " · NOMI CITY";
         }
 
@@ -538,7 +538,7 @@ namespace ViceCity
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
         }
-        public void Ready() { NomiInsan.UpgradeAll(); GameManager g = GameManager.I; if (g != null && g.City != null) g.City.RenderMapFor(new Vector2(Offset.x, Offset.z + 252f), 885f); foreach (string a in System.Environment.GetCommandLineArgs()) if (a.StartsWith("-vcNomiTur=")) StartCoroutine(Tour(a.Substring(11))); }
+        public void Ready() { NomiInsan.UpgradeAll(); GameManager g = GameManager.I; if (g != null && g.City != null) g.City.RenderMapFor(new Vector2(Offset.x, Offset.z + 330f), 965f); foreach (string a in System.Environment.GetCommandLineArgs()) if (a.StartsWith("-vcNomiTur=")) StartCoroutine(Tour(a.Substring(11))); }
         bool hold;
         /// <summary>Test: the same camera places every time (name|hour|cloud|rain|fog|x y z|yaw pitch|fov, map metres), a picture and the frame rate of each.</summary>
         /// <summary>Test: what does each part of the game cost? The same picture is measured again with one part switched off.</summary>
@@ -649,7 +649,7 @@ namespace ViceCity
         static System.Collections.Generic.List<Vector4> Rings()
         {
             if (rings != null) return rings; rings = new System.Collections.Generic.List<Vector4>(); for (int i = -6; i < 6; i++) for (int j = -6; j < 6; j++) rings.Add(Block(i, j)); for (int i = 0; i < 5; i++) rings.Add(Block(i, 6));
-            foreach (float[] q in new[] { new[] { 14f, 62f, -826f, -746f }, new[] { 14f, 64f, -958f, -834f }, new[] { -11.2f, -8.9f, -1040f, -740f }, new[] { 90f, 600f, -641.3f, -632.6f }, new[] { -602f, -550f, -641.3f, -632.6f }, new[] { 28f, 60f, -699f, -653f }, new[] { 90f, 198f, -1114.6f, -1111f }, new[] { 20f, 64f, -1110f, -1084f } }) rings.Add(new Vector4(-q[1], -q[3], -q[0], -q[2])); return rings;
+            foreach (float[] q in new[] { new[] { 14f, 62f, -826f, -746f }, new[] { 14f, 64f, -958f, -834f }, new[] { -11.2f, -8.9f, -1040f, -740f }, new[] { 90f, 255f, -641.3f, -632.6f }, new[] { -602f, -550f, -641.3f, -632.6f }, new[] { 28f, 60f, -699f, -653f }, new[] { 90f, 198f, -1114.6f, -1111f }, new[] { 20f, 64f, -1110f, -1084f }, new[] { 321.4f, 406.6f, -739.3f, -633.4f }, new[] { 425.4f, 510.6f, -739.3f, -633.4f }, new[] { 529.4f, 614.6f, -739.3f, -633.4f }, new[] { 633.4f, 718.6f, -739.3f, -652.9f }, new[] { 737.4f, 822.6f, -739.3f, -652.9f }, new[] { 270f, 560f, -778.4f, -767.3f }, new[] { 562f, 906f, -778.4f, -767.3f }, new[] { 671.6f, 680.4f, -952f, -786f }, new[] { 648.6f, 678.5f, -1006.5f, -961f } }) rings.Add(new Vector4(-q[1], -q[3], -q[0], -q[2])); return rings;
         }
         static float Away(Vector4 b, Vector3 q) { float dx = Mathf.Max(Mathf.Max(b.x - q.x, q.x - b.z), 0f), dz = Mathf.Max(Mathf.Max(b.y - q.z, q.z - b.w), 0f); return dx * dx + dz * dz; }
         static readonly System.Collections.Generic.List<Vector4> close = new System.Collections.Generic.List<Vector4>();
@@ -906,9 +906,22 @@ namespace ViceCity
     {
         public const float Sea = -1.6f;
         /// <summary>Is there land here? p is local to the city; pad asks for a place well inside.</summary>
-        public static bool Dry(Vector3 p, float pad) { return p.z < 648f - pad || p.x > -84f + pad && p.x < 545f - pad && p.z < 1120f - pad || p.x < -84f + 1f && p.x > -224f + pad && p.z > 1107f + pad && p.z < 1120f - pad; }
+        public static bool Dry(Vector3 p, float pad) { return p.z < 648f - pad || p.x > -84f + pad && p.x < 545f - pad && p.z < 1120f - pad || p.x < -84f + 1f && p.x > -224f + pad && p.z > 1107f + pad && p.z < 1120f - pad || p.x < -262f - pad && p.x > -952f + pad && CoastDry(p, pad); }
+        /// <summary>Map y of the water line on the beach (the same formula builds the sand in sahil_plan.py and draws the surf in Deniz.shader).</summary>
+        public static float Shore(float mapX) { return -852f + 10f * Mathf.Sin(mapX * 0.013f) + 5f * Mathf.Sin(mapX * 0.041f + 1f); }
+        static bool CoastDry(Vector3 p, float pad)
+        {
+            float x = -p.x, y = -p.z; if (y > -782f + pad || x < 431f && y > -789f + pad) return true; if (x > 646f + pad && x < 706f - pad && y > -1012f + pad && y < -956f || x > 668f + pad && x < 684f - pad && y > -960f) return true;
+            return x > 431f && x < 915f && y - Shore(x) > 18f + pad || x > 419f + pad && x < 431f && y > -965f + pad || x > 338f + pad && x < 431f && y > -965f + pad && y < -953f - pad;   // sand well above the water, the mole
+        }
+        static string Coast(Vector3 p)
+        {
+            float x = -p.x, y = -p.z; return x > 640f && x < 712f && y < -790f && y > -1016f ? "ALTIN SAHİL İSKELESİ" : x < 431f && y < -762f && y > -968f ? "MARİNA · ALTIN SAHİL" : y < -782f ? x > 431f && x < 915f && y > Shore(x) - 12f ? "ALTIN SAHİL PLAJI" : "ALTIN KÖRFEZ" : y < -742f ? "SAHİL BULVARI · ALTIN SAHİL" : x > 726f ? "YALI VİLLALARI · ALTIN SAHİL" : "OTELLER · ALTIN SAHİL";
+        }
+        /// <summary>0 far away .. 1 on the beach: surf, gulls.</summary>
+        static float Surf(Vector3 q) { q -= Offset; float dx = Mathf.Max(0f, Mathf.Max(-950f - q.x, q.x + 262f)), dz = Mathf.Max(0f, Mathf.Max(805f - q.z, q.z - 1010f)); return 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dz * dz) / 130f); }
         /// <summary>0 in the city .. 1 in the harbour, for the haze that lies there.</summary>
-        static float Near(Vector3 q) { q -= Offset; float dx = Mathf.Max(0f, Mathf.Max(-260f - q.x, q.x - 560f)), dz = Mathf.Max(0f, 640f - q.z); return 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dz * dz) / 260f); }
+        static float Near(Vector3 q) { q -= Offset; float dx = Mathf.Max(0f, Mathf.Max(-120f - q.x, q.x - 560f)), dz = Mathf.Max(0f, 640f - q.z); return 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dz * dz) / 260f); }
         float HarbourFog() { float morning = Mathf.Clamp01(1f - Mathf.Abs(hour - 6.5f) / 4f); return Near(Eye0()) * (0.24f + 0.20f * Mathf.Max(morning, Night * 0.7f)); }
 
         // ---- roads with corners
@@ -935,8 +948,10 @@ namespace ViceCity
             const float N = 620f;
             roads.Add(Lay(9f, false, -6.6f, N, -6.6f, -725.9f, -101.9f, -725.9f, -101.9f, N)); roads.Add(Lay(9f, false, -106.1f, N, -106.1f, -730.1f, 3.4f, -730.1f, 3.4f, N));
             roads.Add(Lay(9f, false, -3.4f, N, -3.4f, -738f, -2.1f, -752f, -2.1f, -1040f, -10f, -1054f, -10f, -1068f, 0f, -1074.5f, 10f, -1068f, 10f, -1054f, 2.1f, -1040f, 2.1f, -752f, 6.6f, -738f, 6.6f, N));
-            roads.Add(Lay(8f, false, 101.9f, N, 101.9f, -626.1f, 210.1f, -626.1f, 210.1f, N)); roads.Add(Lay(8f, false, 205.9f, N, 205.9f, -621.9f, 106.1f, -621.9f, 106.1f, N)); int[] count = { 14, 14, 18, 8, 8, 7 };
+            roads.Add(Lay(8f, false, 101.9f, N, 101.9f, -626.1f, 210.1f, -626.1f, 210.1f, N)); roads.Add(Lay(8f, false, 205.9f, N, 205.9f, -621.9f, 106.1f, -621.9f, 106.1f, N)); int[] count = { 14, 14, 18, 8, 8, 7, 46, 22 };
             roads.Add(Lay(15f, true, -530f, -1088f, -36f, -1088f, -36f, -882f, -530f, -882f)); System.Collections.Generic.List<Transform> rigs = new System.Collections.Generic.List<Transform>(); Transform lm = transform.Find("Liman"); if (lm != null) foreach (Transform t in lm) if (t.name.StartsWith("tir_")) rigs.Add(t);
+            // the coast: boulevard with the roundabout at its end; a loop that only turns right, so nobody crosses anybody
+            roads.Add(Lay(9f, false, 309.9f, N, 309.9f, -755.9f, 921f, -757.4f, 929f, -763.2f, 941f, -762f, 945.2f, -752f, 941f, -742f, 929f, -740.8f, 921f, -746.6f, 314.1f, -748.1f, 314.1f, N)); roads.Add(Lay(9f, false, 517.9f, N, 517.9f, -744.4f, 418.1f, -744.4f, 418.1f, N));
             for (int q = 0; q < roads.Count; q++)
             {
                 Road d = roads[q]; bool lorry = q == 5; if (lorry && rigs.Count == 0) continue;
@@ -968,26 +983,29 @@ namespace ViceCity
 
         // ---- things that move in the harbour
         class Crane { public Transform car, hook, ropes; public float off; } class Float { public Transform[] t; public Vector3[] p; public Quaternion[] r; public float seed, roll; public Vector3 at; }
-        readonly System.Collections.Generic.List<Crane> cranes = new System.Collections.Generic.List<Crane>(); readonly System.Collections.Generic.List<Float> floats = new System.Collections.Generic.List<Float>(); readonly System.Collections.Generic.List<Transform> gulls = new System.Collections.Generic.List<Transform>(), beams = new System.Collections.Generic.List<Transform>(); AudioSource horn, waves, cry; AudioClip[] cries; float hornIn = 14f, cryIn = 4f; Vector3 lampAt;
+        readonly System.Collections.Generic.List<Crane> cranes = new System.Collections.Generic.List<Crane>(); readonly System.Collections.Generic.List<Float> floats = new System.Collections.Generic.List<Float>(); readonly System.Collections.Generic.List<Transform> gulls = new System.Collections.Generic.List<Transform>(), beams = new System.Collections.Generic.List<Transform>(); AudioSource horn, waves, cry; Transform wheel; Vector3 hub; Quaternion wheel0; readonly System.Collections.Generic.List<Transform> cabins = new System.Collections.Generic.List<Transform>(), spins = new System.Collections.Generic.List<Transform>(); readonly System.Collections.Generic.List<Vector3> cabin0 = new System.Collections.Generic.List<Vector3>(); AudioClip[] cries; float hornIn = 14f, cryIn = 4f; Vector3 lampAt;
         void OpenHarbour()
         {
             Transform lm = transform.Find("Liman"); if (lm == null) return; System.Collections.Generic.List<Transform> all = new System.Collections.Generic.List<Transform>(); foreach (Transform t in lm) all.Add(t); Transform gull = null, beam = null;
             foreach (Transform t in all)
             {
-                if (t.name == "marti") gull = t; else if (t.name == "huzme") beam = t; else if (t.name == "lb_fener") lampAt = t.position + Vector3.up * 24.4f;
+                if (t.name == "marti") gull = t; else if (t.name == "dnm_tekerlek") { wheel = t; hub = t.localPosition; wheel0 = t.localRotation; } else if (t.name == "dnm_kabin") { cabins.Add(t); cabin0.Add(t.localPosition); } else if (t.name == "dnm_ucan") spins.Add(t); else if (t.name == "huzme") beam = t; else if (t.name == "lb_fener") lampAt = t.position + Vector3.up * 24.4f;
                 else if (t.name.StartsWith("yuz_")) { Float f = new Float { t = new Transform[t.childCount], p = new Vector3[t.childCount], r = new Quaternion[t.childCount], seed = t.position.x * 0.7f + t.position.z * 0.31f, roll = t.name == "yuz_romork" ? 0.35f : 1f, at = t.position }; for (int i = 0; i < f.t.Length; i++) { f.t[i] = t.GetChild(i); f.p[i] = f.t[i].localPosition; f.r[i] = f.t[i].localRotation; } floats.Add(f); }
                 else if (t.name == "vinc_araba") { Transform k = all.Find(q => q.name == "vinc_kanca" && Mathf.Abs(q.position.x - t.position.x) < 1f); if (k != null) { Transform rp = new GameObject("halat").transform; rp.SetParent(lm, false); Material dark = null; foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true)) foreach (Material m in r.sharedMaterials) if (m != null && m.name.StartsWith("PanelKoyu")) dark = m; if (dark == null) dark = t.GetComponentInChildren<Renderer>(true).sharedMaterial; for (int i = 0; i < 4; i++) { GameObject c = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(c.GetComponent<Collider>()); c.transform.SetParent(rp, false); c.transform.localPosition = new Vector3(i % 2 == 0 ? -0.9f : 0.9f, 0f, i < 2 ? -2.1f : 2.1f); c.transform.localScale = new Vector3(0.07f, 1f, 0.07f); c.GetComponent<Renderer>().sharedMaterial = dark; } cranes.Add(new Crane { car = t, hook = k, ropes = rp, off = cranes.Count * 19f }); } }
             }
-            if (gull != null) for (int i = 0; i < 18; i++) { Transform g = Instantiate(gull.gameObject, lm).transform; g.name = "ucan_marti"; g.gameObject.SetActive(true); gulls.Add(g); }
+            if (gull != null) for (int i = 0; i < 27; i++) { Transform g = Instantiate(gull.gameObject, lm).transform; g.name = "ucan_marti"; g.gameObject.SetActive(true); gulls.Add(g); }
             if (beam != null) for (int i = 0; i < 2; i++) { Transform g = Instantiate(beam.gameObject, lm).transform; g.name = "isik_huzmesi"; g.position = lampAt; beams.Add(g); }
         }
-        static readonly Vector3[] gullAt = { new Vector3(-104f, 13f, 800f), new Vector3(-120f, 17f, 905f), new Vector3(-190f, 21f, 1090f), new Vector3(-70f, 15f, 1010f), new Vector3(-60f, 19f, 640f), new Vector3(200f, 34f, 1150f) };
+        static readonly Vector3[] gullAt = { new Vector3(-104f, 13f, 800f), new Vector3(-120f, 17f, 905f), new Vector3(-190f, 21f, 1090f), new Vector3(-70f, 15f, 1010f), new Vector3(-60f, 19f, 640f), new Vector3(200f, 34f, 1150f), new Vector3(-560f, 13f, 838f), new Vector3(-690f, 24f, 930f), new Vector3(-400f, 17f, 880f) };
         void Harbour(float dt, float wnd)
         {
             Vector3 eye0 = Eye0(); float close = Near(eye0); if (cranes.Count + floats.Count + gulls.Count == 0) return; float t = Time.time;
             foreach (Transform b in beams) { bool on = Night > 0.12f || fog > 0.42f; if (b.gameObject.activeSelf != on) b.gameObject.SetActive(on); if (on) b.rotation = Quaternion.Euler(1.2f, t * 24f + (b == beams[0] ? 0f : 180f), 0f); }
-            Audio(close, wnd, dt); if (close <= 0f) return;
-            foreach (Crane c in cranes)
+            float surf = Surf(eye0); Audio(close, surf, wnd, dt); Guests(eye0, dt);
+            // the big wheel (one turn in two minutes, cabins stay upright) and the flying chairs
+            if (wheel != null && (wheel.position - eye0).sqrMagnitude < 900f * 900f) { Quaternion q = Quaternion.AngleAxis(t * 3f, Vector3.right); wheel.localRotation = q * wheel0; for (int i = 0; i < cabins.Count; i++) { cabins[i].localPosition = hub + q * (cabin0[i] - hub); cabins[i].localRotation = Quaternion.AngleAxis(Mathf.Sin(t * 0.8f + i * 1.7f) * 2.2f, Vector3.right) * wheel0; } foreach (Transform s in spins) s.localRotation = Quaternion.AngleAxis(t * 46f, Vector3.up); }
+            if (close <= 0f && surf <= 0f && (eye0.x > -200f || eye0.z < Offset.z + 560f)) return;
+            if (close > 0f) foreach (Crane c in cranes)
             {
                 // over the ship: down, grip, up - to the quay - down, up - back again; one round takes 58 s
                 float u = Mathf.Repeat(t * Mathf.Max(0.05f, slow) + c.off, 58f); System.Func<float, float, float> e = (a, b) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, u)); float go = e(12f, 25f) - e(43f, 56f), z = Mathf.Lerp(1139f, 1088f, go), y = 32.4f - 1.9f * (e(0f, 3f) - e(7f, 11f)) - 27f * (e(24f, 32f) - e(35f, 43f)), sway = Mathf.Sin(t * 0.9f + c.off) * 0.12f * (32.8f - y) * 0.1f;
@@ -1004,18 +1022,32 @@ namespace ViceCity
                 gulls[i].SetPositionAndRotation(Offset + p, Quaternion.LookRotation(v) * Quaternion.Euler(0f, 0f, w > 0f ? 24f : -24f)); gulls[i].localScale = new Vector3(1.15f, Mathf.Lerp(0.55f, 0.15f + 1.05f * Mathf.Sin(t * 13f + sd * 5f), glide), 1.15f);
             }
         }
+        class Spot { public Transform at; public string what; public int id; public NomiInsan who; public bool on; }
+        System.Collections.Generic.List<Spot> spots; int spotNext;
+        /// <summary>People on the sun beds, benches and in the water: made when the player comes near, gone in the rain and (from the beach) at night.</summary>
+        void Guests(Vector3 eye, float dt)
+        {
+            if (spots == null) { spots = new System.Collections.Generic.List<Spot>(); Transform k = transform.Find("Kisiler"); if (k != null) foreach (Transform q in k) spots.Add(new Spot { at = q, what = q.name.Substring(5), id = spots.Count }); }
+            if (spots.Count == 0 || eye.x > -110f || eye.z < Offset.z + 500f) { if (spots.Count > 0 && spots[spotNext % spots.Count].on) { Spot s = spots[spotNext % spots.Count]; s.on = false; if (s.who != null) s.who.gameObject.SetActive(false); } spotNext++; return; }
+            int made = 0; for (int i = 0; i < 24; i++)
+            {
+                Spot s = spots[spotNext++ % spots.Count]; float d = (s.at.position - eye).sqrMagnitude; bool sand = s.what == "yat" || s.what == "su", want = d < (s.on ? 125f * 125f : 110f * 110f) && fall < 0.12f && !(sand && Night > 0.35f) && (Night < 0.6f || s.id % 3 == 0);
+                if (want == s.on) continue; if (want && s.who == null) { if (made++ > 0) continue; s.who = NomiInsan.Guest(s.at, s.what, s.id); if (s.who == null) { spots.Clear(); return; } } s.on = want; if (s.who != null) s.who.gameObject.SetActive(want);
+            }
+            foreach (Spot s in spots) if (s.on && s.who != null && (s.at.position - eye).sqrMagnitude < 55f * 55f) s.who.Live(dt, false);
+        }
         /// <summary>Fog horn (two deep notes from the light house), gulls and the wash of the water; all of it is computed, no recordings.</summary>
-        void Audio(float close, float wnd, float dt)
+        void Audio(float close, float surf, float wnd, float dt)
         {
             if (horn == null)
             {
-                if (close <= 0f) return; GameObject g = new GameObject("LimanSes"); g.transform.SetParent(transform, false); g.transform.position = lampAt; horn = g.AddComponent<AudioSource>(); horn.spatialBlend = 1f; horn.rolloffMode = AudioRolloffMode.Linear; horn.minDistance = 60f; horn.maxDistance = 1300f; horn.dopplerLevel = 0f; const int sr = 22050; float[] d = new float[sr * 5]; float lp = 0f;
+                if (close <= 0f && surf <= 0f) return; GameObject g = new GameObject("LimanSes"); g.transform.SetParent(transform, false); g.transform.position = lampAt; horn = g.AddComponent<AudioSource>(); horn.spatialBlend = 1f; horn.rolloffMode = AudioRolloffMode.Linear; horn.minDistance = 60f; horn.maxDistance = 1300f; horn.dopplerLevel = 0f; const int sr = 22050; float[] d = new float[sr * 5]; float lp = 0f;
                 for (int i = 0; i < d.Length; i++) { float x = i / (float)sr, env = Mathf.Clamp01(x / 0.35f) * Mathf.Clamp01((3.4f - x) / 0.5f), hz = x < 2.3f ? 104f : 78f, s = 0f; for (int k = 1; k < 9; k++) s += Mathf.Sin(2f * Mathf.PI * hz * k * x + Mathf.Sin(x * 31f) * 0.05f * k) / k; lp += (s - lp) * 0.16f; d[i] = lp * 0.42f * env; } int echo = (int)(sr * 0.62f); for (int i = echo; i < d.Length; i++) d[i] += d[i - echo] * 0.28f; horn.clip = AudioClip.Create("sis dudugu", d.Length, 1, sr, false); horn.clip.SetData(d, 0);
                 GameObject w = new GameObject("LimanDalga"); w.transform.SetParent(transform, false); waves = w.AddComponent<AudioSource>(); waves.loop = true; waves.clip = Noise("dalga", 0.05f, 2.2f, 17); waves.volume = 0f; waves.Play(); cry = w.AddComponent<AudioSource>(); cry.spatialBlend = 0f; cries = new AudioClip[4];
                 for (int c = 0; c < 4; c++) { int n = c == 3 ? 5 : 2 + c; float[] q = new float[(int)(sr * (0.34f * n + 0.2f))]; float ph = 0f; for (int i = 0; i < q.Length; i++) { float x = i / (float)sr, u = Mathf.Repeat(x, 0.34f) / 0.30f; if (u >= 1f || x > 0.34f * n) continue; float f = (980f + 80f * c) * (1f + 0.42f * Mathf.Sin(Mathf.PI * Mathf.Pow(u, 0.6f))) * (1f - 0.12f * u); ph += f / sr; float sn = Mathf.Sin(2f * Mathf.PI * ph); q[i] = (sn * 0.55f + Mathf.Sin(4f * Mathf.PI * ph) * 0.3f + Mathf.Sin(6f * Mathf.PI * ph) * 0.18f) * Mathf.Sin(Mathf.PI * u) * 0.35f; } cries[c] = AudioClip.Create("marti" + c, q.Length, 1, sr, false); cries[c].SetData(q, 0); }
             }
-            float vol = GameSettings.SfxVolume * (WeatherSystem.PlayerIndoors ? 0.2f : 1f); waves.volume = Mathf.Lerp(waves.volume, close * (0.10f + 0.22f * Mathf.Clamp01(wnd)) * vol, 0.05f); hornIn -= dt; cryIn -= dt;
-            if (hornIn <= 0f && close > 0f) { hornIn = 47f; if (Night > 0.5f || fog > 0.30f) { horn.volume = 0.75f * vol; horn.Play(); } } if (cryIn <= 0f && close > 0.6f) { cryIn = UnityEngine.Random.Range(4f, 13f); if (Night < 0.6f && fall < 0.3f) { cry.pitch = UnityEngine.Random.Range(0.9f, 1.12f); cry.PlayOneShot(cries[UnityEngine.Random.Range(0, 4)], UnityEngine.Random.Range(0.05f, 0.18f) * vol); } }
+            float vol = GameSettings.SfxVolume * (WeatherSystem.PlayerIndoors ? 0.2f : 1f); waves.volume = Mathf.Lerp(waves.volume, Mathf.Max(close * (0.10f + 0.22f * Mathf.Clamp01(wnd)), surf * (0.20f + 0.20f * Mathf.Clamp01(wnd)) * (0.62f + 0.38f * Mathf.Sin(Time.time * 0.75f) * Mathf.Sin(Time.time * 0.31f + 1f))) * vol, 0.05f); hornIn -= dt; cryIn -= dt;
+            if (hornIn <= 0f && close > 0f) { hornIn = 47f; if (Night > 0.5f || fog > 0.30f) { horn.volume = 0.75f * vol; horn.Play(); } } if (cryIn <= 0f && Mathf.Max(close, surf) > 0.6f) { cryIn = UnityEngine.Random.Range(4f, 13f); if (Night < 0.6f && fall < 0.3f) { cry.pitch = UnityEngine.Random.Range(0.9f, 1.12f); cry.PlayOneShot(cries[UnityEngine.Random.Range(0, 4)], UnityEngine.Random.Range(0.05f, 0.18f) * vol); } }
         }
     }
 }

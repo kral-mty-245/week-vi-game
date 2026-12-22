@@ -512,7 +512,7 @@ namespace ViceCity
             {
                 Vehicle v = Vehicle.All[i]; if (v == null || v.def == null || v.def.boat || v.air != null || v.rb == null || v.rb.isKinematic) continue;
                 Vector3 q = v.transform.position; float top;
-                if (q.y > -0.9f || q.x > 2300f) { if (sinking.Count > 0) sinking.Remove(v); continue; }
+                if (q.y > (q.z > 8000f ? -2.05f : -0.9f) || q.x > 2300f) { if (sinking.Count > 0) sinking.Remove(v); continue; }
                 if (LandAt(q, 0.5f, out top))
                 {
                     // pushed into the ground by a crash: back on top of it

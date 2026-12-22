@@ -54,6 +54,7 @@ Material:
     - _Dirt: 0.3
     - _EmitDay: 0.15
     - _Ground: 0
+    - _Kiyi: 0
     - _Mix: 0
     - _NK: 1
     - _Pal: 0

@@ -25,11 +25,12 @@ Shader "NOMI/Yuzey"
         _EmitDay("Gunduz isigi", Float) = 0.15
         _Sway("Ruzgarda egilme", Float) = 0
         _Pal("Renk yuzeyden", Float) = 0
+        _Kiyi("Kiyi kumu", Float) = 0
     }
     HLSLINCLUDE
     #include "NomiOrtak.hlsl"
     CBUFFER_START(UnityPerMaterial)
-    float4 _A_ST, _Tint, _Tile, _Emit, _Tile2, _Tint2; float _Streak, _Rand, _Mix, _Det, _NK, _Smooth, _Dirt, _Ground, _Coat, _EmitDay, _Sway, _Pal;
+    float4 _A_ST, _Tint, _Tile, _Emit, _Tile2, _Tint2; float _Streak, _Rand, _Mix, _Det, _NK, _Smooth, _Dirt, _Ground, _Coat, _EmitDay, _Sway, _Pal, _Kiyi;
     CBUFFER_END
     struct A { float4 p : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; float2 u2 : TEXCOORD1; float2 u3 : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
     struct V { float4 cs : SV_POSITION; float3 pw : TEXCOORD0; float3 n : TEXCOORD1; float4 t : TEXCOORD2; float2 uv : TEXCOORD3; nointerpolation float2 u2 : TEXCOORD4; nointerpolation float2 u3 : TEXCOORD5; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -58,6 +59,14 @@ Shader "NOMI/Yuzey"
         if (abs(n0.y) < .5) { half4 r1 = SAMPLE_TEXTURE2D(_NomiDirt, sampler_NomiNoise, g * float2(.21, .085)); half run = saturate(r1.r * .9 + r1.g * .7) * smoothstep(.42, .68, big.b * .6 + mid.r * .4) * _Streak; c *= lerp(1, half3(.50, .46, .41), run); half foot = smoothstep(1.5, .0, i.pw.y - mid.r * .9 - d1.b * .4) * _Dirt; c = lerp(c, c * half3(.52, .47, .41), foot); rk -= .3 * max(run, foot); }
         else c *= lerp(1, .80 + .28 * d1.b, _Dirt);
         s.metal = m.r; s.smooth = saturate(m.a * _Smooth * (.80 + .4 * d1.a) * rk); s.ao = m.g; s.trans = 0; s.coat = _Coat; half nk = 1; half near = saturate(1.4 - dist * .07) * _Det; if (near > .01) { half3 dn = UnpackNormalScale(SAMPLE_TEXTURE2D(_NomiDetail, sampler_NomiNoise, i.uv * 1.9), near); q.n = normalize(half3(q.n.xy + dn.xy, q.n.z)); c *= lerp(1, .82 + .36 * SAMPLE_TEXTURE2D(_NomiDirt, sampler_NomiNoise, i.uv * 1.3).a, near * .5); }
+        // beach: big dry patches, dark tide line with foam bits, wet mirror near the water
+        [branch] if (_Kiyi > 1.5)
+        {   // mountains: forest with crowns, bare rock where it is steep
+            float2 fp = i.pw.xz + (mid.rb - .5) * 9 + n0.xz * i.pw.y * .4; half4 f1 = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, fp * .017), f2 = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, fp * .017 + float2(.006, .004)), f4 = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, fp * .041 + .3), f5 = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, fp * .041 + .3 + float2(.007, .005)); half4 f3 = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, i.pw.xz * .0027), r1 = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, float2(dot(i.pw.xz, float2(.7, .7)) * .004, i.pw.y * .021)), r2 = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, g * .013);
+            half rock = smoothstep(.36, .50, (1 - n0.y) + (f3.b - .5) * .55 + (f1.r - .5) * .35), crown = saturate(f1.g * .45 + f4.g * .45 + (f1.a - .5) * .5); half3 wood = lerp(half3(.012, .024, .008), half3(.060, .082, .022), saturate(crown * 1.15 - .1)) * lerp(half3(.72, .82, .80), half3(1.35, 1.18, .82), f3.r), st = lerp(half3(.085, .076, .062), half3(.235, .205, .165), saturate(r1.r * .75 + r2.a * .5 - .12)) * lerp(.55, 1.15, r2.r);
+            c = lerp(wood, st, rock); half2 bump = lerp(half2(f1.g - f2.g + (f4.g - f5.g) * .8, f1.a - f2.a) * 1.3, half2(r1.r - .5, r2.a - .5) * .9, rock); q.n = normalize(half3(q.n.xy * .5 + bump, 1)); s.smooth *= .5; s.ao = lerp(s.ao, .55 + .45 * crown, 1 - rock);
+        }
+        else if (_Kiyi > .5) { c = lerp(c, dot(c, half3(.3, .55, .15)) * half3(1.10, 1, .84), .38); half h = i.pw.y + (mid.r - .5) * .14 + (big.b - .5) * .22, w1 = smoothstep(-.92, -1.22, h), w2 = smoothstep(-1.28, -1.50, h); c *= lerp(half3(.90, .88, .84), half3(1.08, 1.06, 1.03), big.r); c *= lerp(1, half3(.50, .45, .40), w1 * .8 + w2 * .2); half tide = smoothstep(.10, 0, abs(h + .93)) * smoothstep(.45, .75, mid.g + (d1.b - .5) * .6); c = lerp(c, c * half3(.42, .38, .30), tide * .7); s.smooth = lerp(s.smooth, .55, w1); s.smooth = lerp(s.smooth, .90, w2); q.n.xy *= 1 - .92 * max(w1 * .6, w2); s.ao = lerp(s.ao, 1, w1); }
         // rain: three different grounds next to each other. Dry below awnings and cars, damp (darker, only a little sheen), and real puddles where a mask says so
         half up = saturate(n0.y * 1.6 - .5), wet = _NomiWet.x * lerp(.55, 1, up) * step(-.2, n0.y), pud = 0; float2 ring = 0;
         if (_NomiWet.x > .01) { half open = up > .3 ? NomiOpen(i.pw) : 1; wet *= open * lerp(1, smoothstep(.30, .56, big.r * .45 + mid.g * .55 + (_NomiWet.x - .75) * .5), .72 * up); half pm = big.b * .55 + mid.b * .45 + (.5 - q.m.b) * .05, th = lerp(.765, .645, _NomiWet.y); half on = _Ground * up * open * saturate(_NomiWet.y * 5); pud = smoothstep(th, th + .022, pm) * on; half rim = smoothstep(th - .07, th, pm) * on; wet = max(wet, rim);
