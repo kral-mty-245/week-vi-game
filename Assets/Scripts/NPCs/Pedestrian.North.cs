@@ -59,7 +59,7 @@ namespace ViceCity
         /// <summary>Looks before stepping off the kerb, crosses without dawdling and never stands about in the street.</summary>
         bool RoadSense(float dt)
         {
-            if (isPolice || hostile || CityGenerator.NorthRoads.Count == 0 || OrtakoyMap.PlayerInside) return false;
+            if (isPolice || hostile || CityGenerator.NorthRoads.Count == 0 || (OrtakoyMap.PlayerInside || NomiCity.On)) return false;
             Vector3 p = transform.position;
             senseT -= dt;
             if (senseT <= 0f)

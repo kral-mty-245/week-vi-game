@@ -711,7 +711,7 @@ namespace ViceCity
         /// Engine note follows a six-gear "rev" model: pitch climbs through each gear and drops on the shift,
         /// which sells speed far better than one smooth rising tone.
         /// </summary>
-        public void SetEngine(bool active, float speed01, float throttle = 1f)
+        public void SetEngine(bool active, float speed01, float throttle = 1f, float rev = -1f)
         {
             if (engine == null) return;
             if (!active) { engine.volume = 0f; engine.pitch = 1f; enginePitch = 1f; return; }
@@ -719,6 +719,7 @@ namespace ViceCity
             float inGear = x - Mathf.Floor(x);
             float rpm = 0.22f + 0.78f * inGear;
             if (speed01 < 0.02f) rpm = 0.2f + 0.15f * Mathf.Clamp01(throttle);   // idle (blips with throttle)
+            if (rev >= 0f) rpm = 0.16f + 0.84f * rev;   // shifting by hand
             float target = Mathf.Lerp(0.62f, 2.0f, rpm);
             enginePitch = Mathf.Lerp(enginePitch, target, Time.unscaledDeltaTime * 14f);
             engine.pitch = enginePitch;

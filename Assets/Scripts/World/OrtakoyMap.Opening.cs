@@ -852,6 +852,64 @@ namespace ViceCity
             foreach (Collider h in Physics.OverlapSphere(c.transform.position + Vector3.up, 5f, ~0, QueryTriggerInteraction.Ignore)) if (!h.transform.IsChildOf(c.transform)) Debug.Log("[QA] look near " + h.transform.root.name + "/" + h.name + " " + (h.GetComponent<Renderer>() != null ? h.GetComponent<Renderer>().sharedMaterial.name : "") + " layer " + h.gameObject.layer);
             Vehicle.QaSteer = Vehicle.QaThrottle = 0f; Debug.Log("[QA] look ride end " + at + "/" + way.Count + " worst dy=" + off.ToString("0.0") + " stuck=" + stuck.ToString("0") + " at " + (c.transform.position - Offset));
         }
+        /// <summary>QA: every lane of the bridge and its approach at full speed, straight on.</summary>
+        IEnumerator QaBridge(GameManager g, bool busy)
+        {
+            if (!busy) { qaEmpty = true; CarsOff(); } float L = (BrB - BrA).magnitude; Vehicle c = VehicleFactory.Spawn(busy ? "sedan" : "sport", Offset + FP(-L + 30f, 6f, 66.2f), 0f, false, false); g.Player.EnterVehicle(c); BumpWatch w = c.gameObject.AddComponent<BumpWatch>(); Rigidbody b = c.GetComponent<Rigidbody>();
+            foreach (float way in new[] { 1f, -1f }) foreach (float t in busy ? new[] { 4.2f, 8f } : new[] { 2f, 4.2f, 6f, 8f, 10.4f })
+            {
+                float s0 = way > 0f ? -L - 60f : 160f, tt = t * way; Vector3 p = FP(s0, tt, DeckDown(s0) + 0.3f), f = BrD * way; c.transform.SetPositionAndRotation(Offset + p, Quaternion.LookRotation(f)); b.position = Offset + p; b.rotation = Quaternion.LookRotation(f); b.linearVelocity = f * 38f; b.angularVelocity = Vector3.zero; c.health = c.maxHealth;
+                BumpWatch.Tag = "bridge t=" + tt; w.Reset0(); Physics.SyncTransforms(); float t0 = Time.time, far = 0f;
+                while (Time.time - t0 < 30f) { Vector3 q = b.position - Offset; far = (q - p).magnitude; if (far > L + 200f) break; float side = FT(q.x, q.z) - tt, a = Mathf.DeltaAngle(c.transform.eulerAngles.y, Quaternion.LookRotation(f - BrR * Mathf.Clamp(side * 0.04f, -0.2f, 0.2f)).eulerAngles.y); Vehicle.QaSteer = Mathf.Clamp(a / 12f, -1f, 1f); Vehicle.QaThrottle = 1f; yield return new WaitForFixedUpdate(); }
+                Debug.Log("[bump sum] bridge t=" + tt + " m=" + far.ToString("0") + " s=" + (Time.time - t0).ToString("0.0") + " bumps=" + BumpWatch.Count + " worst=" + BumpWatch.Worst.ToString("0.0") + " kmh=" + c.SpeedKmh.ToString("0"));
+            }
+            Vehicle.QaSteer = Vehicle.QaThrottle = 0f; Debug.Log("[bump sum] done");
+        }
+        /// <summary>QA: every pavement on foot: up from the road, down, up from behind, along it. Only places without a real wall in the way are told.</summary>
+        void QaFeet(GameManager g)
+        {
+            CharacterController cc = g.Player.GetComponent<CharacterController>(); int mask = ~((1 << 2) | (1 << Pedestrian.VehicleLayer) | (1 << Pedestrian.PedestrianLayer)), n = 0, wall = 0, bad = 0, told = 0; RaycastHit h; Dictionary<string, int> why = new Dictionary<string, int>(); string[] nm = { "up", "down", "behind", "along" };
+            foreach (Seg s in segs)
+            {
+                if (!(s.r.kind == 1 || s.r.kind == 2 && s.r.w > 5f) || s.r.bridge || s.r.hidden || (s.b - s.a).magnitude < 4f) continue; Vector2 d = (s.b - s.a).normalized, m = (s.a + s.b) * 0.5f; float hw = s.r.w * 0.5f;
+                foreach (float sd in new[] { 1f, -1f }) for (int k = 0; k < 4; k++)
+                {
+                    Vector2 o = new Vector2(d.y, -d.x) * sd; if (OnRoad(m + o * (hw + 1f), s.r, 0.9f)) continue;
+                    Vector2 from = m + o * (k == 0 ? hw - 0.9f : k == 1 ? hw + 0.9f : k == 2 ? hw + 2.9f : hw + 0.9f) - (k == 3 ? d * 1.5f : Vector2.zero), dir = k == 0 ? o : k == 3 ? d : -o; float go = k == 3 ? 3f : 1.7f;
+                    Vector3 r = Ground(from.x, from.y, 3f), f = new Vector3(dir.x, 0f, dir.y); if (!Physics.Raycast(r, Vector3.down, out h, 8f, mask, QueryTriggerInteraction.Ignore) || h.normal.y < 0.7f) continue;
+                    if (Physics.CheckCapsule(h.point + Vector3.up * 0.95f, h.point + Vector3.up * 1.5f, 0.42f, mask, QueryTriggerInteraction.Ignore)) continue;
+                    cc.enabled = false; g.Player.transform.position = h.point + Vector3.up * 0.1f; cc.enabled = true; Vector3 p0 = g.Player.transform.position; for (float t = 0f; t < go / 3f + 0.25f; t += 0.02f) cc.Move((f * 3f + Vector3.down * 3f) * 0.02f);
+                    Vector3 p = g.Player.transform.position, e = p - p0; n++; if (e.x * f.x + e.z * f.z >= go) continue;
+                    RaycastHit q; if (Physics.CapsuleCast(p + Vector3.up * 0.95f - f * 0.1f, p + Vector3.up * 1.5f - f * 0.1f, 0.33f, f, out q, 0.7f, mask, QueryTriggerInteraction.Ignore) && q.normal.y < 0.6f) { wall++; continue; }
+                    bad++; string near = ""; if (Physics.CapsuleCast(p + Vector3.up * 0.4f - f * 0.1f, p + Vector3.up * 0.9f - f * 0.1f, 0.3f, f, out q, 0.7f, mask, QueryTriggerInteraction.Ignore)) near = q.collider.name + (q.collider.GetComponent<MeshRenderer>() != null ? ":" + q.collider.GetComponent<MeshRenderer>().sharedMaterial.name : "") + " n=" + q.normal.ToString("0.0") + " h=" + (q.point.y - p.y).ToString("0.00");
+                    string key = nm[k] + " " + near.Split(' ')[0]; int c0; why.TryGetValue(key, out c0); why[key] = c0 + 1; if (told++ < 45) Debug.Log("[kerb] " + nm[k] + " got=" + (e.x * f.x + e.z * f.z).ToString("0.0") + "/" + go + " dy=" + e.y.ToString("0.00") + " " + s.r.name + " w=" + s.r.w + " at " + (p - Offset).ToString("0.0") + " " + near);
+                }
+            }
+            foreach (KeyValuePair<string, int> kv in why) Debug.Log("[bump sum] " + kv.Key + " = " + kv.Value); Debug.Log("[bump sum] feet n=" + n + " real walls=" + wall + " stuck without wall=" + bad); Debug.Log("[bump sum] done");
+        }
+        /// <summary>QA: up and down the pavements of many streets, by car and on foot.</summary>
+        IEnumerator QaKerbs(GameManager g)
+        {
+            qaEmpty = true; CarsOff(); List<Seg> l = segs.FindAll(q => (q.r.kind == 1 || q.r.kind == 2 && q.r.w > 5f) && !q.r.bridge && !q.r.hidden && (q.b - q.a).magnitude > 9f); System.Random rn = new System.Random(4); int cars = 0, carBad = 0, feet = 0, feetBad = 0; CharacterController cc = g.Player.GetComponent<CharacterController>();
+            Vehicle c = VehicleFactory.Spawn("sedan", Offset + new Vector3(0f, 60f, 0f), 0f, false, false); BumpWatch w = c.gameObject.AddComponent<BumpWatch>(); Rigidbody b = c.GetComponent<Rigidbody>(); int mask = ~((1 << 2) | (1 << Pedestrian.VehicleLayer) | (1 << Pedestrian.PedestrianLayer)); RaycastHit h;
+            for (int n = 0; n < 90; n++)
+            {
+                Seg s = l[rn.Next(l.Count)]; Vector2 d = (s.b - s.a).normalized, o = new Vector2(d.y, -d.x) * (n % 2 == 0 ? 1f : -1f), m = Vector2.Lerp(s.a, s.b, 0.5f); float hw = s.r.w * 0.5f; if (OnRoad(m + o * (hw + 1f), s.r, 0.7f)) continue;
+                System.Func<Vector2, float, Vector3> top = (q, up) => { Vector3 r = Ground(q.x, q.y, 6f); return Physics.Raycast(r, Vector3.down, out h, 14f, mask, QueryTriggerInteraction.Ignore) ? h.point + Vector3.up * up : r; };
+                // on foot straight across the kerb, and along the pavement
+                for (int k = 0; k < 2; k++)
+                {
+                    Vector2 from = k == 0 ? m + o * (hw - 1f) : m + o * (hw + 0.9f) - d * 3f, dir = k == 0 ? o : d; float go = k == 0 ? 2.2f : 6f; cc.enabled = false; g.Player.transform.position = top(from, 0.15f); cc.enabled = true; Physics.SyncTransforms(); Vector3 p0 = g.Player.transform.position; float t = 0f;
+                    while (t < go / 4f + 0.25f) { t += 0.02f; cc.Move((new Vector3(dir.x, 0f, dir.y) * 4f + Vector3.down * 4f) * 0.02f); }
+                    Vector3 e = g.Player.transform.position - p0; float got = e.x * dir.x + e.z * dir.y; feet++;
+                    if (got < go) { feetBad++; string near = ""; foreach (Collider q in Physics.OverlapSphere(g.Player.transform.position + Vector3.up * 0.9f, 0.8f, mask, QueryTriggerInteraction.Ignore)) if (q != (Collider)cc) near += " " + q.name + (q.GetComponent<MeshRenderer>() != null ? ":" + q.GetComponent<MeshRenderer>().sharedMaterial.name : ""); Debug.Log("[kerb] foot " + (k == 0 ? "across" : "along") + " got=" + got.ToString("0.0") + "/" + go + " " + s.r.name + " w=" + s.r.w + " at " + (g.Player.transform.position - Offset).ToString("0.0") + near); }
+                }
+                g.Player.EnterVehicle(c); Vector3 f = new Vector3(d.x + o.x * 0.5f, 0f, d.y + o.y * 0.5f).normalized; Vector2 st = m + o * (hw - 2.6f) - d * 4f; Vector3 p = top(st, 0.25f); c.transform.SetPositionAndRotation(p, Quaternion.LookRotation(f)); b.position = p; b.rotation = Quaternion.LookRotation(f); float v0 = n % 3 == 0 ? 0f : n % 3 == 1 ? 4f : 9f; b.linearVelocity = f * v0; b.angularVelocity = Vector3.zero; c.health = c.maxHealth;
+                BumpWatch.Tag = "kerb " + s.r.name + " w=" + s.r.w; w.Reset0(); Physics.SyncTransforms(); Vehicle.QaThrottle = 1f; Vehicle.QaSteer = 0f; Vector3 c0 = b.position; float upTo = v0 < 1f ? 2.2f : 0.9f, tm = 0f; while (tm < upTo) { tm += 0.02f; yield return new WaitForFixedUpdate(); } cars++; Vector3 cg = b.position - c0; cg.y = 0f; if (BumpWatch.Count > 0 || cg.magnitude < 3f) { carBad++; Debug.Log("[kerb] car v0=" + v0 + " moved=" + cg.magnitude.ToString("0.0") + " bumps=" + BumpWatch.Count + " " + BumpWatch.Tag + " at " + (b.position - Offset).ToString("0.0")); }
+                g.Player.ForceExitVehicle(); yield return null;
+            }
+            Vehicle.QaThrottle = 0f; Debug.Log("[bump sum] kerbs cars=" + cars + " bad=" + carBad + "  feet=" + feet + " bad=" + feetBad); Debug.Log("[bump sum] done");
+        }
         /// <summary>QA: is every lane of the decks solid and free, and can one walk from the kerb to the last gate?</summary>
         void QaPath()
         {
@@ -878,6 +936,10 @@ namespace ViceCity
             string[] v = a.Split(';'); GameManager g; while ((g = GameManager.I) == null || g.Player == null || g.Phase != GamePhase.Playing || !PlayerInside) yield return null;
             yield return new WaitForSecondsRealtime(3f); CameraRig cam = CameraRig.Instance; g.UI.WorldCanvas.enabled = false; Transform ct = Camera.main.transform;
             if (v[1] == "drive") { g.UI.WorldCanvas.enabled = true; yield return QaRide(g); Application.Quit(); yield break; }
+            if (v[1] == "bridge") { yield return QaBridge(g, false); Application.Quit(); yield break; }
+            if (v[1] == "traffic") { yield return QaBridge(g, true); Application.Quit(); yield break; }
+            if (v[1] == "feet") { QaFeet(g); Application.Quit(); yield break; }
+            if (v[1] == "kerb") { yield return QaKerbs(g); Application.Quit(); yield break; }
             if (v[1] == "check") { QaPath(); Application.Quit(); yield break; }
             for (int i = 1; i < v.Length; i++)
             {

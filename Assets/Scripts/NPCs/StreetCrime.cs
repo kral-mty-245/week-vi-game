@@ -39,7 +39,7 @@ namespace ViceCity
             next -= Time.deltaTime;
             if (next > 0f) return;
             next = Random.Range(170f, 320f);
-            if (gm.Wanted > 0 || OrtakoyMap.PlayerInside || (InteriorManager.I != null && InteriorManager.I.Inside) || gm.Player.IsSwimming) return;
+            if (gm.Wanted > 0 || (OrtakoyMap.PlayerInside || NomiCity.On) || (InteriorManager.I != null && InteriorManager.I.Inside) || gm.Player.IsSwimming) return;
             TryStart(Random.value < 0.55f ? 0 : 1);
         }
 

@@ -365,7 +365,7 @@ namespace ViceCity
         {
             if (GameManager.I == null || GameManager.I.Player == null || GameManager.I.Phase != GamePhase.Playing) return;
             if (InteriorManager.I != null && InteriorManager.I.Inside) return;
-            if (OrtakoyMap.PlayerInside) return;   // Vice City traffic / people pause while the player is in Ortaköy
+            if ((OrtakoyMap.PlayerInside || NomiCity.On)) return;   // Vice City traffic / people pause while the player is in Ortaköy
             timer -= Time.deltaTime;
             if (timer <= 0f)
             {

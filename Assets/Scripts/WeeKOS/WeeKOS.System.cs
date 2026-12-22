@@ -267,7 +267,7 @@ namespace ViceCity
 
         static string WeatherName(WeatherType w)
         {
-            switch (w) { case WeatherType.Clear: return "Açık ☀"; case WeatherType.Cloudy: return "Bulutlu ☁"; case WeatherType.Rain: return "Yağmurlu ☂"; case WeatherType.Storm: return "Fırtına ⚡"; case WeatherType.Snow: return "Karlı ❄"; case WeatherType.Blizzard: return "Kar fırtınası ❄"; default: return "Sisli ≋"; }
+            switch (w) { case WeatherType.Clear: return "Açık ☀"; case WeatherType.Cloudy: return "Bulutlu ☁"; case WeatherType.Rain: return "Yağmurlu ☂"; case WeatherType.Storm: return "Fırtına ⚡"; case WeatherType.Snow: return "Karlı ❄"; case WeatherType.Blizzard: return "Kar fırtınası ❄"; case WeatherType.Lodos: return "Lodos"; case WeatherType.Hail: return "Dolu"; case WeatherType.Dust: return "Toz fırtınası"; case WeatherType.Tornado: return "Hortum"; case WeatherType.Quake: return "Deprem"; case WeatherType.Flood: return "Sel"; case WeatherType.Meteor: return "Göktaşı yağmuru"; default: return "Sisli ≋"; }
         }
 
         static string VirusName(string type) { int i = Array.IndexOf(VirusTypes, type); return i >= 0 ? VirusTypeNames[i] : type; }

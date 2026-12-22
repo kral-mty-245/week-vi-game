@@ -419,6 +419,12 @@ namespace ViceCity
                     WeatherType.Fog => "🌫️",
                     WeatherType.Snow => "❄️",
                     WeatherType.Blizzard => "🌨️",
+                    WeatherType.Lodos => "💨",
+                    WeatherType.Hail => "🌨️",
+                    WeatherType.Dust => "🌫️",
+                    WeatherType.Tornado => "🌪️",
+                    WeatherType.Flood => "🌊",
+                    WeatherType.Meteor => "☄️",
                     _ => "☀️"
                 };
                 weatherText.text = emoji + " " + WeatherSystem.I.CurrentName.ToUpperInvariant() + (WeatherSystem.Winter ? "  ·  -3°C" : "  ·  27°C");
@@ -427,6 +433,7 @@ namespace ViceCity
             {
                 ZoneDef z = GameData.ZoneAt(MapBlips.MapPos(g.Player.transform.position, true));   // "Catalina Island" was shown inside flats
                 if (OrtakoyMap.PlayerInside) zoneText.text = OrtakoyMap.StreetName == "" ? "ORTAKÖY · İSTANBUL" : OrtakoyMap.StreetName.ToUpper(new System.Globalization.CultureInfo("tr-TR")) + " · ORTAKÖY";
+                else if (NomiCity.On) zoneText.text = NomiCity.Zone(g.Player.transform.position);
                 else if (z != null) zoneText.text = z.name.ToUpperInvariant();
                 if (g.Player.CurrentVehicle != null)
                 {

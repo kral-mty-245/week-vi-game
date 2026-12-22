@@ -516,7 +516,7 @@ namespace ViceCity
                 GUI.color = Color.white;
                 paper.normal.textColor = new Color(0.1f, 0.1f, 0.12f);
                 GUI.Label(new Rect(r.x + fs * 0.7f, r.y + fs * 0.6f, w - fs * 1.4f, h - fs * 3f), paperBody, paper);
-                string pad = GInput.PadConnected && !GInput.Mobile ? "  (" + ReplyPrompt.PadGlyph(0) + ")" : GInput.Mobile ? "" : "  [E]";
+                string pad = (GInput.PadConnected || WheelSupport.On) && !GInput.Mobile ? "  (" + ReplyPrompt.PadGlyph(0) + ")" : GInput.Mobile ? "" : "  [E]";
                 if (GUI.Button(new Rect(r.x + w * 0.25f, r.yMax - fs * 1.8f, w * 0.5f, fs * 1.3f), "İMZALA" + pad, btn)) paperOpen = false;
             }
             GUI.color = old;
@@ -557,7 +557,7 @@ namespace ViceCity
             PlayerController pl = g.Player;
             if (root == null)
             {
-                if (g.Wanted > 0 || pl.CurrentVehicle == null || g.OnlineMode || OrtakoyMap.PlayerInside) return;
+                if (g.Wanted > 0 || pl.CurrentVehicle == null || g.OnlineMode || (OrtakoyMap.PlayerInside || NomiCity.On)) return;
                 timer -= Time.deltaTime;
                 if (timer > 0f) return;
                 timer = Random.Range(160f, 300f);

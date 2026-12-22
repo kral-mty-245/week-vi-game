@@ -125,7 +125,13 @@ namespace ViceCity
             baseFade = prevBase != null ? 0f : 1f;
         }
 
-        void LateUpdate()
+        /// <summary>How far the head is turned towards something right now (0-1).</summary>
+        public float LookWeight { get { return lookW; } }
+        public void Rest() { if (rig != null && rig.hips != null) hipsRest = rig.hips.localPosition; }
+
+        void LateUpdate() { Step(); if (rig != null && rig.human != null) rig.human.Pose(this); }
+
+        void Step()
         {
             if (rig == null || rig.anim == null || !rig.anim.enabled) return;
             Ragdoll rd = rig.GetComponent<Ragdoll>();

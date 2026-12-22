@@ -52,6 +52,8 @@ namespace ViceCity
         public Renderer shirtRenderer;
         public Renderer pantsRenderer;
         public GameObject finger;
+        /// <summary>The realistic body that hangs on this rig (NOMI City), or null for the box body.</summary>
+        public NomiInsan human;
 
         public void SetVisible(bool v)
         {
@@ -70,7 +72,7 @@ namespace ViceCity
             hidden.Clear(); if (!first) return;
             foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
             {
-                Transform t = r.transform; if (legL != null && t.IsChildOf(legL) || legR != null && t.IsChildOf(legR) || withArms && !t.IsChildOf(head)) continue;
+                Transform t = r.transform; if (legL != null && t.IsChildOf(legL) || legR != null && t.IsChildOf(legR) || withArms && !t.IsChildOf(head)) { if (human == null || !t.IsChildOf(human.transform)) continue; }
                 hidden[r] = r.shadowCastingMode; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             }
         }
@@ -83,12 +85,12 @@ namespace ViceCity
 
         public void SetShirt(Color c)
         {
-            if (shirtRenderer != null) shirtRenderer.sharedMaterial = MaterialLibrary.Cloth(c);
+            if (shirtRenderer != null) shirtRenderer.sharedMaterial = MaterialLibrary.Cloth(c); if (human != null) human.Tint("_Ust", c);
         }
 
         public void SetPants(Color c)
         {
-            if (pantsRenderer != null) pantsRenderer.sharedMaterial = MaterialLibrary.Cloth(c);
+            if (pantsRenderer != null) pantsRenderer.sharedMaterial = MaterialLibrary.Cloth(c); if (human != null) human.Tint("_Alt", c);
         }
     }
 
@@ -228,6 +230,7 @@ namespace ViceCity
             rig.legL = MakeLeg(hips, -0.15f, -0.02f, style, rig, true);
             rig.legR = MakeLeg(hips, 0.15f, -0.02f, style, rig, false);
 
+            NomiInsan.Apply(rig);
             rig.anim = root.AddComponent<CharacterAnimator>();
             rig.anim.Init(rig);
             CubeAnimator.Attach(rig);   // Blender-made clips on top of the procedural layer

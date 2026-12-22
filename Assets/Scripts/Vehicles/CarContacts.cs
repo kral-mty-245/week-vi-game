@@ -10,6 +10,7 @@ namespace ViceCity
     /// </summary>
     public static class CarContacts
     {
+        static readonly bool QaOld = System.Environment.CommandLine.Contains("-vcOldGround");   // QA: contacts as they were before 370
         static readonly HashSet<EntityId> ground = new HashSet<EntityId>();
         static bool hooked;
 
@@ -29,7 +30,12 @@ namespace ViceCity
             {
                 ModifiableContactPair p = pairs[i];
                 if (!ground.Contains(p.colliderEntityId) && !ground.Contains(p.otherColliderEntityId)) continue;
-                for (int k = 0; k < p.contactCount; k++) if (Mathf.Abs(p.GetNormal(k).y) < 0.8f) p.IgnoreContact(k);
+                for (int k = 0; k < p.contactCount; k++) 
+                {
+                    float y = p.GetNormal(k).y;
+                    if (Mathf.Abs(y) < 0.8f) p.IgnoreContact(k);
+                    else if (!QaOld) p.SetNormal(k, y > 0f ? Vector3.up : Vector3.down);      // the seam of two road pieces or a kerb gives a tilted push that brakes the car: ground only ever carries
+                }
             }
         }
     }

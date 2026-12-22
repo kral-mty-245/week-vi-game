@@ -191,7 +191,7 @@ namespace ViceCity.EditorTools
 
             BuildPlayerOptions options = new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/Scenes/SampleScene.unity" },
+                scenes = new[] { "Assets/Scenes/SampleScene.unity", "Assets/NOMI City/NOMI City.unity" },
                 locationPathName = exePath,
                 target = BuildTarget.StandaloneWindows64,
                 targetGroup = BuildTargetGroup.Standalone,

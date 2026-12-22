@@ -158,7 +158,7 @@ namespace ViceCity
             SetRect(b.GetComponent<RectTransform>(), new Vector2(0.06f, 1), new Vector2(0.6f, 1), new Vector2(0, -40 - row * 84 - 70), new Vector2(0, -40 - row * 84));
         }
 
-        public void QaTab(int i) { SelectTab(i); }
+        public void QaTab(int i) { if (i == 99) { settingsPanel.SetActive(true); return; } SelectTab(i); }
 
         void SelectTab(int i)
         {
@@ -288,6 +288,11 @@ namespace ViceCity
             SetRect(gfx.GetComponent<RectTransform>(), new Vector2(0.56f, 1), new Vector2(0.92f, 1), new Vector2(0, -384), new Vector2(0, -336));
             Button padBtn = UIFactory.Button(card, "Pad", "KOL AYARLARI ►", () => padPanel.SetActive(true), UITheme.Violet, 16);
             SetRect(padBtn.GetComponent<RectTransform>(), new Vector2(0.56f, 1), new Vector2(0.92f, 1), new Vector2(0, -504), new Vector2(0, -456));
+            if (!GInput.Mobile)
+            {
+                Button wheelBtn = UIFactory.Button(card, "Wheel", "DİREKSİYON ►", WheelSupport.OpenWheel, UITheme.Violet, 16);
+                SetRect(wheelBtn.GetComponent<RectTransform>(), new Vector2(0.56f, 1), new Vector2(0.92f, 1), new Vector2(0, -564), new Vector2(0, -516));
+            }
             Button close = UIFactory.Button(card, "Close", "GERİ", () => settingsPanel.SetActive(false), UITheme.Muted, 20);
             SetRect(close.GetComponent<RectTransform>(), new Vector2(0.3f, 0), new Vector2(0.7f, 0), new Vector2(0, 30), new Vector2(0, 86));
             BuildPadSettings(root);
@@ -329,6 +334,11 @@ namespace ViceCity
             }, UITheme.Muted, 16);
             SetRect(reset.GetComponent<RectTransform>(), new Vector2(0.56f, 1), new Vector2(0.92f, 1), new Vector2(0, -426), new Vector2(0, -378));
 
+            if (!GInput.Mobile)
+            {
+                Button keys = UIFactory.Button(card, "Map", "TUŞ HARİTASI ►", () => WheelSupport.OpenMap(PadSupport.Current == PadSupport.Style.Xbox ? 2 : 1), UITheme.Violet, 16);
+                SetRect(keys.GetComponent<RectTransform>(), new Vector2(0.56f, 1), new Vector2(0.92f, 1), new Vector2(0, -486), new Vector2(0, -438));
+            }
             Text hint = UIFactory.Label(card, "Hint", "Kol bağlı değilken de ayarlanır; ayarlar kaydedilir.", 14, UITheme.Muted, TextAnchor.MiddleLeft);
             SetRect(hint.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -520), new Vector2(-40, -490));
             Button close = UIFactory.Button(card, "Close", "GERİ", () => padPanel.SetActive(false), UITheme.Muted, 20);

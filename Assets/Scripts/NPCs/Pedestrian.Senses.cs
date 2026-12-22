@@ -75,7 +75,7 @@ namespace ViceCity
         /// <summary>Head into a shop close by (it is an errand: the person goes through the door and is gone).</summary>
         bool TryStartErrand()
         {
-            if (GameManager.I == null || GameManager.I.City == null || OrtakoyMap.PlayerInside) return false;
+            if (GameManager.I == null || GameManager.I.City == null || (OrtakoyMap.PlayerInside || NomiCity.On)) return false;
             ShopInstance s = GameManager.I.City.NearestShop(transform.position, 34f);
             if (s == null || s.entrance == Vector3.zero) return false;
             errand = true; errandAge = 0f;

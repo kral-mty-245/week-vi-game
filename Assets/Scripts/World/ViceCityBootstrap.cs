@@ -1090,7 +1090,7 @@ namespace ViceCity
             if (UI.Menu != null)
             {
                 UI.Menu.OnStart = OnMenuStart;
-                UI.Menu.OnOrtakoy = OnMenuOrtakoy;
+                UI.Menu.OnOrtakoy = OnMenuOrtakoy; UI.Menu.OnNomi = () => { wantNomi = true; if (!starting) { if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave(); if (OnlineService.I != null) OnlineService.I.Disconnect(); SaveSystem.Slot = SaveSystem.FreeSlot(); StartCoroutine(StartGameRoutine(false, false)); } };
                 UI.Menu.OnStoryStart = OnMenuStory;
                 UI.Menu.Open();
             }
@@ -1103,6 +1103,7 @@ namespace ViceCity
             OrtakoyMap.Activate(true);
         }
 
+        bool wantNomi;
         void OnMenuOrtakoy()
         {
             if (starting) return;
@@ -1152,6 +1153,7 @@ namespace ViceCity
         {
             if ((HasFlag("-vcStory") || !string.IsNullOrEmpty(Arg("-vcStory"))) && !online) { story = true; loadFromSave = false; SaveSystem.Slot = SaveSystem.MaxSlots; }
             if (HasFlag("-vcOrtakoy")) ortakoy = true;
+            bool nomi = (HasFlag("-vcNomi") || wantNomi) && !online && !ortakoy && !story && NomiCity.Available; wantNomi = false;
             starting = true;
             Game.OnlineMode = online;
             if (online) loadFromSave = false;
@@ -1160,10 +1162,11 @@ namespace ViceCity
             bool load = save != null;
             if (online) ortakoy = false;
             else if (load && save.map == 2) ortakoy = true;   // 1 = the first Ortaköy, removed in 4.x: those saves play in Los Angeles
-            story = !online && (load ? save.storyMode : story);
+            if (!online && load && save.map == 3 && NomiCity.Available) { nomi = true; ortakoy = false; }
+            story = !online && !nomi && (load ? save.storyMode : story);
             StoryMode.Prepare(story, save);
             OrtakoyMap.GameMode = false;
-            OrtakoyMap.Starting = ortakoy;
+            OrtakoyMap.Starting = ortakoy || nomi;
             Waypoint.Clear();
             if (!ortakoy && City != null && CityGenerator.MapHalfNow != CityGenerator.MapHalfExtent) City.RenderMapFor(CityGenerator.MapCenter, CityGenerator.MapHalfExtent);
 
@@ -1175,7 +1178,7 @@ namespace ViceCity
             // (the 2.mp4 new-game cinematic was removed in 3.1.1)
 
             // 3) 3.mp4 plays behind the loading screen for as long as the world is loading
-            UI.Loading.Show("WeeK VII", load ? "Kayıt yükleniyor..." : "" + (ortakoy ? "İstanbul'a" : "Los Angeles'a") + " giriliyor...", true);
+            UI.Loading.Show("WeeK VII", load ? "Kayıt yükleniyor..." : "" + (nomi ? "NOMI City'ye" : ortakoy ? "İstanbul'a" : "Los Angeles'a") + " giriliyor...", true);
             UI.Loading.SetProgress(0.02f, "Hazırlanıyor");
             if (!SkipVideos) yield return StartCoroutine(UI.Video.StartBackground(LoadingVideoFile));
             float loadStart = Time.realtimeSinceStartup;
@@ -1194,18 +1197,20 @@ namespace ViceCity
             if (load) Game.LastSafePosition = new Vector3(save.playerX, save.playerY, save.playerZ);
             if (ortakoy && load) OrtakoyMap.Activate(false);   // before the save moves the player there
 
+            if (nomi) { UI.Loading.SetProgress(0.95f, "NOMI City yükleniyor"); yield return StartCoroutine(NomiCity.Enter()); }
             Game.OnWorldReady(load);
 
             if (load && Game.Player != null) Game.ApplySave(save);
 
-            if (!load && (HasFlag("-vcNoCine") || ortakoy || story) && Cine != null)
+            if (!load && (HasFlag("-vcNoCine") || ortakoy || story || nomi) && Cine != null)
             {
                 Cine.Abort();
                 Game.OnIntroFinished();
             }
 
             SeparateSpawnFromMarker();
-            PopulateCity();
+            if (nomi) { if (!load && Game.Player != null) { Game.Player.Teleport(NomiCity.Spawn, NomiCity.SpawnYaw); Game.LastSafePosition = NomiCity.Spawn; } NomiCity.I.Ready(); if (Npcs != null) Npcs.PopulateInitial(); }
+            else PopulateCity();
 
             if (CameraRig.Instance != null && Game.Player != null)
             {
@@ -1220,14 +1225,14 @@ namespace ViceCity
                 if (!load) { OrtakoyMap.Activate(false); if (HasFlag("-vcNoCine")) StartCoroutine(EnterOrtakoyLater()); else OrtakoyMap.PlayOpening(); }
             }
             if (story) StoryUI.Get.Fade(1f, 0f);
-            UI.Loading.SetProgress(1f, ortakoy ? "Ortaköy hazır" : "Los Angeles hazır");
+            UI.Loading.SetProgress(1f, nomi ? "NOMI City hazır" : ortakoy ? "Ortaköy hazır" : "Los Angeles hazır");
             yield return new WaitForSecondsRealtime(0.3f);
             // loading is over: the clip stops and the game appears
             if (UI.Video != null) UI.Video.StopBackground();
             UI.Loading.Hide();
             UI.Hud.Show();
             if (story) StoryMode.I.WorldReady(load);
-            if (!story) Game.Notify(ortakoy ? "İpucu: kumpirciler meydanda  ·  iskeleden vapurla Los Angeles'a dönebilirsin" : "İpucu: Ocean Avenue'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
+            if (!story) Game.Notify(nomi ? "NOMI City · Merkez   ·   park etmiş arabaların hepsine binebilirsin" : ortakoy ? "İpucu: kumpirciler meydanda  ·  iskeleden vapurla Los Angeles'a dönebilirsin" : "İpucu: Ocean Avenue'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
             starting = false;
             Debug.Log("[Bootstrap] Oyun başladı. Kayıt: " + load);
         }
@@ -1260,7 +1265,7 @@ namespace ViceCity
         public void ReturnToMenu()
         {
             StopAllCoroutines();
-            starting = false;
+            starting = false; NomiCity.Exit();
             StoryMode.Stop();
             if (InteriorManager.I != null && InteriorManager.I.Inside) InteriorManager.I.ForceLeave();
             if (Races != null) Races.CancelRace(true);

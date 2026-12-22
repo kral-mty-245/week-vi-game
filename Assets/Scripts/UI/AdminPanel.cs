@@ -630,7 +630,8 @@ namespace ViceCity
             List<object> w = new List<object>();
             foreach (WeatherType t in Enum.GetValues(typeof(WeatherType)))
             {
-                string nm = t == WeatherType.Clear ? "Açık" : t == WeatherType.Cloudy ? "Bulutlu" : t == WeatherType.Rain ? "Yağmur" : t == WeatherType.Storm ? "Fırtına" : t == WeatherType.Fog ? "Sis" : t == WeatherType.Snow ? "Kar" : "Tipi";
+                if (t > WeatherType.Blizzard && !NomiCity.On) continue;   // these exist only in NOMI City
+                string nm = t == WeatherType.Lodos ? "Lodos" : t == WeatherType.Hail ? "Dolu" : t == WeatherType.Dust ? "Toz" : t == WeatherType.Tornado ? "Hortum" : t == WeatherType.Quake ? "Deprem" : t == WeatherType.Flood ? "Sel" : t == WeatherType.Meteor ? "Göktaşı" : t == WeatherType.Clear ? "Açık" : t == WeatherType.Cloudy ? "Bulutlu" : t == WeatherType.Rain ? "Yağmur" : t == WeatherType.Storm ? "Fırtına" : t == WeatherType.Fog ? "Sis" : t == WeatherType.Snow ? "Kar" : "Tipi";
                 w.Add(nm); w.Add(Sky(t)); if (w.Count == 8) { Line(c, UITheme.Violet, w.ToArray()); w.Clear(); }
             }
             if (w.Count > 0) Line(c, UITheme.Violet, w.ToArray());

@@ -61,7 +61,7 @@ namespace ViceCity
                 {
                     Vector3 pp = ShopPortals.StreetPlayerPos;
                     Vector3 away = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * Vector3.forward * (42f + (float)rng.NextDouble() * 30f);
-                    Vector3 p = GameManager.I.City != null && !OrtakoyMap.PlayerInside ? GameManager.I.City.StreetPointNear(pp + away) : pp + away;
+                    Vector3 p = GameManager.I.City != null && !(OrtakoyMap.PlayerInside || NomiCity.On) ? GameManager.I.City.StreetPointNear(pp + away) : pp + away;
                     if (Vector3.Distance(p, pp) < 30f) p = pp + away;
                     SpawnAt(p, true, true, null);
                 }
@@ -102,6 +102,7 @@ namespace ViceCity
             if (GameManager.I == null || GameManager.I.Player == null || GameManager.I.City == null) return;
             Vector3 pp = ShopPortals.StreetPlayerPos;
             int made = 0;
+            if (NomiCity.On) { for (int i = 0; i < 200 && pedestrians.Count < maxPedestrians * 0.6f; i++) { Vector3 np; if (NomiCity.I.PedPoint(pp, rng, 8f, 110f, out np) && SpawnAt(np, false, false, null) != null) made++; } return; }
             for (int attempt = 0; attempt < 400 && made < Mathf.Min(120, Mathf.RoundToInt(maxPedestrians * 0.6f)); attempt++)
             {
                 Vector3 p = GameManager.I.City.StreetPointAround(pp, 12f, 135f, rng);
@@ -150,6 +151,7 @@ namespace ViceCity
 
         void SpawnAmbient()
         {
+            if (NomiCity.On) { Vector3 np; if (NomiCity.I != null && NomiCity.I.PedPoint(ShopPortals.StreetPlayerPos, rng, 22f, 110f, out np)) SpawnAt(np, false, false, null); return; }
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null)
             {
                 // Ortaköy: pavements and squares of the OSM street map
@@ -200,7 +202,7 @@ namespace ViceCity
             // civilians never appear inside buildings or on the roadway
             if (!hostile && !police && styleOverride == null)
             {
-                for (int tries = 0; tries < 4 && Embedded(pos) && !OrtakoyMap.PlayerInside && BigBuildingZones.ZoneAt(pos) < 0; tries++)
+                for (int tries = 0; tries < 4 && Embedded(pos) && !(OrtakoyMap.PlayerInside || NomiCity.On) && BigBuildingZones.ZoneAt(pos) < 0; tries++)
                 {
                     if (GameManager.I == null || GameManager.I.City == null) break;
                     pos = GameManager.I.City.StreetPointNear(pos);

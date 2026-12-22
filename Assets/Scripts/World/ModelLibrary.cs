@@ -462,7 +462,13 @@ namespace ViceCity
         static Material Body(string name, Color c, float glow)
         {
             if (bodyShader == null) bodyShader = Resources.Load<Shader>("CarBody");
-            Material m = new Material(bodyShader) { name = name }; m.SetColor("_BaseColor", c); m.SetFloat("_Glow", glow); m.enableInstancing = true; return m;
+            Shader ns = NomiCity.On ? Shader.Find("NOMI/Arac") : null; Material m = new Material(ns != null ? ns : bodyShader) { name = name }; m.SetColor("_BaseColor", c); m.SetFloat("_Glow", glow); m.enableInstancing = true; return m;
+        }
+        /// <summary>NOMI City has its own light: the cars wear its lacquer there.</summary>
+        public static void Relook()
+        {
+            Shader s = NomiCity.On ? Shader.Find("NOMI/Arac") : bodyShader; if (s == null) return;
+            foreach (Material m in paints.Values) if (m != null) m.shader = s; foreach (Material m in new[] { tailOn, tailOff, burnt }) if (m != null) m.shader = s;
         }
         public static Material Paint(Color c)
         {

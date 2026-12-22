@@ -854,11 +854,11 @@ namespace ViceCity
             {
                 Vector3 p = spawnPos;
                 if (GameManager.I != null && GameManager.I.City != null) p = GameManager.I.City.SpawnPoint;
-                if (OrtakoyMap.PlayerInside) p = OrtakoyMap.SpawnPoint;
+                if (OrtakoyMap.PlayerInside) p = OrtakoyMap.SpawnPoint; if (NomiCity.On) p = NomiCity.Spawn;
                 Teleport(p, 0f);
                 if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Splash, 0.7f);
             }
-            if (GameManager.I != null && GameManager.I.City != null && !OrtakoyMap.PlayerInside)
+            if (GameManager.I != null && GameManager.I.City != null && !(OrtakoyMap.PlayerInside || NomiCity.On))
             {
                 // the world now reaches far out to sea (the far island lies east of the city)
                 Vector3 pos = transform.position;

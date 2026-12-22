@@ -167,7 +167,7 @@ namespace ViceCity
         void Update()
         {
             if (root != null && root.activeSelf && Time.unscaledTime > next) { next = Time.unscaledTime + 0.5f; UpdateInfo(); }
-            if (root != null && root.activeSelf && Input.GetKeyDown(KeyCode.Escape) && Application.isFocused) Close();
+            if (root != null && root.activeSelf && GInput.GetKeyDown(KeyCode.Escape) && Application.isFocused) Close();
         }
 
         public void Close() { if (root != null) root.SetActive(false); }

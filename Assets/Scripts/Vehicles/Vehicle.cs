@@ -77,7 +77,12 @@ namespace ViceCity
         public float maxHealth = 100f;
         public float SpeedKmh { get; private set; }
         /// <summary>Display gear: -1 reverse, 0 neutral, 1..6 forward (derived from speed ratio).</summary>
-        public int Gear
+        public int Gear { get { return manual && driver != null ? WheelSupport.GearNow : AutoGear; } }
+        /// <summary>The player shifts by hand (steering wheel with paddles or an H shifter).</summary>
+        bool manual; float pedalBrake;
+        /// <summary>Engine speed 0..1 while shifting by hand, else -1 (then it follows from the speed).</summary>
+        public float ManualRev { get { return manual && driver != null && rb != null ? WheelSupport.Rev(Vector3.Dot(rb.linearVelocity, transform.forward), def.maxSpeed / 3.6f * Cheats.CarSpeed * tune, inputThrottle) : -1f; } }
+        public int AutoGear
         {
             get
             {
@@ -493,13 +498,15 @@ namespace ViceCity
                 // smoothed steering: keys / the touch stick ramp in over ~0.2 s and centre quickly, so the car stops darting
                 float rawSteer = canDrive ? GInput.GetAxisRaw("Horizontal") : 0f;
                 bool returning = Mathf.Abs(rawSteer) < Mathf.Abs(smoothSteer) || rawSteer * smoothSteer < 0f;
-                smoothSteer = Mathf.MoveTowards(smoothSteer, rawSteer, dt * (returning ? 9f : 4.5f));
+                smoothSteer = Mathf.MoveTowards(smoothSteer, rawSteer, dt * (WheelSupport.On ? 30f : returning ? 9f : 4.5f));
                 inputSteer = smoothSteer;
-                inputBrake = canDrive && GInput.GetKey(KeyCode.Space) ? 1f : 0f;
+                inputBrake = canDrive && GInput.GetKey(KeyCode.Space) ? 1f : canDrive ? WheelSupport.Hand : 0f;
+                manual = canDrive && air == null && !def.boat && WheelSupport.Manual;
+                if (manual) { float keys = WheelSupport.Keys("Vertical"); inputThrottle = Mathf.Clamp01(WheelSupport.Gas + keys); pedalBrake = Mathf.Clamp01(WheelSupport.Brake - keys); }
                 if (canDrive && QaThrottle != 0f) { inputThrottle = QaThrottle; inputSteer = QaSteer; inputBrake = 0f; }
                 bool nitroAllowed = def.cls != VehicleClass.Service && !def.boat;
                 NitroActive = canDrive && nitroAllowed && GInput.GetKey(KeyCode.LeftShift)
-                              && Mathf.Abs(inputThrottle) > 0.1f && Nitro > 2f && SpeedKmh > 6f;
+                              && Mathf.Abs(inputThrottle) > 0.1f && Nitro > 2f && SpeedKmh > 6f && (!manual || WheelSupport.GearNow > 0);
                 if (NitroActive)
                 {
                     inputThrottle = 1f;
@@ -514,7 +521,7 @@ namespace ViceCity
                 SpeedKmh =new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z).magnitude * 3.6f;
                 if (AudioManager.I != null)
                 {
-                    AudioManager.I.SetEngine(true, Mathf.Clamp01(SpeedKmh / def.maxSpeed), Mathf.Abs(inputThrottle));
+                    AudioManager.I.SetEngine(true, Mathf.Clamp01(SpeedKmh / def.maxSpeed), Mathf.Abs(inputThrottle), ManualRev);
                     // tyre squeal when the car slides sideways or the handbrake is on at speed
                     float lateral = Mathf.Abs(Vector3.Dot(rb.linearVelocity, transform.right));
                     float slip = Mathf.Clamp01((lateral - 2.5f) / 7f);
@@ -836,6 +843,19 @@ namespace ViceCity
                 Vector3 flat = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
                 rb.AddForce(-flat * (rb.mass * 1.8f * inputBrake), ForceMode.Force);
             }
+            else if (manual && driver != null)
+            {
+                int g = WheelSupport.GearNow; float way = g < 0 ? -1f : 1f, top, pull = WheelSupport.Pull(forward * way, maxMs, out top);
+                bool free = g == 0 || WheelSupport.Clutch > 0.85f; Vector3 roll = Vector3.Project(rb.linearVelocity, transform.forward);
+                if (pedalBrake > 0.03f) rb.AddForce(-roll * rb.mass * 1.9f * pedalBrake, ForceMode.Force);
+                if (inputThrottle > 0.05f && !free)
+                {
+                    if (pull > 0f) rb.AddForce(transform.forward * way * accel * pull * inputThrottle * rb.mass, ForceMode.Force);
+                    if (forward * way < -1f) rb.AddForce(-roll.normalized * rb.mass * Mathf.Min(9f, roll.magnitude * 2.2f), ForceMode.Force);
+                }
+                else rb.AddForce(-roll * rb.mass * (free ? 0.12f : 0.55f), ForceMode.Force);
+                if (!free && !NitroActive && forward * way > top + 0.4f) rb.AddForce(-roll.normalized * rb.mass * Mathf.Min(5f, roll.magnitude * 1.1f), ForceMode.Force);   // too low a gear: the engine holds the car back, firmly but never like a wall
+            }
             else if (inputThrottle > 0.05f)
             {
                 if (forward < maxMs)
@@ -846,7 +866,7 @@ namespace ViceCity
             else if (inputThrottle < -0.05f)
             {
                 if (forward > 0.5f)
-                    rb.AddForce(-Vector3.Project(rb.linearVelocity, transform.forward) * rb.mass * 1.9f, ForceMode.Force);
+                    rb.AddForce(-Vector3.Project(rb.linearVelocity, transform.forward) * rb.mass * 1.9f * (driver != null && WheelSupport.On ? -inputThrottle : 1f), ForceMode.Force);   // a pedal brakes as hard as it is pressed
                 else if (forward > -maxMs * 0.35f)
                     rb.AddForce(transform.forward * accel * 0.6f * inputThrottle * rb.mass, ForceMode.Force);
             }
@@ -1629,5 +1649,34 @@ namespace ViceCity
     public class VehicleWheelHolder : MonoBehaviour
     {
         public List<WheelVisual> Wheels;
+    }
+}
+
+namespace ViceCity
+{
+    /// <summary>QA: tells every time a car loses speed or stands still for a physics step without a reason, and what it touched.</summary>
+    public class BumpWatch : MonoBehaviour
+    {
+        public static string Tag = ""; public static int Count; public static float Worst;
+        Rigidbody rb; Vector3 pos, vel; string touch = "", old = ""; bool have;
+        void Awake() { rb = GetComponent<Rigidbody>(); }
+        public void Reset0() { have = false; Count = 0; Worst = 0f; }
+        void FixedUpdate()
+        {
+            Vector3 p = rb.position, v = rb.linearVelocity; p.y = 0f; v.y = 0f;
+            if (have && vel.magnitude > 4f)
+            {
+                float want = vel.magnitude * Time.fixedDeltaTime, went = (p - pos).magnitude, loss = vel.magnitude - v.magnitude;
+                if (went < want * 0.7f || loss > 0.9f) { Count++; Worst = Mathf.Max(Worst, loss); if (Count <= 6) Debug.Log("[bump] " + Tag + " went=" + (went / want).ToString("0.00") + " loss=" + loss.ToString("0.0") + " of " + vel.magnitude.ToString("0") + " y=" + rb.position.y.ToString("0.00") + " at " + (rb.position - OrtakoyMap.Offset).ToString("0.0") + " touch:" + old + touch); }
+            }
+            pos = p; vel = v; have = true; old = touch; touch = "";
+        }
+        void Note(Collision c, string k)
+        {
+            MeshRenderer r = c.collider.GetComponent<MeshRenderer>(); string s = " " + k + c.collider.name + (r != null ? ":" + r.sharedMaterial.name : "");
+            for (int i = 0; i < Mathf.Min(3, c.contactCount); i++) s += c.GetContact(i).normal.ToString("0.0") + "/" + c.GetContact(i).thisCollider.GetType().Name[0]; if (touch.Length < 300) touch += s;
+        }
+        void OnCollisionEnter(Collision c) { Note(c, "+"); }
+        void OnCollisionStay(Collision c) { Note(c, ""); }
     }
 }

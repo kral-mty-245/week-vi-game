@@ -140,7 +140,7 @@ namespace ViceCity
         {
             get
             {
-                if (!Mobile) return Gamepad.current;
+                if (!Mobile) { Gamepad cur = Gamepad.current; return cur != null && WheelSupport.Owns(cur) ? null : cur; }
                 if (!padsOff)
                 {
                     padsOff = true;
@@ -215,7 +215,8 @@ namespace ViceCity
 
         public static bool GetKey(KeyCode k)
         {
-            if (Input.GetKey(k) || held.Contains(k)) return true;
+            if (WheelSupport.Busy) return false;
+            if (Input.GetKey(k) || held.Contains(k) || WheelSupport.Key(k, false)) return true;
             var b = PadButton(k);
             return b != null && b.isPressed;
         }
@@ -234,7 +235,8 @@ namespace ViceCity
 
         public static bool GetKeyDown(KeyCode k)
         {
-            if (Input.GetKeyDown(k)) return true;
+            if (WheelSupport.Busy || WheelSupport.Asking && (k == KeyCode.Escape || k == KeyCode.Return)) return false;
+            if (Input.GetKeyDown(k) || WheelSupport.Key(k, true)) return true;
             int f;
             if (pressed.TryGetValue(k, out f) && Time.frameCount == f + 1) return true;
             var b = PadButton(k);
@@ -247,7 +249,7 @@ namespace ViceCity
         /// <summary>Phone toggle: Ctrl+O on the keyboard, the phone button on touch, D-pad down on a gamepad.</summary>
         public static bool PhoneDown()
         {
-            if (Time.frameCount == phonePress + 1) return true;
+            if (Time.frameCount == phonePress + 1 || WheelSupport.PhoneDown) return true;
             Gamepad g = Pad;
             return g != null && g.dpad.down.wasPressedThisFrame;
         }
@@ -257,7 +259,9 @@ namespace ViceCity
 
         public static float GetAxisRaw(string axis)
         {
-            float v = Input.GetAxisRaw(axis);
+            if (WheelSupport.Busy) return 0f;
+            float v = WheelSupport.Present ? WheelSupport.Keys(axis) : Input.GetAxisRaw(axis);
+            if (WheelSupport.On) v += axis == "Horizontal" ? (InCar ? WheelSupport.Steer : 0f) : axis == "Vertical" ? WheelSupport.Gas - WheelSupport.Brake : 0f;      // on foot the pedals walk
             Gamepad g = Pad;
             if (axis == "Horizontal")
             {
@@ -296,6 +300,7 @@ namespace ViceCity
             lookLatch = Time.frameCount;
             lookFrame = pendingLook / Mathf.Max(1f, Screen.height) * 80f;   // a full-height swipe = 80 mouse units
             pendingLook = Vector2.zero;
+            if (WheelSupport.On && !InCar && !WheelSupport.Menu) lookFrame += WheelSupport.Cross * (Time.unscaledDeltaTime * 60f * 1.1f * GameSettings.PadLook);
             Gamepad g = Pad;
             if (g != null)
             {
@@ -315,7 +320,8 @@ namespace ViceCity
 
         public static bool GetMouseButton(int b)
         {
-            if (UseMouse && Input.GetMouseButton(b)) return true;
+            if (WheelSupport.Busy) return false;
+            if (UseMouse && Input.GetMouseButton(b) || b < 2 && WheelSupport.Key(b == 0 ? KeyCode.Mouse0 : KeyCode.Mouse1, false)) return true;
             if (b == 0)
             {
                 if (fireHeld) return true;
@@ -333,7 +339,8 @@ namespace ViceCity
 
         public static bool GetMouseButtonDown(int b)
         {
-            if (UseMouse && Input.GetMouseButtonDown(b)) return true;
+            if (WheelSupport.Busy) return false;
+            if (UseMouse && Input.GetMouseButtonDown(b) || b == 0 && WheelSupport.Key(KeyCode.Mouse0, true)) return true;
             if (b == 0)
             {
                 if (Time.frameCount == firePress + 1) return true;

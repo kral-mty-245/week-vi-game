@@ -28,18 +28,19 @@ namespace ViceCity
         /// <summary>Choice i on a pad: 0 = west (X / square), 1 = north (Y / triangle), 2 = east (B / circle).</summary>
         public static string PadGlyph(int i)
         {
-            PadSupport.Style st = PadSupport.Current;
+            PadSupport.Style st = WheelSupport.On ? (WheelSupport.Signs ? PadSupport.Style.PS : PadSupport.Style.Xbox) : PadSupport.Current;
             if (st == PadSupport.Style.PS) return i == 0 ? "□" : i == 1 ? "△" : "○";
             if (st == PadSupport.Style.Switch) return i == 0 ? "Y" : i == 1 ? "X" : "A";
             return i == 0 ? "X" : i == 1 ? "Y" : "B";
         }
         public static Color PadColor(int i)
         {
-            if (PadSupport.Current == PadSupport.Style.PS) return i == 0 ? new Color(0.95f, 0.5f, 0.8f) : i == 1 ? new Color(0.3f, 0.9f, 0.75f) : new Color(1f, 0.35f, 0.35f);
-            return i == 0 ? new Color(0.3f, 0.55f, 1f) : i == 1 ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 0.3f, 0.3f);
+            if (WheelSupport.On ? WheelSupport.Signs : PadSupport.Current == PadSupport.Style.PS) return i == 0 ? new Color(0.95f, 0.5f, 0.8f) : i == 1 ? new Color(0.3f, 0.9f, 0.75f) : new Color(1f, 0.35f, 0.35f);
+            return i == 0 ? new Color(0.68f, 0.85f, 1f) : i == 1 ? new Color(1f, 0.93f, 0.55f) : new Color(1f, 0.66f, 0.64f);
         }
         public static bool PadPressed(int i)
         {
+            if (WheelSupport.Answer(i)) return true;
             UnityEngine.InputSystem.Gamepad g = GInput.Mobile ? null : UnityEngine.InputSystem.Gamepad.current;
             if (g == null) return false;
             return (i == 0 ? g.buttonWest : i == 1 ? g.buttonNorth : g.buttonEast).wasPressedThisFrame;
@@ -128,7 +129,7 @@ namespace ViceCity
             float x0 = (Screen.width - (n * w + (n - 1) * gap)) * 0.5f;
             float y = Screen.height * (touch ? 0.4f : 0.7f);   // touch: above the round buttons, or the third answer also pressed KOŞ / ŞARJÖR
             area = new Rect(x0, y, n * w + (n - 1) * gap, h);
-            bool pad = !touch && GInput.PadConnected;
+            bool pad = !touch && (GInput.PadConnected || WheelSupport.On);
             float a = Mathf.Clamp01((until - Time.unscaledTime) * 2f) * Mathf.Clamp01((Time.unscaledTime - shownAt) * 6f);
             Color old = GUI.color;
             for (int i = 0; i < n; i++)
@@ -141,7 +142,7 @@ namespace ViceCity
                 {
                     Color t = pad ? PadColor(i) : Tints[i]; t.a = a;
                     GUI.color = t;
-                    GUI.Label(new Rect(r.x + 4f, r.y, fs * (pad ? 2.6f : 1.6f), h), pad ? "(" + PadGlyph(i) + ")" : "[" + KeyNames[i] + "]", keyStyle);
+                    GUI.Label(new Rect(r.x + 4f, r.y, fs * (pad ? 2.6f : 1.6f), h), pad ? "<size=" + Mathf.RoundToInt(fs * ("□△○".Contains(PadGlyph(i)) ? 1.7f : 1f)) + ">" + PadGlyph(i) + "</size>" : "[" + KeyNames[i] + "]", keyStyle);
                 }
                 // colour bar on the left edge
                 Color bar = Tints[i]; bar.a = a;

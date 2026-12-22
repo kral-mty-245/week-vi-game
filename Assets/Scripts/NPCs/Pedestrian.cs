@@ -508,6 +508,7 @@ namespace ViceCity
         /// </summary>
         Vector3 PickWalkTarget()
         {
+            if (NomiCity.On && NomiCity.I != null) return NomiCity.I.PedTarget(transform.position, rng, transform.forward);
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null) return OrtakoyMap.I.PedTarget(transform.position, rng, transform.forward);
             int bz = BigBuildingZones.ZoneAt(Home);
             if (bz >= 0) return IndoorWalkTarget(bz);

@@ -112,6 +112,7 @@ namespace ViceCity
         void Update()
         {
             PadSupport.Ensure();
+            WheelSupport.Ensure();
             StreetEvents.Ensure();
             if (Phase == GamePhase.Playing) SocialFeed.Tick();
             VehicleJobs.Ensure();
@@ -176,7 +177,7 @@ namespace ViceCity
             if (GInput.GetKeyDown(KeyCode.F5) && Phase == GamePhase.Playing) SaveGame(true);
             if (GInput.GetKeyDown(KeyCode.F9) && !FilmSet.Active && SaveSystem.Exists(SaveSystem.Slot) && Phase == GamePhase.Playing) { LoadGame(); }
 
-            if (GInput.GetKeyDown(KeyCode.Escape) && Application.isFocused)
+            if (GInput.GetKeyDown(KeyCode.Escape) && (Application.isFocused || WheelQa.On))
             {
                 if (GraphicsMenu.IsOpen) return;   // the graphics menu closes itself
                 if (InCutscene)
@@ -634,7 +635,7 @@ namespace ViceCity
             Vector3 pos = LastSafePosition;
             if (City != null) pos = City.SpawnPoint;
             if (!LastDeathWasArrest && CityGenerator.HospitalDoor != Vector3.zero) pos = CityGenerator.HospitalDoor;
-            if (OrtakoyMap.PlayerInside) pos = OrtakoyMap.SpawnPoint;
+            if (OrtakoyMap.PlayerInside) pos = OrtakoyMap.SpawnPoint; if (NomiCity.On) pos = NomiCity.Spawn;
             if (Player != null && Player.Avatar != null) { Ragdoll rd = Player.Avatar.GetComponent<Ragdoll>(); if (rd != null && rd.Active) rd.Deactivate(Player.transform); }
             LastDamageSource = null;
             // the player may have died inside a car: get out first, otherwise the car drags them back
@@ -798,7 +799,7 @@ namespace ViceCity
         {
             GameSave s = new GameSave();
             s.profileName = ProfileName;
-            s.map = OrtakoyMap.GameMode ? 2 : 0;
+            s.map = NomiCity.On ? 3 : OrtakoyMap.GameMode ? 2 : 0;
             s.money = Money; s.xp = Xp; s.level = Level;
             s.health = Health; s.armor = Armor; s.wanted = Wanted;
             if (Player != null)

@@ -1,0 +1,4 @@
+Bu klasordeki doku setleri CC0 1.0 (kamu mali) lisanslidir, ticari oyunda serbestce kullanilir.
+Poly Haven (polyhaven.com/license): asphalt_02, clean_asphalt, concrete_wall_007, concrete_floor_02, brown_mud_dry, rust_coarse_01, rusty_metal_04, plastered_wall, white_rough_plaster, bark_brown_02, palm_tree_bark
+ambientCG (docs.ambientcg.com/license): Grass004, AsphaltDamageSet001, Leaking012A, Leaking017A, LeafSet024
+Indirme: 2026-12-22, 2K JPG, toplam 208,3 MB. Poly Haven dosyalari sitenin MD5 koduyla dogrulandi.

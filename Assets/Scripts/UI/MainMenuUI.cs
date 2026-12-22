@@ -9,7 +9,7 @@ namespace ViceCity
     {
         public Action<bool> OnStart;
         /// <summary>Starts a new story in the Ortaköy map.</summary>
-        public Action OnOrtakoy;
+        public Action OnOrtakoy, OnNomi;
         /// <summary>6.0: starts a new story.</summary>
         public Action OnStoryStart;
         private GameObject playModal;
@@ -213,6 +213,11 @@ namespace ViceCity
             Button city = UIFactory.Button(card, "City", "ŞEHİR", ToggleCity, UITheme.Amber, 20);
             SetRect(city.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -330 - 0.13f * 400), new Vector2(-44, -280 - 0.13f * 400));
             cityLabel = UIFactory.ButtonText(city);
+            if (!GInput.Mobile)
+            {
+                Button whl = UIFactory.Button(card, "Wheel", "DİREKSİYON ►", WheelSupport.OpenWheel, UITheme.Violet, 20);
+                SetRect(whl.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -330 - 0.24f * 400), new Vector2(-44, -280 - 0.24f * 400));
+            }
             RefreshSettingsLabels();
 
             Button close = UIFactory.Button(card, "Close", "KAPAT", () => settingsModal.SetActive(false), UITheme.Cyan, 24);
@@ -371,8 +376,10 @@ namespace ViceCity
             SetRect(head.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -90));
             Text note = UIFactory.Label(cityModal.transform, "Note", "Kayıt bu şehre bağlı kalır. Devam Et seni hep seçtiğin şehre götürür.", 17, UITheme.Muted, TextAnchor.UpperCenter);
             SetRect(note.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -190), new Vector2(0, -152));
-            CityCard(cityModal.transform, 0.06f, 0.49f, "LOS ANGELES", "Neon, sahil ve gökdelenler. Büyük serbest şehir, işler, yarışlar, soygunlar.", UITheme.Cyan, () => Confirm("LOS ANGELES", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); StartGame(false); }));
-            CityCard(cityModal.transform, 0.51f, 0.94f, "ORTAKÖY", "İstanbul, Beşiktaş. Mecidiye Mahallesi: gerçek sokaklar, cami, köprü, Boğaz ve kapısından girilen dükkânlar.", UITheme.Amber, () => Confirm("ORTAKÖY", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnOrtakoy != null) OnOrtakoy(); }));
+            bool nomi = NomiCity.Available;
+            if (nomi) CityCard(cityModal.transform, 0.68f, 0.96f, "NOMI CITY", "Yeni kurgusal şehir. Şimdilik yalnız merkez bölgesi hazır, geri kalanı yapım aşamasında.", UITheme.Pink, () => Confirm("NOMI CITY", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnNomi != null) OnNomi(); }));
+            CityCard(cityModal.transform, nomi ? 0.04f : 0.06f, nomi ? 0.32f : 0.49f, "LOS ANGELES", "Neon, sahil ve gökdelenler. Büyük serbest şehir, işler, yarışlar, soygunlar.", UITheme.Cyan, () => Confirm("LOS ANGELES", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); StartGame(false); }));
+            CityCard(cityModal.transform, nomi ? 0.36f : 0.51f, nomi ? 0.64f : 0.94f, "ORTAKÖY", "İstanbul, Beşiktaş. Mecidiye Mahallesi: gerçek sokaklar, cami, köprü, Boğaz ve kapısından girilen dükkânlar.", UITheme.Amber, () => Confirm("ORTAKÖY", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnOrtakoy != null) OnOrtakoy(); }));
             Button back = UIFactory.Button(cityModal.transform, "Back", "VAZGEÇ", () => cityModal.SetActive(false), UITheme.Muted, 22);
             SetRect(back.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-140, 50), new Vector2(140, 110));
             cityModal.SetActive(false);
@@ -383,7 +390,7 @@ namespace ViceCity
             Button card = UIFactory.Button(parent, "City" + title, "", pick, color, 20);
             SetRect(card.GetComponent<RectTransform>(), new Vector2(x0, 0.24f), new Vector2(x1, 0.76f), Vector2.zero, Vector2.zero);
             Text t = UIFactory.Label(card.transform, "Title", title, 64, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display);
-            SetRect(t.rectTransform, new Vector2(0, 0.45f), new Vector2(1, 0.8f), Vector2.zero, Vector2.zero);
+            SetRect(t.rectTransform, new Vector2(0, 0.45f), new Vector2(1, 0.8f), Vector2.zero, Vector2.zero); t.resizeTextForBestFit = true; t.resizeTextMinSize = 24; t.resizeTextMaxSize = 64;
             Text b = UIFactory.Label(card.transform, "Body", body, 19, UITheme.White, TextAnchor.UpperCenter);
             SetRect(b.rectTransform, new Vector2(0.08f, 0.1f), new Vector2(0.92f, 0.42f), Vector2.zero, Vector2.zero);
         }

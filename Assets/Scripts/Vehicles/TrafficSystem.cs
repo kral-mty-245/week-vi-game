@@ -83,7 +83,7 @@ namespace ViceCity
         void Update()
         {
             if (InteriorManager.I != null && InteriorManager.I.Inside && !ShopPortals.Inside && !NetSession.HostingOthers) return;
-            if (OrtakoyMap.PlayerInside) return;   // Vice City traffic / people pause while the player is in Ortaköy
+            if ((OrtakoyMap.PlayerInside || NomiCity.On)) return;   // Vice City traffic / people pause while the player is in Ortaköy
             TrafficSignals.TickProps(Time.deltaTime);
             tick += Time.deltaTime;
             if (tick < 0.25f) return;

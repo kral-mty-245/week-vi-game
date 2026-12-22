@@ -631,6 +631,7 @@ namespace ViceCity
             if (dash == null) return;
             float dt = Mathf.Min(0.05f, Time.deltaTime), kmh = v.SpeedKmh, part = Mathf.Clamp01(kmh / Mathf.Max(1f, v.def.maxSpeed)) * 5f, inGear = part >= 5f ? 1f : part - Mathf.Floor(part);
             float want = kmh < 2f ? 0.9f + Mathf.Abs(GInput.GetAxisRaw("Vertical")) * 2.4f : 1.4f + inGear * 4.9f, hp = v.maxHealth > 0f ? Mathf.Clamp01(v.health / v.maxHealth) : 1f;
+            if (v.ManualRev >= 0f) want = 0.4f + v.ManualRev * 6.4f;
             rev = Mathf.Lerp(rev, want, 1f - Mathf.Exp(-9f * dt)); spd = Mathf.Lerp(spd, kmh, 1f - Mathf.Exp(-12f * dt));
             nSpeed.localRotation = Quaternion.Euler(0f, 0f, 135f - 270f * Mathf.Clamp01(spd / 320f)); nRev.localRotation = Quaternion.Euler(0f, 0f, 135f - 270f * Mathf.Clamp01((rev + Mathf.Sin(Time.time * 31f) * 0.03f) / 8f));
             nFuel.localRotation = Quaternion.Euler(0f, 0f, -32f); nHeat.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Lerp(126f, 204f, hp));   // a damaged engine runs hot
