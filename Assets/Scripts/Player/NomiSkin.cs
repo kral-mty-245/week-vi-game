@@ -44,6 +44,7 @@ namespace ViceCity
             Attach(rig, root, "NOMI_HandR", rig.handR != null ? rig.handR : rig.elbowR, false, rig.handL != null ? rig.handL : rig.elbowL);
             Attach(rig, root, "NOMI_FootL", foot, false, footR);
             Attach(rig, root, "NOMI_FootR", footR, false, foot);
+            NomiDoll doll = rig.gameObject.AddComponent<NomiDoll>(); rig.doll = doll;
             // NOMI's hands float further out than a person's: weapons go into the visible hand
             if (rig.handR != null)
             {
@@ -55,9 +56,10 @@ namespace ViceCity
                     grip.SetParent(rig.handR, false);
                     grip.position = hand.bounds.center;
                     grip.localScale = Vector3.one * 1.6f;   // or the gun disappears inside the big round hand
-                    rig.handR = grip;
+                    rig.handR = grip; doll.grip = grip;
                 }
             }
+            doll.Rest(rig);
             rig.gameObject.name = rig.gameObject.name + "_NOMI";
             return true;
         }
@@ -105,6 +107,53 @@ namespace ViceCity
     }
 
     /// <summary>
+    /// NOMI has floating hands, so they may not swing on the long arms of the hidden person (they flew over his head with a gun and out of the car).
+    /// His hands follow the movement of the arms from where they were designed; at the wheel every part has its own place in the seat.
+    /// </summary>
+    public class NomiDoll : MonoBehaviour
+    {
+        class Part { public Transform t, joint; public Vector3 lp, ls, mid, at, jointAt; public Quaternion lr, rr; public int kind, side; }
+        CharacterRig rig; readonly System.Collections.Generic.List<Part> parts = new System.Collections.Generic.List<Part>(); public Transform grip; Vector3 gripLp, hips0; float cab, aim, low; bool limp;
+
+        public void Rest(CharacterRig r)
+        {
+            rig = r; hips0 = r.transform.InverseTransformPoint(r.hips.position); if (grip != null) gripLp = grip.localPosition; low = 9f;
+            foreach (Transform t in r.GetComponentsInChildren<Transform>(true))
+            {
+                int kind = t.name == "NOMI_Head" ? 0 : t.name == "NOMI_Body" ? 1 : t.name == "NOMI_HandL" || t.name == "NOMI_HandR" ? 2 : t.name == "NOMI_FootL" || t.name == "NOMI_FootR" ? 3 : -1; if (kind < 0) continue; Renderer[] rs = t.GetComponentsInChildren<Renderer>(true); if (rs.Length == 0) continue;
+                Bounds b = rs[0].bounds; for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds); Vector3 at = r.transform.InverseTransformPoint(b.center); if (kind == 1) low = r.transform.InverseTransformPoint(b.min).y;
+                parts.Add(new Part { t = t, joint = t.parent, lp = t.localPosition, lr = t.localRotation, ls = t.localScale, mid = t.InverseTransformPoint(b.center), at = at, jointAt = r.transform.InverseTransformPoint(t.parent.position), rr = Quaternion.Inverse(r.transform.rotation) * t.rotation, kind = kind, side = at.x < 0f ? -1 : 1 });
+            }
+        }
+
+        public void Pose()
+        {
+            CharacterAnimator a = rig.anim; bool l = a == null || !a.enabled || a.Dead; if (l && limp) return; limp = l;
+            foreach (Part p in parts) { p.t.localPosition = p.lp; p.t.localRotation = p.lr; p.t.localScale = p.ls; } if (grip != null) grip.localPosition = gripLp; if (l) { cab = aim = 0f; return; }
+            Transform root = rig.transform; float dt = Time.deltaTime; bool sit = a.Seated && !a.Aiming && a.SeatLean > 1f && a.SeatLean < 20f; cab = Mathf.MoveTowards(cab, sit ? 1f : 0f, dt * 5f); aim = Mathf.MoveTowards(aim, a.Aiming ? 1f : 0f, dt * 6f); float k = Mathf.SmoothStep(0f, 1f, cab);
+            Vector3 shift = root.InverseTransformPoint(rig.hips.position) - hips0; float z = Mathf.Max(0.2f, root.lossyScale.y), seat = 0.78f - 0.10f / z, small = 0.59f * Mathf.Sqrt(z / 0.945f) / z; Transform wheel = null;
+            if (k > 0f) { PlayerController pc = GetComponentInParent<PlayerController>(); if (pc != null && pc.CurrentVehicle != null && pc.CurrentVehicle.body != null) wheel = pc.CurrentVehicle.body.Steer; }
+            foreach (Part p in parts)
+            {
+                Vector3 to = root.InverseTransformPoint(p.t.TransformPoint(p.mid));
+                if (p.kind == 2)
+                {
+                    Vector3 j = root.InverseTransformPoint(p.joint.position), d = j - p.jointAt - shift; d.y *= 0.62f; to = p.at + shift + d;
+                    float front = Mathf.Clamp01((to.z - 0.12f) * 3f); to.x = Mathf.Lerp(to.x, Mathf.Clamp(j.x, -0.26f, 0.26f), Mathf.Max(front * 0.35f, aim * 0.85f)); if (Mathf.Abs(to.x) < 0.3f && to.z < 0.34f && to.z > -0.2f && aim > 0f) to.z = Mathf.Lerp(to.z, 0.34f, aim); to.y -= 0.14f * aim;
+                }
+                else if (k <= 0f) continue;
+                if (k > 0f)
+                {
+                    Vector3 c = p.at; c.y = seat + (p.at.y - low) * small; c.x *= small;
+                    if (p.kind < 2) c.x += 0.05f / z; if (p.kind == 0) c.z += 0.02f; else if (p.kind == 2) c = wheel != null ? root.InverseTransformPoint(wheel.position + root.right * (0.17f * p.side) - root.forward * 0.02f) : new Vector3(0.23f * p.side, seat + 0.55f, 0.55f); else if (p.kind == 3) c = new Vector3(0.15f * p.side, seat - 0.09f / z, 0.52f / z);
+                    to = Vector3.Lerp(to, c, k); p.t.rotation = Quaternion.Slerp(p.t.rotation, root.rotation * p.rr, k); p.t.localScale = p.ls * Mathf.Lerp(1f, p.kind == 2 ? 0.62f : p.kind == 3 ? 0.7f : small, k);
+                }
+                p.t.position += root.TransformPoint(to) - p.t.TransformPoint(p.mid); if (p.kind == 2 && grip != null && p.joint == grip.parent) grip.position = p.t.TransformPoint(p.mid);
+            }
+        }
+    }
+
+    /// <summary>
     /// Realistic people for NOMI City (made with MakeHuman from CC0 parts, see Kaynak/insan.py): a skinned body on 22 bones that follows the box rig.
     /// Walking, running, standing and talking use real motion clips (Quaternius, CC0, Resources/NomiInsan/hareket.bytes); everything else (aiming,
     /// gestures, driving, ragdoll...) is copied from the rig's joints. All rotations are "against the pose standing with hanging arms", so clips and rig fit every body.
@@ -117,9 +166,10 @@ namespace ViceCity
         static readonly string[] Men = { "e1", "e2", "e4", "e5", "e6", "e8" }, MenDark = { "e3", "e7" }, Women = { "k1", "k3", "k4", "k5", "k6", "k8" }, WomenDark = { "k2", "k7" };
         static System.Collections.Generic.Dictionary<string, Clip> clips;
 
-        CharacterRig rig; Transform[] b; Vector3 pelvis; float leg, k = 1f, wU, wL, air, t, tp, fade = 1f, rate = 1f, own; Clip cur, prev; string curName; bool formal; Material mat; SkinnedMeshRenderer[] sk; int skip; bool still;
+        CharacterRig rig; Transform[] b; Vector3 pelvis; float leg, k = 1f, wU, wL, air, t, tp, fade = 1f, rate = 1f, own; Clip cur, prev; string curName; bool formal; Material mat; SkinnedMeshRenderer[] sk; int skip; bool still, shade = true; float pend, limpT; bool cabin; static int eyeFrame = -1; static Vector3 eyeAt;
         readonly Quaternion[] W = new Quaternion[22], Q = new Quaternion[22];
 
+        public static bool Off;
         static bool Load()
         {
             if (clips != null) return clips.Count > 0; clips = new System.Collections.Generic.Dictionary<string, Clip>(); TextAsset ta = Resources.Load<TextAsset>("NomiInsan/hareket"); if (ta == null) return false;
@@ -191,14 +241,17 @@ namespace ViceCity
 
         public void Pose(CubeAnimator c)
         {
-            if (b == null || rig.anim == null) return; float dt = Time.deltaTime; CharacterAnimator a = rig.anim; bool limp = !a.enabled || a.Dead;
+            if (Off || b == null || rig.anim == null) return; float dt = Time.deltaTime + pend; pend = 0f; CharacterAnimator a = rig.anim; bool limp = !a.enabled || a.Dead;
             // far away or behind the camera: a few updates a second are enough
-            bool seen = false; for (int i = 0; i < sk.Length; i++) if (sk[i].isVisible) seen = true; if (!seen && !limp && ++skip % 12 != 0) { t += dt * 30f * rate; return; }
+            bool seen = false; for (int i = 0; i < sk.Length; i++) if (sk[i].isVisible) seen = true; if (!seen && !limp && ++skip % 12 != 0) { pend = Mathf.Min(dt, 0.5f); return; }
+            if (eyeFrame != Time.frameCount) { eyeFrame = Time.frameCount; Camera ec = Camera.main; if (ec != null) eyeAt = ec.transform.position; }
+            float far = (transform.position - eyeAt).sqrMagnitude; bool sh = far < 60f * 60f; if (sh != shade) { shade = sh; foreach (SkinnedMeshRenderer r in sk) r.shadowCastingMode = sh ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
+            int every = limp || far < 28f * 28f ? 1 : far < 60f * 60f ? 2 : 4; if (every > 1 && (Time.frameCount + (int)(own * 97f)) % every != 0) { pend = dt; Hold(rig.handR, 17, 16); Hold(rig.handL, 9, 8); return; }
             float sp = a.Speed; air = a.Grounded || a.Seated ? 0f : air + dt; string ov = c != null && sp < 0.6f && a.Grounded ? c.BaseOverride : null; bool q = !limp && !a.Swimming && !a.Seated && !a.Flipping;
             float need = leg * k * rig.transform.lossyScale.y; string n = "idle"; float rt = 1f;
             if (!string.IsNullOrEmpty(ov)) { if (ov == "talk_loop") n = "talk"; else if (ov == "listen_loop" || ov == "wait_idle") n = "idle"; else q = false; }
             else if (air > 0.35f) n = "fall"; else if (a.Crouching) { n = sp > 0.3f ? "crouch_walk" : "crouch"; if (sp > 0.3f) rt = Rate(n, sp, need); }
-            else if (sp < 0.2f) n = a.Talking ? "talk" : "idle"; else if (sp < 2.4f) { n = formal ? "walk2" : "walk"; rt = Rate(n, sp, need); } else if (sp < 5.2f) { n = "jog"; rt = Rate(n, sp, need); } else { n = "sprint"; rt = Rate(n, sp, need); }
+            else if (sp < 0.2f) n = a.Talking ? "talk" : "idle"; else if (sp < 2.4f) { n = formal ? "walk2" : "walk"; rt = Rate(n, sp, need); } else if (sp < 4.8f) { n = "jog"; rt = Rate(n, sp, need); } else { n = "sprint"; rt = Rate(n, sp, need); }
             Go(n, rt); t += dt * 30f * rate; if (prev != null) { tp += dt * 30f * rate; fade += dt * 5f; if (fade >= 1f) prev = null; }
             bool act = c != null && c.Busy, hands = a.Aiming || a.CurrentGesture != CharacterAnimator.Gesture.None || act; float m = dt * 7f; if (limp) { wU = wL = 0f; } else { wU = Mathf.MoveTowards(wU, q && !hands ? 1f : 0f, m); wL = Mathf.MoveTowards(wL, q && !(act && sp < 0.6f) ? 1f : 0f, m); }
 
@@ -214,18 +267,39 @@ namespace ViceCity
             }
             W[0] = H; W[1] = Quaternion.Slerp(H, T, 0.4f); W[2] = Quaternion.Slerp(H, T, 0.75f); W[3] = T; W[4] = Quaternion.Slerp(T, D, 0.45f); W[5] = D; float look = c != null ? c.LookWeight : 0f;
             for (int i = 0; i < 22; i++) { bool l = i == 0 || i >= 10 && i <= 13 || i >= 18; float w = l ? wL : wU; if (i == 5) w *= 1f - look; else if (i == 4) w *= 1f - look * 0.5f; if (w > 0f) W[i] = w >= 1f ? Q[i] : Quaternion.Slerp(W[i], Q[i], w); }
-            Put(Vector3.Lerp(transform.InverseTransformPoint(rig.hips.position), pelvis + hip * leg, wL));
+            // at the wheel: the cars shrink the old big-headed figure, a real body sits at almost full size, leaning back with the legs stretched out
+            bool cab = !limp && a.Seated && !a.Aiming && a.SeatLean > 1f && a.SeatLean < 20f;
+            if (cab)
+            {
+                W[0] = Quaternion.Euler(-16f, 0f, 0f); W[1] = Quaternion.Euler(-15f, 0f, 0f); W[2] = Quaternion.Euler(-12f, 0f, 0f); W[3] = Quaternion.Euler(-9f, 0f, 0f); W[4] = Quaternion.Slerp(W[3], D, 0.6f); W[5] = D;
+                for (int s = 0; s < 2; s++) { int o = s * 8; float m1 = s == 0 ? -1f : 1f; W[6 + o] = W[3]; W[7 + o] = Quaternion.Euler(-44f, 0f, 5f * m1); W[8 + o] = Quaternion.Euler(-88f, -10f * m1, 0f); W[9 + o] = Quaternion.Euler(-78f, -12f * m1, 0f); W[10 + o] = Quaternion.Euler(-80f, 6f * m1, 0f); W[11 + o] = Quaternion.Euler(-36f, 4f * m1, 0f); W[12 + o] = W[13 + o] = Quaternion.Euler(-22f, 4f * m1, 0f); }
+            }
+            if (cab || cabin) { float z = rig.transform.localScale.y; transform.localScale = Vector3.one * (k * (cab ? Mathf.Min(0.95f, z * 1.29f) / Mathf.Max(0.2f, z) : 1f)); cabin = cab; }
+            // lying on the ground: legs and arms do not stay up in the air
+            limpT = limp ? limpT + dt : 0f; if (limpT > 0.5f) { Vector3 up = inv * Vector3.up; float w = Mathf.Clamp01((limpT - 0.5f) * 1.4f); for (int s = 0; s < 2; s++) { int o = s * 8; W[7 + o] = Fall(W[7 + o], up, w); W[8 + o] = Fall(W[8 + o], up, w); W[9 + o] = W[8 + o]; W[10 + o] = Fall(W[10 + o], up, w); W[11 + o] = Fall(W[11 + o], up, w); W[12 + o] = W[13 + o] = W[11 + o] * Quaternion.Euler(35f * w, 0f, 0f); } }
+            Put(cab ? transform.InverseTransformPoint(rig.transform.TransformPoint(new Vector3(0f, 0.78f, 0f)) + rig.transform.up * 0.08f) : Vector3.Lerp(transform.InverseTransformPoint(rig.hips.position), pelvis + hip * leg, wL));
             // what people hold follows the real hands
             if (!limp) { Hold(rig.handR, 17, 16); Hold(rig.handL, 9, 8); }
         }
+        static Quaternion Fall(Quaternion q, Vector3 up, float w) { Vector3 d = q * Vector3.down; float h = Vector3.Dot(d, up); if (h < 0.06f) return q; Vector3 f = d - up * (h - 0.03f); return f.sqrMagnitude < 0.01f ? q : Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(d, f.normalized), w) * q; }
         void Hold(Transform h, int hand, int arm) { if (h == null) return; h.SetPositionAndRotation(b[hand].position + b[hand].rotation * Vector3.down * (0.075f * transform.lossyScale.y), b[arm].rotation); }
         float Rate(string n, float sp, float need) { float v = clips[n].speed * need; return v > 0.2f ? Mathf.Clamp(sp / v, 0.55f, 1.7f) : 1f; }
         void Put(Vector3 hip) { b[0].localPosition = hip; b[0].localRotation = W[0]; for (int i = 1; i < 22; i++) b[i].localRotation = Quaternion.Inverse(W[Parent[i]]) * W[i]; }
 
         /// <summary>For pictures from the editor: a row of all people, everyone in the middle of some movement.</summary>
-        public static GameObject Row(Transform city, Transform cam, float dist, float step)
+        public static GameObject Row(Transform city, Transform cam, float dist, float step, string film = null)
         {
             clips = null; if (!Load()) return null; GameObject g = new GameObject("Sira"); Transform all = city.Find("Insanlar"); string[] what = { "walk", "idle", "walk2", "talk", "jog", "idle", "walk2", "idle", "walk" }; int i = 0, n = all.childCount; Vector3 f = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized, r = Vector3.Cross(Vector3.up, f);
+            if (film != null)
+            {
+                // one stride of one person from the side, like the pictures of a film
+                Transform who = all.Find(film.EndsWith("2") ? "k1" : "e1"); for (int j = 0; j < 9; j++)
+                {
+                    GameObject o = Instantiate(who.gameObject, g.transform, false); o.SetActive(true); NomiInsan h = o.AddComponent<NomiInsan>(); Vector3 p = cam.position + f * dist + r * ((j - 4) * step); RaycastHit hit; if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out hit, 12f)) p = hit.point;
+                    o.transform.SetPositionAndRotation(p, Quaternion.LookRotation(j == 8 ? -f : r)); h.Bind(); Vector3 hip = Vector3.zero; Sample(clips[film], j / 8f * (clips[film].n - 1), h.W, 1f, ref hip); ArmsIn(h.W); h.Put(h.pelvis + hip * h.leg);
+                }
+                return g;
+            }
             foreach (Transform s in all)
             {
                 GameObject o = Instantiate(s.gameObject, g.transform, false); o.SetActive(true); NomiInsan h = o.AddComponent<NomiInsan>(); Vector3 p = cam.position + f * (dist + (i % 2) * 1.3f) + r * ((i - (n - 1) * 0.5f) * step); RaycastHit hit; if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out hit, 12f)) p = hit.point; else p.y = city.position.y + 0.15f;

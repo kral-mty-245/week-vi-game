@@ -466,7 +466,7 @@ namespace ViceCity
             Vector3 key = day ? T : new Vector3(0.030f, 0.042f, 0.070f) * open; Vector3 dir = day ? new Vector3(s.x, Mathf.Max(s.y, 0.03f), s.z).normalized : moon;
             if (sun != null)
             {
-                sun.transform.rotation = Quaternion.LookRotation(-dir); float mx = Mathf.Max(0.0001f, Mathf.Max(key.x, Mathf.Max(key.y, key.z))); sun.useColorTemperature = false; sun.color = C(key / mx).gamma; sun.intensity = mx; sun.shadows = LightShadows.Soft; sun.shadowStrength = 1f; RenderSettings.sun = sun;
+                sun.transform.rotation = Quaternion.LookRotation(-dir); float mx = Mathf.Max(0.0001f, Mathf.Max(key.x, Mathf.Max(key.y, key.z))); sun.useColorTemperature = false; sun.color = C(key / mx).gamma; sun.intensity = mx; sun.shadows = noShade ? LightShadows.None : LightShadows.Soft; sun.shadowStrength = 1f; RenderSettings.sun = sun;
             }
             // light from the sky, looked up in a few directions
             Vector3 u = Vector3.zero, h = Vector3.zero; for (int i = 0; i < 6; i++) { float a = i * Mathf.PI / 3f; Vector3 q = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); u += Air(q * 0.5f + Vector3.up * 0.86f, s) / 6f; h += Air(q * 0.94f + Vector3.up * 0.34f, s) / 6f; }
@@ -537,20 +537,80 @@ namespace ViceCity
         public void Ready() { NomiInsan.UpgradeAll(); GameManager g = GameManager.I; if (g != null && g.City != null) g.City.RenderMapFor(new Vector2(Offset.x, Offset.z), 330f); foreach (string a in System.Environment.GetCommandLineArgs()) if (a.StartsWith("-vcNomiTur=")) StartCoroutine(Tour(a.Substring(11))); }
         bool hold;
         /// <summary>Test: the same camera places every time (name|hour|cloud|rain|fog|x y z|yaw pitch|fov, map metres), a picture and the frame rate of each.</summary>
+        /// <summary>Test: what does each part of the game cost? The same picture is measured again with one part switched off.</summary>
+        System.Collections.IEnumerator Weigh(string n)
+        {
+            string[] what = { "hepsi acik", "insan pozu", "kutu animasyonu", "yaya beyni", "yaya cizimi", "yayalar", "araclar", "gunes golgesi", "sehir parcalari", "lambalar", "hepsi acik 2" };
+            for (int k = 0; k < what.Length; k++)
+            {
+                System.Collections.Generic.List<System.Action> back = new System.Collections.Generic.List<System.Action>();
+                System.Action<Behaviour> off = x => { if (x != null && x.enabled) { x.enabled = false; back.Add(() => { if (x != null) x.enabled = true; }); } }; System.Action<Renderer> hide = x => { if (x != null && x.enabled) { x.enabled = false; back.Add(() => { if (x != null) x.enabled = true; }); } }; System.Action<GameObject> gone = x => { if (x != null && x.activeSelf) { x.SetActive(false); back.Add(() => { if (x != null) x.SetActive(true); }); } };
+                System.Collections.Generic.List<Pedestrian> ps = ViceCityBootstrap.I.Npcs.pedestrians;
+                if (k == 1) { NomiInsan.Off = true; back.Add(() => NomiInsan.Off = false); }
+                else if (k == 2) foreach (CubeAnimator c in FindObjectsByType<CubeAnimator>(FindObjectsInactive.Exclude)) off(c);
+                else if (k == 3) foreach (Pedestrian p in ps) off(p);
+                else if (k == 4) foreach (Pedestrian p in ps) { if (p != null) foreach (Renderer r in p.GetComponentsInChildren<Renderer>()) hide(r); }
+                else if (k == 5) foreach (Pedestrian p in ps) { if (p != null) gone(p.gameObject); }
+                else if (k == 6) foreach (Vehicle v in FindObjectsByType<Vehicle>(FindObjectsInactive.Exclude)) gone(v.gameObject);
+                else if (k == 7) { LightShadows o = sun.shadows; hold = true; sun.shadows = LightShadows.None; noShade = true; back.Add(() => { noShade = false; sun.shadows = o; }); }
+                else if (k == 8) foreach (Renderer r in GetComponentsInChildren<Renderer>()) hide(r);
+                else if (k == 9) foreach (Light l in FindObjectsByType<Light>(FindObjectsInactive.Exclude)) if (l != sun) off(l);
+                yield return new WaitForSecondsRealtime(0.8f); int fr = 0; float t = 0f; while (t < 2f) { yield return null; t += Time.unscaledDeltaTime; fr++; }
+                Debug.Log("[NOMI] tur olcum " + n + " " + what[k] + " kapali: " + (t * 1000f / fr).ToString("0.0") + " ms"); foreach (System.Action z in back) z();
+            }
+            // every kind of script in turn, then every root object: which of them eats the frame?
+            System.Collections.Generic.Dictionary<System.Type, System.Collections.Generic.List<MonoBehaviour>> kinds = new System.Collections.Generic.Dictionary<System.Type, System.Collections.Generic.List<MonoBehaviour>>();
+            foreach (MonoBehaviour m in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude)) if (m.enabled && m != this && m.GetType().Namespace == "ViceCity") { System.Collections.Generic.List<MonoBehaviour> l; if (!kinds.TryGetValue(m.GetType(), out l)) kinds[m.GetType()] = l = new System.Collections.Generic.List<MonoBehaviour>(); l.Add(m); }
+            System.Collections.Generic.List<float> fs = new System.Collections.Generic.List<float>(); float bas = 0f; int step = 0;
+            foreach (System.Collections.Generic.KeyValuePair<System.Type, System.Collections.Generic.List<MonoBehaviour>> e in kinds)
+            {
+                if (step++ % 8 == 0) { fs.Clear(); for (int i = 0; i < 40; i++) { yield return null; fs.Add(Time.unscaledDeltaTime); } fs.Sort(); bas = fs[20] * 1000f; }
+                foreach (MonoBehaviour m in e.Value) if (m != null) m.enabled = false; yield return null; yield return null; fs.Clear(); for (int i = 0; i < 24; i++) { yield return null; fs.Add(Time.unscaledDeltaTime); } fs.Sort(); float now = fs[12] * 1000f; foreach (MonoBehaviour m in e.Value) if (m != null) m.enabled = true;
+                if (bas - now > 0.35f) Debug.Log("[NOMI] tur tur " + e.Key.Name + " x" + e.Value.Count + " kazanc " + (bas - now).ToString("0.0") + " / " + bas.ToString("0.0"));
+            }
+            System.Collections.Generic.List<GameObject> roots = new System.Collections.Generic.List<GameObject>(); foreach (Transform tr in FindObjectsByType<Transform>(FindObjectsInactive.Exclude)) if (tr.parent == null && tr != transform.root && tr.GetComponentInChildren<Camera>() == null) roots.Add(tr.gameObject);
+            System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<GameObject>> names = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<GameObject>>(); foreach (GameObject o in roots) { System.Collections.Generic.List<GameObject> l; if (!names.TryGetValue(o.name, out l)) names[o.name] = l = new System.Collections.Generic.List<GameObject>(); l.Add(o); }
+            foreach (System.Collections.Generic.KeyValuePair<string, System.Collections.Generic.List<GameObject>> e in names)
+            {
+                int rc = 0; foreach (GameObject o in e.Value) rc += o.GetComponentsInChildren<Renderer>().Length; if (rc < 60) continue;
+                fs.Clear(); for (int i = 0; i < 30; i++) { yield return null; fs.Add(Time.unscaledDeltaTime); } fs.Sort(); bas = fs[15] * 1000f; System.Collections.Generic.List<Renderer> rs = new System.Collections.Generic.List<Renderer>(); foreach (GameObject o in e.Value) foreach (Renderer r in o.GetComponentsInChildren<Renderer>()) if (r.enabled) { rs.Add(r); r.enabled = false; }
+                yield return null; yield return null; fs.Clear(); for (int i = 0; i < 30; i++) { yield return null; fs.Add(Time.unscaledDeltaTime); } fs.Sort(); foreach (Renderer r in rs) if (r != null) r.enabled = true; Debug.Log("[NOMI] tur kok " + e.Key + " x" + e.Value.Count + " cizer " + rc + " kazanc " + (bas - fs[15] * 1000f).ToString("0.0"));
+            }
+        }
+        bool noShade;
         System.Collections.IEnumerator Tour(string list)
         {
             string[] args = System.Environment.GetCommandLineArgs(); string dir = "."; foreach (string a in args) if (a.StartsWith("-vcNomiOut=")) dir = a.Substring(11);
             System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture; System.Func<string, float> f = s => float.Parse(s, ci); yield return new WaitForSecondsRealtime(5f);
-            GameManager g = GameManager.I; hold = true; CameraRig rig = CameraRig.Instance; if (rig != null) { rig.SetCinematic(true); rig.enabled = false; } foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude)) c.enabled = false; foreach (Renderer r in g.Player.GetComponentsInChildren<Renderer>()) r.enabled = false;
+            GameManager g = GameManager.I; hold = true; CameraRig rig = CameraRig.Instance; if (rig != null) { rig.SetCinematic(true); rig.enabled = false; } foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude)) c.enabled = false; System.Collections.Generic.List<Renderer> own = new System.Collections.Generic.List<Renderer>(); foreach (Renderer r in g.Player.GetComponentsInChildren<Renderer>()) if (r.enabled) { own.Add(r); r.enabled = false; }
             foreach (string line in System.IO.File.ReadAllLines(list))
             {
                 string[] q = line.Split('|'); if (q.Length < 8) continue; string[] p = q[5].Split(' '), e = q[6].Split(' '); hour = f(q[1]); cloud = f(q[2]); rain = f(q[3]); fog = f(q[4]); g.DayNight.SetTime(hour); fall = rain; WeatherType wt = q.Length > 8 && q[8].Trim() != "" ? (WeatherType)System.Enum.Parse(typeof(WeatherType), q[8].Trim()) : rain > 0.1f ? WeatherType.Rain : WeatherType.Clear; if (WeatherSystem.I != null) WeatherSystem.I.Force(wt); Kind(wt); Nature(0f, true);
                 Camera cam = Camera.main; float yaw = f(e[0]) * Mathf.Deg2Rad; cam.transform.position = Offset + new Vector3(-f(p[0]), f(p[2]), -f(p[1])); cam.transform.rotation = Quaternion.LookRotation(new Vector3(-Mathf.Sin(yaw), Mathf.Tan(f(e[1]) * Mathf.Deg2Rad), -Mathf.Cos(yaw))); cam.fieldOfView = f(q[7]);
                 Vector3 at = f(p[2]) > 10f ? Spawn : new Vector3(cam.transform.position.x, 0.4f, cam.transform.position.z); g.Player.Teleport(at, 0f); g.LastSafePosition = at; if (ViceCityBootstrap.I.Npcs != null) ViceCityBootstrap.I.Npcs.PopulateInitial();
+                bool play = q[0].StartsWith("oyun"); foreach (Renderer r in own) if (r != null) r.enabled = play;
+                if (play)
+                {
+                    // the player himself and what he does, seen from this camera
+                    Vector3 fo = cam.transform.forward; fo.y = 0f; fo.Normalize(); Vector3 pl = new Vector3(at.x, 0.4f, at.z) + fo * 4f; float face = Mathf.Atan2(-fo.x, -fo.z) * Mathf.Rad2Deg; g.Player.Teleport(pl, face); GInput.SetAim(false); NpcManager np = ViceCityBootstrap.I.Npcs; PlayerCombat pc = g.Player.GetComponent<PlayerCombat>();
+                    if (q[0] == "oyun_nisan") GInput.SetAim(true); if ((q[0] == "oyun_silah" || q[0] == "oyun_nisan") && pc != null) { pc.AddWeapon("ak47", 90, true); if (pc.Equipped == null) pc.AddWeapon("pistol", 90, true); }
+                    if (q[0] == "oyun_polis") np.SpawnPoliceAt(pl + cam.transform.right * 1.3f);
+                    if (q[0] == "oyun_dusen") { Pedestrian vi = np.SpawnCivilian(pl + cam.transform.right * 1.4f); yield return new WaitForSecondsRealtime(0.6f); if (vi != null) vi.TakeDamage(9999f, vi.transform.position + Vector3.up, -fo, false, gameObject); }
+                    if (q[0].StartsWith("oyun_araba")) { Vehicle ve = VehicleFactory.Spawn("sedan", pl + fo * 1.5f, face + 90f); yield return null; if (ve != null) g.Player.EnterVehicle(ve); }
+                }
                 QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; yield return new WaitForSecondsRealtime(3.5f);
                 System.Collections.Generic.List<float> ms = new System.Collections.Generic.List<float>(); float t = 0f; while (t < 3f) { yield return null; float d = Time.unscaledDeltaTime; t += d; ms.Add(d); } ms.Sort(); int bad = Mathf.Max(1, ms.Count / 100); float w = 0f; for (int i = 0; i < bad; i++) w += ms[ms.Count - 1 - i];
                 Debug.Log(string.Format(ci, "[NOMI] tur {0} fps {1:0} en-kotu-yuzde1 {2:0} {3}x{4} olcek {5:0.00} yaya {6} poz {7:0.00}", q[0], ms.Count / t, bad / w, Screen.width, Screen.height, ((UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).renderScale, ViceCityBootstrap.I.Npcs.pedestrians.Count, eye));
                 ScreenCapture.CaptureScreenshot(dir + "/" + q[0] + ".png"); yield return new WaitForSecondsRealtime(0.5f);
+                if (q[0].StartsWith("olc")) yield return Weigh(q[0]);
+                if (play) { CharacterRig ar = g.Player.Avatar; Debug.Log("[NOMI] tur el " + q[0] + " nisan=" + ar.anim.Aiming + " hareket=" + ar.anim.CurrentGesture + " " + (ar.Cube != null ? ar.Cube.Now : "-") + " elL=" + ar.transform.InverseTransformPoint(ar.elbowL.position) + " elR=" + ar.transform.InverseTransformPoint(ar.elbowR.position));  Vehicle cv = g.Player.CurrentVehicle; if (cv != null && cv.body != null) { string o = ""; foreach (Renderer r in ar.GetComponentsInChildren<Renderer>()) if (r.enabled) o += " " + r.name + " " + cv.body.Car.InverseTransformPoint(r.bounds.center).ToString("0.00") + "+-" + r.bounds.extents.ToString("0.00"); Debug.Log("[NOMI] tur koltuk=" + cv.body.Car.InverseTransformPoint(cv.body.Seat).ToString("0.00") + " kok=" + cv.body.Car.InverseTransformPoint(ar.transform.position).ToString("0.00") + " olcek=" + ar.transform.lossyScale.y + o); } }
+                if (q[0].StartsWith("oyun_yuru") || q[0].StartsWith("oyun_kos"))
+                {
+                    // the player really walks / runs through the picture, driven by the stick like on a phone
+                    Vector3 sag = cam.transform.right, on = cam.transform.forward; on.y = 0f; on.Normalize(); g.Player.Teleport(new Vector3(cam.transform.position.x, 0.4f, cam.transform.position.z) + on * 4.2f - sag * 3.2f, Mathf.Atan2(sag.x, sag.z) * Mathf.Rad2Deg); Vector3 lo = Quaternion.Inverse(Quaternion.Euler(0f, rig != null ? rig.Yaw : 0f, 0f)) * sag * (q[0].StartsWith("oyun_kos") ? 1f : 0.3f); Vector3 p0 = g.Player.transform.position;
+                    for (int s = 0; s < 4; s++) { float u = 0f; while (u < (s == 0 ? 0.6f : 0.17f)) { GInput.Stick = new Vector2(lo.x, lo.z); yield return null; u += Time.unscaledDeltaTime; } ScreenCapture.CaptureScreenshot(dir + "/" + q[0] + s + ".png"); }
+                    GInput.Stick = Vector2.zero; Debug.Log("[NOMI] tur yurudu " + g.Player.Avatar.name + " " + (g.Player.transform.position - p0).magnitude.ToString("0.0") + " m");
+                }
             }
             Debug.Log("[NOMI] tur bitti"); Application.Quit();
         }

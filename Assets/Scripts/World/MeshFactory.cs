@@ -608,20 +608,33 @@ namespace ViceCity
         }
     }
 
+    /// <summary>A leaf that moves in the wind. There are thousands of them, so they have no Update of their own: one driver moves only those near the camera.</summary>
     public class Sway : MonoBehaviour
     {
         public float amplitude = 4f;
         public float speed = 1f;
         public float phase;
-        private Quaternion baseRot;
-        private float t;
+        Quaternion baseRot; bool ready, close; int at = -1;
+        static readonly System.Collections.Generic.List<Sway> all = new System.Collections.Generic.List<Sway>(), near = new System.Collections.Generic.List<Sway>();
+        static int scan; static SwayDriver driver;
 
-        void Start() { baseRot = transform.localRotation; }
+        void Start() { baseRot = transform.localRotation; ready = true; }
+        void OnEnable() { at = all.Count; all.Add(this); if (driver == null) driver = new GameObject("SwayDriver").AddComponent<SwayDriver>(); }
+        void OnDisable() { int n = all.Count - 1; if (at >= 0 && at <= n && all[at] == this) { Sway z = all[n]; all[at] = z; z.at = at; all.RemoveAt(n); } at = -1; if (close) { close = false; near.Remove(this); } }
 
-        void Update()
+        class SwayDriver : MonoBehaviour
         {
-            t += Time.deltaTime * speed;
-            transform.localRotation = baseRot * Quaternion.Euler(Mathf.Sin(t + phase) * amplitude, 0, Mathf.Cos(t * 0.7f + phase) * amplitude * 0.4f);
+            void Update()
+            {
+                Camera c = Camera.main; if (c == null || all.Count == 0) return; Vector3 eye = c.transform.position;
+                for (int k = Mathf.Min(all.Count, 160); k > 0; k--) { scan = scan + 1 < all.Count ? scan + 1 : 0; Sway s = all[scan]; if (!s.close && (s.transform.position - eye).sqrMagnitude < 80f * 80f) { s.close = true; near.Add(s); } }
+                float now = Time.time;
+                for (int i = near.Count - 1; i >= 0; i--)
+                {
+                    Sway s = near[i]; if (!s.ready) continue; Transform tr = s.transform; if ((tr.position - eye).sqrMagnitude > 95f * 95f) { s.close = false; near[i] = near[near.Count - 1]; near.RemoveAt(near.Count - 1); continue; }
+                    float t = now * s.speed; tr.localRotation = s.baseRot * Quaternion.Euler(Mathf.Sin(t + s.phase) * s.amplitude, 0, Mathf.Cos(t * 0.7f + s.phase) * s.amplitude * 0.4f);
+                }
+            }
         }
     }
 

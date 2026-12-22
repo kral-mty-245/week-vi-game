@@ -94,7 +94,7 @@ namespace ViceCity
         public static bool OtherVisible(out Vector3 pos)
         {
             pos = Vector3.zero;
-            if (I == null || I.twin == null) return false;
+            if (I == null || I.twin == null || Alone) return false;
             pos = I.twin.transform.position;
             return true;
         }
@@ -103,6 +103,8 @@ namespace ViceCity
         /// <summary>A mission runs: no switching by hand, the story moves the other one.</summary>
         public static bool StoryHold;
         public static bool StoryHideTwin;
+        /// <summary>NOMI City: the player is always NOMI (Taha's own model); Kaan is not there and there is nobody to switch to.</summary>
+        static bool Alone { get { return NomiCity.On; } }
         public static GameObject Twin { get { return I != null ? I.twin : null; } }
         public static CharacterRig TwinRig { get { return I != null ? I.twinRig : null; } }
         /// <summary>Makes this one the played character without any effect; both change places.</summary>
@@ -152,21 +154,22 @@ namespace ViceCity
             twinRig.transform.localPosition = Vector3.zero;
 
             Vector3 pos; float yaw;
-            if (PlayerPrefs.HasKey("vcSwX"))
+            if (Alone) { pos = p.transform.position; yaw = p.transform.eulerAngles.y; }   // the bodies change place where the player stands
+            else if (PlayerPrefs.HasKey("vcSwX"))
             {
                 pos = new Vector3(PlayerPrefs.GetFloat("vcSwX"), PlayerPrefs.GetFloat("vcSwY"), PlayerPrefs.GetFloat("vcSwZ"));
                 yaw = PlayerPrefs.GetFloat("vcSwYaw");
             }
             else { pos = PickStartSpot(p.transform.position); yaw = Random.Range(0f, 360f); }
             twin.SetActive(false);
-            twin.transform.position = pos.z < -3000f && !OrtakoyMap.GameMode ? pos : WorldGuard.SafeSpot(pos);
+            twin.transform.position = Alone || pos.z < -3000f && !OrtakoyMap.GameMode ? pos : WorldGuard.SafeSpot(pos);
             twin.SetActive(true);
             twin.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
             active = 0;
             // a game always starts as Kaan: if the last session ended as NOMI, wear that body and switch back properly
-            bool qaNomi = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcNomi") >= 0;
-            if (qaNomi) SwapBodies(false);
+            bool qaNomi = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcNomi") >= 0 && !System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a.StartsWith("-vcNomiTur="));
+            if (qaNomi || Alone) SwapBodies(false);
             else if (PlayerPrefs.GetInt("vcSwActive", 0) == 1) { SwapBodies(false); SwapBodies(true); }
         }
 
@@ -225,6 +228,7 @@ namespace ViceCity
             if (twin != null)
             {
                 bool show = StoryMode.On ? !StoryHideTwin && (StoryHold || !WeatherSystem.PlayerIndoors) : !WeatherSystem.PlayerIndoors;
+                if (Alone) show = false;
                 if (twin.activeSelf != show) twin.SetActive(show);
                 Collider sc = twin.GetComponent<Collider>(); if (sc != null && StoryMode.On && twinCar == null && sc.enabled == StoryHold) sc.enabled = !StoryHold;
                 if (!StoryHold && twinRig != null && twinRig.anim != null) twinRig.anim.SetMove(0f, true);
@@ -269,6 +273,7 @@ namespace ViceCity
         {
             GameManager g = GameManager.I;
             if (g == null || !g.CanControl) return;
+            if (Alone) { g.Notify("NOMI City'de tek kahraman NOMI.", UITheme.Cyan); return; }
             if (StoryHold) { g.Notify("Görev sürerken karakter değiştirilemez.", UITheme.Muted); return; }
             if (StoryMode.NomiGone) { g.Notify("Nomi uzaklarda. Bu ikili tekrar buluşacak...", UITheme.Cyan); return; }
             if (Ferry.Riding) { g.Notify("Vapur iskeleye yanaşınca karakter değiştirebilirsin.", UITheme.Muted); return; }
@@ -338,7 +343,7 @@ namespace ViceCity
             twin.transform.position = pPos;
             twin.transform.rotation = Quaternion.Euler(0f, pYaw, 0f);
             if (save) OrtakoyMap.Follow(tPos);   // the two can be in different cities
-            float landY; if (takeCar == null && !StoryHold && WorldGuard.LandAt(tPos, 0.5f, out landY)) tPos = WorldGuard.SafeSpot(tPos);
+            float landY; if (takeCar == null && !StoryHold && !Alone && WorldGuard.LandAt(tPos, 0.5f, out landY)) tPos = WorldGuard.SafeSpot(tPos);
             p.TeleportTo(tPos, tYaw);
             active = 1 - active;
             twinCar = leftCar;

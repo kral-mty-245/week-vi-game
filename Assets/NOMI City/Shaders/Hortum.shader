@@ -29,7 +29,7 @@ Shader "NOMI/Hortum"
             {
                 float3 o = GetCameraPositionWS(), d = normalize(i.pw - o); float2 uv = GetNormalizedScreenSpaceUV(i.cs); float z = SampleSceneDepth(uv); float far = z <= 1e-7 ? 1e5 : distance(ComputeWorldSpacePosition(uv, z, UNITY_MATRIX_I_VP), o);
                 float3 lo = _NomiHortum.xyz - float3(130, 0, 130), hi = _NomiHortum.xyz + float3(130, 480, 130), iv = 1 / (abs(d) < 1e-5 ? 1e-5 : d), a = (lo - o) * iv, b = (hi - o) * iv; float t0 = max(0, max(max(min(a.x, b.x), min(a.y, b.y)), min(a.z, b.z))), t1 = min(far, min(min(max(a.x, b.x), max(a.y, b.y)), max(a.z, b.z))); if (t1 <= t0) return half4(0, 0, 0, 1);
-                const int n = 46; float st = (t1 - t0) / n, T = 1, j = frac(52.9829189 * frac(dot(i.cs.xy, float2(.06711056, .00583715)))); half3 c = 0; half3 amb = _NomiAmbUp.rgb * .30 + _NomiAmbSide.rgb * .32;
+                const int n = 30; float st = (t1 - t0) / n, T = 1, j = frac(52.9829189 * frac(dot(i.cs.xy, float2(.06711056, .00583715)))); half3 c = 0; half3 amb = _NomiAmbUp.rgb * .30 + _NomiAmbSide.rgb * .32;
                 for (int k = 0; k < n; k++) { float3 p = o + d * (t0 + (k + j) * st) - _NomiHortum.xyz; float q = Den(p); if (q > .01) { float s2 = saturate(q - Den(p + _NomiSunDir.xyz * 14) + .35); float e = 1 - exp(-q * st * .24 * _NomiHortum.w); c += T * e * (amb * half3(.17, .15, .13) * (.35 + .9 * saturate(p.y / 330)) * (.45 + .75 * s2) + _NomiSunCol.rgb * .006 * s2); T *= 1 - e; if (T < .02) break; } }
                 return half4(c, T);
             }

@@ -109,6 +109,8 @@ namespace ViceCity
             shot = c; shotTime = 0f; shotRate = rate;
         }
 
+        /// <summary>For tests: the clips that play now.</summary>
+        public string Now { get { string b = "", o = ""; foreach (var e in lib) { if (e.Value == baseClip) b = e.Key; if (shot != null && e.Value == shot) o = e.Key; } return b + "/" + o; } }
         public void PlayPunch() { Play(Punches[UnityEngine.Random.Range(0, Punches.Length)], 1.15f); }
         public bool Busy { get { return shot != null; } }
 
@@ -129,7 +131,7 @@ namespace ViceCity
         public float LookWeight { get { return lookW; } }
         public void Rest() { if (rig != null && rig.hips != null) hipsRest = rig.hips.localPosition; }
 
-        void LateUpdate() { Step(); if (rig != null && rig.human != null) rig.human.Pose(this); }
+        void LateUpdate() { Step(); if (rig == null) return; if (rig.human != null) rig.human.Pose(this); else if (rig.doll != null) rig.doll.Pose(); }
 
         void Step()
         {
@@ -183,7 +185,7 @@ namespace ViceCity
             if (isNpc && sp < 0.2f && a.Grounded && !a.Aiming && shot == null && string.IsNullOrEmpty(BaseOverride) && !a.Seated)
             {
                 idleTimer += dt;
-                if (idleTimer > nextIdleShot) { idleTimer = 0f; nextIdleShot = UnityEngine.Random.Range(8f, 20f); Play(NpcIdles[UnityEngine.Random.Range(0, NpcIdles.Length)]); }
+                if (idleTimer > nextIdleShot) { idleTimer = 0f; nextIdleShot = UnityEngine.Random.Range(8f, 20f); if (GetComponentInParent<PlayerController>() == null) Play(NpcIdles[UnityEngine.Random.Range(0, NpcIdles.Length)]); }
             }
             else idleTimer = 0f;
 

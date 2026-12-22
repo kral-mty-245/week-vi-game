@@ -54,6 +54,7 @@ namespace ViceCity
         public GameObject finger;
         /// <summary>The realistic body that hangs on this rig (NOMI City), or null for the box body.</summary>
         public NomiInsan human;
+        public NomiDoll doll;
 
         public void SetVisible(bool v)
         {
@@ -332,6 +333,7 @@ namespace ViceCity
         public bool Grounded { get { return grounded; } }
         public bool Crouching { get { return crouch; } }
         public bool Aiming { get { return aiming; } }
+        public float SeatLean { get { return seatLean; } }
         public bool Seated { get { return seated; } }
         public bool Talking { get { return talking; } }
         public bool Flipping { get { return flip; } }
