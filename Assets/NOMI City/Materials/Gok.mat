@@ -31,6 +31,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: a058675243d8f384095aeb5e743e39e6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Hacim:
+        m_Texture: {fileID: 11700000, guid: f21329069dea6c742a86f30ba11c36af, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Kir:
         m_Texture: {fileID: 2800000, guid: 6bc0427245456ad428e26d77c43cb1fb, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -41,7 +45,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Cloud: 0.92
+    - _Cloud: 0.4
     - _Steps: 26
     m_Colors:
     - _AcikBoy: {r: 336, g: 112, b: 336, a: 0}

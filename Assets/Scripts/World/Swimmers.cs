@@ -8,9 +8,9 @@ namespace ViceCity
     /// </summary>
     public class Swimmers : MonoBehaviour
     {
-        public const float SeaTop = -0.08f;
+        public static float SeaTop { get { return NomiCity.On ? NomiCity.Sea : -0.08f; } }
         /// <summary>Feet height of a floating person: head and shoulders above the surface.</summary>
-        public const float FloatFeet = -0.95f;
+        public static float FloatFeet { get { return SeaTop - 0.87f; } }
 
         /// <summary>True when there is no land under this point (open sea).</summary>
         public static bool OverWater(Vector3 p)

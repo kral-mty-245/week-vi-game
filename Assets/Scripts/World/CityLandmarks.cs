@@ -487,7 +487,7 @@ namespace ViceCity
         /// <summary>Surface height of the land here; false over the sea. pad &gt; 0 asks for a spot well inside the land.</summary>
         public static bool LandAt(Vector3 p, float pad, out float top)
         {
-            top = 0f; if (p.z > 8000f) return true;   // NOMI City: solid ground everywhere
+            top = 0f; if (p.z > 8000f) return NomiCity.Dry(p - NomiCity.Offset, pad);
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null && p.z < -3000f) return OrtakoyMap.I.Dry(p, out top);
             for (int i = 0; i < lands.Count; i++)
             {

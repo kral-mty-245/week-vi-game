@@ -24,11 +24,12 @@ Shader "NOMI/Yuzey"
         [HDR] _Emit("Isik", Color) = (0,0,0,0)
         _EmitDay("Gunduz isigi", Float) = 0.15
         _Sway("Ruzgarda egilme", Float) = 0
+        _Pal("Renk yuzeyden", Float) = 0
     }
     HLSLINCLUDE
     #include "NomiOrtak.hlsl"
     CBUFFER_START(UnityPerMaterial)
-    float4 _A_ST, _Tint, _Tile, _Emit, _Tile2, _Tint2; float _Streak, _Rand, _Mix, _Det, _NK, _Smooth, _Dirt, _Ground, _Coat, _EmitDay, _Sway;
+    float4 _A_ST, _Tint, _Tile, _Emit, _Tile2, _Tint2; float _Streak, _Rand, _Mix, _Det, _NK, _Smooth, _Dirt, _Ground, _Coat, _EmitDay, _Sway, _Pal;
     CBUFFER_END
     struct A { float4 p : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; float2 u2 : TEXCOORD1; float2 u3 : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
     struct V { float4 cs : SV_POSITION; float3 pw : TEXCOORD0; float3 n : TEXCOORD1; float4 t : TEXCOORD2; float2 uv : TEXCOORD3; nointerpolation float2 u2 : TEXCOORD4; nointerpolation float2 u3 : TEXCOORD5; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -48,9 +49,9 @@ Shader "NOMI/Yuzey"
     half4 Shade(V i, bool front)
     {
         float2 uv = i.uv * _Tile.xy; float3 v = normalize(GetCameraPositionWS() - i.pw), n0 = normalize(i.n) * (front ? 1 : -1);
-        NomiSurf s; float dist = distance(GetCameraPositionWS(), i.pw); Lay q = Read(TEXTURE2D_ARGS(_A, sampler_A), _N, _M, uv, _NK); q.a.rgb *= _Tint.rgb;
+        NomiSurf s; float dist = distance(GetCameraPositionWS(), i.pw); Lay q = Read(TEXTURE2D_ARGS(_A, sampler_A), _N, _M, uv, _NK); q.a.rgb *= _Tint.rgb; half mx = _Mix; if (_Pal > .5) { q.a.rgb *= half3(i.u2, i.u3.x); mx = i.u3.y; }
         float2 g = abs(n0.y) > .6 ? i.pw.xz : float2(dot(i.pw.xz, float2(n0.z, -n0.x)), i.pw.y); half4 big = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, g * .021), mid = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, g * .11);
-        if (_Mix > 0) { half b = big.b * .6 + mid.r * .4; half w = smoothstep(-.04, .05, b - (1 - _Mix) + (q.m.b - .3) * .12); if (w > .01) { Lay e = Read(TEXTURE2D_ARGS(_A2, sampler_A), _N2, _M2, i.uv * _Tile2.xy, _NK); e.a.rgb *= _Tint2.rgb; q.a = lerp(q.a, e.a, w); q.m = lerp(q.m, e.m, w); q.n = lerp(q.n, e.n, w); } }
+        if (mx > 0) { half b = big.b * .6 + mid.r * .4; half w = smoothstep(-.04, .05, b - (1 - mx) + (q.m.b - .3) * .12); if (w > .01) { Lay e = Read(TEXTURE2D_ARGS(_A2, sampler_A), _N2, _M2, i.uv * _Tile2.xy, _NK); e.a.rgb *= _Tint2.rgb; q.a = lerp(q.a, e.a, w); q.m = lerp(q.m, e.m, w); q.n = lerp(q.n, e.n, w); } }
         half4 a = q.a, m = q.m; half3 c = a.rgb; half rk = 1;
         // dirt from photographs: blotches everywhere, run-off below ledges, splashes at the foot of the wall
         half4 d1 = SAMPLE_TEXTURE2D(_NomiDirt, sampler_NomiNoise, g * .13), d2 = SAMPLE_TEXTURE2D(_NomiDirt, sampler_NomiNoise, g * .047 + .37); half blot = smoothstep(.35, .9, d2.b * .65 + big.r * .5) * _Dirt; c *= lerp(1, half3(.60, .57, .53), blot * .75) * lerp(1, .86 + .22 * mid.b, _Dirt); rk -= blot * .35;

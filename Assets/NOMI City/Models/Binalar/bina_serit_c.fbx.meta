@@ -167,6 +167,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Deniz
+    second: {fileID: 2100000, guid: f19ab421816b7c8448454d965b47e6a2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: DenizDibi
+    second: {fileID: 2100000, guid: 5940064a5b255574a84a8f58679364c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Dolu
+    second: {fileID: 2100000, guid: 861d455707e3ed346b1867e7f70e7f06, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Ekran
     second: {fileID: 2100000, guid: 6b2af262691ded84ca9d8882b66dbe00, type: 2}
   - first:
@@ -199,6 +214,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Hasar
     second: {fileID: 2100000, guid: ef8c26404336a9340801398de133ed1f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Hortum
+    second: {fileID: 2100000, guid: ad41e0228ae83b14f8cee1227ec5ffb3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Huzme
+    second: {fileID: 2100000, guid: eea09dd310fb6af4c9cef81968d6ab31, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -247,6 +272,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Karton
+    second: {fileID: 2100000, guid: 5f2b5b7bc3e2cd94d9d54ee1d0dda3a7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Klima
     second: {fileID: 2100000, guid: f33b68c6d965c5441a136f10be5c67a7, type: 2}
   - first:
@@ -254,6 +284,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: KlimaKoyu
     second: {fileID: 2100000, guid: cbb796ce4d896574f96dff316620fcfb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KumasKirmizi
+    second: {fileID: 2100000, guid: d6eea27ee58d0134eba283f1876f057a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KumasSari
+    second: {fileID: 2100000, guid: cb950db0f3a0c404c931d6558caaf0ce, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -322,6 +362,41 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: PlastikBeyaz
+    second: {fileID: 2100000, guid: c341657e971fb9b4f84f200b06fc63f8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PlastikMavi
+    second: {fileID: 2100000, guid: 2467fa4db8d2e484e982610fa6a3fd55, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PosetSiyah
+    second: {fileID: 2100000, guid: e87682f947045f646b724292f473bb63, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RenkAg
+    second: {fileID: 2100000, guid: 99715e6d13261f44685e5138f1f3866b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RenkBoya
+    second: {fileID: 2100000, guid: 80e40166a4731ce4bb6103a3397bb700, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RenkMat
+    second: {fileID: 2100000, guid: e7c754fc50292a447bda7450d3c91b48, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RenkOluklu
+    second: {fileID: 2100000, guid: 574e1ab658613844c9020506162aaf97, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: SahaKirmizi
     second: {fileID: 2100000, guid: e66ebca7afaa5eb4aac8e920d6a81044, type: 2}
   - first:
@@ -339,6 +414,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Saksi
     second: {fileID: 2100000, guid: b1f4746df2b7999499376aabdb09dab8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Sel
+    second: {fileID: 2100000, guid: 6d56390369bc83c479cd00a668627b6f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Sicrama
+    second: {fileID: 2100000, guid: f0bc8aa071d3a9c4a9c63269b0d90edb, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -514,6 +599,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: TuglaBeyaz
     second: {fileID: 2100000, guid: 0b33aac230050ae43ac70051d1be7497, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Ucusan
+    second: {fileID: 2100000, guid: 1a73b8621791df3459ed746c62012cf6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Yagis
+    second: {fileID: 2100000, guid: 49d88811d41e33e4690c699047b6ef44, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

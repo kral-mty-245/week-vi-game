@@ -1,7 +1,7 @@
 Shader "NOMI/Gok"
 {
     Properties { _Cloud("Bulut", Range(0,1)) = 0.4 _Steps("Adim", Float) = 26
-        _NomiNoise("Gurultu", 2D) = "gray" {} _Kir("Kir", 2D) = "black" {} [Normal] _Detay("Detay", 2D) = "bump" {} _Acik("Aciklik", 3D) = "" {} _AcikMin("", Vector) = (0,0,0,0) _AcikBoy("", Vector) = (1,1,1,1) }
+        _NomiNoise("Gurultu", 2D) = "gray" {} _Hacim("Bulut hacmi", 3D) = "" {} _Kir("Kir", 2D) = "black" {} [Normal] _Detay("Detay", 2D) = "bump" {} _Acik("Aciklik", 3D) = "" {} _AcikMin("", Vector) = (0,0,0,0) _AcikBoy("", Vector) = (1,1,1,1) }
     SubShader
     {
         Tags { "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" } Cull Off ZWrite Off
@@ -12,7 +12,7 @@ Shader "NOMI/Gok"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            TEXTURE2D(_NomiNoise); SAMPLER(sampler_NomiNoise); float4 _NomiTrueSun, _NomiMoon, _NomiSunCol, _NomiFogCol, _NomiWet, _NomiFogPar; float4 _NomiSimsek, _NomiGokOlay, _NomiHortum; float _Cloud, _Steps, _NomiFrame;
+            TEXTURE2D(_NomiNoise); SAMPLER(sampler_NomiNoise); TEXTURE3D(_Hacim); SAMPLER(sampler_Hacim); float4 _NomiTrueSun, _NomiMoon, _NomiSunCol, _NomiFogCol, _NomiWet, _NomiFogPar; float4 _NomiSimsek, _NomiGokOlay, _NomiHortum; float _Cloud, _Steps, _NomiFrame;
             struct V { float4 cs : SV_POSITION; float3 d : TEXCOORD0; };
             V vert(float4 p : POSITION) { V o; o.cs = TransformObjectToHClip(p.xyz); o.d = p.xyz; return o; }
             // one scattering through air and haze (Rayleigh + Mie)
@@ -25,15 +25,22 @@ Shader "NOMI/Gok"
                 float mu = dot(d, s), g = .78; float pr = .0597 * (1 + mu * mu), pm = .1194 * ((1 - g * g) * (1 + mu * mu)) / ((2 + g * g) * pow(max(1e-4, 1 + g * g - 2 * g * mu), 1.5)); return (r * bR * pr + m * bM * pm) * 21;
             }
             float N(float2 p) { return SAMPLE_TEXTURE2D_LOD(_NomiNoise, sampler_NomiNoise, p, 0).r; }
+            float2 Vol(float3 p) { return SAMPLE_TEXTURE3D_LOD(_Hacim, sampler_Hacim, p, 0).rg; }
+            #define LOW 1450.0
+            #define THICK 1150.0
+            // weather map (where clouds stand, how tall) -> billows cut from a 3D noise -> edges eaten by a finer one
             float Cl(float3 p, float cov, bool fine)
             {
-                float h = saturate((p.y - 1500) / 750); float2 q = p.xz + _Time.y * float2(9, 4); float b = N(q * .0000215) * .62 + SAMPLE_TEXTURE2D_LOD(_NomiNoise, sampler_NomiNoise, q * .000071, 0).g * .38; float shape = smoothstep(0, .12, h) * (1 - smoothstep(.25 + .55 * b, .95, h)); float d = saturate((b * shape - cov) * 5.5);
-                if (fine && d > 0) { float e = SAMPLE_TEXTURE2D_LOD(_NomiNoise, sampler_NomiNoise, q * .00034 + p.y * .00021, 0).g * .6 + SAMPLE_TEXTURE2D_LOD(_NomiNoise, sampler_NomiNoise, q * .0011 - p.y * .0007, 0).r * .4; float2 vs = float2(dot(q, float2(.0004, .0003)), p.y * .0006); e = e * .6 + .4 * (SAMPLE_TEXTURE2D_LOD(_NomiNoise, sampler_NomiNoise, vs, 0).r * .5 + SAMPLE_TEXTURE2D_LOD(_NomiNoise, sampler_NomiNoise, vs.yx * 2.3 + .3, 0).g * .5); d = saturate(d - e * .54 * (1 - d * .5)); } return d;
+                float h = saturate((p.y - LOW) / THICK); p.xz += _Time.y * float2(9, 4); float2 q = float2(p.x * .80 - p.z * .60, p.x * .60 + p.z * .80); float w = Vol(float3(q / 23000, .37)).r * .72 + Vol(float3(q.yx / 7900, .81)).g * .28;
+                float c = saturate((w - cov - .02) * 3.3); if (c <= 0) return 0; float shape = smoothstep(0, .07, h) * (1 - smoothstep(.18 + .62 * c, .42 + .60 * c, h)); float n = Vol(float3(q.x, p.y * 1.25, q.y) / 3300).r * shape, d = saturate((n - 1 + c) / max(c, .001)) * saturate(c * 1.6);
+                if (fine && d > 0) { float e = Vol(float3(q.x, p.y, q.y) / 760).g * .68 + Vol(float3(q.y, p.y, q.x) / 243).g * .32; e = lerp(1 - e, e, saturate(h * 6)); float k = (1 - e) * .52; d = saturate((d - k * (1 - d * .55)) / (1 - k)); } return d;
             }
             float4 Clouds(float3 d, float3 s, float3 sc, float3 amb, float jit)
             {
-                if (d.y < .02 || _Cloud < .02) return float4(0, 0, 0, 1); float cov = lerp(.82, .34, _Cloud); float t0 = 1500 / d.y, t1 = min(2250 / d.y, t0 + 14000); int n = (int)_Steps; float dt = (t1 - t0) / n, T = 1; float3 c = 0; float mu = dot(d, s); float ph = lerp(.55, 2.6, pow(saturate(mu * .5 + .5), 9)) ;
-                for (int i = 0; i < n; i++) { float3 p = d * (t0 + (i + jit) * dt); float k = Cl(p, cov, true); if (k > .01) { float l = 0; for (int j = 1; j < 5; j++) l += Cl(p + s * j * j * 30, cov, false) * (75 * j); float sun = exp(-l * .0036) * .95 + exp(-l * .0008) * .45; float h = saturate((p.y - 1500) / 750); float3 e = sc * sun * ph * (1 - exp(-k * 9)) + amb * (.95 + .8 * h); float a = 1 - exp(-k * dt * .020); c += T * a * e; T *= 1 - a; if (T < .02) break; } }
+                if (d.y < .02 || _Cloud < .02) return float4(0, 0, 0, 1); float cov = lerp(.80, .02, saturate(_Cloud)); float t0 = LOW / d.y, t1 = min((LOW + THICK) / d.y, t0 + 11000); int n = (int)(_Steps * .8); float dt = (t1 - t0) / n, T = 1; float3 c = 0; float mu = dot(d, s); float ph = lerp(.55, 2.6, pow(saturate(mu * .5 + .5), 9)) ;
+// long steps through clear air; at the first touch one step back and on with short ones: smooth edges without a comb pattern
+                float t = t0 + jit * dt, st = dt; bool inside = false; int miss = 0;
+                [loop] for (int i = 0; i < 52 && t < t1; i++) { float3 p = d * t; float k = Cl(p, cov, inside); if (!inside) { if (k > .01) { inside = true; miss = 0; t -= dt * .86; st = dt * .14; } } else if (k > .01) { miss = 0; float l = 0; for (int j = 1; j < 4; j++) l += Cl(p + s * j * j * 52, cov, false) * (125 * j); float sun = exp(-l * .0062) * 1.02 + exp(-l * .0011) * .42; float h = saturate((p.y - LOW) / THICK); float3 e = sc * sun * ph * (1 - exp(-k * 9)) + amb * (.62 + .85 * h); float a = 1 - exp(-k * st * .026); c += T * a * e; T *= 1 - a; if (T < .02) break; } else if (++miss > 7) { inside = false; st = dt; } t += st; }
                 float far = saturate((t0 - 9000) / 42000); return float4(lerp(c, c * .5, 0), T) + float4(0, 0, 0, (1 - T) * far) - float4(c * far, 0);
             }
             float H(float3 p) { p = frac(p * .3183 + .1); p *= 17; return frac(p.x * p.y * p.z * (p.x + p.y + p.z)); }

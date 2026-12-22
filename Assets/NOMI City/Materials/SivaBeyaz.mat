@@ -56,6 +56,7 @@ Material:
     - _Ground: 0
     - _Mix: 0.24
     - _NK: 1
+    - _Pal: 0
     - _Rand: 1
     - _Smooth: 1
     - _Streak: 0.7

@@ -102,7 +102,7 @@ namespace ViceCity
             if (GameManager.I == null || GameManager.I.Player == null || GameManager.I.City == null) return;
             Vector3 pp = ShopPortals.StreetPlayerPos;
             int made = 0;
-            if (NomiCity.On) { for (int i = 0; i < 200 && pedestrians.Count < maxPedestrians * 0.6f; i++) { Vector3 np; if (NomiCity.I.PedPoint(pp, rng, 8f, 110f, out np) && SpawnAt(np, false, false, null) != null) made++; } return; }
+            if (NomiCity.On) { float busy = NomiCity.I.Busy(pp); for (int i = 0; i < 200 && pedestrians.Count < maxPedestrians * 0.6f * busy; i++) { Vector3 np; if (NomiCity.I.PedPoint(pp, rng, 8f, 110f, out np) && SpawnAt(np, false, false, null) != null) made++; } return; }
             for (int attempt = 0; attempt < 400 && made < Mathf.Min(120, Mathf.RoundToInt(maxPedestrians * 0.6f)); attempt++)
             {
                 Vector3 p = GameManager.I.City.StreetPointAround(pp, 12f, 135f, rng);
@@ -151,7 +151,7 @@ namespace ViceCity
 
         void SpawnAmbient()
         {
-            if (NomiCity.On) { Vector3 np; if (NomiCity.I != null && NomiCity.I.PedPoint(ShopPortals.StreetPlayerPos, rng, 22f, 110f, out np)) SpawnAt(np, false, false, null); return; }
+            if (NomiCity.On) { Vector3 np; if (NomiCity.I != null && pedestrians.Count < maxPedestrians * NomiCity.I.Busy(ShopPortals.StreetPlayerPos) && NomiCity.I.PedPoint(ShopPortals.StreetPlayerPos, rng, 22f, 110f, out np)) SpawnAt(np, false, false, null); return; }
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null)
             {
                 // Ortaköy: pavements and squares of the OSM street map

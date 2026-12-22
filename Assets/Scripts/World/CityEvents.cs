@@ -71,6 +71,7 @@ namespace ViceCity
         Vector3 SpotNearPlayer(float min, float max)
         {
             Vector3 pp = GameManager.I.Player.transform.position;
+            if (NomiCity.On && NomiCity.I != null) { Vector3 np; if (NomiCity.I.PedPoint(pp, rng, min, max, out np) || NomiCity.I.PedPoint(pp, rng, min, max * 4f, out np)) return np; return NomiCity.Spawn; }   // on a pavement, never in the sea
             Vector3 p = GameManager.I.City != null ? GameManager.I.City.StreetPointNear(pp) : pp + Vector3.forward * 40f;
             if (Vector3.Distance(p, pp) < min || Vector3.Distance(p, pp) > max)
             {
