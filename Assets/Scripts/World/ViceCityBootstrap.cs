@@ -88,7 +88,7 @@ namespace ViceCity
 
             SetupCamera();
             SetupSystems();
-            ApplyMobileProfile();
+            ApplyMobileProfile(); SmartBoard.Begin(gameObject);
             SetupUI();
 
             Debug.Log("[Bootstrap] Los Angeles çekirdeği hazır.");

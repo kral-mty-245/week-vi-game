@@ -434,9 +434,9 @@ namespace ViceCity
         void RenderFullMap()
         {
             if (MapCamera == null || MapRT == null) return;
-            MapCamera.enabled = true;
+            SmartBoard.ShowAll(true); MapCamera.enabled = true;
             MapCamera.Render();
-            MapCamera.enabled = false;
+            MapCamera.enabled = false; SmartBoard.ShowAll(false);
 
         }
     }

@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -36,6 +38,7 @@ namespace ViceCity
         static int Detect(out string why)
         {
             if (Application.platform == RuntimePlatform.WebGLPlayer) { why = "Tarayıcı (kısıtlı mod)"; return 0; }
+            foreach (string arg in System.Environment.GetCommandLineArgs()) if (arg.StartsWith("-vcTier=")) { why = "QA"; return Mathf.Clamp(arg[8] - (char)48, 0, 3); }
             string gpu = SystemInfo.graphicsDeviceName ?? "";
             int ramMb = SystemInfo.systemMemorySize;
             int vramMb = SystemInfo.graphicsMemorySize;
@@ -146,6 +149,13 @@ namespace ViceCity
         static Tier Settings(int q, bool mobile)
         {
             Tier t = new Tier();
+            if (GInput.Linux && q == 0)
+            {
+                SmartBoard.Table b = SmartBoard.Now;   // smart boards: their own table, and it follows the measured speed
+                t.targetHeight = b.height; t.shadowDistance = 0; t.cascades = 1; t.shadowRes = 512; t.msaa = 1; t.maxLights = 0;
+                t.hdr = false; t.farClip = b.far; t.lodBias = 0.3f; t.fps = 30; t.peds = b.peds; t.cars = b.cars;
+                t.aa = AntialiasingMode.None; t.aaQuality = AntialiasingQuality.Low; return t;
+            }
             // browser (lite mode): the phone tables, at most medium, so it runs smooth in a browser tab
             if (Application.platform == RuntimePlatform.WebGLPlayer) { mobile = true; q = Mathf.Min(q, 1); }
             if (mobile)
@@ -276,6 +286,7 @@ namespace ViceCity
                 runtimeAsset.msaaSampleCount = t.msaa;
                 runtimeAsset.supportsHDR = t.hdr;
                 runtimeAsset.maxAdditionalLightsCount = t.maxLights;
+                if (SmartBoard.On) SmartBoard.Pipeline(runtimeAsset);
                 Dlss.Apply(runtimeAsset);
                 QualitySettings.renderPipeline = runtimeAsset;
             }
@@ -284,7 +295,7 @@ namespace ViceCity
             else if (mobile) Application.targetFrameRate = t.fps;
             else Application.targetFrameRate = 120;
             if (!mobile) QualitySettings.vSyncCount = GraphicsOptions.Has(GraphicsOptions.VSync) ? GraphicsOptions.Int(GraphicsOptions.VSync) : 1;
-            QualitySettings.globalTextureMipmapLimit = GraphicsOptions.Has(GraphicsOptions.Textures) ? GraphicsOptions.Int(GraphicsOptions.Textures) : (mobile && q == 0 ? 1 : 0);
+            QualitySettings.globalTextureMipmapLimit = GraphicsOptions.Has(GraphicsOptions.Textures) ? GraphicsOptions.Int(GraphicsOptions.Textures) : (mobile && q == 0 ? (SmartBoard.On ? 2 : 1) : 0);
             CameraRig.FovOffset = GraphicsOptions.Has(GraphicsOptions.Fov) ? GraphicsOptions.Fov.Value - 62f : 0f;
             ApplyCamera(Camera.main);
             ApplyDensity();
@@ -320,6 +331,153 @@ namespace ViceCity
             Tier t = Effective(current < 0 ? GameSettings.Quality : current, true);
             if (ViceCityBootstrap.I.Npcs != null) ViceCityBootstrap.I.Npcs.maxPedestrians = t.peds;
             if (ViceCityBootstrap.I.Traffic != null) ViceCityBootstrap.I.Traffic.maxTraffic = t.cars;
+            if (SmartBoard.On && ViceCityBootstrap.I.Animals != null) { AnimalManager a = ViceCityBootstrap.I.Animals; a.maxDogs = 2; a.maxCats = 2; a.maxPigeons = 4; a.maxGulls = 3; }
+        }
+    }
+
+    /// <summary>
+    /// 7.5: the smart board mode (Pardus on FATİH boards: an old dual core with Intel graphics). Everything that costs time
+    /// there is gone: ambient occlusion, depth and colour copies, reflections, shadows, tree sway and thousands of single
+    /// boxes (they are merged into big pieces that are switched off when far). Then the game measures itself while it runs
+    /// and lowers or raises resolution, view distance and crowd until it runs at a steady 30 FPS.
+    /// </summary>
+    public class SmartBoard : MonoBehaviour
+    {
+        public struct Table { public float height, far; public int peds, cars; }
+        static readonly Table[] tables =
+        {
+            new Table { height = 720, far = 520, peds = 16, cars = 11 }, new Table { height = 600, far = 450, peds = 13, cars = 9 },
+            new Table { height = 504, far = 380, peds = 10, cars = 7 }, new Table { height = 432, far = 310, peds = 8, cars = 6 },
+            new Table { height = 360, far = 250, peds = 6, cars = 4 }, new Table { height = 300, far = 190, peds = 4, cars = 3 }
+        };
+        const string LevelKey = "wk_board_level";
+        static int level = -1, on = -1; static float burn = -1f;
+        public static SmartBoard I;
+
+        /// <summary>Linux at the lowest tier. Fixed at the start of the game (materials and city are built for it).</summary>
+        public static bool On
+        {
+            get
+            {
+                if (on < 0)
+                {
+                    if (Real && PlayerPrefs.GetInt("wk_board_v1", 0) == 0) { PlayerPrefs.SetInt("wk_board_v1", 1); GameSettings.QualityChoice = -1; }   // older versions may have left a higher quality on the stick
+                    on = GInput.Linux && GameSettings.Quality == 0 ? 1 : 0;
+                }
+                return on == 1;
+            }
+        }
+        public static int Level { get { if (level < 0) level = Mathf.Clamp(Real ? PlayerPrefs.GetInt(LevelKey, 2) : 2, 0, tables.Length - 1); return level; } }
+        public static Table Now { get { return tables[Level]; } }
+        /// <summary>The fog hides the edge of the shorter view.</summary>
+        public static float Fog { get { return 1.6f / Now.far; } }
+
+        static bool Real { get { return Application.platform == RuntimePlatform.LinuxPlayer; } }   // -vcLinux on the owner's PC must not touch his settings
+        static Shader cheap; static bool looked;
+        public static Shader Cheap { get { if (!looked) { looked = true; cheap = Resources.Load<Shader>("Fx/Tahta"); if (cheap == null || !cheap.isSupported) { Debug.LogWarning("[Tahta] hafif shader yok"); cheap = null; } } return cheap; } }
+
+        public static void Pipeline(UniversalRenderPipelineAsset a)
+        {
+            a.supportsCameraDepthTexture = false; a.supportsCameraOpaqueTexture = false;
+            foreach (ScriptableRendererData d in a.rendererDataList) if (d != null) foreach (ScriptableRendererFeature f in d.rendererFeatures) if (f != null && f.isActive) f.SetActive(false);
+        }
+
+        /// <summary>Imported models and effects still carry URP/Lit: switch them to the cheap shader too.</summary>
+        public static int Lighten()
+        {
+            if (!On || Cheap == null) return 0; int n = 0;
+            foreach (Material m in Resources.FindObjectsOfTypeAll<Material>()) if (m.shader != null && (m.shader.name == "Universal Render Pipeline/Lit" || m.shader.name == "Universal Render Pipeline/Simple Lit")) { int q = m.renderQueue; m.shader = Cheap; m.renderQueue = q; n++; }
+            return n;
+        }
+
+        // ---------------------------------------------------------------- the merged city
+        class Chunk { public Renderer r; public Vector3 c; public float reach, size; }
+        static readonly List<Chunk> chunks = new List<Chunk>(); static int at; static bool all = true;
+        class Bin { public Material m; public int layer; public float size; public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); }
+        class Src { public Vector3[] v, n; public Vector2[] uv; public int[][] t; }
+
+        /// <summary>Everything still under root that no script moves becomes a few big meshes per material and square.</summary>
+        public static IEnumerator Merge(Transform root)
+        {
+            float t0 = Time.realtimeSinceStartup; Dictionary<string, Bin> bins = new Dictionary<string, Bin>(); Dictionary<Mesh, Src> srcs = new Dictionary<Mesh, Src>(); Dictionary<Transform, bool> still = new Dictionary<Transform, bool>();
+            foreach (Sway s in root.GetComponentsInChildren<Sway>(true)) DestroyImmediate(s);
+            Transform home = new GameObject("BoardMesh").transform; home.SetParent(root, false); int took = 0, left = 0, k = 0; MeshRenderer[] rs = root.GetComponentsInChildren<MeshRenderer>(false);
+            foreach (MeshRenderer r in rs)
+            {
+                if (++k % 1500 == 0) yield return null;
+                if (r == null || !r.enabled || r.isPartOfStaticBatch || r.HasPropertyBlock() || !Still(r.transform, root, still)) { left++; continue; }
+                MeshFilter f = r.GetComponent<MeshFilter>(); Mesh mesh = f != null ? f.sharedMesh : null; Material[] ms = r.sharedMaterials;
+                if (mesh == null || !mesh.isReadable || ms.Length == 0 || r.GetComponent<TextMesh>() != null) { left++; continue; }
+                Src src; if (!srcs.TryGetValue(mesh, out src)) { src = new Src { v = mesh.vertices, n = mesh.normals, uv = mesh.uv, t = new int[mesh.subMeshCount][] }; for (int i = 0; i < src.t.Length; i++) src.t[i] = mesh.GetTopology(i) == MeshTopology.Triangles ? mesh.GetTriangles(i) : null; srcs[mesh] = src; }
+                if (src.n.Length != src.v.Length) { left++; continue; }
+                bool ok = true; foreach (Material m in ms) if (m == null || m.shader != Cheap && m.shader != MaterialLibrary.UnlitShader) ok = false; if (!ok) { left++; continue; }   // vertex colours and own shaders stay as they are
+                Bounds b = r.bounds; float size = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)), cell = size < 7f ? 48f : size < 28f ? 96f : 190f; int cls = size < 7f ? 0 : size < 28f ? 1 : 2;
+                Matrix4x4 w = r.transform.localToWorldMatrix, wn = w.inverse.transpose; bool flip = w.determinant < 0f;
+                for (int sm = 0; sm < src.t.Length && sm < ms.Length; sm++)
+                {
+                    int[] st = src.t[sm]; if (st == null || st.Length == 0) continue;
+                    string key = ms[sm].GetEntityId() + "|" + r.gameObject.layer + "|" + cls + "|" + Mathf.FloorToInt(b.center.x / cell) + "|" + Mathf.FloorToInt(b.center.z / cell);
+                    Bin bin; if (!bins.TryGetValue(key, out bin)) bins[key] = bin = new Bin { m = ms[sm], layer = r.gameObject.layer, size = cls };
+                    int o = bin.v.Count;
+                    if (src.t.Length == 1 || st.Length > src.v.Length) { for (int i = 0; i < src.v.Length; i++) { bin.v.Add(w.MultiplyPoint3x4(src.v[i])); bin.n.Add(wn.MultiplyVector(src.n[i]).normalized); bin.uv.Add(src.uv.Length > i ? src.uv[i] : Vector2.zero); } for (int i = 0; i < st.Length; i += 3) { bin.t.Add(o + st[i]); bin.t.Add(o + st[flip ? i + 2 : i + 1]); bin.t.Add(o + st[flip ? i + 1 : i + 2]); } }
+                    else for (int i = 0; i < st.Length; i += 3) for (int c = 0; c < 3; c++) { int id = st[i + (flip && c > 0 ? 3 - c : c)]; bin.t.Add(bin.v.Count); bin.v.Add(w.MultiplyPoint3x4(src.v[id])); bin.n.Add(wn.MultiplyVector(src.n[id]).normalized); bin.uv.Add(src.uv.Length > id ? src.uv[id] : Vector2.zero); }
+                }
+                r.enabled = false; took++;
+            }
+            long verts = 0; k = 0;
+            foreach (Bin b in bins.Values)
+            {
+                if (++k % 150 == 0) yield return null; verts += b.v.Count;
+                Mesh m = new Mesh { name = "Board", indexFormat = b.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; m.SetVertices(b.v); m.SetNormals(b.n); m.SetUVs(0, b.uv); m.SetTriangles(b.t, 0); m.UploadMeshData(true);
+                GameObject g = new GameObject("BoardMesh"); g.layer = b.layer; g.transform.SetParent(home, true); g.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); g.AddComponent<MeshFilter>().sharedMesh = m; MeshRenderer r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = b.m; Plain(r); Track(r, b.size);
+            }
+            Debug.Log("[Tahta] birlesti: " + took + " parca -> " + bins.Count + ", kalan " + left + ", " + (verts / 1000) + "K nokta, " + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s");
+        }
+        static bool Still(Transform t, Transform root, Dictionary<Transform, bool> seen)
+        {
+            if (t == null || t == root) return true; bool s; if (seen.TryGetValue(t, out s)) return s;
+            s = t.name != "DoorHinge" && t.name != "ShopBay" && t.GetComponent<Rigidbody>() == null && t.GetComponent<Animator>() == null && t.GetComponent<LODGroup>() == null && t.GetComponent<MonoBehaviour>() == null && Still(t.parent, root, seen); seen[t] = s; return s;
+        }
+        public static void Plain(Renderer r) { r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; }
+        /// <summary>size 0 small things, 1 middle, 2 houses and ground: how far away a piece is still drawn.</summary>
+        static void Track(Renderer r, float size) { chunks.Add(new Chunk { r = r, c = r.bounds.center, reach = new Vector2(r.bounds.extents.x, r.bounds.extents.z).magnitude, size = size }); }
+        /// <summary>The map picture needs the whole city.</summary>
+        public static void ShowAll(bool v) { all = v; if (v) foreach (Chunk c in chunks) if (c.r != null) c.r.enabled = true; }
+
+        // ---------------------------------------------------------------- measuring and adjusting
+        float sum, slow, calm, saveAt, hold; int frames, steps; int[] tried = new int[tables.Length]; Camera cam;
+        public static void Begin(GameObject host)
+        {
+            if (!On || I != null) return; I = host.AddComponent<SmartBoard>(); Time.maximumDeltaTime = 0.1f; Physics.defaultSolverIterations = 4; QualitySettings.skinWeights = SkinWeights.TwoBones; QualitySettings.realtimeReflectionProbes = false; QualitySettings.softParticles = false; QualitySettings.billboardsFaceCameraPosition = false;
+            AudioConfiguration ac = AudioSettings.GetConfiguration(); if (ac.numRealVoices > 14) QualitySettings.asyncUploadTimeSlice = 1;
+            foreach (string s in System.Environment.GetCommandLineArgs()) if (s.StartsWith("-vcYavas=")) burn = float.Parse(s.Substring(9), System.Globalization.CultureInfo.InvariantCulture);
+            Debug.Log("[Tahta] acik, seviye " + Level + " | " + DeviceProfile.Reason + " | " + SystemInfo.graphicsDeviceVersion + " | " + SystemInfo.processorType + " | " + SystemInfo.operatingSystem);
+        }
+        void Set(int l)
+        {
+            l = Mathf.Clamp(l, 0, tables.Length - 1); if (l == level) return; level = l; tried[l]++; steps++; if (Real) PlayerPrefs.SetInt(LevelKey, l); DeviceProfile.Apply(GameSettings.Quality);
+            Debug.Log("[Tahta] seviye " + l + " (" + Now.height + "p, " + Now.far + " m, " + Now.peds + " kisi, " + Now.cars + " araba)");
+        }
+        void Update()
+        {
+            if (burn > 0f) { float e = Time.realtimeSinceStartup + burn * (0.25f + 0.75f * (tables.Length - Level) / tables.Length) / 1000f; while (Time.realtimeSinceStartup < e) { } }   // QA: a slow machine
+            if (cam == null) cam = Camera.main; if (cam == null) return; Vector3 eye = cam.transform.position; float far = Now.far;
+            if (!all && chunks.Count > 0) for (int i = chunks.Count / 12 + 1; i > 0; i--)
+            {
+                at = at + 1 < chunks.Count ? at + 1 : 0; Chunk c = chunks[at]; if (c.r == null) continue; float dx = c.c.x - eye.x, dz = c.c.z - eye.z, reach = (c.size < 0.5f ? Mathf.Min(75f, far * 0.2f) : c.size < 1.5f ? far * 0.5f : far) + c.reach; bool v = dx * dx + dz * dz < reach * reach; if (c.r.enabled != v) c.r.enabled = v;
+            }
+            GameManager g = GameManager.I; if (g == null || g.Phase != GamePhase.Playing || !Application.isFocused && burn <= 0f) { sum = 0f; frames = 0; hold = 6f; return; }
+            float dt = Time.unscaledDeltaTime; if (hold > 0f) { hold -= dt; return; }   // the first seconds after loading say nothing
+            if (dt > 0.5f) return; sum += dt; frames++; if (sum < 2f) return;
+            float ms = sum * 1000f / frames; sum = 0f; frames = 0;
+            if (ms > 36.5f) { calm = 0f; slow++; if (slow >= 2f || ms > 50f) { slow = 0f; hold = 2f; Set(Level + (ms > 62f ? 2 : 1)); } }
+            else { slow = 0f; calm += 2f; if (ms < 34.2f && calm > 40f && Level > 0 && tried[Level - 1] < 2) { calm = 0f; hold = 2f; Set(Level - 1); } }
+            if (Time.unscaledTime > saveAt) { saveAt = Time.unscaledTime + 30f; Report(ms); }
+        }
+        /// <summary>A small text file next to the saves (on the USB stick for the USB edition): how fast it ran on that machine.</summary>
+        void Report(float ms)
+        {
+            try { System.IO.File.AppendAllText(System.IO.Path.Combine(Application.persistentDataPath, "tahta-hiz.txt"), System.DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss") + "  " + (1000f / ms).ToString("0.0") + " FPS  seviye " + Level + "  " + DeviceProfile.RenderResolutionText + "  " + (NomiCity.On ? "NOMI" : OrtakoyMap.GameMode ? "Ortakoy" : "LA") + "  " + DeviceProfile.Reason + "\n"); } catch (System.Exception) { }
         }
     }
 }

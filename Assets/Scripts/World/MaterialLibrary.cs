@@ -28,7 +28,7 @@ namespace ViceCity
         public static void Initialize()
         {
             if (Ready) return;
-            LitShader = FindShader("Universal Render Pipeline/Lit", "Standard", "Universal Render Pipeline/Simple Lit", "Universal Render Pipeline/Unlit", "Sprites/Default");
+            LitShader = SmartBoard.On && SmartBoard.Cheap != null ? SmartBoard.Cheap : FindShader("Universal Render Pipeline/Lit", "Standard", "Universal Render Pipeline/Simple Lit", "Universal Render Pipeline/Unlit", "Sprites/Default");
             UnlitShader = FindShader("Universal Render Pipeline/Unlit", "Unlit/Color", "Sprites/Default", "Universal Render Pipeline/Lit");
             if (LitShader == null || UnlitShader == null)
             {

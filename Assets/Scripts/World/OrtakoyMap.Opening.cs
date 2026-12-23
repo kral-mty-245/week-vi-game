@@ -1017,17 +1017,18 @@ namespace ViceCity
         }
 
         // ---------------------------------------------------------------- small things far away are not drawn
-        class Cull { public Renderer r; public Vector3 c; public float far; }
+        class Cull { public Renderer r; public Vector3 c; public float far, size; public int kind; }
         readonly List<Cull> culls = new List<Cull>(); int cullAt;
         static readonly string[] Tiny = { "iron", "line", "gold", "flower", "lamp", "apScreen", "apBelt", "apSeat", "skinA", "skinB", "soil", "yellow", "pink" }, Middle = { "trunk", "leaf0", "leaf1", "leaf2", "stone", "walk", "cobble", "apWood", "apDark", "apGlass", "white", "red", "blue", "green", "purple", "softblue", "tile", "plinth" };
         void AddCull(Renderer r, string mat, Vector3 key)
         {
-            if (key.x > 90000f) return; float k = GInput.Light ? 0.45f : 1f, far = System.Array.IndexOf(Tiny, mat) >= 0 ? 520f : System.Array.IndexOf(Middle, mat) >= 0 ? 1100f : 2700f; Bounds b = r.bounds; culls.Add(new Cull { r = r, c = b.center, far = far * k + b.extents.magnitude });
+            if (key.x > 90000f) return; float k = GInput.Light ? 0.45f : 1f, far = System.Array.IndexOf(Tiny, mat) >= 0 ? 520f : System.Array.IndexOf(Middle, mat) >= 0 ? 1100f : 2700f; Bounds b = r.bounds; culls.Add(new Cull { r = r, c = b.center, far = far * k + b.extents.magnitude, size = b.extents.magnitude, kind = far < 600f ? 0 : far < 1200f ? 1 : 2 }); if (SmartBoard.On) SmartBoard.Plain(r);
         }
         void CullTick(Vector3 w)
         {
             if (culls.Count == 0) return; if (Camera.main != null) w = Camera.main.transform.position; int n = Mathf.Min(culls.Count, culls.Count / 20 + 1);
-            for (int i = 0; i < n; i++) { cullAt = (cullAt + 1) % culls.Count; Cull c = culls[cullAt]; if (c.r == null) continue; bool on = (c.c - w).sqrMagnitude < c.far * c.far; if (c.r.enabled != on) c.r.enabled = on; }
+            float bf = SmartBoard.On ? SmartBoard.Now.far : 0f;
+            for (int i = 0; i < n; i++) { cullAt = (cullAt + 1) % culls.Count; Cull c = culls[cullAt]; if (c.r == null) continue; float cf = bf > 0f ? Mathf.Min(c.far, c.size + (c.kind == 0 ? Mathf.Min(80f, bf * 0.2f) : c.kind == 1 ? bf * 0.5f : bf)) : c.far; bool on = (c.c - w).sqrMagnitude < cf * cf; if (c.r.enabled != on) c.r.enabled = on; }
         }
         void CullAll(bool on) { foreach (Cull c in culls) if (c.r != null) c.r.enabled = on; }
     }

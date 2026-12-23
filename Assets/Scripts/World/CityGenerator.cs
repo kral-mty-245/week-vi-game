@@ -149,10 +149,11 @@ namespace ViceCity
 
             progress?.Invoke(0.92f, "Sahne optimize ediliyor...");
             yield return null;
-            yield return StartCoroutine(BatchStaticGeometry());
+            if (SmartBoard.On) SmartBoard.Lighten(); else yield return StartCoroutine(BatchStaticGeometry());
             TagCullLayers();   // CityCulling.cs
             Physics.SyncTransforms();
             ShopPortals.Init(this);   // after batching: the doors have to move
+            if (SmartBoard.On) yield return StartCoroutine(SmartBoard.Merge(StaticRoot));
 
             progress?.Invoke(0.94f, "Harita ve minimap hazırlanıyor...");
             yield return new WaitForEndOfFrame();
@@ -975,6 +976,7 @@ namespace ViceCity
             if (MinimapCamera != null && GameManager.I != null && GameManager.I.Player != null)
             {
                 Vector3 p = MapBlips.MapPos(GameManager.I.Player.transform.position, true);   // inside a building: show its street
+                if (SmartBoard.On) { if (MinimapCamera.enabled = Time.frameCount % 6 == 0) MinimapCamera.cullingMask = ~((1 << SmallPropLayer) | (1 << InteriorLayer) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)); else return; }   // the second drawing of the city, five times less often
                 float yaw = HudUI.MiniYaw;
                 Vector3 ahead = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * HudUI.MiniAhead;
                 MinimapCamera.transform.position = new Vector3(p.x + ahead.x, 180f, p.z + ahead.z);

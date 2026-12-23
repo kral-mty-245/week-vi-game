@@ -127,7 +127,7 @@ namespace ViceCity
 
             float weatherFog = WeatherSystem.I != null ? WeatherSystem.I.FogMultiplier : 1f;
             RenderSettings.fogColor = horizon * 0.85f;
-            RenderSettings.fogDensity = (0.00055f + NightAmount * 0.00115f) * weatherFog;
+            RenderSettings.fogDensity = (0.00055f + NightAmount * 0.00115f) * weatherFog; if (SmartBoard.On) RenderSettings.fogDensity = Mathf.Max(RenderSettings.fogDensity, SmartBoard.Fog);
 
             if (Sky != null)
             {
@@ -291,7 +291,7 @@ namespace ViceCity
                 WeatherType[] pool = Winter
                     ? new[] { WeatherType.Snow, WeatherType.Snow, WeatherType.Snow, WeatherType.Blizzard, WeatherType.Snow, WeatherType.Cloudy, WeatherType.Snow, WeatherType.Snow }
                     : new[] { WeatherType.Clear, WeatherType.Clear, WeatherType.Clear, WeatherType.Cloudy, WeatherType.Cloudy, WeatherType.Rain, WeatherType.Storm, WeatherType.Fog };
-                if (NomiCity.On) pool = NomiCity.Pool;
+                if (NomiCity.On) pool = NomiCity.Lite ? NomiCity.LitePool : NomiCity.Pool;
                 uint h = (uint)(slot * 2654435761L) ^ 0x9E3779B9u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
                 if (FilmSet.Active) SetWeather(Winter ? WeatherType.Snow : WeatherType.Clear); else if (!manualOverride) SetWeather(pool[h % (uint)pool.Length]);
                 manualOverride = false;
@@ -303,7 +303,7 @@ namespace ViceCity
                 rain.transform.position = new Vector3(center.x, 22f, center.z);
                 var emission = rain.emission;
                 // inside a shop / home the rain stays outside (interiors are rooms built far from the city)
-                float ri = indoors || NomiCity.On ? 0f : RainIntensity;   // NOMI City draws its own rain
+                float ri = indoors || NomiCity.On && !NomiCity.Lite ? 0f : RainIntensity;   // NOMI City draws its own rain
                 emission.rateOverTime = ri > 0f ? Mathf.Lerp(120f, 1200f, ri) : 0f;
                 if (ri > 0f && !rain.isPlaying) rain.Play();
                 if (ri <= 0f && rain.isPlaying) rain.Stop(true, indoors ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting);
@@ -474,7 +474,9 @@ namespace ViceCity
             Vector3 glow = new Vector3(0.050f, 0.036f, 0.030f) * Night, ms = new Vector3(0.0045f, 0.0065f, 0.012f) * Night; float over = cloud * cloud, sc = 2.3f; Vector3 dull = Vector3.one * (0.9f * Mathf.Max(0f, up + 0.05f) * over);
             u = u * sc + dull + ms * 2f + glow * 0.4f; h = h * sc + dull * 0.8f + ms + glow; Vector3 g = Vector3.Scale(key * Mathf.Max(0f, dir.y) + u * 0.9f, new Vector3(0.13f, 0.12f, 0.105f)) + glow * 0.5f;
             float gloom = 1f - 0.52f * Mathf.Clamp01(twist) - 0.15f * Mathf.Clamp01(hail); u *= gloom; h *= gloom; g *= gloom; key *= gloom;
+            if (Lite) { float lum = (key.x + key.y + key.z) / 3f * Mathf.Max(dir.y, 0.25f) + (u.x + u.y + u.z) / 3f, E = Mathf.Clamp(1.35f / Mathf.Max(0.001f, lum), 0.15f, 9f); key *= E; u *= E; h *= E; g *= E; if (sun != null) { sun.intensity = Mathf.Max(0.0001f, Mathf.Max(key.x, Mathf.Max(key.y, key.z))); } if (volume != null) volume.enabled = false; }
             Vector3 fg = Vector3.Lerp(h * 0.62f, Vector3.one * Vector3.Dot(h, Vector3.one) * 0.20f, 0.35f * over + 0.2f * fog); float dens = Mathf.Lerp(0.00034f, 0.011f, Mathf.Pow(fog, 2.2f)) + rain * 0.0009f + dust * 0.0075f + flood * 0.001f; if (dust > 0.01f) fg = Vector3.Lerp(fg, new Vector3(0.78f, 0.55f, 0.33f) * Vector3.Dot(h, Vector3.one) * 0.36f, Mathf.Clamp01(dust * 1.1f));
+            if (Lite && Camera.main != null) dens = Mathf.Max(dens, 1.9f / Mathf.Max(200f, Camera.main.farClipPlane));
             Shader.SetGlobalVector("_NomiSunCol", key); Shader.SetGlobalVector("_NomiSunDir", dir); Shader.SetGlobalVector("_NomiTrueSun", s); Shader.SetGlobalVector("_NomiMoon", moon); Shader.SetGlobalVector("_NomiAmbUp", u); Shader.SetGlobalVector("_NomiAmbSide", h * 0.72f + g * 0.28f); Shader.SetGlobalVector("_NomiAmbDown", g);
             Shader.SetGlobalVector("_NomiFogCol", fg); Shader.SetGlobalVector("_NomiFogPar", new Vector4(dens, Mathf.Lerp(0.0024f, 0.012f, fog), transform.position.y, 1f)); Shader.SetGlobalVector(WetId, new Vector4(Mathf.Clamp01(rain * 1.6f), rain, Night, hour));
             if (noise != null) Shader.SetGlobalTexture("_NomiNoise", noise); if (dirt != null) Shader.SetGlobalTexture("_NomiDirt", dirt); if (detail != null) Shader.SetGlobalTexture("_NomiDetail", detail);
@@ -482,7 +484,7 @@ namespace ViceCity
             if (sky != null) { sky.SetFloat("_Cloud", cloud); RenderSettings.skybox = sky; }
             RenderSettings.fog = false; RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight; RenderSettings.ambientSkyColor = C(u); RenderSettings.ambientEquatorColor = C(h * 0.8f); RenderSettings.ambientGroundColor = C(g); Fog(true);
             UnityEngine.Rendering.Universal.ColorAdjustments ca; if (volume != null && volume.sharedProfile != null && volume.sharedProfile.TryGet(out ca)) { ca.postExposure.overrideState = true; ca.postExposure.value = eye + exposureShift; }
-            float k = hour * 10f + cloud * 100f + rain * 1000f + fog * 7f; if (Mathf.Abs(k - skyKey) > 0.8f) { skyKey = k; Cube(ref skyCube, "NomiSky"); Render(skyCube, transform.position + Vector3.up * 30f, 0, 63); Shader.SetGlobalTexture("_NomiSky", skyCube); if (cityCube == null) Shader.SetGlobalTexture("_NomiCube", skyCube); }
+            float k = hour * 10f + cloud * 100f + rain * 1000f + fog * 7f; if (!Lite && Mathf.Abs(k - skyKey) > 0.8f) { skyKey = k; Cube(ref skyCube, "NomiSky"); Render(skyCube, transform.position + Vector3.up * 30f, 0, 63); Shader.SetGlobalTexture("_NomiSky", skyCube); if (cityCube == null) Shader.SetGlobalTexture("_NomiCube", skyCube); }
         }
         float eye = -1f, seen = -1f; bool measuring;
         /// <summary>Eye adaptation: the average brightness of the mirror picture (streets around the camera) decides the exposure.</summary>
@@ -522,7 +524,9 @@ namespace ViceCity
         // ---------------------------------------------------------------- in the game
         const string SceneName = "NOMI City";
         public static bool On; public static readonly Vector3 Offset = new Vector3(0f, 0f, 9000f);
-        public static bool Available { get { return Application.CanStreamedLevelBeLoaded(SceneName); } }
+        /// <summary>Phones: simple light, no mirror pictures, no volumetric fog, no particle storms.</summary>
+        public static bool Lite { get { return GInput.Mobile; } }
+        public static bool Available { get { return !GInput.Linux && (!Application.isMobilePlatform || SystemInfo.systemMemorySize > 3300) && Application.CanStreamedLevelBeLoaded(SceneName); } }
         public static Vector3 Spawn { get { return Offset + new Vector3(14.8f, 0.35f, 31f); } }
         public const float SpawnYaw = 180f;
         public static string Zone(Vector3 p)
@@ -531,11 +535,20 @@ namespace ViceCity
             else return Street(p); return n + " · NOMI CITY";
         }
 
+        /// <summary>The materials of the city are drawn with the phone shaders (Resources/Fx/NomiHafif*). The full ones only exist for Windows.</summary>
+        static void Lighten()
+        {
+            System.Collections.Generic.Dictionary<string, Shader> map = new System.Collections.Generic.Dictionary<string, Shader>(); int n = 0; Near3 = 50f;
+            foreach (string k in new[] { "Yuzey", "Yaprak", "Leke", "Cam", "CamSeffaf", "Deniz", "Gok" }) map["NOMI/" + k] = Resources.Load<Shader>("Fx/NomiHafif" + k); map["NOMI/Arac"] = Resources.Load<Shader>("CarBody");
+            foreach (Material m in Resources.FindObjectsOfTypeAll<Material>()) { Shader s; if (m.shader == null || !map.TryGetValue(m.shader.name, out s)) continue; if (s == null || !s.isSupported) { Debug.LogWarning("[Nomi] hafif shader yok: " + m.shader.name); continue; } bool inst = m.enableInstancing; m.shader = s; m.renderQueue = -1; m.enableInstancing = inst; n++; }
+            Debug.Log("[Nomi] hafif: " + n + " malzeme");
+        }
+
         public static System.Collections.IEnumerator Enter()
         {
             On = true; UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName);
             if (!s.isLoaded) { AsyncOperation op = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneName, UnityEngine.SceneManagement.LoadSceneMode.Additive); while (!op.isDone) yield return null; s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); }
-            NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); CarModels.Relook();
+            if (Lite) Lighten(); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); CarModels.Relook();
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
         }
@@ -900,7 +913,7 @@ namespace ViceCity
             System.Collections.Generic.Dictionary<string, GameObject> by = new System.Collections.Generic.Dictionary<string, GameObject>(); foreach (Transform t in depot) by[t.name] = t.gameObject;
             for (int i = 0; i < kinds3.Length; i++)
             {
-                Kind3 k = kinds3[i] = new Kind3 { name = r.ReadString() }; k.src = by[k.name]; k.car = k.name.StartsWith("car:"); bool tree = k.name.StartsWith("agac") || k.name.StartsWith("palmiye"); k.reach = tree ? 640f : k.car || k.name == "lamba" || k.name == "trafik" ? 300f : k.name == "heykel" || k.name == "saat" ? 500f : k.name == "bufe" || k.name == "durak" || k.name == "masa" || k.name == "tezgah" || k.name == "cali" ? 210f : 0f;
+                Kind3 k = kinds3[i] = new Kind3 { name = r.ReadString() }; k.src = by[k.name]; k.car = k.name.StartsWith("car:"); bool tree = k.name.StartsWith("agac") || k.name.StartsWith("palmiye"); k.reach = tree ? 640f : k.car || k.name == "lamba" || k.name == "trafik" ? 300f : k.name == "heykel" || k.name == "saat" ? 500f : k.name == "bufe" || k.name == "durak" || k.name == "masa" || k.name == "tezgah" || k.name == "cali" ? 210f : 0f; if (Lite) k.reach *= 0.4f;
                 LODGroup g = k.src.GetComponent<LODGroup>(); if (g != null && k.reach > 0f) { LOD[] q = g.GetLODs(); foreach (Renderer x in q[q.Length - 1].renderers) { MeshFilter f = x != null ? x.GetComponent<MeshFilter>() : null; if (f == null || k.far != null && k.far.vertexCount >= f.sharedMesh.vertexCount) continue; k.far = f.sharedMesh; k.mats = x.sharedMaterials; k.local = k.src.transform.worldToLocalMatrix * x.transform.localToWorldMatrix; k.layer = x.gameObject.layer; } }
             }
             things = new Thing[r.ReadInt32()]; System.Collections.Generic.Dictionary<long, Cell> map = new System.Collections.Generic.Dictionary<long, Cell>();
@@ -966,7 +979,7 @@ namespace ViceCity
         {
             Shader.SetGlobalFloat(FrameId, Time.frameCount % 8); if (!Application.isPlaying) return; Nature(Time.deltaTime, false);
             if (!On) return; if (Time.timeScale > 0f) { MoveCars(Time.deltaTime); if (transit != null) transit.Tick(Time.deltaTime); if (GameManager.I != null && GameManager.I.Player != null) SwapParked(GameManager.I.Player.transform.position); }
-            Camera c = Camera.main; if (c == null) return; if (c.farClipPlane < 6000f) c.farClipPlane = 6000f;   // the sea reaches the horizon
+            Camera c = Camera.main; if (c == null) return; if (Lite) { Decor(c, false); Lamps(c.transform.position, GameSettings.Quality >= 2 ? 8 : 0); return; } if (c.farClipPlane < 6000f) c.farClipPlane = 6000f;   // the sea reaches the horizon
             cubeTimer -= Time.unscaledDeltaTime;
             if (cityCube == null) Reflect(Eye(c), 63); else if (cubeTimer <= 0f) { Reflect(Eye(c), 1 << face); face = (face + 1) % 6; cubeTimer = 0.2f; }
             Measure(false); eye = Mathf.Lerp(eye, seen, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 1.6f));
@@ -995,6 +1008,7 @@ namespace ViceCity
     {
         const WeatherType C0 = WeatherType.Clear, C1 = WeatherType.Cloudy, Lo = WeatherType.Lodos, Ra = WeatherType.Rain, Sn = WeatherType.Snow;
         /// <summary>What the sky does by itself: mostly calm, big disasters are rare.</summary>
+        public static readonly WeatherType[] LitePool = { C0, C0, C0, C0, C0, C1, C1, C1, Lo, Sn, Sn, Ra, Ra, WeatherType.Fog };
         public static readonly WeatherType[] Pool = { C0, C0, C0, C0, C0, C0, C0, C0, C0, C0, C0, C0, C1, C1, C1, C1, C1, C1, Lo, Sn, Sn, Sn, Sn, Sn, Sn, Sn, Sn, WeatherType.Blizzard, Ra, Ra, Ra, Ra, Ra, WeatherType.Storm, WeatherType.Storm, WeatherType.Fog, WeatherType.Fog, WeatherType.Hail, WeatherType.Dust, WeatherType.Meteor, WeatherType.Meteor, WeatherType.Tornado, WeatherType.Quake, WeatherType.Flood };
         public float wind = 0.2f, hail, snow, flood, dust, twist, quake, bow, meteor, fall, power = 1f, windYaw = 38f; public Material[] fxMats; public WeatherType kind = WeatherType.Clear;
         float hailLie, phase, quakeClock, quakeNow, dark, boltAz, boltSeed, bolt, slow = 1f, orbitTimer, looseTimer, topTimer; Vector2 air; Vector3 camWas, topAt = Vector3.one * 1e6f, foot; Vector2 dir = Vector2.right;
@@ -1040,6 +1054,7 @@ namespace ViceCity
             slow = Mathf.Clamp01(1f - 1.3f * flood - 0.9f * quakeNow - 0.35f * twist - 0.25f * dust - 0.15f * snow); bolt = Mathf.MoveTowards(bolt, 0f, dt * 2.6f);
             Camera c = Camera.main; Vector3 cp = c != null ? c.transform.position : transform.position; Vector3 v = dt > 1e-4f ? (cp - camWas) / dt : Vector3.zero; camWas = cp; if (v.sqrMagnitude > 90f * 90f) v = Vector3.zero;
             float ground = transform.position.y; Shader.SetGlobalVector(YagId, new Vector4(fall, hail, snow, power)); Shader.SetGlobalVector(RuzId, new Vector4(dir.x, dir.y, s0, phase)); Shader.SetGlobalVector(AkisId, new Vector4(air.x, air.y, hailLie, dust)); Shader.SetGlobalVector(KamId, new Vector4(v.x, v.y, v.z, ground + flood)); Shader.SetGlobalVector(BoltId, new Vector4(boltAz, boltSeed, bolt * (0.6f + 0.4f * Mathf.Sin(t * 60f)), 0f)); Shader.SetGlobalVector(SkyId, new Vector4(bow, meteor, 0f, 0f));
+            if (Lite) { if (Application.isPlaying) { Harbour(dt, s0); Sounds(s0); } return; }
             Parts(); if (fx == null) return; bool wetFx = fall > 0.01f && !(Application.isPlaying && WeatherSystem.PlayerIndoors);
             rainGo.SetActive(wetFx); hailGo.SetActive(hail > 0.01f); splashGo.SetActive(wetFx || hail > 0.01f); bitsGo.SetActive(s0 > 0.36f); floodGo.SetActive(flood > 0.004f); twistGo.SetActive(twist > 0.01f); floodGo.transform.position = new Vector3(transform.position.x, ground + flood, transform.position.z);
             if (twist > 0.01f) { if (now) { Vector3 fw = c != null ? c.transform.forward : Vector3.forward; fw.y = 0f; foot = cp + fw.normalized * 170f; } else { Vector3 aim = cp + Quaternion.Euler(0f, t * 4f, 0f) * new Vector3(0f, 0f, 95f) - foot; aim.y = 0f; foot += Vector3.ClampMagnitude(aim, 1f) * (7.5f * dt); } foot.y = ground; Shader.SetGlobalVector(TwistId, new Vector4(foot.x, foot.y, foot.z, twist)); twistGo.transform.position = foot + Vector3.up * 240f; twistGo.transform.localScale = new Vector3(260f, 480f, 260f); }

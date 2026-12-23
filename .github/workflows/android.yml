@@ -38,6 +38,9 @@ jobs:
           key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: Library-Android-
 
+      - name: NOMI City'yi telefona göre küçült
+        run: python3 tools/android/hafiflet.py "Assets/NOMI City"
+
       - name: Yükleme videosu (ExternalAssets/Videos)
         run: cp ExternalAssets/Videos/*.mp4 Assets/StreamingAssets/Videos/
 
