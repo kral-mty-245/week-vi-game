@@ -282,6 +282,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Kiremit
+    second: {fileID: 2100000, guid: d9e8023bb867761489421a3ed8c12b9d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Klima
     second: {fileID: 2100000, guid: f33b68c6d965c5441a136f10be5c67a7, type: 2}
   - first:
@@ -314,6 +319,26 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: LambaIsik
     second: {fileID: 2100000, guid: 98e8707038db3fc4aaa0495bed3bb9e9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LambriBeyaz
+    second: {fileID: 2100000, guid: ef571167b6b0a864b9d1016e93465191, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LambriKiremit
+    second: {fileID: 2100000, guid: efcc106fb8510c74d886912ef17f9ca3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LambriMavi
+    second: {fileID: 2100000, guid: b3e1779bee906d8448ac84f9464ccde9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LambriYesil
+    second: {fileID: 2100000, guid: 195f23a423690164cad23b70c7217791, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

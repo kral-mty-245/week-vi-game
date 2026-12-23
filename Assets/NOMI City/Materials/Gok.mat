@@ -45,10 +45,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Cloud: 0.4
+    - _Cloud: 0.2
     - _Steps: 26
     m_Colors:
-    - _AcikBoy: {r: 336, g: 112, b: 336, a: 0}
-    - _AcikMin: {r: -168, g: 0.3, b: -168, a: 0}
+    - _AcikBoy: {r: 1280, g: 104, b: 1280, a: 0}
+    - _AcikMin: {r: -640, g: 0.3, b: -640, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

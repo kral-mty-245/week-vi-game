@@ -417,10 +417,11 @@ namespace ViceCity
             System.Collections.Generic.List<Vector4> l = new System.Collections.Generic.List<Vector4>(); System.Func<Vector3, float, Vector4> lp = (v, w) => { v = root.transform.InverseTransformPoint(v); return new Vector4(v.x, v.y, v.z, w); }; System.Collections.Generic.List<Renderer> c = new System.Collections.Generic.List<Renderer>();
             foreach (Transform g in root.transform) foreach (Transform t in g)
             {
+                if (g.name == "Depo" || g.name == "Sahne") break;
                 if (t.name == "lamba") l.Add(lp(t.TransformPoint(new Vector3(0f, 8.8f, 2.5f)), t.localScale.x < 0.8f ? 0.35f : 1f)); else if (t.name == "fener") l.Add(lp(t.position + Vector3.up * 3.6f, 1f)); else if (t.name == "ls_direk") l.Add(lp(t.position + Vector3.up * 27.5f, 8f));
                 if (g.name == "Sokak" || g.name == "Doga" || g.name == "Uzak") c.AddRange(t.GetComponentsInChildren<Renderer>());
             }
-            n.lamps = l.ToArray(); n.crowd = c.ToArray(); n.skyKey = -99f; n.Apply(); return n;
+            if (n.cells.Count == 0) n.OpenDecor(l); else foreach (Vector4 w in n.lamps) if (!l.Contains(w)) l.Add(w); n.lamps = l.ToArray(); n.crowd = c.ToArray(); n.skyKey = -99f; n.Apply(); return n;
         }
         void OnDisable()
         {
@@ -527,7 +528,7 @@ namespace ViceCity
         public static string Zone(Vector3 p)
         {
             p -= Offset; string n = null; if (p.x < -262f && p.z > 640f) n = Coast(p); else if (p.z > 630f) n = p.z > 648f && (p.x < -84f && !(p.z > 1104f && p.x > -226f) || p.x > 546f || p.z > 1122f) ? "SİS KÖRFEZİ" : p.x < -84f ? p.z > 1100f ? "SİS DÜDÜĞÜ FENERİ" : "KÖRFEZ KORDONU" : p.z < 735f ? "ANTREPOLAR · SİSLİ LİMAN" : p.x < 26f ? "BALIKÇI RIHTIMI · SİSLİ LİMAN" : "KONTEYNER TERMİNALİ · SİSLİ LİMAN";
-            else n = Mathf.Abs(p.x) < 210f && Mathf.Abs(p.z) < 210f ? p.x > 12f && p.x < 98f && p.z > 7f && p.z < 98f ? "SİS MEYDANI" : "MERKEZ" : "DIŞ MAHALLELER"; return n + " · NOMI CITY";
+            else return Street(p); return n + " · NOMI CITY";
         }
 
         public static System.Collections.IEnumerator Enter()
@@ -603,7 +604,8 @@ namespace ViceCity
                     if (q[0].StartsWith("oyun_araba")) { Vehicle ve = VehicleFactory.Spawn("sedan", pl + fo * 1.5f, face + 90f); yield return null; if (ve != null) g.Player.EnterVehicle(ve); }
                 }
                 QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; yield return new WaitForSecondsRealtime(3.5f);
-                System.Collections.Generic.List<float> ms = new System.Collections.Generic.List<float>(); float t = 0f; while (t < 3f) { yield return null; float d = Time.unscaledDeltaTime; t += d; ms.Add(d); } ms.Sort(); int bad = Mathf.Max(1, ms.Count / 100); float w = 0f; for (int i = 0; i < bad; i++) w += ms[ms.Count - 1 - i];
+                System.Collections.Generic.List<float> ms = new System.Collections.Generic.List<float>(); float t = 0f, tp = 0f; bool ride = q[0].StartsWith("suru"); rideLane = null; while (t < (ride ? 14f : 3f)) { yield return null; float d = Time.unscaledDeltaTime; t += d; ms.Add(d); if (ride) { Ride(cam, d); if (t > tp) { tp = t + 0.5f; Vector3 pp = cam.transform.position; pp.y = 0.4f; g.Player.Teleport(pp, 0f); } } } ms.Sort(); int bad = Mathf.Max(1, ms.Count / 100); float w = 0f; for (int i = 0; i < bad; i++) w += ms[ms.Count - 1 - i];
+                { NomiCity nc = FindAnyObjectByType<NomiCity>(); if (nc != null) Debug.Log("[NOMI] tur trafik " + q[0] + " " + nc.TrafficState(cam.transform.position)); }
                 Debug.Log(string.Format(ci, "[NOMI] tur {0} fps {1:0} en-kotu-yuzde1 {2:0} {3}x{4} olcek {5:0.00} yaya {6} poz {7:0.00}", q[0], ms.Count / t, bad / w, Screen.width, Screen.height, ((UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).renderScale, ViceCityBootstrap.I.Npcs.pedestrians.Count, eye));
                 ScreenCapture.CaptureScreenshot(dir + "/" + q[0] + ".png"); yield return new WaitForSecondsRealtime(0.5f);
                 if (q[0].StartsWith("olc")) yield return Weigh(q[0]);
@@ -640,81 +642,250 @@ namespace ViceCity
         }
 
         // ---- pavements: every block between the streets is a ring people walk around
-        static float Half(int road, bool avenueAxis) { return road == 0 ? (avenueAxis ? 12f : 7f) : 6.5f; }
-        static Vector4 Block(int i, int j) { const float w = 3.3f; return new Vector4(i * 104f + Half(i, true) + w, j * 104f + Half(j, false) + w, (i + 1) * 104f - Half(i + 1, true) - w, (j + 1) * 104f - Half(j + 1, false) - w); }
-        static Vector3 OnRing(Vector4 b, float t) { float w = b.z - b.x, h = b.w - b.y, L = 2f * (w + h); t = Mathf.Repeat(t, L); Vector2 p = t < w ? new Vector2(b.x + t, b.y) : t < w + h ? new Vector2(b.z, b.y + t - w) : t < 2f * w + h ? new Vector2(b.z - (t - w - h), b.w) : new Vector2(b.x, b.w - (t - 2f * w - h)); return Offset + new Vector3(p.x, p.x < -84f && p.y > 1100f ? 0.33f : 0.17f, p.y); }
-        static float RingAt(Vector4 b, Vector3 p) { p -= Offset; float x = Mathf.Clamp(p.x, b.x, b.z), z = Mathf.Clamp(p.z, b.y, b.w), w = b.z - b.x, h = b.w - b.y, d0 = Mathf.Abs(p.z - b.y), d1 = Mathf.Abs(p.x - b.z), d2 = Mathf.Abs(p.z - b.w), d3 = Mathf.Abs(p.x - b.x), m = Mathf.Min(Mathf.Min(d0, d1), Mathf.Min(d2, d3)); return m == d0 ? x - b.x : m == d1 ? w + z - b.y : m == d2 ? w + h + b.z - x : 2f * w + h + b.w - z; }
-        static System.Collections.Generic.List<Vector4> rings;
-        /// <summary>Every place people walk around: the blocks of the city, the warehouses, the fishing quay, the promenade (local x, z: min, max).</summary>
-        static System.Collections.Generic.List<Vector4> Rings()
+        class Ring { public Vector3[] p; public float[] c; public float len; public Vector4 b; }
+        static System.Collections.Generic.List<Ring> rings;
+        static Ring Loop(System.Collections.Generic.List<Vector3> p)
         {
-            if (rings != null) return rings; rings = new System.Collections.Generic.List<Vector4>(); for (int i = -6; i < 6; i++) for (int j = -6; j < 6; j++) rings.Add(Block(i, j)); for (int i = 0; i < 5; i++) rings.Add(Block(i, 6));
-            foreach (float[] q in new[] { new[] { 14f, 62f, -826f, -746f }, new[] { 14f, 64f, -958f, -834f }, new[] { -11.2f, -8.9f, -1040f, -740f }, new[] { 90f, 255f, -641.3f, -632.6f }, new[] { -602f, -550f, -641.3f, -632.6f }, new[] { 28f, 60f, -699f, -653f }, new[] { 90f, 198f, -1114.6f, -1111f }, new[] { 20f, 64f, -1110f, -1084f }, new[] { 321.4f, 406.6f, -739.3f, -633.4f }, new[] { 425.4f, 510.6f, -739.3f, -633.4f }, new[] { 529.4f, 614.6f, -739.3f, -633.4f }, new[] { 633.4f, 718.6f, -739.3f, -652.9f }, new[] { 737.4f, 822.6f, -739.3f, -652.9f }, new[] { 270f, 560f, -778.4f, -767.3f }, new[] { 562f, 906f, -778.4f, -767.3f }, new[] { 671.6f, 680.4f, -952f, -786f }, new[] { 648.6f, 678.5f, -1006.5f, -961f } }) rings.Add(new Vector4(-q[1], -q[3], -q[0], -q[2])); return rings;
+            Ring r = new Ring(); p.Add(p[0]); r.p = p.ToArray(); r.c = new float[p.Count]; r.b = new Vector4(1e9f, 1e9f, -1e9f, -1e9f); for (int i = 0; i < p.Count; i++) { if (i > 0) r.c[i] = r.c[i - 1] + (p[i] - p[i - 1]).magnitude; r.b.x = Mathf.Min(r.b.x, p[i].x); r.b.y = Mathf.Min(r.b.y, p[i].z); r.b.z = Mathf.Max(r.b.z, p[i].x); r.b.w = Mathf.Max(r.b.w, p[i].z); } r.len = r.c[p.Count - 1]; return r;
+        }
+        static Vector3 OnRing(Ring r, float t) { t = Mathf.Repeat(t, r.len); int a = 0, b = r.c.Length - 1; while (b - a > 1) { int m = (a + b) / 2; if (r.c[m] <= t) a = m; else b = m; } float l = r.c[b] - r.c[a]; return Offset + Vector3.Lerp(r.p[a], r.p[b], l > 1e-4f ? (t - r.c[a]) / l : 0f); }
+        /// <summary>Distance along the ring of the place next to q (local), and how far away that is.</summary>
+        static float RingAt(Ring r, Vector3 q, out float away)
+        {
+            float best = 1e9f, at = 0f; for (int i = 0; i + 1 < r.p.Length; i++) { Vector3 a = r.p[i], d = r.p[i + 1] - a; float l2 = d.x * d.x + d.z * d.z, t = l2 > 1e-6f ? Mathf.Clamp01(((q.x - a.x) * d.x + (q.z - a.z) * d.z) / l2) : 0f, x = a.x + d.x * t - q.x, z = a.z + d.z * t - q.z, m = x * x + z * z; if (m < best) { best = m; at = r.c[i] + (r.c[i + 1] - r.c[i]) * t; } } away = best; return at;
+        }
+        /// <summary>Every place people walk around: the blocks of the city (any shape), the warehouses, the fishing quay, the promenade.</summary>
+        static System.Collections.Generic.List<Ring> Rings()
+        {
+            if (rings != null) return rings; rings = new System.Collections.Generic.List<Ring>(); foreach (Blok b in Net().blok) { System.Collections.Generic.List<Vector3> p = new System.Collections.Generic.List<Vector3>(); for (int i = 0; i + 1 < b.p.Length; i += 2) p.Add(new Vector3(-b.p[i], 0.17f, -b.p[i + 1])); if (p.Count > 3) { Ring r = Loop(p); if (r.len > 60f) rings.Add(r); } }
+            foreach (float[] q in new[] { new[] { -513.5f, -422.5f, -718f, -634f }, new[] { -409.5f, -318.5f, -718f, -634f }, new[] { -305.5f, -214.5f, -718f, -634f }, new[] { -201.5f, -110.5f, -718f, -634f }, new[] { -97.5f, -15.3f, -718f, -634f }, new[] { 14f, 62f, -826f, -746f }, new[] { 14f, 64f, -958f, -834f }, new[] { -11.2f, -8.9f, -1040f, -740f }, new[] { 90f, 255f, -641.3f, -632.6f }, new[] { -602f, -550f, -641.3f, -632.6f }, new[] { 28f, 60f, -699f, -653f }, new[] { 90f, 198f, -1114.6f, -1111f }, new[] { 20f, 64f, -1110f, -1084f }, new[] { 321.4f, 406.6f, -739.3f, -633.4f }, new[] { 425.4f, 510.6f, -739.3f, -633.4f }, new[] { 529.4f, 614.6f, -739.3f, -633.4f }, new[] { 633.4f, 718.6f, -739.3f, -652.9f }, new[] { 737.4f, 822.6f, -739.3f, -652.9f }, new[] { 270f, 560f, -778.4f, -767.3f }, new[] { 562f, 906f, -778.4f, -767.3f }, new[] { 671.6f, 680.4f, -952f, -786f }, new[] { 648.6f, 678.5f, -1006.5f, -961f } })
+            { float y = q[0] == 90f && q[2] < -1100f ? 0.33f : 0.17f; rings.Add(Loop(new System.Collections.Generic.List<Vector3> { new Vector3(-q[1], y, -q[3]), new Vector3(-q[0], y, -q[3]), new Vector3(-q[0], y, -q[2]), new Vector3(-q[1], y, -q[2]) })); }
+            return rings;
         }
         static float Away(Vector4 b, Vector3 q) { float dx = Mathf.Max(Mathf.Max(b.x - q.x, q.x - b.z), 0f), dz = Mathf.Max(Mathf.Max(b.y - q.z, q.z - b.w), 0f); return dx * dx + dz * dz; }
-        static readonly System.Collections.Generic.List<Vector4> close = new System.Collections.Generic.List<Vector4>();
+        static readonly System.Collections.Generic.List<Ring> close = new System.Collections.Generic.List<Ring>();
         public bool PedPoint(Vector3 near, System.Random r, float min, float max, out Vector3 p)
         {
-            Vector3 q = near - Offset; close.Clear(); foreach (Vector4 b in Rings()) if (Away(b, q) < max * max) close.Add(b);
-            for (int k = 0; k < 20 && close.Count > 0; k++) { Vector4 b = close[r.Next(close.Count)]; p = OnRing(b, (float)r.NextDouble() * 2f * (b.z - b.x + b.w - b.y)) + new Vector3((float)r.NextDouble() - 0.5f, 0f, (float)r.NextDouble() - 0.5f) * 1.2f; float d = (p - near).magnitude; if (d > min && d < max) return true; }
+            Vector3 q = near - Offset; close.Clear(); float sum = 0f; foreach (Ring b in Rings()) if (Away(b.b, q) < max * max) { close.Add(b); sum += b.len; }
+            for (int k = 0; k < 24 && close.Count > 0; k++) { float w = (float)r.NextDouble() * sum; int i = 0; while (i < close.Count - 1 && w > close[i].len) w -= close[i++].len; p = OnRing(close[i], w) + new Vector3((float)r.NextDouble() - 0.5f, 0f, (float)r.NextDouble() - 0.5f) * 0.9f; float d = (p - near).magnitude; if (d > min && d < max) return true; }
             p = near; return false;
         }
         /// <summary>1 in the middle of the city, less where there is little pavement around (the quays), so people do not queue on one line.</summary>
-        public float Busy(Vector3 near) { Vector3 q = near - Offset; float l = 0f; foreach (Vector4 b in Rings()) if (Away(b, q) < 110f * 110f) l += b.z - b.x + b.w - b.y; return Mathf.Clamp(l / 1250f, 0.22f, 1f); }
+        public float Busy(Vector3 near) { Vector3 q = near - Offset; float l = 0f; foreach (Ring b in Rings()) if (Away(b.b, q) < 110f * 110f) l += b.len; return Mathf.Clamp(l / 1250f, 0.22f, 1f); }
         public Vector3 PedTarget(Vector3 at, System.Random r, Vector3 forward)
         {
-            Vector3 q = at - Offset; Vector4 b = default(Vector4); float best = 1e9f; foreach (Vector4 e in Rings()) { float a = Away(e, q); if (a <= 0f) { float m = Mathf.Min(Mathf.Min(q.x - e.x, e.z - q.x), Mathf.Min(q.z - e.y, e.w - q.z)); a = m * m * 0.0001f; } if (a < best) { best = a; b = e; } }
-            float t = RingAt(b, at); Vector3 on = OnRing(b, t), ahead = OnRing(b, t + 2f) - on; float s = Vector3.Dot(ahead, forward) >= 0f ? 1f : -1f; if (r.NextDouble() < 0.06) s = -s;
-            // never cut the corner through a building: stop at the corner first
-            float w = b.z - b.x, h = b.w - b.y, L = 2f * (w + h), step = 9f + (float)r.NextDouble() * 16f; float[] c = { 0f, w, w + h, 2f * w + h, L }; t = Mathf.Repeat(t, L); foreach (float k in c) { float d = (k - t) * s; if (d > 1.5f && d < step) step = d; if (d >= -1.5f && d <= 1.5f) { t = k; } } return OnRing(b, t + s * step);
+            Vector3 q = at - Offset; Ring b = null; float best = 1e9f, t = 0f; foreach (Ring e in Rings()) { if (Away(e.b, q) >= best) continue; float a, k = RingAt(e, q, out a); if (a < best) { best = a; b = e; t = k; } }
+            Vector3 on = OnRing(b, t); float s = Vector3.Dot(OnRing(b, t + 2f) - on, forward) >= 0f ? 1f : -1f; if (r.NextDouble() < 0.06) s = -s;
+            // follow the kerb: stop where the pavement bends, never cut through a house
+            float step = 9f + (float)r.NextDouble() * 16f, go = 2f; Vector3 d0 = (OnRing(b, t + s * 2f) - on).normalized; while (go < step) { Vector3 d = OnRing(b, t + s * (go + 1.5f)) - on; if (Vector3.Dot(d.normalized, d0) < 0.985f) break; go += 1.5f; } return OnRing(b, t + s * go);
         }
 
-        // ---- traffic: lanes are rings, everyone keeps the distance and stops at red
-        class Mover { public Transform t; public Transform[] wheels; public Quaternion[] rest; public float s, v, max, len, r, roll; public int hint; public Mover next; public Rigidbody rb; }
-        class Lane { public bool alongZ; public float side, dir; public readonly System.Collections.Generic.List<Mover> cars = new System.Collections.Generic.List<Mover>(); }
-        const float RingLen = 1240f; readonly System.Collections.Generic.List<Lane> lanes = new System.Collections.Generic.List<Lane>(); readonly System.Collections.Generic.List<Mover> movers = new System.Collections.Generic.List<Mover>(); readonly System.Collections.Generic.List<Transform> parked = new System.Collections.Generic.List<Transform>();
+        // ---- the street network (made by NOMI City 3D/Kaynak/ag.py + sehir.py)
+        [System.Serializable] class Dug { public float x = 0, y = 0, r = 0; public int t = 0; }
+        [System.Serializable] class Sok { public int a = 0, b = 0; public string k = "", n = ""; public float w = 0, da = 0, db = 0; public float[] p = null; }
+        [System.Serializable] class Blok { public string t = ""; public float x = 0, y = 0; public float[] p = null; }
+        [System.Serializable] class Ag { public Dug[] dugum = null; public Sok[] yol = null; public Blok[] blok = null; }
+        static Ag net; static Ag Net() { if (net == null) { TextAsset t = Resources.Load<TextAsset>("NomiSehir/ag"); net = JsonUtility.FromJson<Ag>(t.text); } return net; }
+        static string street = "", quarter = ""; static float streetAt = -9f;
+        /// <summary>Name of the street next to a place (local) and of the quarter around it.</summary>
+        static string Street(Vector3 p)
+        {
+            if (Time.unscaledTime - streetAt < 0.5f && Time.unscaledTime >= streetAt) return street + quarter; streetAt = Time.unscaledTime; float x = -p.x, y = -p.z, best = 22f * 22f; street = "";
+            foreach (Sok s in Net().yol) { if (s.k == "h") continue; for (int i = 0; i + 3 < s.p.Length; i += 2) { float ax = s.p[i], ay = s.p[i + 1], dx = s.p[i + 2] - ax, dy = s.p[i + 3] - ay, t = Mathf.Clamp01(((x - ax) * dx + (y - ay) * dy) / Mathf.Max(0.01f, dx * dx + dy * dy)), u = ax + dx * t - x, v = ay + dy * t - y, m = u * u + v * v; if (m < best) { best = m; street = s.n + " · "; } } }
+            Blok b = null; best = 1e9f; foreach (Blok q in Net().blok) { float m = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if (m < best) { best = m; b = q; } }
+            float r = Mathf.Sqrt(x * x + y * y); quarter = b != null && b.t == "eski" ? "ESKİ ŞEHİR" : b != null && b.t == "meydan" && r < 130f && best < 60f * 60f ? "SİS MEYDANI" : r < 235f ? "MERKEZ" : y > 300f ? "TEPE MAHALLESİ" : y < -350f ? "AŞAĞI MAHALLE" : x > 0f ? "GÜNDOĞDU" : "ÇARŞI MAHALLESİ"; if (r > 660f) { street = ""; quarter = "YEŞİL KUŞAK"; } return street + quarter;
+        }
+
+        // ---- traffic: every lane is a line, junctions are short lines between two lanes; one side goes at a time
+        class Mover { public Transform t; public Transform[] wheels; public Quaternion[] rest; public float s, v, max, len, r, roll, stuck; public int hint; public Mover next; public Rigidbody rb; public Lane lane, go; public Turn way; }
+        class Lane : Road { public int from, to, side, edge, gate; public float weight; public bool alley; public Turn turn; public readonly System.Collections.Generic.List<Turn> outs = new System.Collections.Generic.List<Turn>(); }
+        class Turn { public Lane from, to, path; }
+        class Cross { public Vector3 p; public int kind, ways, own = -1, inside; public float since, off; }
+        readonly System.Collections.Generic.List<Lane> lanes = new System.Collections.Generic.List<Lane>(); Cross[] crosses; readonly System.Collections.Generic.List<Mover> flow = new System.Collections.Generic.List<Mover>(); float laneSum; int flowNext; System.Random dice = new System.Random(17);
+        readonly System.Collections.Generic.List<Mover> movers = new System.Collections.Generic.List<Mover>(); readonly System.Collections.Generic.List<Transform> parked = new System.Collections.Generic.List<Transform>();
         static Mover NewCar(Transform src, Transform par, System.Random r)
         {
             Transform t = Instantiate(src.gameObject, par).transform; t.gameObject.SetActive(true); t.name = "hareketli"; bool rig = src.name.StartsWith("tir_"); Mover m = new Mover { t = t, max = rig ? 7f : 9.5f + (float)r.NextDouble() * 4f, len = rig ? 16.5f : src.name.Contains("truck") ? 9.5f : 5.6f }; m.v = m.max; m.rb = t.gameObject.AddComponent<Rigidbody>(); m.rb.isKinematic = true;
             System.Collections.Generic.List<Transform> w = new System.Collections.Generic.List<Transform>(); foreach (Transform q in t) if (q.name.StartsWith("teker")) w.Add(q); m.wheels = w.ToArray(); m.rest = new Quaternion[w.Count]; for (int k = 0; k < w.Count; k++) m.rest[k] = w[k].localRotation; m.r = w.Count > 0 ? Mathf.Max(0.25f, w[0].localPosition.y) : 0.35f; return m;
         }
+        static void Fill(Road d, System.Collections.Generic.List<Vector3> o) { for (int i = o.Count - 1; i > 0; i--) if ((o[i] - o[i - 1]).sqrMagnitude < 0.01f) o.RemoveAt(i); d.p = o.ToArray(); d.c = new float[o.Count]; for (int i = 1; i < o.Count; i++) d.c[i] = d.c[i - 1] + (d.p[i] - d.p[i - 1]).magnitude; d.len = d.c[o.Count - 1]; }
+        static Vector3 Bez(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float t) { float u = 1f - t; return a * (u * u * u) + b * (3f * u * u * t) + c * (3f * u * t * t) + d * (t * t * t); }
+        readonly System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<Lane>> ring = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<Lane>>();
+        void Network()
+        {
+            Ag g = Net(); crosses = new Cross[g.dugum.Length]; for (int i = 0; i < crosses.Length; i++) crosses[i] = new Cross { p = L0(g.dugum[i].x, g.dugum[i].y), kind = g.dugum[i].t, off = i * 3.7f };
+            for (int e = 0; e < g.yol.Length; e++)
+            {
+                Sok s = g.yol[e]; int gateA = crosses[s.a].ways++, gateB = crosses[s.b].ways++; bool wide = s.k == "a" || s.n == "rıhtım"; float[] at = wide ? new[] { 3.4f, 6.6f } : new[] { s.k == "b" ? 2.7f : s.n == "sahil bulvarı" ? 4f : s.k == "e" ? 1.7f : 2.1f };
+                System.Collections.Generic.List<Vector3> mid = new System.Collections.Generic.List<Vector3>(); for (int i = 0; i + 1 < s.p.Length; i += 2) mid.Add(L0(s.p[i], s.p[i + 1])); Road m = new Road(); Fill(m, mid); float s0 = s.da, s1 = m.len - s.db; if (s1 - s0 < 4f) { s0 = m.len * 0.36f; s1 = m.len * 0.64f; }
+                for (int way = 0; way < 2; way++) for (int k = 0; k < at.Length; k++)
+                {
+                    System.Collections.Generic.List<Vector3> o = new System.Collections.Generic.List<Vector3>(); int h = 0, n = Mathf.Max(2, Mathf.CeilToInt((s1 - s0) / 5f)); for (int i = 0; i <= n; i++) { float u = Mathf.Lerp(s0, s1, i / (float)n); Vector3 p = Along(m, Mathf.Min(u, m.len - 0.01f), ref h), f = Along(m, Mathf.Min(u + 1f, m.len - 0.01f), ref h); h = 0; Vector3 b = Along(m, Mathf.Max(0f, u - 1f), ref h); f = (f - b).normalized; o.Add(p + new Vector3(f.z, 0f, -f.x) * (at[k] * (way == 0 ? 1f : -1f))); }
+                    if (way == 1) o.Reverse(); Lane l = new Lane { from = way == 0 ? s.a : s.b, to = way == 0 ? s.b : s.a, side = k, edge = e, gate = way == 0 ? gateB : gateA, weight = s.k == "a" ? 3f : s.k == "b" ? 2.2f : s.k == "e" ? 0.12f : s.k == "h" ? 0.7f : 1f, alley = s.k == "e" }; Fill(l, o); lanes.Add(l);
+                }
+            }
+            foreach (Lane a in lanes) { bool any = false; foreach (Lane b in lanes) if (b.from == a.to && b.edge != a.edge) any = true; foreach (Lane b in lanes) if (b.from == a.to && (b.edge != a.edge || !any)) Link(a, b, g.dugum[a.to].r); }
+            foreach (Lane l in lanes) laneSum += l.len * l.weight;
+            foreach (Lane a in lanes) if (crosses[a.to].kind == 2) { System.Collections.Generic.List<Lane> e; if (!ring.TryGetValue(a.to, out e)) ring[a.to] = e = new System.Collections.Generic.List<Lane>(); foreach (Turn t in a.outs) e.Add(t.path); }
+        }
+        void Link(Lane a, Lane b, float island)
+        {
+            Vector3 p0 = a.p[a.p.Length - 1], d0 = (p0 - a.p[a.p.Length - 2]).normalized, p1 = b.p[0], d1 = (b.p[1] - p1).normalized; float turn = d0.x * d1.z - d0.z * d1.x, dot = Vector3.Dot(d0, d1); bool two = lanes.Exists(q => q.edge == a.edge && q.side == 1), two1 = lanes.Exists(q => q.edge == b.edge && q.side == 1), ring = island > 1f;
+            // turn > 0 = to the left (x right, z up seen from above); the outer lane goes right or straight on, the inner one left or straight on
+            if (a.edge != b.edge && !ring) { if (two && a.side == 0 && turn < -0.5f) return; if (two && a.side == 1 && turn > 0.5f) return; if (two1 && b.side != (two ? a.side : turn < -0.5f ? 1 : 0)) return; } else if (two1 && b.side != (two ? a.side : 0)) return;
+            System.Collections.Generic.List<Vector3> o = new System.Collections.Generic.List<Vector3>(); float d = (p1 - p0).magnitude;
+            if (ring)
+            {
+                Vector3 c = crosses[a.to].p; float r = island + (two && a.side == 1 && two1 ? 7.6f : 4.4f), a0 = Mathf.Atan2(p0.z - c.z, p0.x - c.x), a1 = Mathf.Atan2(p1.z - c.z, p1.x - c.x), q = Mathf.Repeat(a1 - a0, 2f * Mathf.PI); if (q < 0.5f && a.edge == b.edge) q += 2f * Mathf.PI; float lead = Mathf.Min(0.55f, q * 0.3f); Vector3 u = c + new Vector3(Mathf.Cos(a0 + lead), 0f, Mathf.Sin(a0 + lead)) * r, v = c + new Vector3(Mathf.Cos(a0 + q - lead), 0f, Mathf.Sin(a0 + q - lead)) * r, tu = new Vector3(-Mathf.Sin(a0 + lead), 0f, Mathf.Cos(a0 + lead)), tv = new Vector3(-Mathf.Sin(a0 + q - lead), 0f, Mathf.Cos(a0 + q - lead));
+                float k0 = (u - p0).magnitude * 0.4f, k1 = (p1 - v).magnitude * 0.4f; for (int i = 0; i < 6; i++) o.Add(Bez(p0, p0 + d0 * k0, u - tu * k0, u, i / 6f)); int n = Mathf.Max(1, Mathf.CeilToInt((q - 2f * lead) * r / 3f)); for (int i = 0; i < n; i++) { float w = a0 + lead + (q - 2f * lead) * i / n; o.Add(c + new Vector3(Mathf.Cos(w), 0f, Mathf.Sin(w)) * r); } for (int i = 0; i <= 6; i++) o.Add(Bez(v, v + tv * k1, p1 - d1 * k1, p1, i / 6f));
+            }
+            else if (a.edge == b.edge) { Vector3 e = new Vector3(d0.z, 0f, -d0.x), c = (p0 + p1) * 0.5f; Vector3[] k = { p0, c + d0 * 13f + e * 9.5f, c + d0 * 26f + e * 9.5f, c + d0 * 33f, c + d0 * 26f - e * 9.5f, c + d0 * 13f - e * 9.5f, p1 }; for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) { Vector3 q0 = i > 0 ? k[i - 1] : p0 - d0 * 13f, q3 = i < 5 ? k[i + 2] : p1 - d0 * 13f; float t = j / 6f; o.Add(0.5f * (2f * k[i] + (k[i + 1] - q0) * t + (2f * q0 - 5f * k[i] + 4f * k[i + 1] - q3) * (t * t) + (3f * k[i] - q0 - 3f * k[i + 1] + q3) * (t * t * t))); } o.Add(p1); }
+            else { float k = d * (dot < 0f ? 0.55f : 0.38f); for (int i = 0; i <= 10; i++) o.Add(Bez(p0, p0 + d0 * k, p1 - d1 * k, p1, i / 10f)); }
+            Lane l = new Lane { from = a.to, to = a.to, gate = a.gate, edge = -1 }; Fill(l, o); Turn w2 = new Turn { from = a, to = b, path = l }; l.turn = w2; a.outs.Add(w2);
+        }
         void Traffic()
         {
-            Transform cars = transform.Find("Araclar"); System.Collections.Generic.List<Transform> pool2 = new System.Collections.Generic.List<Transform>(); System.Random r = new System.Random(9);
-            foreach (Transform c in cars)
-            {
-                if (!c.name.StartsWith("*")) { parked.Add(c); pool2.Add(c); continue; }
-                Vector3 f = c.localRotation * Vector3.forward, p = c.localPosition; bool z = Mathf.Abs(f.z) > Mathf.Abs(f.x); float side = z ? p.x : p.z, dir = Mathf.Sign(z ? f.z : f.x); if (lanes.Find(q => q.alongZ == z && q.dir == dir && Mathf.Abs(q.side - side) < 1f) == null) lanes.Add(new Lane { alongZ = z, side = side, dir = dir }); pool2.Add(c);
-            }
-            foreach (Transform c in cars) if (c.name.StartsWith("*")) c.gameObject.SetActive(false); lanes.RemoveAll(q => q.alongZ); Roads(pool2, cars, r);   // north-south traffic runs down to the harbour and back
-            foreach (Lane l in lanes)
-            {
-                bool big = l.alongZ && Mathf.Abs(l.side) < 12f; int n = big ? 9 : 5; float s = (float)r.NextDouble() * 60f;
-                for (int i = 0; i < n; i++)
-                {
-                    Mover m = NewCar(pool2[r.Next(pool2.Count)], cars, r); m.s = s + i * RingLen / n + (float)r.NextDouble() * 40f; m.t.localRotation = Quaternion.Euler(0f, l.alongZ ? (l.dir > 0f ? 0f : 180f) : (l.dir > 0f ? 90f : -90f), 0f); l.cars.Add(m); movers.Add(m);
-                }
-                l.cars.Sort((a, b) => a.s.CompareTo(b.s)); for (int i = 0; i < n; i++) l.cars[i].next = l.cars[(i + 1) % n];
-            }
+            Transform cars = transform.Find("Araclar"); System.Collections.Generic.List<Transform> pool2 = new System.Collections.Generic.List<Transform>(); System.Random r = new System.Random(9); foreach (Transform c in transform.Find("Depo")) if (c.name.StartsWith("car:")) pool2.Add(c);
+            Roads(pool2, cars, r); Network(); int want = 240; for (int i = 0; i < want; i++) { Mover m = NewCar(pool2[r.Next(pool2.Count)], cars, r); movers.Add(m); flow.Add(m); for (int k = 0; k < 30 && !Place(m, Spawn - Offset, 0f, 700f); k++) { } if (m.lane == null) m.t.gameObject.SetActive(false); }
         }
-        /// <summary>0 = go, 1 = stop. The two directions take turns; neighbouring crossings are a little out of step.</summary>
-        static bool Red(bool alongZ, int i, int j) { float t = Mathf.Repeat(Time.time + (i * 5 + j * 3) * 1.3f, 30f); return alongZ ? t > 14f : t < 16f || t > 28f; }
+        /// <summary>Puts a car on a free piece of street between two distances from a place.</summary>
+        bool Place(Mover m, Vector3 near, float min, float max)
+        {
+            float w = (float)dice.NextDouble() * laneSum; Lane l = lanes[0]; foreach (Lane q in lanes) { w -= q.len * q.weight; l = q; if (w <= 0f) break; } if (l.len < 12f) return false; float s = 5f + (float)dice.NextDouble() * (l.len - 9f); int h = 0; Vector3 p = Along(l, s, ref h); float d = (p - near).sqrMagnitude; if (d < min * min || d > max * max) return false;
+            foreach (Mover o in l.cars) if (Mathf.Abs(o.s - s) < (o.len + m.len) * 0.5f + 5f) return false; if ((p - near).sqrMagnitude < 90f * 90f) foreach (Vehicle v in Vehicle.All) if (v != null && (v.transform.position - Offset - p).sqrMagnitude < 81f) return false;
+            Leave(m); int at = 0; while (at < l.cars.Count && l.cars[at].s > s) at++; l.cars.Insert(at, m); m.lane = l; m.s = s; m.hint = 0; m.v = 6f; m.stuck = 0f; m.way = Choose(l); m.t.gameObject.SetActive(true); Show(m, p + Vector3.forward * 1e4f); return true;
+        }
+        void Leave(Mover m) { if (m.lane == null) return; if (m.lane.turn != null) Out(crosses[m.lane.to]); m.lane.cars.Remove(m); m.lane = null; }
+        static void Out(Cross c) { if (--c.inside <= 0) { c.inside = 0; c.own = -1; } }
+        Turn Choose(Lane l) { float sum = 0f; foreach (Turn t in l.outs) sum += t.to.weight * (t.to.cars.Count * 9f > t.to.len ? 0.1f : 1f); float w = (float)dice.NextDouble() * sum; foreach (Turn t in l.outs) { w -= t.to.weight * (t.to.cars.Count * 9f > t.to.len ? 0.1f : 1f); if (w <= 0f) return t; } return l.outs.Count > 0 ? l.outs[l.outs.Count - 1] : null; }
+        static bool Green(Cross c, int gate) { float t = Mathf.Repeat(Time.time + c.off, c.ways * 7f); return (int)(t / 7f) == gate && Mathf.Repeat(t, 7f) < 5.4f; }
+        bool MayGo(Mover m)
+        {
+            Turn w = m.way; if (w == null) return false; Cross c = crosses[m.lane.to]; if (w.to.cars.Count > 0) { Mover last = w.to.cars[w.to.cars.Count - 1]; if (last.s - last.len * 0.5f < m.len + 2f) return false; }
+            if (c.ways <= 2) return true; if (c.kind == 2) { int h = 0; Vector3 at = Along(w.path, Mathf.Min(9f, w.path.len * 0.4f), ref h); foreach (Lane l in lanes) if (l.to == m.lane.to && l != m.lane && l.edge != m.lane.edge) foreach (Turn t in l.outs) foreach (Mover o in t.path.cars) { Vector3 d = at - (o.t.position - Offset); float f = Vector3.Dot(d, o.t.forward); if (d.sqrMagnitude < 36f || f > -2f && d.sqrMagnitude < 15f * 15f) return false; } return true; }
+            if (c.kind == 1 && !Green(c, m.lane.gate)) return false; if (c.own >= 0 && c.own != m.lane.gate) return false; if (c.kind == 0 && c.own == m.lane.gate && Time.time - c.since > 5f) return false; return true;
+        }
+        void Show(Mover m, Vector3 me)
+        {
+            float hw = m.len * 0.3f; Vector3 back = Spot3(m, -hw), front = Spot3(m, hw), f = front - back; if (f.sqrMagnitude < 0.01f) f = m.t.forward; m.t.SetPositionAndRotation(Offset + (front + back) * 0.5f, Quaternion.LookRotation(f)); if ((m.t.position - Offset - me).sqrMagnitude < 90f * 90f) for (int i = 0; i < m.wheels.Length; i++) m.wheels[i].localRotation = Quaternion.AngleAxis(m.roll, Vector3.right) * m.rest[i];
+        }
+        /// <summary>A place on the way of the car, also a little before or after its present lane.</summary>
+        static Vector3 Spot3(Mover m, float o)
+        {
+            Lane l = m.lane; float s = m.s + o; int h = 0; if (s < 0f && l.turn != null) { l = l.turn.from; s += l.len; } else if (s > l.len) { if (l.turn != null) { s -= l.len; l = l.turn.to; } else if (m.way != null) { s -= l.len; l = m.way.path; } }
+            if (s < 0f) { Vector3 d = (l.p[1] - l.p[0]).normalized; return l.p[0] + d * s; } return Along(l, Mathf.Min(s, l.len - 0.01f), ref h);
+        }
         void MoveCars(float dt)
         {
-            MoveRoads(dt);
-            Vector3 me = GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.transform.position - Offset : Vector3.one * 1e5f;
-            foreach (Lane l in lanes) foreach (Mover m in l.cars)
+            MoveRoads(dt); if (crosses == null) return; Vector3 me = GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.transform.position - Offset : Vector3.one * 1e5f;
+            // cars that are far away come back near the player, out of sight
+            if (flow.Count > 0) for (int k = 0; k < 2; k++) { Mover m = flow[flowNext++ % flow.Count]; float d = m.lane == null ? 1e6f : (m.t.position - Offset - me).magnitude; if (d > 300f || m.stuck > 40f && d > 60f) { m.stuck = Mathf.Min(m.stuck, 41f); Place(m, me, d > 900f ? 40f : 160f, 290f); } }
+            int shown = 0;
+            foreach (Mover m in flow)
             {
-                float gap = Mathf.Repeat(m.next.s - m.s, RingLen) - (m.len + m.next.len) * 0.5f - 1.2f; if (m.next == m) gap = 999f; float x = m.s - RingLen * 0.5f, pos = x * l.dir;
-                // the next crossing ahead
-                int k = l.dir > 0f ? Mathf.CeilToInt((pos + 1f) / 104f) : Mathf.FloorToInt((pos - 1f) / 104f); float stop = Mathf.Abs(k * 104f - pos) - (k == 0 ? (l.alongZ ? 7f : 12f) : 6.5f) - 5.2f - m.len * 0.5f; int road = Mathf.RoundToInt(l.side / 104f);
-                if (stop > -1.5f && Red(l.alongZ, l.alongZ ? road : k, l.alongZ ? k : road) && stop > m.v * m.v / 14f - 1.5f) gap = Mathf.Min(gap, stop);
-                gap = Mathf.Min(gap, Block(l, m, pos, me)); foreach (Vehicle v in Vehicle.All) if (v != null) gap = Mathf.Min(gap, Block(l, m, pos, v.transform.position - Offset) - 1.6f);
-                float want = Mathf.Min(m.max * slow, gap <= 0.3f ? 0f : Mathf.Sqrt(2f * 3.6f * gap)); m.v = Mathf.MoveTowards(m.v, want, dt * (want < m.v ? 9f : 2.4f)); m.s = Mathf.Repeat(m.s + m.v * dt, RingLen); m.roll += m.v * dt / m.r * Mathf.Rad2Deg; pos = (m.s - RingLen * 0.5f) * l.dir;
-                m.t.position = Offset + (l.alongZ ? new Vector3(l.side, 0.02f, pos) : new Vector3(pos, 0.02f, l.side)); if (Mathf.Abs(m.t.position.x - me.x - Offset.x) + Mathf.Abs(m.t.position.z - me.z - Offset.z) < 120f) for (int i = 0; i < m.wheels.Length; i++) m.wheels[i].localRotation = Quaternion.AngleAxis(m.roll, Vector3.right) * m.rest[i];
+                if (m.lane == null) continue; Lane l = m.lane; Vector3 pos = m.t.position - Offset, f = m.t.forward; float gap = 999f; int i = l.cars.IndexOf(m);
+                if (i > 0) gap = l.cars[i - 1].s - m.s - (m.len + l.cars[i - 1].len) * 0.5f - 1.6f;
+                else
+                {
+                    float left = l.len - m.s; if (l.turn != null) { if (l.turn.to.cars.Count > 0) { Mover o = l.turn.to.cars[l.turn.to.cars.Count - 1]; gap = left + o.s - (m.len + o.len) * 0.5f - 1.6f; } }
+                    else
+                    {
+                        float stop = left - m.len * 0.5f - 0.4f; bool may = stop > 30f || MayGo(m); if (!may && stop > -1.2f) gap = Mathf.Max(0f, stop);
+                        if (m.way != null && m.way.path.cars.Count > 0) { Mover o = m.way.path.cars[m.way.path.cars.Count - 1]; gap = Mathf.Min(gap, left + o.s - (m.len + o.len) * 0.5f - 1.6f); }
+                    }
+                }
+                if (l.turn != null && crosses[l.to].kind == 2) foreach (Lane e in ring[l.to]) foreach (Mover o in e.cars) if (o != m) { Vector3 d = o.t.position - Offset - pos; float z = Vector3.Dot(d, f), x = Vector3.Cross(f, d).y; if (z > 0.5f && z < 13f && Mathf.Abs(x) < 2.3f) gap = Mathf.Min(gap, z - (m.len + o.len) * 0.5f - 1f); }
+                if ((pos - me).sqrMagnitude < 90f * 90f) { gap = Mathf.Min(gap, Ahead(pos, f, m.len, me)); foreach (Vehicle v in Vehicle.All) if (v != null) gap = Mathf.Min(gap, Ahead(pos, f, m.len, v.transform.position - Offset) - 1.6f); }
+                Vector3 a1 = Spot3(m, 3f), a2 = Spot3(m, 9f) - a1; float bend = a2.sqrMagnitude > 0.01f ? Mathf.Clamp01(1.12f - (1f - Vector3.Dot(a2.normalized, f)) * 2.4f) : 1f, want = Mathf.Min(m.max * slow * (l.alley ? 0.45f : 1f) * Mathf.Max(0.42f, bend), gap <= 0.3f ? 0f : Mathf.Sqrt(2f * 3.6f * gap));
+                m.v = Mathf.MoveTowards(m.v, want, dt * (want < m.v ? 9f : 2.4f)); m.stuck = m.v < 0.3f ? m.stuck + dt : 0f; m.s += m.v * dt; m.roll += m.v * dt / m.r * Mathf.Rad2Deg;
+                if (m.s >= l.len && i == 0)
+                {
+                    if (l.turn != null) { Out(crosses[l.to]); l.cars.RemoveAt(0); m.s -= l.len; m.lane = l.turn.to; m.lane.cars.Add(m); m.way = Choose(m.lane); }
+                    else if (m.way == null || m.way.path.cars.Count > 0 && m.way.path.cars[m.way.path.cars.Count - 1].s < 2f) m.s = l.len - 0.01f;
+                    else { Cross c = crosses[l.to]; if (c.own != l.gate) { c.own = l.gate; c.since = Time.time; } c.inside++; l.cars.RemoveAt(0); m.s -= l.len; m.lane = m.way.path; m.lane.cars.Add(m); }
+                }
+                if ((pos - me).sqrMagnitude < 140f * 140f || (++shown + Time.frameCount) % 2 == 0) Show(m, me);
             }
         }
-        static float Block(Lane l, Mover m, float pos, Vector3 p) { if (p.y > 3f) return 999f; float across = Mathf.Abs((l.alongZ ? p.x : p.z) - l.side), d = ((l.alongZ ? p.z : p.x) - pos) * l.dir - m.len * 0.5f - 1.4f; return across < 1.9f && d > -2f && d < 40f ? Mathf.Max(0f, d) : 999f; }
+
+        Lane rideLane; float rideS;
+        /// <summary>For the tour: the camera drives through the streets at 80 km/h.</summary>
+        void Ride(Camera c, float dt)
+        {
+            Vector3 q = c.transform.position - Offset; if (rideLane == null) { float best = 1e9f; foreach (Lane l in lanes) for (int i = 0; i < l.p.Length; i++) { float m = (l.p[i] - q).sqrMagnitude; if (m < best) { best = m; rideLane = l; rideS = l.c[i]; } } }
+            rideS += 22f * dt; while (rideS >= rideLane.len) { rideS -= rideLane.len; if (rideLane.turn != null) rideLane = rideLane.turn.to; else { Turn w = Choose(rideLane); if (w == null) { rideS = 0f; break; } rideLane = w.path; } }
+            int h = 0; Vector3 a = Along(rideLane, rideS, ref h), b = Along(rideLane, Mathf.Min(rideS + 1.5f, rideLane.len - 0.01f), ref h) - a; b.y = 0f; c.transform.position = Offset + new Vector3(a.x, 2.6f, a.z); if (b.sqrMagnitude > 0.05f) c.transform.rotation = Quaternion.Slerp(c.transform.rotation, Quaternion.LookRotation(b), dt * 4f);
+        }
+        /// <summary>For the tour log: cars near a place, how many roll, average speed, waiting long, touching each other.</summary>
+        public string TrafficState(Vector3 near)
+        {
+            int n = 0, go = 0, wait = 0, hit = 0; float v = 0f; System.Collections.Generic.List<Mover> l = new System.Collections.Generic.List<Mover>(); foreach (Mover m in flow) if (m.lane != null && (m.t.position - near).sqrMagnitude < 340f * 340f) { l.Add(m); n++; if (m.v > 1f) go++; v += m.v; if (m.stuck > 25f) wait++; }
+            string who = ""; for (int i = 0; i < l.Count; i++) for (int j = i + 1; j < l.Count; j++) if ((l[i].t.position - l[j].t.position).sqrMagnitude < 2.4f * 2.4f) { hit++; if (who.Length < 160) { Vector3 p = l[i].t.position - Offset; who += string.Format(" ({0:0},{1:0} {2}{3})", -p.x, -p.z, l[i].lane.turn != null ? "d" : "s", l[j].lane.turn != null ? "d" : "s"); } }
+            foreach (Mover m in l) if (m.stuck > 25f && who.Length < 400) { Vector3 p = m.t.position - Offset; who += string.Format(" bekler({0:0},{1:0} k{2})", -p.x, -p.z, crosses[m.lane.to].kind); }
+            return "araba " + n + " giden " + go + " ort " + (n > 0 ? v / n : 0f).ToString("0.0") + " m/s uzun-bekleyen " + wait + " ic-ice " + hit + who;
+        }
+
+        // ---- street furniture, trees, parked cars: 40000 things as data; real objects only around the camera, further away one instanced picture per cell
+        class Kind3 { public string name; public GameObject src; public readonly System.Collections.Generic.Stack<GameObject> free = new System.Collections.Generic.Stack<GameObject>(); public Mesh far; public Material[] mats; public Matrix4x4 local; public int layer; public float reach; public bool car; }
+        struct Thing { public int k; public Vector3 p; public float yaw, s; public bool gone; }
+        class Cell { public readonly System.Collections.Generic.List<int> ix = new System.Collections.Generic.List<int>(); public Bounds b; public int made; public bool on; public GameObject[] live; public readonly System.Collections.Generic.List<int> farKind = new System.Collections.Generic.List<int>(); public readonly System.Collections.Generic.List<Matrix4x4[]> far = new System.Collections.Generic.List<Matrix4x4[]>(); }
+        const float CellSize = 44f; Kind3[] kinds3; Thing[] things; readonly System.Collections.Generic.List<Cell> cells = new System.Collections.Generic.List<Cell>(); Transform stage; MaterialPropertyBlock single; Vector3 decorWas = Vector3.one * 1e7f; readonly Plane[] planes = new Plane[6]; readonly System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch(); public static float Near3 = 112f;
+        /// <summary>Reads the list of things; adds the street lamps to l.</summary>
+        void OpenDecor(System.Collections.Generic.List<Vector4> l)
+        {
+            TextAsset ta = Resources.Load<TextAsset>("NomiSehir/esya"); Transform depot = transform.Find("Depo"); if (ta == null || depot == null) return; System.IO.BinaryReader r = new System.IO.BinaryReader(new System.IO.MemoryStream(ta.bytes)); kinds3 = new Kind3[r.ReadInt32()];
+            System.Collections.Generic.Dictionary<string, GameObject> by = new System.Collections.Generic.Dictionary<string, GameObject>(); foreach (Transform t in depot) by[t.name] = t.gameObject;
+            for (int i = 0; i < kinds3.Length; i++)
+            {
+                Kind3 k = kinds3[i] = new Kind3 { name = r.ReadString() }; k.src = by[k.name]; k.car = k.name.StartsWith("car:"); bool tree = k.name.StartsWith("agac") || k.name.StartsWith("palmiye"); k.reach = tree ? 640f : k.car || k.name == "lamba" || k.name == "trafik" ? 300f : k.name == "heykel" || k.name == "saat" ? 500f : k.name == "bufe" || k.name == "durak" || k.name == "masa" || k.name == "tezgah" || k.name == "cali" ? 210f : 0f;
+                LODGroup g = k.src.GetComponent<LODGroup>(); if (g != null && k.reach > 0f) { LOD[] q = g.GetLODs(); foreach (Renderer x in q[q.Length - 1].renderers) { MeshFilter f = x != null ? x.GetComponent<MeshFilter>() : null; if (f == null || k.far != null && k.far.vertexCount >= f.sharedMesh.vertexCount) continue; k.far = f.sharedMesh; k.mats = x.sharedMaterials; k.local = k.src.transform.worldToLocalMatrix * x.transform.localToWorldMatrix; k.layer = x.gameObject.layer; } }
+            }
+            things = new Thing[r.ReadInt32()]; System.Collections.Generic.Dictionary<long, Cell> map = new System.Collections.Generic.Dictionary<long, Cell>();
+            for (int i = 0; i < things.Length; i++)
+            {
+                Thing t = new Thing { k = r.ReadInt16(), p = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), yaw = r.ReadSingle(), s = r.ReadSingle() }; things[i] = t; string n = kinds3[t.k].name; Quaternion q = Quaternion.Euler(0f, t.yaw, 0f); if (n == "lamba") { Vector3 v = t.p + q * new Vector3(0f, 8.8f, 2.5f); l.Add(new Vector4(v.x, v.y, v.z, t.s < 0.8f ? 0.35f : 1f)); } else if (n == "fener") l.Add(new Vector4(t.p.x, t.p.y + 3.6f, t.p.z, 1f));
+                long key = (long)Mathf.FloorToInt(t.p.x / CellSize) * 100000L + Mathf.FloorToInt(t.p.z / CellSize); Cell c; if (!map.TryGetValue(key, out c)) { map[key] = c = new Cell { b = new Bounds(t.p, Vector3.one) }; cells.Add(c); } c.ix.Add(i); c.b.Encapsulate(t.p + Vector3.up * 10f);
+            }
+            foreach (Cell c in cells)
+            {
+                c.b.Expand(new Vector3(9f, 2f, 9f)); c.live = new GameObject[c.ix.Count]; System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<Matrix4x4>> m = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<Matrix4x4>>(); foreach (int i in c.ix) { Thing t = things[i]; Kind3 k = kinds3[t.k]; if (k.far == null) continue; System.Collections.Generic.List<Matrix4x4> w; if (!m.TryGetValue(t.k, out w)) m[t.k] = w = new System.Collections.Generic.List<Matrix4x4>(); w.Add(Matrix4x4.TRS(transform.position + t.p, Quaternion.Euler(0f, t.yaw, 0f), Vector3.one * t.s) * k.local); }
+                foreach (System.Collections.Generic.KeyValuePair<int, System.Collections.Generic.List<Matrix4x4>> e in m) { c.farKind.Add(e.Key); c.far.Add(e.Value.ToArray()); }
+            }
+            stage = new GameObject("Sahne") { hideFlags = HideFlags.DontSave }.transform; stage.SetParent(transform, false); single = new MaterialPropertyBlock(); single.SetFloat("_NomiInstanced", 1f);
+        }
+        static float Gap(Bounds b, Vector3 q) { float x = Mathf.Max(0f, Mathf.Abs(q.x - b.center.x) - b.extents.x), z = Mathf.Max(0f, Mathf.Abs(q.z - b.center.z) - b.extents.z), y = Mathf.Max(0f, q.y - 14f); return Mathf.Sqrt(x * x + z * z + y * y); }
+        void Make(Cell c)
+        {
+            int j = c.made++, i = c.ix[j]; Thing t = things[i]; if (t.gone) return; Kind3 k = kinds3[t.k]; GameObject g;
+            if (k.free.Count > 0) g = k.free.Pop(); else { g = Instantiate(k.src, stage); g.name = k.car ? k.name.Split(':')[1] : k.name; if (!k.car) foreach (Renderer r in g.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(single); }
+            g.transform.localPosition = t.p; g.transform.localRotation = Quaternion.Euler(0f, t.yaw, 0f); g.transform.localScale = Vector3.one * t.s; g.SetActive(true); c.live[j] = g; if (k.car) parked.Add(g.transform);
+        }
+        void Drop(Cell c)
+        {
+            for (int j = 0; j < c.made; j++)
+            {
+                GameObject g = c.live[j]; c.live[j] = null; if (g == null) continue; Kind3 k = kinds3[things[c.ix[j]].k];
+                if (k.car) { int q = real.FindIndex(e => e.deco == g.transform); if (q >= 0) { if (real[q].v != null && real[q].v.driver == null) Destroy(real[q].v.gameObject); real.RemoveAt(q); } else if (!g.activeSelf) things[c.ix[j]].gone = true; parked.Remove(g.transform); }
+                g.SetActive(false); k.free.Push(g);
+            }
+            c.made = 0; c.on = false;
+        }
+        /// <summary>Real things near the camera (a little every frame, everything at once after a jump), instanced far pictures for the rest.</summary>
+        public void Decor(Camera cam, bool all)
+        {
+            if (cells.Count == 0) return; Vector3 q = cam.transform.position - transform.position; bool jump = all || (q - decorWas).sqrMagnitude > 45f * 45f; decorWas = q; watch.Restart(); int dropped = 0;
+            foreach (Cell c in cells) if (c.on && dropped < (jump ? 9999 : 1) && Gap(c.b, q) > Near3 + 22f) { Drop(c); dropped++; }
+            for (int n = 0; n < 400; n++)
+            {
+                Cell best = null; float bd = Near3; foreach (Cell c in cells) if (!c.on || c.made < c.ix.Count) { float d = Gap(c.b, q); if (d < bd) { bd = d; best = c; } } if (best == null) break; best.on = true;
+                while (best.made < best.ix.Count) { Make(best); if (!jump && watch.Elapsed.TotalMilliseconds > 0.9) break; } if (!jump && watch.Elapsed.TotalMilliseconds > 0.9) break;
+            }
+            GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (Cell c in cells)
+            {
+                if (c.on && c.made >= c.ix.Count) continue; float d = Gap(c.b, q); if (d > 640f) continue; Bounds w = c.b; w.center += transform.position; if (!GeometryUtility.TestPlanesAABB(planes, w)) continue;
+                for (int i = 0; i < c.far.Count; i++) { Kind3 k = kinds3[c.farKind[i]]; if (d > k.reach) continue; for (int s = 0; s < k.far.subMeshCount && s < k.mats.Length; s++) { RenderParams rp = new RenderParams(k.mats[s]) { layer = k.layer, worldBounds = w, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = false, matProps = single }; Graphics.RenderMeshInstanced(rp, k.far, s, c.far[i]); } }
+            }
+        }
 
         // ---- parked cars next to the player become real vehicles, so every one of them can be driven
         class Real { public Transform deco; public Vehicle v; public Vector3 at; } readonly System.Collections.Generic.List<Real> real = new System.Collections.Generic.List<Real>(); float swapTimer;
@@ -736,16 +907,17 @@ namespace ViceCity
             cubeTimer -= Time.unscaledDeltaTime;
             if (cityCube == null) Reflect(Eye(c), 63); else if (cubeTimer <= 0f) { Reflect(Eye(c), 1 << face); face = (face + 1) % 6; cubeTimer = 0.2f; }
             Measure(false); eye = Mathf.Lerp(eye, seen, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 1.6f));
-            Lamps(c.transform.position); HeightMap(c.transform.position, Time.unscaledDeltaTime);
+            Decor(c, false); Lamps(c.transform.position); HeightMap(c.transform.position, Time.unscaledDeltaTime);
         }
         public static Vector3 Eye(Camera c) { Vector3 p = c.transform.position; p.y = Mathf.Max(p.y, 0f) + 7f; return p; }
 
         /// <summary>Real light for the street lamps next to the camera; the rest only glows.</summary>
+        readonly System.Collections.Generic.List<int> lampIx = new System.Collections.Generic.List<int>(); readonly System.Collections.Generic.List<float> lampD = new System.Collections.Generic.List<float>();
         public void Lamps(Vector3 eye, int count = 44)
         {
             bool on = Night > 0.25f && lamps != null; if (!on) { foreach (Light l in pool) if (l != null) l.enabled = false; return; }
             while (pool.Count < count) { GameObject g = new GameObject("NomiLamp") { hideFlags = HideFlags.HideAndDontSave }; Light l = g.AddComponent<Light>(); l.type = LightType.Spot; l.spotAngle = 158f; l.innerSpotAngle = 84f; l.range = 32f; l.shadows = LightShadows.None; l.color = new Color(1f, 0.80f, 0.55f); g.transform.rotation = Quaternion.LookRotation(Vector3.down); pool.Add(l); }
-            Vector3 b = transform.position; int[] ix = new int[lamps.Length]; float[] d = new float[lamps.Length]; for (int i = 0; i < ix.Length; i++) { ix[i] = i; d[i] = ((Vector3)lamps[i] + b - eye).sqrMagnitude / (lamps[i].w > 2f ? 5f : 1f); } System.Array.Sort(d, ix);
+            Vector3 b = transform.position; lampIx.Clear(); lampD.Clear(); for (int i = 0; i < lamps.Length; i++) { float k = ((Vector3)lamps[i] + b - eye).sqrMagnitude / (lamps[i].w > 2f ? 5f : 1f); if (k < 172f * 172f) { lampIx.Add(i); lampD.Add(k); } } int[] ix = lampIx.ToArray(); float[] d = lampD.ToArray(); System.Array.Sort(d, ix);
             for (int i = 0; i < pool.Count; i++) { bool use = i < ix.Length; pool[i].enabled = use; if (!use) continue; Vector4 lq = lamps[ix[i]]; pool[i].transform.position = (Vector3)lq + b; pool[i].range = lq.w > 2f ? 78f : 32f; float far = Mathf.Sqrt(d[i]); pool[i].intensity = 175f * lq.w * Night * power * Mathf.Clamp01((170f - far) / 40f); }
         }
     }
@@ -925,7 +1097,7 @@ namespace ViceCity
         float HarbourFog() { float morning = Mathf.Clamp01(1f - Mathf.Abs(hour - 6.5f) / 4f); return Near(Eye0()) * (0.24f + 0.20f * Mathf.Max(morning, Night * 0.7f)); }
 
         // ---- roads with corners
-        class Road { public Vector3[] p; public float[] c; public float len; public readonly System.Collections.Generic.List<Vector4> stops = new System.Collections.Generic.List<Vector4>(); public readonly System.Collections.Generic.List<Mover> cars = new System.Collections.Generic.List<Mover>(); }
+        class Road { public Vector3[] p; public float[] c; public float len; public readonly System.Collections.Generic.List<Mover> cars = new System.Collections.Generic.List<Mover>(); }
         readonly System.Collections.Generic.List<Road> roads = new System.Collections.Generic.List<Road>();
         static Vector3 L0(float x, float y) { return new Vector3(-x, 0.02f, -y); }
         /// <summary>Corner points in map metres; corners are rounded. closed = a loop, otherwise the far ends join out of sight at the north edge.</summary>
@@ -945,26 +1117,8 @@ namespace ViceCity
         }
         void Roads(System.Collections.Generic.List<Transform> pool2, Transform cars, System.Random r)
         {
-            const float N = 620f;
-            roads.Add(Lay(9f, false, -6.6f, N, -6.6f, -725.9f, -101.9f, -725.9f, -101.9f, N)); roads.Add(Lay(9f, false, -106.1f, N, -106.1f, -730.1f, 3.4f, -730.1f, 3.4f, N));
-            roads.Add(Lay(9f, false, -3.4f, N, -3.4f, -738f, -2.1f, -752f, -2.1f, -1040f, -10f, -1054f, -10f, -1068f, 0f, -1074.5f, 10f, -1068f, 10f, -1054f, 2.1f, -1040f, 2.1f, -752f, 6.6f, -738f, 6.6f, N));
-            roads.Add(Lay(8f, false, 101.9f, N, 101.9f, -626.1f, 210.1f, -626.1f, 210.1f, N)); roads.Add(Lay(8f, false, 205.9f, N, 205.9f, -621.9f, 106.1f, -621.9f, 106.1f, N)); int[] count = { 14, 14, 18, 8, 8, 7, 46, 22 };
-            roads.Add(Lay(15f, true, -530f, -1088f, -36f, -1088f, -36f, -882f, -530f, -882f)); System.Collections.Generic.List<Transform> rigs = new System.Collections.Generic.List<Transform>(); Transform lm = transform.Find("Liman"); if (lm != null) foreach (Transform t in lm) if (t.name.StartsWith("tir_")) rigs.Add(t);
-            // the coast: boulevard with the roundabout at its end; a loop that only turns right, so nobody crosses anybody
-            roads.Add(Lay(9f, false, 309.9f, N, 309.9f, -755.9f, 921f, -757.4f, 929f, -763.2f, 941f, -762f, 945.2f, -752f, 941f, -742f, 929f, -740.8f, 921f, -746.6f, 314.1f, -748.1f, 314.1f, N)); roads.Add(Lay(9f, false, 517.9f, N, 517.9f, -744.4f, 418.1f, -744.4f, 418.1f, N));
-            for (int q = 0; q < roads.Count; q++)
-            {
-                Road d = roads[q]; bool lorry = q == 5; if (lorry && rigs.Count == 0) continue;
-                // where it crosses the streets with lights
-                if (!lorry) for (int i = 0; i + 1 < d.p.Length; i++)
-                {
-                    Vector3 a = d.p[i], b = d.p[i + 1]; if (Mathf.Abs(b.x - a.x) > 0.01f) continue; int road = Mathf.RoundToInt(a.x / 104f);
-                    foreach (int j in new[] { -1, 0, 1, 7 }) { float z = j * 104f; if ((a.z - z) * (b.z - z) < 0f && (j != 7 || road == 0 && b.z > a.z)) d.stops.Add(new Vector4(d.c[i] + Mathf.Abs(z - a.z), 1f, road, j)); }
-                }
-                if (q == 1) d.stops.Add(new Vector4(d.c[System.Array.FindIndex(d.p, v => v.z > 725f && v.x < 6f)] + 6f, 0f, 0f, 7f));   // coming from the warehouses, turning into the avenue
-                for (int i = 0; i < count[q]; i++) { Mover m = NewCar(lorry ? rigs[i % rigs.Count] : pool2[r.Next(pool2.Count)], cars, r); m.s = (i + (float)r.NextDouble() * 0.6f) * d.len / count[q]; d.cars.Add(m); movers.Add(m); }
-                for (int i = 0; i < d.cars.Count; i++) d.cars[i].next = d.cars[(i + 1) % d.cars.Count];
-            }
+            roads.Add(Lay(15f, true, -530f, -1088f, -36f, -1088f, -36f, -882f, -530f, -882f)); System.Collections.Generic.List<Transform> rigs = new System.Collections.Generic.List<Transform>(); Transform lm = transform.Find("Liman"); if (lm != null) foreach (Transform t in lm) if (t.name.StartsWith("tir_")) rigs.Add(t); if (rigs.Count == 0) return;
+            Road d = roads[0]; for (int i = 0; i < 7; i++) { Mover m = NewCar(rigs[i % rigs.Count], cars, r); m.s = (i + (float)r.NextDouble() * 0.6f) * d.len / 7f; d.cars.Add(m); movers.Add(m); } for (int i = 0; i < d.cars.Count; i++) d.cars[i].next = d.cars[(i + 1) % d.cars.Count];
         }
         static float Ahead(Vector3 pos, Vector3 f, float len, Vector3 p) { if (p.y > 3f || p.y < -1f) return 999f; p -= pos; float d = p.x * f.x + p.z * f.z - len * 0.5f - 1.4f, a = Mathf.Abs(p.x * f.z - p.z * f.x); return a < 1.9f && d > -2f && d < 40f ? Mathf.Max(0f, d) : 999f; }
         void MoveRoads(float dt)
@@ -973,7 +1127,6 @@ namespace ViceCity
             foreach (Road d in roads) foreach (Mover m in d.cars)
             {
                 float gap = m.next == m ? 999f : Mathf.Repeat(m.next.s - m.s, d.len) - (m.len + m.next.len) * 0.5f - 1.4f; Vector3 pos = m.t.position - Offset, f = m.t.forward;
-                foreach (Vector4 q in d.stops) { float a = Mathf.Repeat(q.x - m.s, d.len); if (a > 80f) continue; float stop = a - (q.y > 0.5f ? (q.w == 0f ? 7f : 6.5f) : 12f) - 5.2f - m.len * 0.5f; if (stop > -1.5f && Red(q.y > 0.5f, (int)q.z, (int)q.w) && stop > m.v * m.v / 14f - 1.5f) gap = Mathf.Min(gap, stop); }
                 if ((pos - me).sqrMagnitude < 90f * 90f) { gap = Mathf.Min(gap, Ahead(pos, f, m.len, me)); foreach (Vehicle v in Vehicle.All) if (v != null) gap = Mathf.Min(gap, Ahead(pos, f, m.len, v.transform.position - Offset) - 1.6f); }
                 int h = m.hint; Vector3 a1 = Along(d, m.s + 4f, ref h), a2 = Along(d, m.s + 11f, ref h) - a1; float bend = a2.sqrMagnitude > 0.01f ? Mathf.Clamp01(1.12f - (1f - Vector3.Dot(a2.normalized, f)) * 2.6f) : 1f, want = Mathf.Min(m.max * slow * Mathf.Max(0.42f, bend), gap <= 0.3f ? 0f : Mathf.Sqrt(2f * 3.6f * gap));
                 m.v = Mathf.MoveTowards(m.v, want, dt * (want < m.v ? 9f : 2.4f)); m.s = Mathf.Repeat(m.s + m.v * dt, d.len); m.roll += m.v * dt / m.r * Mathf.Rad2Deg; float hw = m.len * 0.32f; int h0 = m.hint; Vector3 back = Along(d, Mathf.Max(0f, m.s - hw), ref h0); m.hint = h0; Vector3 front = Along(d, Mathf.Min(d.len, m.s + hw), ref h0), dir = front - back; if (dir.sqrMagnitude < 0.01f) dir = f;
@@ -1028,11 +1181,11 @@ namespace ViceCity
         void Guests(Vector3 eye, float dt)
         {
             if (spots == null) { spots = new System.Collections.Generic.List<Spot>(); Transform k = transform.Find("Kisiler"); if (k != null) foreach (Transform q in k) spots.Add(new Spot { at = q, what = q.name.Substring(5), id = spots.Count }); }
-            if (spots.Count == 0 || eye.x > -110f || eye.z < Offset.z + 500f) { if (spots.Count > 0 && spots[spotNext % spots.Count].on) { Spot s = spots[spotNext % spots.Count]; s.on = false; if (s.who != null) s.who.gameObject.SetActive(false); } spotNext++; return; }
-            int made = 0; for (int i = 0; i < 24; i++)
+            if (spots.Count == 0) return; bool city = eye.z < Offset.z + 640f;
+            int made = 0; for (int i = 0; i < 70; i++)
             {
-                Spot s = spots[spotNext++ % spots.Count]; float d = (s.at.position - eye).sqrMagnitude; bool sand = s.what == "yat" || s.what == "su", want = d < (s.on ? 125f * 125f : 110f * 110f) && fall < 0.12f && !(sand && Night > 0.35f) && (Night < 0.6f || s.id % 3 == 0);
-                if (want == s.on) continue; if (want && s.who == null) { if (made++ > 0) continue; s.who = NomiInsan.Guest(s.at, s.what, s.id); if (s.who == null) { spots.Clear(); return; } } s.on = want; if (s.who != null) s.who.gameObject.SetActive(want);
+                Spot s = spots[spotNext++ % spots.Count]; float d = (s.at.position - eye).sqrMagnitude * (city ? 2.2f : 1f); bool sand = s.what == "yat" || s.what == "su", want = d < (s.on ? 125f * 125f : 110f * 110f) && fall < 0.12f && !(sand && Night > 0.35f) && (Night < 0.6f || s.id % 3 == 0);
+                if (want == s.on) continue; if (want && s.who == null) { if (made++ > 0) continue; s.who = NomiInsan.Guest(s.at, s.what, s.id); if (s.who == null) { spots.Clear(); return; } } s.on = want; if (s.who != null) { if (want) s.who.gameObject.SetActive(true); else { Destroy(s.who.gameObject); s.who = null; } }
             }
             foreach (Spot s in spots) if (s.on && s.who != null && (s.at.position - eye).sqrMagnitude < 55f * 55f) s.who.Live(dt, false);
         }
