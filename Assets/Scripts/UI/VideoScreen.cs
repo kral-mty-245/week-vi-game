@@ -47,6 +47,18 @@ namespace ViceCity
             hint.rectTransform.anchoredPosition = new Vector2(-42, 28);
             hint.rectTransform.sizeDelta = new Vector2(260, 44);
 
+            skipBox = UIFactory.Img(root, "Skip", UIFactory.Rounded, SkipIdle);
+            skipBox.type = Image.Type.Sliced;
+            RectTransform sb = skipBox.rectTransform;
+            sb.anchorMin = sb.anchorMax = sb.pivot = new Vector2(1f, 0f);
+            sb.anchoredPosition = new Vector2(-40f, 34f);
+            sb.sizeDelta = new Vector2(170f, 56f);
+            skipText = UIFactory.Label(sb, "Text", "ATLA", 24, Color.white, TextAnchor.MiddleCenter);
+            skipText.rectTransform.anchorMin = Vector2.zero;
+            skipText.rectTransform.anchorMax = Vector2.one;
+            skipText.rectTransform.offsetMin = skipText.rectTransform.offsetMax = Vector2.zero;
+            skipBox.gameObject.SetActive(false);
+
             status = UIFactory.Label(root, "Status", "", 22, new Color(1, 1, 1, 0.5f), TextAnchor.MiddleCenter);
             status.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             status.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
@@ -220,8 +232,61 @@ namespace ViceCity
             backgroundActive = true;
         }
 
+        // ---- the intro (Taha's own video) in front of the loading: it runs to its end even when the world is ready sooner.
+        // ATLA (click, tap, ESC, SPACE, ENTER, gamepad A / Start) leaves at once when the world is ready, otherwise as soon as it is.
+        public const string IntroFile = "intro.mp4";
+        static readonly Color SkipIdle = new Color(0.20f, 0.20f, 0.23f, 0.88f), SkipOver = new Color(0.93f, 0.18f, 0.55f, 0.95f);
+        Image skipBox; Text skipText; bool intro, skipAsked, worldReady; float introTime; string after;
+
+        /// <summary>Starts the intro; the old clip follows when the world needs longer than the intro.</summary>
+        public IEnumerator StartIntro(string then)
+        {
+            yield return Open(IntroFile, false);
+            if (LastFailed) { yield return StartBackground(then); yield break; }
+            audioSource.ignoreListenerPause = true;
+            hint.gameObject.SetActive(false);
+            after = then; skipAsked = worldReady = false; introTime = 0f; intro = backgroundActive = true;
+            skipText.text = "ATLA"; skipBox.rectTransform.sizeDelta = new Vector2(170f, 56f); skipBox.gameObject.SetActive(true);
+        }
+
+        /// <summary>The world is ready: waits for the end of the intro or for ATLA. Time and the sounds of the city stand still meanwhile.</summary>
+        public IEnumerator FinishIntro(bool freeze)
+        {
+            if (!intro) yield break;
+            worldReady = true; float scale = Time.timeScale; AudioListener.pause = true;
+            while (intro && !skipAsked && !IntroOver) { if (freeze) Time.timeScale = 0f; yield return null; }
+            Debug.Log("[Video] intro " + (skipAsked ? "skipped" : "finished") + " at " + introTime.ToString("0.0"));
+            EndIntro();
+            if (freeze) Time.timeScale = scale > 0.01f ? scale : 1f;
+            AudioListener.pause = false;
+        }
+
+        bool IntroOver { get { return ended || introTime > (float)player.length + 6f || (!player.isPlaying && player.frame > 0 && player.frame >= (long)player.frameCount - 2); } }
+        void EndIntro() { intro = false; if (skipBox != null) skipBox.gameObject.SetActive(false); if (player != null) player.Pause(); }
+
+        void Update()
+        {
+            if (!intro) return;
+            introTime += Mathf.Min(Time.unscaledDeltaTime, 1f);
+            Cursor.visible = true; Cursor.lockState = CursorLockMode.None;
+            bool over = RectTransformUtility.RectangleContainsScreenPoint(skipBox.rectTransform, Input.mousePosition, null);
+            skipBox.color = over ? SkipOver : SkipIdle;
+            UnityEngine.InputSystem.Gamepad pad = UnityEngine.InputSystem.Gamepad.current;
+            if (!skipAsked && introTime > 0.6f && ((over && Input.GetMouseButtonDown(0)) || GInput.GetKeyDown(KeyCode.Escape) || GInput.GetKeyDown(KeyCode.Space) || GInput.GetKeyDown(KeyCode.Return)
+                || (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) || (QaSkip > 0f && introTime > QaSkip)))
+            {
+                skipAsked = true;
+                skipText.text = "Oyun yüklenince atlanacak"; skipBox.rectTransform.sizeDelta = new Vector2(380f, 56f);
+            }
+            if (QaShot != null && introTime > qaNext) { ScreenCapture.CaptureScreenshot(QaShot + "/intro_" + Mathf.RoundToInt(introTime) + ".png"); qaNext += 12f; }
+            // the video is over but the city is not ready: the old loading clip goes on
+            if (IntroOver && !worldReady) { EndIntro(); StartCoroutine(StartBackground(after)); }
+        }
+        public static float QaSkip = 0f; public static string QaShot = null; float qaNext = 3f;   // QA: -vcIntroAtla=seconds, -vcIntroShot=folder
+
         public void StopBackground()
         {
+            intro = false; if (skipBox != null) skipBox.gameObject.SetActive(false);
             if (!backgroundActive) return;
             backgroundActive = false;
             if (player != null) player.Stop();

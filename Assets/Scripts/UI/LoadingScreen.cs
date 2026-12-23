@@ -19,6 +19,10 @@ namespace ViceCity
         private bool visible;
         private float progress;
         private bool simpleMode;
+        private bool bare;
+
+        /// <summary>Only the video is on screen: no title, no bar, no percent.</summary>
+        public void SetBare(bool on) { bare = on; if (visible && group != null) group.alpha = on ? 0f : 1f; }
 
         public void Build(Transform canvas)
         {
@@ -77,6 +81,7 @@ namespace ViceCity
             simpleMode = !overVideo;
             gameObject.SetActive(true);
             group.gameObject.SetActive(true);
+            bare = false;
             group.alpha = 1;
             group.interactable = false;
             group.blocksRaycasts = false;
@@ -111,7 +116,7 @@ namespace ViceCity
         IEnumerator FadeOut()
         {
             visible = false;
-            float t = 0;
+            float t = bare ? 1f : 0f;
             while (t < 0.35f)
             {
                 t += Time.unscaledDeltaTime;

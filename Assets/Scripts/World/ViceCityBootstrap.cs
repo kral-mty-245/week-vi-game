@@ -1208,7 +1208,14 @@ namespace ViceCity
             // 3) 3.mp4 plays behind the loading screen for as long as the world is loading
             UI.Loading.Show("WeeK VII", load ? "Kayıt yükleniyor..." : "" + (nomi ? "NOMI City'ye" : ortakoy ? "İstanbul'a" : "Los Angeles'a") + " giriliyor...", true);
             UI.Loading.SetProgress(0.02f, "Hazırlanıyor");
-            if (!SkipVideos) yield return StartCoroutine(UI.Video.StartBackground(LoadingVideoFile));
+            if (!SkipVideos)
+            {
+                float qs; if (float.TryParse(Arg("-vcIntroAtla"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out qs)) VideoScreen.QaSkip = qs;
+                VideoScreen.QaShot = string.IsNullOrEmpty(Arg("-vcIntroShot")) ? null : Arg("-vcIntroShot");
+                // from the menu: the intro. Flying to another city: the old clip.
+                yield return StartCoroutine(arrived >= 0 ? UI.Video.StartBackground(LoadingVideoFile) : UI.Video.StartIntro(LoadingVideoFile));
+                if (!UI.Video.LastFailed) UI.Loading.SetBare(true);
+            }
             float loadStart = Time.realtimeSinceStartup;
 
             yield return StartCoroutine(BuildWorldRoutine((p, label) => UI.Loading.SetProgress(p, label), !(nomi || ortakoy && !story)));
@@ -1251,9 +1258,13 @@ namespace ViceCity
             {
                 UI.Loading.SetProgress(0.97f, "Ortaköy kuruluyor");
                 yield return null;
-                if (!load) { OrtakoyMap.Activate(false); if (HasFlag("-vcNoCine")) StartCoroutine(EnterOrtakoyLater()); else OrtakoyMap.PlayOpening(); }
+                if (!load) OrtakoyMap.Activate(false);
+                yield return StartCoroutine(UI.Video.FinishIntro(!online));
+                if (!load) { if (HasFlag("-vcNoCine")) StartCoroutine(EnterOrtakoyLater()); else OrtakoyMap.PlayOpening(); }
             }
             if (story) StoryUI.Get.Fade(1f, 0f);
+            Debug.Log("[Bootstrap] yükleme " + (Time.realtimeSinceStartup - loadStart).ToString("0.0") + " s");
+            if (UI.Video != null) yield return StartCoroutine(UI.Video.FinishIntro(!online));
             UI.Loading.SetProgress(1f, nomi ? "NOMI City hazır" : ortakoy ? "Ortaköy hazır" : "Los Angeles hazır");
             yield return new WaitForSecondsRealtime(0.3f);
             // loading is over: the clip stops and the game appears
