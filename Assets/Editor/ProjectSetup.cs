@@ -134,7 +134,7 @@ namespace ViceCity.EditorTools
     public static class NomiBuild
     {
         const string Dir = "Assets/NOMI City/", Mat = Dir + "Materials/", Tex = Dir + "Textures/", Mod = Dir + "Models/", Scn = Dir + "NOMI City.unity";
-        [System.Serializable] class Item { public string m = "", c = ""; public float x = 0, y = 0, z = 0, r = 0, s = 1; public int d = 0; }
+        [System.Serializable] class Item { public string m = "", c = ""; public float x = 0, y = 0, z = 0, r = 0, s = 1, h = 80; public int d = 0; }
         [System.Serializable] class Plan { public Item[] items = null; }
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
         static readonly Dictionary<string, Vector3> mean = new Dictionary<string, Vector3>();
@@ -211,7 +211,8 @@ namespace ViceCity.EditorTools
             Material g = M("Cam", "Cam"); g.SetColor("_Tint", new Color(.80f, .89f, .89f)); g.SetFloat("_Refl", 0.17f); g.SetTexture("_Oda", T("oda_A")); g.SetTexture("_OdaD", T("oda_D")); g.SetFloat("_Lit", 0.42f); foreach (KeyValuePair<string, Color> k in new Dictionary<string, Color> { { "CamYesil", new Color(.62f, .86f, .74f) }, { "CamBronz", new Color(.90f, .72f, .52f) }, { "CamMavi", new Color(.58f, .78f, .95f) } }) { g = M(k.Key, "Cam"); g.SetColor("_Tint", k.Value); g.SetFloat("_Refl", 0.30f); g.SetFloat("_Lit", 0.45f); } g = M("CamKorkuluk", "CamSeffaf"); g.SetColor("_Tint", new Color(.62f, .80f, .78f, .14f));
             // ground
             x = Y("Yol", "asfalt", V(.066f, .066f, .066f), 0.48f, 1f, 0.7f, 0f, true, 0.5f, 1f, 0f, true); Second(x, "asfalt2", V(.092f, .090f, .084f), 0.333f, 0.40f); Y("Yama", "asfalt", V(.034f, .034f, .036f), 1f, 1.1f, 0.4f, 0f, true, 0.6f, 1f, 0f, true); Y("Kaldirim", "kaldirim", V(.25f, .238f, .215f), 0.1667f, 1f, 0.75f, 0f, false, 0.6f, 1f, 0f, true);
-            x = Y("BetonZemin", "betonzemin", V(.19f, .182f, .165f), 0.5f, 1f, 0.8f, 0f, true, 0.6f, 1f, 0f, true); Second(x, "asfalt2", V(.09f, .09f, .085f), 0.333f, 0.35f); Y("Bordur", "granit", V(.23f, .22f, .205f), 0.333f, 0.7f, 0.8f, 0.2f, false, 0.6f, 1f, 0f, true); Y("Oluk", "betonzemin", V(.14f, .135f, .125f), 0.5f, 1f, 0.9f, 0f, true, 0.6f, 1f, 0f, true); Y("Parke", "parke", V(.115f, .105f, .094f), 0.5f, 1f, 0.6f, 0f, false, 0.4f, 1f, 0f, true); Y("GranitZemin", "granit", V(.22f, .205f, .185f), 0.333f, 1f, 0.6f, 0f, false, 0.4f, 1f, 0f, true);
+            foreach (KeyValuePair<string, Vector3> k in new Dictionary<string, Vector3> { { "IcBeyaz", V(.60f, .59f, .56f) }, { "IcTavan", V(.70f, .69f, .67f) }, { "IcGri", V(.36f, .36f, .37f) }, { "IcLila", V(.40f, .31f, .50f) }, { "IcNane", V(.36f, .54f, .46f) }, { "IcMavi", V(.24f, .38f, .50f) }, { "IcKrem", V(.60f, .50f, .36f) }, { "IcSari", V(.62f, .46f, .18f) } }) Y(k.Key, "siva", k.Value, 0.35f, 1.1f, 0f, 0f, false, 0.12f, 0.18f);
+            Y("IcZemin", "granit", V(.42f, .40f, .37f), 0.333f, 2.2f, 0f, 0f, false, 0.15f, 0.35f, 0f, true); x = Y("Trapez", "siva", V(.44f, .46f, .47f), 0.6f, 1.6f, 0.5f, 0.5f, false, 0.2f, 1.3f); x.SetTexture("_N", T("oluklu_N")); x = Y("BetonZemin", "betonzemin", V(.19f, .182f, .165f), 0.5f, 1f, 0.8f, 0f, true, 0.6f, 1f, 0f, true); Second(x, "asfalt2", V(.09f, .09f, .085f), 0.333f, 0.35f); Y("Bordur", "granit", V(.23f, .22f, .205f), 0.333f, 0.7f, 0.8f, 0.2f, false, 0.6f, 1f, 0f, true); Y("Oluk", "betonzemin", V(.14f, .135f, .125f), 0.5f, 1f, 0.9f, 0f, true, 0.6f, 1f, 0f, true); Y("Parke", "parke", V(.115f, .105f, .094f), 0.5f, 1f, 0.6f, 0f, false, 0.4f, 1f, 0f, true); Y("GranitZemin", "granit", V(.22f, .205f, .185f), 0.333f, 1f, 0.6f, 0f, false, 0.4f, 1f, 0f, true);
             x = Y("Cim", "cim", V(.066f, .105f, .026f), 0.71f, 0.7f, 0.5f, 0f, true, 0.3f, 1.2f, 0f, false); Second(x, "toprak", null, 0.77f, 0.24f); Y("Toprak", "toprak", V(.095f, .066f, .042f), 0.77f, 1f, 0.3f, 0f, true, 0.5f, 1.2f, 0f, true); x = Y("Kabartma", "metal", V(.50f, .30f, .035f), 2f, 0.5f, 0.8f, 0f, true, 0.6f, 1f, 0f, true); Second(x, "betonzemin", null, 0.5f, 0.3f); x = Y("Dag", "cim", V(.040f, .054f, .026f), 0.09f, 0.3f, 0.8f, 0f, true, 0f); Second(x, "kaya", V(.075f, .072f, .055f), 0.05f, 0.22f); x.SetFloat("_Kiyi", 2f);
             Color white = new Color(.80f, .80f, .77f, 0.92f), yel = new Color(.86f, .60f, .10f, 0.92f); L("Boya", null, white, 0.32f, 0.62f); L("BoyaSari", null, yel, 0.32f, 0.60f); L("Zift", null, new Color(.06f, .06f, .065f, 0.9f), 0.45f, 0.4f); L("Catlak", "catlak_A", Color.white, 0.12f, 0f); L("Hasar", "hasar_A", new Color(.62f, .62f, .62f, 1f), 0.15f, 0f, "hasar_N"); L("Leke", "leke_A", new Color(1f, 1f, 1f, .62f), 0.4f, 0.25f); L("YerYaprak", "yeryaprak_A", new Color(.85f, .85f, .85f, 1f), 0.25f, 0f); L("SuDusen", null, new Color(.86f, .93f, .97f, .30f), 0.9f, 0.5f);
             // plants, rocks, water
@@ -284,7 +285,7 @@ namespace ViceCity.EditorTools
         static readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         static GameObject Load(string n)
         {
-            GameObject g; if (prefabs.TryGetValue(n, out g)) return g; foreach (string d in new[] { "Binalar/", "Sokak/", "Doga/", "Harita/", "Liman/", "Sahil/" }) { g = AssetDatabase.LoadAssetAtPath<GameObject>(Mod + d + n + ".fbx"); if (g != null) break; }
+            GameObject g; if (prefabs.TryGetValue(n, out g)) return g; foreach (string d in new[] { "Binalar/", "Sokak/", "Doga/", "Harita/", "Liman/", "Sahil/", "Kuzey/" }) { g = AssetDatabase.LoadAssetAtPath<GameObject>(Mod + d + n + ".fbx"); if (g != null) break; }
             if (g == null) throw new System.Exception("model yok: " + n); prefabs[n] = g; return g;
         }
         static Transform Group(Transform r, string n) { Transform t = new GameObject(n).transform; t.SetParent(r, false); return t; }
@@ -304,8 +305,8 @@ namespace ViceCity.EditorTools
         static void Scene()
         {
             UnityEngine.SceneManagement.Scene sc = UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single); GameObject root = new GameObject("NOMI City"); root.transform.position = NomiCity.Offset; Transform R = root.transform;
-            Transform zemin = Group(R, "Zemin"), bina = Group(R, "Binalar"), uzak = Group(R, "Uzak"), sokak = Group(R, "Sokak"), doga = Group(R, "Doga"), arac = Group(R, "Araclar"), depo = Group(R, "Depo"), liman = Group(R, "Liman"), kisiler = Group(R, "Kisiler");
-            foreach (string n in new[] { "zemin", "decal", "daglar", "liman_zemin", "liman_decal", "liman_kenar", "sahil_zemin", "sahil_decal", "sahil_kenar", "sahil_kum", "deniz" }) { GameObject g = (GameObject)PrefabUtility.InstantiatePrefab(Load(n), zemin); g.name = n; foreach (MeshRenderer r in g.GetComponentsInChildren<MeshRenderer>()) { if (n != "zemin" && n != "liman_kenar" && n != "sahil_kenar") r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; if (n == "zemin" || n == "liman_zemin" || n == "liman_kenar" || n == "sahil_zemin" || n == "sahil_kenar" || n == "sahil_kum") r.gameObject.AddComponent<MeshCollider>(); } }
+            Transform zemin = Group(R, "Zemin"), bina = Group(R, "Binalar"), uzak = Group(R, "Uzak"), sokak = Group(R, "Sokak"), doga = Group(R, "Doga"), arac = Group(R, "Araclar"), depo = Group(R, "Depo"), liman = Group(R, "Liman"), kisiler = Group(R, "Kisiler"), kuzey = Group(R, "Kuzey"); Rails(kuzey);
+            foreach (string n in new[] { "zemin", "decal", "daglar", "liman_zemin", "liman_decal", "liman_kenar", "sahil_zemin", "sahil_decal", "sahil_kenar", "sahil_kum", "deniz", "kuzey_zemin", "kuzey_decal", "kuzey_kenar", "kuzey_dag", "kuzey_carp" }) { GameObject g = (GameObject)PrefabUtility.InstantiatePrefab(Load(n), zemin); g.name = n; foreach (MeshRenderer r in g.GetComponentsInChildren<MeshRenderer>()) { if (n != "zemin" && n != "liman_kenar" && n != "sahil_kenar") r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; if (n == "zemin" || n == "liman_zemin" || n == "liman_kenar" || n == "sahil_zemin" || n == "sahil_kenar" || n == "sahil_kum" || n == "kuzey_zemin" || n == "kuzey_kenar" || n == "kuzey_dag" || n == "kuzey_carp") r.gameObject.AddComponent<MeshCollider>(); if (n == "kuzey_carp") r.enabled = false; } }
             Plan plan = JsonUtility.FromJson<Plan>(System.IO.File.ReadAllText(Mod + "Harita/yerlesim.json")); int k = 0; System.Random rnd = new System.Random(5);
             // small things, trees and parked cars go into a list the game reads (NomiCity.Decor); the scene only keeps one of each kind
             List<string> kinds = new List<string>(); System.IO.MemoryStream ms = new System.IO.MemoryStream(); System.IO.BinaryWriter bw = new System.IO.BinaryWriter(ms); int count = 0; HashSet<string> street = new HashSet<string> { "lamba", "fener", "trafik", "hidrant", "cop", "bank", "posta", "parkometre", "baba", "durak", "saksi", "konteyner", "masa", "bufe", "reklam", "bisiklet", "dolap", "cicek", "saat", "heykel", "havuz", "cesme", "tezgah", "pota", "oyunpark" };
@@ -313,13 +314,14 @@ namespace ViceCity.EditorTools
             {
                 Vector3 p = new Vector3(-i.x, i.z, -i.y); k++;
                 if (i.m.StartsWith("kisi:")) { Transform w = new GameObject("kisi_" + i.m.Substring(5)).transform; w.SetParent(kisiler, false); w.localPosition = p; w.localRotation = Quaternion.Euler(0f, -i.r, 0f); continue; }
-                if (i.m.StartsWith("duvar")) { BoxCollider w = new GameObject("Sinir").AddComponent<BoxCollider>(); w.transform.SetParent(zemin, false); w.transform.localPosition = p; w.transform.localRotation = Quaternion.Euler(0f, -i.r, 0f); w.center = Vector3.up * 30f; w.size = new Vector3(i.s, 80f, 3f); w.gameObject.layer = 2; continue; }
+                if (i.m.StartsWith("duvar")) { BoxCollider w = new GameObject("Sinir").AddComponent<BoxCollider>(); w.transform.SetParent(zemin, false); w.transform.localPosition = p; w.transform.localRotation = Quaternion.Euler(0f, -i.r, 0f); w.center = Vector3.up * 30f; w.size = new Vector3(i.s, i.h, 3f); w.center = Vector3.up * (i.h * 0.5f - 10f); w.gameObject.layer = 2; continue; }
                 { string n0 = i.m.StartsWith("uzak:") ? i.m.Substring(5) : i.m; bool plant = n0.StartsWith("agac") || n0.StartsWith("palmiye") || n0 == "cali" || n0.StartsWith("kaya"), auto = n0.StartsWith("car:") && i.d == 0;
                   if (plant || auto || street.Contains(n0))
                   {
                       string key = auto ? n0 + ":" + i.c : n0; int kx = kinds.IndexOf(key); if (kx < 0) { kx = kinds.Count; kinds.Add(key); if (auto) { Car(n0.Substring(4), i.c, depo, Vector3.zero, 0f, 0); depo.GetChild(depo.childCount - 1).name = key; } else Prop(n0, depo).name = key; }
                       bw.Write((short)kx); bw.Write(p.x); bw.Write(p.y); bw.Write(p.z); bw.Write(auto ? 180f - i.r : -i.r); bw.Write(i.s); count++; continue;
                   } }
+                if (i.m.StartsWith("kz_")) { North(i.m, kuzey, p, -i.r); continue; }
                 if (i.m.StartsWith("ucar:")) { FarCar(i.m.Substring(5), i.c, uzak, p, 180f - i.r); continue; }
                 if (i.m.StartsWith("car:")) { Car(i.m.Substring(4), i.c, arac, p, 180f - i.r, i.d); continue; }
                 bool far = i.m.StartsWith("uzak:"); bool land = i.m.StartsWith("kara:"); string n = far || land ? i.m.Substring(5) : i.m; bool lb = n.StartsWith("lb_") || n.StartsWith("yuz_"), air = n.StartsWith("vinc_") || n.StartsWith("dnm_"), b = n.StartsWith("bina_") || lb, tree = n.StartsWith("agac") || n.StartsWith("palmiye") || n == "cali" || n.StartsWith("kaya"); Transform par = far ? uzak : lb || air || n.StartsWith("tir_") ? liman : b ? bina : tree ? doga : sokak; GameObject src = Load(n), g;
@@ -331,6 +333,7 @@ namespace ViceCity.EditorTools
                 g.name = land ? "kara" : n; g.transform.localPosition = p; g.transform.localScale = Vector3.one * i.s; if (tree && !far) foreach (Transform q in g.GetComponentsInChildren<Transform>(true)) q.gameObject.layer = NomiCity.PlantLayer; if (far) continue;
                 Dress(g, n, lb, air, b, tree);
             }
+            { Transform parca = Group(R, "Parca"); foreach (string f in System.IO.Directory.GetFiles(Mod + "Kuzey", "kzm_*.fbx")) { string n = System.IO.Path.GetFileNameWithoutExtension(f); GameObject g = (GameObject)PrefabUtility.InstantiatePrefab(Load(n), parca); g.name = n; Steps(g, 0.10f, 0.006f); } parca.gameObject.SetActive(false); System.IO.Directory.CreateDirectory("Assets/NOMI City/Resources/NomiSehir"); System.IO.File.Copy(Mod + "Harita/kuzey.json", "Assets/NOMI City/Resources/NomiSehir/kuzey.json", true); }
             depo.gameObject.SetActive(false); { string dir = "Assets/NOMI City/Resources/NomiSehir"; System.IO.Directory.CreateDirectory(dir); System.IO.MemoryStream o = new System.IO.MemoryStream(); System.IO.BinaryWriter w = new System.IO.BinaryWriter(o); w.Write(kinds.Count); foreach (string q in kinds) w.Write(q); w.Write(count); w.Write(ms.ToArray()); System.IO.File.WriteAllBytes(dir + "/esya.bytes", o.ToArray()); System.IO.File.Copy(Mod + "Harita/ag.json", dir + "/ag.json", true); AssetDatabase.ImportAsset(dir + "/esya.bytes"); AssetDatabase.ImportAsset(dir + "/ag.json"); Debug.Log("[NOMI] sokak esyasi: " + count + ", cesit " + kinds.Count); }
             // the edge of the world: city on three sides, the bay to the south
             foreach (float[] q in new[] { new[] { 806f, 652f, 388f, 4f }, new[] { -816f, 651f, 372f, 4f }, new[] { 1000f, 1130f, 4f, 960f }, new[] { -1000f, 1130f, 4f, 960f }, new[] { 0f, 1610f, 2004f, 4f } }) { BoxCollider w = new GameObject("Sinir").AddComponent<BoxCollider>(); w.transform.SetParent(zemin, false); w.center = new Vector3(q[0], 30f, q[1]); w.size = new Vector3(q[2], 80f, q[3]); w.gameObject.layer = 2; }
@@ -352,6 +355,31 @@ namespace ViceCity.EditorTools
         static TV Fx<TV>(UnityEngine.Rendering.VolumeProfile p) where TV : UnityEngine.Rendering.VolumeComponent { TV c; if (!p.TryGet(out c)) { c = p.Add<TV>(false); c.name = typeof(TV).Name; AssetDatabase.AddObjectToAsset(c, p); } return c; }
 
         /// <summary>How much of the sky every place in the streets can see (3 m grid), from 40 rays each: soft, correct shade in alleys and under awnings.</summary>
+        // ---- the north: houses you can walk into (shell, inside, collision) and the rails of the roller coaster
+        static void Steps(GameObject g, float near, float far) { LODGroup lg = g.GetComponent<LODGroup>(); if (lg == null) return; LOD[] l = lg.GetLODs(); for (int q = 0; q < l.Length; q++) l[q].screenRelativeTransitionHeight = q == 0 ? near : far; lg.SetLODs(l); lg.fadeMode = LODFadeMode.None; }
+        static void Cull(GameObject g, Renderer near, Renderer far, float dist, float end)
+        {
+            LODGroup lg = g.AddComponent<LODGroup>(); Bounds b = near.bounds; float size = Mathf.Max(b.size.x, b.size.y, b.size.z), h = Mathf.Clamp(size / (dist * 1.155f), 0.02f, 0.98f);
+            lg.SetLODs(far == null ? new[] { new LOD(h, new[] { near }) } : new[] { new LOD(h, new[] { near }), new LOD(Mathf.Min(h * 0.5f, end), new[] { far }) }); lg.RecalculateBounds(); lg.fadeMode = LODFadeMode.None;
+        }
+        static void North(string n, Transform par, Vector3 p, float yaw)
+        {
+            GameObject g = (GameObject)PrefabUtility.InstantiatePrefab(Load(n), par); g.name = n; g.transform.localPosition = p; g.transform.localRotation = Quaternion.Euler(0f, yaw, 0f); Steps(g, n.StartsWith("kz_stant") ? 0.10f : 0.16f, 0.004f);
+            foreach (MeshRenderer r in g.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.name.EndsWith("_COL")) { r.gameObject.AddComponent<MeshCollider>(); r.enabled = false; }
+                else if (r.name.Contains("_IC")) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; Cull(r.gameObject, r, null, n == "kz_avm" || n == "kz_hastane" ? 95f : 160f, 0f); }
+            }
+        }
+        static void Rails(Transform par)
+        {
+            GameObject g = (GameObject)PrefabUtility.InstantiatePrefab(Load("kz_ray"), par); g.name = "kz_ray"; Dictionary<string, Transform> t = new Dictionary<string, Transform>(); foreach (Transform q in g.transform) t[q.name] = q;
+            foreach (KeyValuePair<string, Transform> k in t)
+            {
+                if (k.Key[0] == 'T') { Cull(k.Value.gameObject, k.Value.GetComponent<MeshRenderer>(), null, 700f, 0f); k.Value.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; continue; }
+                Transform far; if (k.Key[0] != 'Y' || !t.TryGetValue("U" + k.Key.Substring(1), out far)) continue; Cull(k.Value.gameObject, k.Value.GetComponent<MeshRenderer>(), far.GetComponent<MeshRenderer>(), 170f, 0.012f);
+            }
+        }
         static void Openness(Transform R)
         {
             const int NX = 320, NY = 20, NZ = 320, RAYS = 30; Vector3 min = new Vector3(-640f, 0.3f, -640f), size = new Vector3(1280f, 104f, 1280f); System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew(); Physics.SyncTransforms(); Vector3[] dirs = new Vector3[RAYS]; for (int i = 0; i < RAYS; i++) { float y = (i + 0.5f) / RAYS, q = Mathf.Sqrt(1f - y * y), a = i * 2.399963f; dirs[i] = new Vector3(Mathf.Cos(a) * q, y, Mathf.Sin(a) * q); }

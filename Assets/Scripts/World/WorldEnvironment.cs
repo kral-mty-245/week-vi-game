@@ -527,7 +527,7 @@ namespace ViceCity
         public const float SpawnYaw = 180f;
         public static string Zone(Vector3 p)
         {
-            p -= Offset; string n = null; if (p.x < -262f && p.z > 640f) n = Coast(p); else if (p.z > 630f) n = p.z > 648f && (p.x < -84f && !(p.z > 1104f && p.x > -226f) || p.x > 546f || p.z > 1122f) ? "SİS KÖRFEZİ" : p.x < -84f ? p.z > 1100f ? "SİS DÜDÜĞÜ FENERİ" : "KÖRFEZ KORDONU" : p.z < 735f ? "ANTREPOLAR · SİSLİ LİMAN" : p.x < 26f ? "BALIKÇI RIHTIMI · SİSLİ LİMAN" : "KONTEYNER TERMİNALİ · SİSLİ LİMAN";
+            p -= Offset; string n = North(-p.x, -p.z); if (n != null) return n + " · NOMI CITY"; if (p.x < -262f && p.z > 640f) n = Coast(p); else if (p.z > 630f) n = p.z > 648f && (p.x < -84f && !(p.z > 1104f && p.x > -226f) || p.x > 546f || p.z > 1122f) ? "SİS KÖRFEZİ" : p.x < -84f ? p.z > 1100f ? "SİS DÜDÜĞÜ FENERİ" : "KÖRFEZ KORDONU" : p.z < 735f ? "ANTREPOLAR · SİSLİ LİMAN" : p.x < 26f ? "BALIKÇI RIHTIMI · SİSLİ LİMAN" : "KONTEYNER TERMİNALİ · SİSLİ LİMAN";
             else return Street(p); return n + " · NOMI CITY";
         }
 
@@ -535,11 +535,11 @@ namespace ViceCity
         {
             On = true; UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName);
             if (!s.isLoaded) { AsyncOperation op = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneName, UnityEngine.SceneManagement.LoadSceneMode.Additive); while (!op.isDone) yield return null; s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); }
-            NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); CarModels.Relook();
+            NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); CarModels.Relook();
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
         }
-        public void Ready() { NomiInsan.UpgradeAll(); GameManager g = GameManager.I; if (g != null && g.City != null) g.City.RenderMapFor(new Vector2(Offset.x, Offset.z + 330f), 965f); foreach (string a in System.Environment.GetCommandLineArgs()) if (a.StartsWith("-vcNomiTur=")) StartCoroutine(Tour(a.Substring(11))); }
+        public void Ready() { NomiInsan.UpgradeAll(); GameManager g = GameManager.I; if (g != null && g.City != null) g.City.RenderMapFor(new Vector2(Offset.x, Offset.z - 330f), 1660f); foreach (string a in System.Environment.GetCommandLineArgs()) if (a.StartsWith("-vcNomiTur=")) StartCoroutine(Tour(a.Substring(11))); }
         bool hold;
         /// <summary>Test: the same camera places every time (name|hour|cloud|rain|fog|x y z|yaw pitch|fov, map metres), a picture and the frame rate of each.</summary>
         /// <summary>Test: what does each part of the game cost? The same picture is measured again with one part switched off.</summary>
@@ -744,14 +744,19 @@ namespace ViceCity
             {
                 if (places != null) return places; places = new System.Collections.Generic.List<ShopInstance>();
                 Put(SightKind, "Sis Anıtı", 14f, -14f); Put(SightKind, "Saat Kulesi", 155f, -196f); Put(SightKind, "Sis Düdüğü Feneri", 206f, -1096f); Put(SightKind, "Körfez Dönme Dolabı", 661f, -962f); Put(SightKind, "Altın Sahil", 620f, -786f); Put(SightKind, "Eski Şehir", -424f, -180f);
-                Put(SightKind, "Konteyner Terminali", -300f, -878f); Put(SightKind, "Balık Hali", 52f, -792f); Put(OrtakoyMap.MosqueKind, "Eski Şehir Camii", -544f, -12f); Put(ShopKind.Marina, "Körfez Marina", 424f, -790f);
+                Put(SightKind, "Konteyner Terminali", -300f, -878f); Put(SightKind, "Balık Hali", 52f, -792f); Put(SightKind, "NOMİ Lunapark", 350f, 752f); Put(SightKind, "Sis Ejderi (tren)", 236f, 1138f); Put(ShopKind.Clothing, "NOMI Park AVM", -85f, 786f); Put(ShopKind.Hospital, "NOMİ Şehir Hastanesi", -85f, 1138f); Put(SightKind, "Demir Vadi Fabrikası", -350f, 772f); Put(ShopKind.Hotel, "Kuzey Otelleri", 190f, 1212f); Put(SquareKind, "Katlı Otopark", -126f, 935f); Put(OrtakoyMap.MosqueKind, "Eski Şehir Camii", -544f, -12f); Put(ShopKind.Marina, "Körfez Marina", 424f, -790f);
                 Put(SquareKind, "Sis Meydanı", -62f, -29f); Put(SquareKind, "Gündoğdu Meydanı", 482f, 318f); Put(SquareKind, "Aşağı Mahalle Meydanı", 330f, -396f); Put(SquareKind, "Tepe Meydanı", -410f, 385f); Put(OrtakoyMap.ParkKind, "Havuzlu Park", -159f, -380f); Put(OrtakoyMap.ParkKind, "Tepe Parkı", 204f, 476f);
                 return places;
             }
         }
+        static string North(float x, float y)
+        {
+            if (y < 628f || y < 648f && Mathf.Abs(x - 40f) > 30f) return null; if (y > 1335f) return x > -1090f && x < 1090f && y < 2040f ? "NOMI HAVALİMANI" : "SİS DAĞLARI"; if (y < 716f) return x > -470f && x < 690f ? "KUZEY BULVARI" : "SİS DAĞLARI";
+            if (x < -470f || x > 692f) return "SİS DAĞLARI"; if (y > 1204f) return x < 40f ? "HAVALİMANI OTOPARKI" : "HAVALİMANI OTELLERİ"; return x > 44f ? "NOMİ LUNAPARK" : x < -210f ? "DEMİR VADİ SANAYİ" : y < 895f ? "NOMI PARK AVM" : y > 1108f ? "NOMİ ŞEHİR HASTANESİ" : "KUZEY PARKI";
+        }
         static void Put(ShopKind k, string name, float x, float y) { Vector3 p = Offset + L0(x, y); places.Add(new ShopInstance { kind = k, name = name, zone = "NOMI City", center = p, entrance = p, landmark = true }); }
-        public static readonly string[] QuarterNames = { "MERKEZ", "TEPE MAHALLESİ", "AŞAĞI MAHALLE", "GÜNDOĞDU", "ÇARŞI MAHALLESİ", "ESKİ ŞEHİR", "SİSLİ LİMAN", "ALTIN SAHİL", "SİS KÖRFEZİ" };
-        static readonly float[] quarterAt = { 60f, 110f, 0f, 430f, 90f, -480f, 440f, 60f, -230f, 170f, -424f, -120f, -200f, -780f, 640f, -700f, 380f, -1010f };
+        public static readonly string[] QuarterNames = { "MERKEZ", "TEPE MAHALLESİ", "AŞAĞI MAHALLE", "GÜNDOĞDU", "ÇARŞI MAHALLESİ", "ESKİ ŞEHİR", "SİSLİ LİMAN", "ALTIN SAHİL", "SİS KÖRFEZİ", "LUNAPARK", "SANAYİ", "AVM" };
+        static readonly float[] quarterAt = { 60f, 110f, 0f, 430f, 90f, -480f, 440f, 60f, -230f, 170f, -424f, -120f, -200f, -780f, 640f, -700f, 380f, -1010f, 350f, 970f, -330f, 970f, -85f, 960f };
         public static Vector3 QuarterAt(int i) { return Offset + L0(quarterAt[i * 2], quarterAt[i * 2 + 1]); }
 
         // ---- traffic: every lane is a line, junctions are short lines between two lanes; one side goes at a time
@@ -1233,16 +1238,16 @@ namespace ViceCity
                 gulls[i].SetPositionAndRotation(Offset + p, Quaternion.LookRotation(v) * Quaternion.Euler(0f, 0f, w > 0f ? 24f : -24f)); gulls[i].localScale = new Vector3(1.15f, Mathf.Lerp(0.55f, 0.15f + 1.05f * Mathf.Sin(t * 13f + sd * 5f), glide), 1.15f);
             }
         }
-        class Spot { public Transform at; public string what; public int id; public NomiInsan who; public bool on; }
-        System.Collections.Generic.List<Spot> spots; int spotNext;
+        class Spot { public Transform at; public string what; public int id; public NomiInsan who; public bool on, inside; }
+        System.Collections.Generic.List<Spot> spots; int spotNext, guestN; float guestR = 80f;
         /// <summary>People on the sun beds, benches and in the water: made when the player comes near, gone in the rain and (from the beach) at night.</summary>
         void Guests(Vector3 eye, float dt)
         {
-            if (spots == null) { spots = new System.Collections.Generic.List<Spot>(); Transform k = transform.Find("Kisiler"); if (k != null) foreach (Transform q in k) spots.Add(new Spot { at = q, what = q.name.Substring(5), id = spots.Count }); }
-            if (spots.Count == 0) return; bool city = eye.z < Offset.z + 640f;
-            int made = 0; for (int i = 0; i < 70; i++)
+            if (spots == null) { spots = new System.Collections.Generic.List<Spot>(); Transform k = transform.Find("Kisiler"); if (k != null) foreach (Transform q in k) { string w = q.name.Substring(5); spots.Add(new Spot { at = q, inside = w.EndsWith("!"), what = w.TrimEnd('!'), id = spots.Count }); } }
+            if (spots.Count == 0) return; bool city = eye.z < Offset.z + 640f && eye.z > Offset.z - 640f; guestR = Mathf.Clamp(guestR + (guestN > 150 ? -14f : guestN < 120 ? 7f : 0f) * dt, 38f, 110f); guestN = 0; foreach (Spot q in spots) if (q.on) guestN++;
+            int made = 0; for (int i = 0; i < 160; i++)
             {
-                Spot s = spots[spotNext++ % spots.Count]; float d = (s.at.position - eye).sqrMagnitude * (city ? 2.2f : 1f); bool sand = s.what == "yat" || s.what == "su", want = d < (s.on ? 125f * 125f : 110f * 110f) && fall < 0.12f && !(sand && Night > 0.35f) && (Night < 0.6f || s.id % 3 == 0);
+                Spot s = spots[spotNext++ % spots.Count]; Vector3 to = s.at.position - eye; if (s.inside) to.y *= 6f; float d = to.sqrMagnitude * (city ? 2.2f : s.inside ? 2.6f : 1f); bool sand = s.what == "yat" || s.what == "su", want = d < (s.on ? guestR * guestR * 1.3f : guestR * guestR) && (s.inside || fall < 0.12f && !(sand && Night > 0.35f) && (Night < 0.6f || s.id % 3 == 0 || eye.z < Offset.z - 640f));
                 if (want == s.on) continue; if (want && s.who == null) { if (made++ > 0) continue; s.who = NomiInsan.Guest(s.at, s.what, s.id); if (s.who == null) { spots.Clear(); return; } } s.on = want; if (s.who != null) { if (want) s.who.gameObject.SetActive(true); else { Destroy(s.who.gameObject); s.who = null; } }
             }
             foreach (Spot s in spots) if (s.on && s.who != null && (s.at.position - eye).sqrMagnitude < 55f * 55f) s.who.Live(dt, false);

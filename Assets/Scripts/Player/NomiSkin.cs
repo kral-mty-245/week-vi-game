@@ -294,14 +294,14 @@ namespace ViceCity
         void Put(Vector3 hip) { b[0].localPosition = hip; b[0].localRotation = W[0]; for (int i = 1; i < 22; i++) b[i].localRotation = Quaternion.Inverse(W[Parent[i]]) * W[i]; }
 
         // ---- guests of the coast: people without a brain who lie, sit, stand and talk at a marker
-        static readonly string[] Beach = { "e1", "k1", "e4", "k4", "e5", "k5", "e6", "k6", "e8", "k8", "e3", "k2" }; string guest; float seat;
+        static readonly string[] Beach = { "e1", "k1", "e4", "k4", "e5", "k5", "e6", "k6", "e8", "k8", "e3", "k2" }; string guest, id2; float seat;
         public static NomiInsan Guest(Transform at, string what, int seed)
         {
             if (GInput.Light || !Load()) return null; Transform all = Templates(); if (all == null) return null; System.Random r = new System.Random(seed * 7919 + 13); string id = Beach[r.Next(Beach.Length)]; Transform src = all.Find(id); if (src == null) return null;
-            GameObject g = Instantiate(src.gameObject, at, false); g.name = "Misafir"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = what == "yat" || what == "otur" ? Quaternion.identity : Quaternion.Euler(0f, (float)r.NextDouble() * 24f - 12f, 0f); g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.Bind(); h.guest = what;
+            GameObject g = Instantiate(src.gameObject, at, false); g.name = "Misafir"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = what == "yat" || what == "otur" ? Quaternion.identity : Quaternion.Euler(0f, what == "bag" || what == "bin" || what == "yuru" ? 0f : (float)r.NextDouble() * 24f - 12f, 0f); g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.Bind(); h.guest = what; h.id2 = id[0] == 'k' && seed % 2 == 0 ? "walk2" : "walk";
             float tall = h.P(5).y + 0.17f, want = id[0] == 'k' ? Mathf.Lerp(1.60f, 1.74f, (float)r.NextDouble()) : Mathf.Lerp(1.70f, 1.87f, (float)r.NextDouble()); h.k = want / tall; g.transform.localScale = Vector3.one * h.k; h.mat = new Material(h.sk[0].sharedMaterial); foreach (SkinnedMeshRenderer q in h.sk) { q.sharedMaterial = h.mat; if (what == "su") q.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
             h.Tint("_Ust", Color.HSVToRGB((float)r.NextDouble(), 0.15f + 0.5f * (float)r.NextDouble(), 0.35f + 0.45f * (float)r.NextDouble())); if (r.NextDouble() < 0.6) h.Tint("_Alt", Color.HSVToRGB((float)r.NextDouble(), 0.12f + 0.25f * (float)r.NextDouble(), 0.25f + 0.45f * (float)r.NextDouble()));
-            h.own = (float)r.NextDouble(); h.t = h.own * 60f; h.rate = 0.85f + 0.3f * h.own; h.seat = what == "otur" ? 0.55f : 0.52f; if (what == "yat") h.Lie(r); else { clips.TryGetValue(what == "konus" ? "talk" : what == "otur" ? "sit" : "idle", out h.cur); h.Live(0f, true); } return h;
+            h.own = (float)r.NextDouble(); h.t = h.own * 60f; h.rate = 0.85f + 0.3f * h.own; h.seat = what == "yat" ? 0.52f : 0.55f; if (what == "yat") h.Lie(r); else { clips.TryGetValue(what == "konus" ? "talk" : what == "otur" || what == "bag" || what == "bin" ? "sit" : what == "yuru" ? h.id2 : "idle", out h.cur); if (what == "yuru") h.rate = 1f; h.Live(0f, true); } return h;
         }
         /// <summary>On a sun bed: back on the raised part, legs out, sometimes one knee up.</summary>
         void Lie(System.Random r)
@@ -314,7 +314,10 @@ namespace ViceCity
         public void Live(float dt, bool always)
         {
             if (cur == null || guest == "yat") return; pend += dt; if (!always) { bool seen = false; for (int i = 0; i < sk.Length; i++) if (sk[i].isVisible) seen = true; if (!seen || (Time.frameCount + (int)(own * 97f)) % 2 != 0) return; }
-            t += pend * 30f * rate; pend = 0f; Vector3 hip = Vector3.zero; Sample(cur, t, W, 1f, ref hip); if (guest != "otur") Relax(W, ref hip, 1f); ArmsIn(W); Vector3 p = pelvis + hip * leg; if (guest == "otur") p = new Vector3(0f, seat / k, -0.04f); else if (guest == "su") p.y += Mathf.Sin(t * 0.05f + own * 6f) * 0.05f; Put(p);
+            t += pend * 30f * rate; pend = 0f; Vector3 hip = Vector3.zero; Sample(cur, t, W, 1f, ref hip); bool sit = guest == "otur" || guest == "bag" || guest == "bin"; if (!sit && guest != "yuru") Relax(W, ref hip, 1f); ArmsIn(W); Vector3 p = pelvis + hip * leg; if (sit) p = new Vector3(0f, seat / k, -0.04f);
+            if (guest == "bag") { float up = 0.5f + 0.5f * Mathf.Sin(Time.time * 1.7f + own * 9f); up = own < 0.45f ? 1f : up * up; for (int s = 0; s < 2; s++) { int o = s * 8; float m = s == 0 ? -1f : 1f, q = Mathf.Sin(Time.time * 5f + own * 20f + s) * 7f; W[7 + o] = Quaternion.Slerp(W[7 + o], Quaternion.Euler(-158f + q, 0f, 16f * m), up); W[8 + o] = Quaternion.Slerp(W[8 + o], Quaternion.Euler(-170f + q, 0f, 9f * m), up); W[9 + o] = W[8 + o]; } }
+            else if (guest == "bin") for (int s = 0; s < 2; s++) { int o = s * 8; float m = s == 0 ? -1f : 1f; W[10 + o] = Quaternion.Euler(-42f, 0f, 30f * m); W[11 + o] = Quaternion.Euler(14f, 0f, 9f * m); W[12 + o] = W[13 + o] = Quaternion.Euler(0f, 0f, 0f); W[7 + o] = Quaternion.Euler(-52f, 0f, 4f * m); W[8 + o] = W[9 + o] = Quaternion.Euler(-88f, 0f, -8f * m); }
+            else if (guest == "yuru") { float round = Mathf.Repeat(Time.time * 1.18f + own * 60f, 60f), z = Mathf.PingPong(round, 30f) - 15f, turn = round < 30f ? Mathf.SmoothStep(-180f, 0f, round / 1.2f) : Mathf.SmoothStep(0f, 180f, (round - 30f) / 1.2f); transform.localPosition = new Vector3(Mathf.Sin(z * 0.21f + own * 6f) * 0.7f, 0f, z); transform.localRotation = Quaternion.Euler(0f, turn, 0f); rate = clips[id2].speed * leg * k > 0.2f ? 1.18f / (clips[id2].speed * leg * k) : 1f; } else if (guest == "su") p.y += Mathf.Sin(t * 0.05f + own * 6f) * 0.05f; Put(p);
         }
 
         /// <summary>For pictures from the editor: a row of all people, everyone in the middle of some movement.</summary>

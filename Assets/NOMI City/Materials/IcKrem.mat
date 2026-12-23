@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: IcKrem
+  m_Shader: {fileID: 4800000, guid: d6e7dad64fff4314398e44f3b8a284de, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _A:
+        m_Texture: {fileID: 2800000, guid: 6dc893b1b33dcad489995147473908e5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _A2:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _M:
+        m_Texture: {fileID: 2800000, guid: 805a810d925eb4a4e9b9cd8797ee7f95, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _M2:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _N:
+        m_Texture: {fileID: 2800000, guid: c7dc95f5088614d49933bbc1161ea817, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _N2:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Coat: 0
+    - _Det: 0.12
+    - _Dirt: 0
+    - _EmitDay: 0.15
+    - _Ground: 0
+    - _Kiyi: 0
+    - _Mix: 0
+    - _NK: 0.18
+    - _Pal: 0
+    - _Rand: 0
+    - _Smooth: 1.1
+    - _Streak: 0
+    - _Sway: 0
+    m_Colors:
+    - _Emit: {r: 0, g: 0, b: 0, a: 1}
+    - _Tile: {r: 0.35, g: 0.35, b: 0, a: 0}
+    - _Tile2: {r: 0.33, g: 0.33, b: 0, a: 0}
+    - _Tint: {r: 1.1484396, g: 1.1244229, b: 1.0249524, a: 1}
+    - _Tint2: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

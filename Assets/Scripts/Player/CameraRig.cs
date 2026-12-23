@@ -102,6 +102,7 @@ namespace ViceCity
                 return;
             }
             LeaveSeat();
+            if (rideSeat != null && GameManager.I.Player != null && GameManager.I.Player.FunSeat == rideSeat) { RideView(); return; }
             if (Target == null) return;
 
             vehicleAlignTimer += Time.deltaTime;
@@ -197,6 +198,23 @@ namespace ViceCity
             }
             if (hood < -8f) hood = b.min.y + b.size.y * 0.66f;
             return new Vector3(0f, hood + 0.24f, z0 + b.extents.z * 0.06f);
+        }
+
+        // ---- on a ride, in a bus or on board a plane: the eyes of the passenger, or a view of the whole thing from behind
+        static Transform rideSeat, rideBody; public static float RideDist = 10f, RideUp = 3f; public static CameraRig Main { get { return GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.Cam : null; } } static bool rideNew; float rideYaw; Quaternion rideTurn = Quaternion.identity;
+        public static void Ride(Transform seat, Transform body, float dist, float up) { rideSeat = seat; rideBody = body; RideDist = dist; RideUp = up; rideNew = true; if (Main != null) Main.initialized = false; }
+        void RideView()
+        {
+            bool fp = FirstPerson && !PhoneView; if (rideNew) { rideNew = false; rideYaw = Yaw = rideSeat.eulerAngles.y; Pitch = 8f; rideTurn = rideBody.rotation; } float dy = Mathf.DeltaAngle(rideYaw, Yaw);
+            if (fp)
+            {
+                if (!eyesOut) { eyesOut = true; footNear = Cam.nearClipPlane; Cam.nearClipPlane = 0.03f; } Quaternion r = rideSeat.rotation; transform.rotation = r * Quaternion.Euler(Pitch, dy, 0f); transform.position = rideSeat.TransformPoint(new Vector3(0f, 1.27f, 0.10f)) + ShakeOffset() * 0.3f;
+            }
+            else
+            {
+                EyesBack(); rideTurn = Quaternion.Slerp(rideTurn, rideBody.rotation, 1f - Mathf.Exp(-7f * Time.deltaTime)); Quaternion r = rideTurn * Quaternion.Euler(Pitch, dy, 0f); Vector3 a = rideBody.position + rideTurn * Vector3.up * RideUp, d = r * Vector3.back; float len = RideDist; RaycastHit hit; if (Physics.SphereCast(a, 0.25f, d, out hit, len, ~(1 << 2), QueryTriggerInteraction.Ignore)) len = Mathf.Max(1.2f, hit.distance - 0.15f); transform.position = a + d * len + ShakeOffset() * 0.6f; transform.rotation = r;
+            }
+            ApplyShake(); currentFov = Mathf.Lerp(currentFov, fp ? 74f : 66f, Mathf.Min(1f, Time.unscaledDeltaTime * 5f)); Cam.fieldOfView = currentFov + FovOffset; smoothPos = transform.position; smoothRot = transform.rotation;
         }
 
         void DriverView()
