@@ -37,6 +37,7 @@ namespace ViceCity
             new AppDef("weather", "HVA", "Hava Durumu", "Hava Durumu", new Color(0.35f, 0.65f, 1f)),
             new AppDef("save", "KYT", "Kaydet", "Kaydet", new Color(0.3f, 0.8f, 0.55f)),
             new AppDef("cheats", "★", "Hileler", "Hileler", new Color(0.7f, 0.4f, 1f)),
+            new AppDef("kart", "KRT", "NomiKart", "NomiKart · Ulaşım", new Color(0.15f, 0.75f, 0.85f)),
             new AppDef("settings", "AYR", "Ayarlar", "Ayarlar", new Color(0.62f, 0.64f, 0.7f)),
         };
 
@@ -108,9 +109,9 @@ namespace ViceCity
             noteCount = UIFactory.Label(note, "Count", "0", 15, UITheme.White, TextAnchor.MiddleRight, UITheme.Display); SetRect(noteCount.rectTransform, new Vector2(0.7f, 1), new Vector2(1, 1), new Vector2(0, -42), new Vector2(-18, -10));
             noteText = UIFactory.Label(note, "Text", "", 16, UITheme.White, TextAnchor.UpperLeft); SetRect(noteText.rectTransform, Vector2.zero, Vector2.one, new Vector2(18, 10), new Vector2(-16, -48)); noteText.verticalOverflow = VerticalWrapMode.Truncate;
 
-            homeGrid = UIFactory.Rect(homeRoot, "Home", new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 120), new Vector2(-14, 440));
+            homeGrid = UIFactory.Rect(homeRoot, "Home", new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 112), new Vector2(-14, 500));
             GridLayoutGroup grid = homeGrid.gameObject.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(82, 82); grid.spacing = new Vector2(16, 22); grid.childAlignment = TextAnchor.LowerCenter;
+            grid.cellSize = new Vector2(76, 76); grid.spacing = new Vector2(20, 18); grid.childAlignment = TextAnchor.LowerCenter;
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 4;
             for (int i = 0; i < apps.Length; i++) BuildTile(i);
             RectTransform pill = Slab(homeRoot, "Name", new Color(0.05f, 0.05f, 0.08f, 0.6f), 1.15f, Vector2.zero, Vector2.zero); pill.anchorMin = new Vector2(0.5f, 0); pill.anchorMax = new Vector2(0.5f, 0); pill.sizeDelta = new Vector2(250, 46); pill.anchoredPosition = new Vector2(0, 74);
@@ -179,7 +180,8 @@ namespace ViceCity
             Image ring = UIFactory.Img(tile, "Ring", UIFactory.Circle, Color.white); SetRect(ring.rectTransform, Vector2.zero, Vector2.one, new Vector2(-5, -5), new Vector2(5, 5)); tileBg.Add(ring);
             Color.RGBToHSV(a.color, out float h, out float s, out float v);
             Image bg = UIFactory.Img(tile, "Bg", UIFactory.Circle, Color.HSVToRGB(h, Mathf.Min(1f, s * 1.25f), v * 0.72f)); bg.raycastTarget = true;
-            Image g = UIFactory.Img(tile, "Glyph", Ico(a.id), UITheme.White); SetRect(g.rectTransform, Vector2.zero, Vector2.one, new Vector2(14, 14), new Vector2(-14, -14));
+            if (Array.IndexOf(iconOrder, a.id) < 0) { Text w = UIFactory.Label(tile, "Word", a.glyph, 24, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display); w.raycastTarget = false; SetRect(w.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); }
+            Image g = UIFactory.Img(tile, "Glyph", Ico(a.id), Array.IndexOf(iconOrder, a.id) < 0 ? Color.clear : UITheme.White); SetRect(g.rectTransform, Vector2.zero, Vector2.one, new Vector2(14, 14), new Vector2(-14, -14));
             Button b = bg.gameObject.AddComponent<Button>(); b.targetGraphic = bg; int idx = i;
             b.onClick.AddListener(() => { selected = idx; HighlightTiles(); Click(); OpenSelected(); });
             UnityEngine.EventSystems.EventTrigger t = bg.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
@@ -377,6 +379,7 @@ namespace ViceCity
             else if (app == "camera") BuildCamera();
             else if (app == "social") BuildSocial();
             else if (app == "weather") BuildWeather();
+            else if (app == "kart") BuildCard();
             else BuildSettings();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         }
@@ -549,6 +552,15 @@ namespace ViceCity
                 Button sell = UIFactory.Button(row, "Sell", "SAT 10", () => { if (GameManager.I.Economy.SellStock(sid, 10)) { if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.5f); Rebuild(); } }, UITheme.Amber, 14);
                 SetRect(sell.GetComponent<RectTransform>(), new Vector2(0.53f, 0.08f), new Vector2(0.96f, 0.42f), Vector2.zero, Vector2.zero);
             }
+        }
+
+        /// <summary>The card for the buses of NOMI City: balance, top up, lines, the way to the next stop.</summary>
+        void BuildCard()
+        {
+            if (!NomiCity.On) { AddInfo("NomiKart yalnızca NOMI City otobüslerinde geçer."); return; }
+            AddInfo("<size=26><b><color=#00E5FF>NomiKart</color>   $" + NomiCity.Card.ToString("0.#") + "</b></size>\nOtobüse binerken makineye okutulur. Dolmuşta kart geçmez, para uzatılır.");
+            foreach (float f in new[] { 10f, 20f, 50f }) { float v = f; AddAction("$" + v.ToString("0") + " YÜKLE", () => { if (GameManager.I != null && GameManager.I.SpendMoney(v)) { NomiCity.Card += v; if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.6f); } Rebuild(); }, UITheme.Good); }
+            string s; Vector3 at; if (NomiCity.NearestStop(out s, out at)) AddAction("EN YAKIN DURAK: " + s, () => { Waypoint.Set(at); Close(); }, UITheme.Cyan); AddInfo(NomiCity.TransitLines());
         }
 
         void BuildBank()

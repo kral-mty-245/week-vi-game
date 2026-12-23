@@ -212,7 +212,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: -8556760853684990658, guid: a6fbbcf1e30a4f24189287928e16f699, type: 2}
+  m_Mesh: {fileID: 5645887513794337912, guid: a6fbbcf1e30a4f24189287928e16f699, type: 2}
   m_Bones:
   - {fileID: 1226877962298233587}
   - {fileID: 7844687771551786901}
@@ -708,7 +708,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 5082026456813419906, guid: a6fbbcf1e30a4f24189287928e16f699, type: 2}
+  m_Mesh: {fileID: -5694697380902276839, guid: a6fbbcf1e30a4f24189287928e16f699, type: 2}
   m_Bones:
   - {fileID: 1226877962298233587}
   - {fileID: 7844687771551786901}

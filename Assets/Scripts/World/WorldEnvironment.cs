@@ -535,7 +535,7 @@ namespace ViceCity
         {
             On = true; UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName);
             if (!s.isLoaded) { AsyncOperation op = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneName, UnityEngine.SceneManagement.LoadSceneMode.Additive); while (!op.isDone) yield return null; s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); }
-            NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); CarModels.Relook();
+            NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); n.transit = new Transit(n); CarModels.Relook();
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
         }
@@ -760,10 +760,10 @@ namespace ViceCity
         public static Vector3 QuarterAt(int i) { return Offset + L0(quarterAt[i * 2], quarterAt[i * 2 + 1]); }
 
         // ---- traffic: every lane is a line, junctions are short lines between two lanes; one side goes at a time
-        class Mover { public Transform t; public Transform[] wheels; public Quaternion[] rest; public float s, v, max, len, r, roll, stuck; public int hint; public Mover next; public Rigidbody rb; public Lane lane, go; public Turn way; }
+        class Mover { public Transform t; public Transform[] wheels; public Quaternion[] rest; public float s, v, max, len, r, roll, stuck; public int hint; public Mover next; public Rigidbody rb; public Lane lane, go; public Turn way; public Bus bus; }
         class Lane : Road { public int from, to, side, edge, gate; public float weight; public bool alley; public Turn turn; public readonly System.Collections.Generic.List<Turn> outs = new System.Collections.Generic.List<Turn>(); }
         class Turn { public Lane from, to, path; }
-        class Cross { public Vector3 p; public int kind, ways, own = -1, inside; public float since, off; }
+        class Cross { public Vector3 p; public int kind, ways, own = -1, inside, prio = -1; public float since, off, prioTill; }
         readonly System.Collections.Generic.List<Lane> lanes = new System.Collections.Generic.List<Lane>(); Cross[] crosses; readonly System.Collections.Generic.List<Mover> flow = new System.Collections.Generic.List<Mover>(); float laneSum; int flowNext; System.Random dice = new System.Random(17);
         readonly System.Collections.Generic.List<Mover> movers = new System.Collections.Generic.List<Mover>(); readonly System.Collections.Generic.List<Transform> parked = new System.Collections.Generic.List<Transform>();
         static Mover NewCar(Transform src, Transform par, System.Random r)
@@ -821,7 +821,7 @@ namespace ViceCity
         void Leave(Mover m) { if (m.lane == null) return; if (m.lane.turn != null) Out(crosses[m.lane.to]); m.lane.cars.Remove(m); m.lane = null; }
         static void Out(Cross c) { if (--c.inside <= 0) { c.inside = 0; c.own = -1; } }
         Turn Choose(Lane l) { float sum = 0f; foreach (Turn t in l.outs) sum += t.to.weight * (t.to.cars.Count * 9f > t.to.len ? 0.1f : 1f); float w = (float)dice.NextDouble() * sum; foreach (Turn t in l.outs) { w -= t.to.weight * (t.to.cars.Count * 9f > t.to.len ? 0.1f : 1f); if (w <= 0f) return t; } return l.outs.Count > 0 ? l.outs[l.outs.Count - 1] : null; }
-        static bool Green(Cross c, int gate) { float t = Mathf.Repeat(Time.time + c.off, c.ways * 7f); return (int)(t / 7f) == gate && Mathf.Repeat(t, 7f) < 5.4f; }
+        static bool Green(Cross c, int gate) { if (Time.time < c.prioTill) return gate == c.prio; float t = Mathf.Repeat(Time.time + c.off, c.ways * 7f); return (int)(t / 7f) == gate && Mathf.Repeat(t, 7f) < 5.4f; }
         bool MayGo(Mover m)
         {
             Turn w = m.way; if (w == null) return false; Cross c = crosses[m.lane.to]; if (w.to.cars.Count > 0) { Mover last = w.to.cars[w.to.cars.Count - 1]; if (last.s - last.len * 0.5f < m.len + 2f) return false; }
@@ -830,7 +830,7 @@ namespace ViceCity
         }
         void Show(Mover m, Vector3 me)
         {
-            float hw = m.len * 0.3f; Vector3 back = Spot3(m, -hw), front = Spot3(m, hw), f = front - back; if (f.sqrMagnitude < 0.01f) f = m.t.forward; m.t.SetPositionAndRotation(Offset + (front + back) * 0.5f, Quaternion.LookRotation(f)); if ((m.t.position - Offset - me).sqrMagnitude < 90f * 90f) for (int i = 0; i < m.wheels.Length; i++) m.wheels[i].localRotation = Quaternion.AngleAxis(m.roll, Vector3.right) * m.rest[i];
+            float hw = m.len * 0.3f; Vector3 back = Spot3(m, -hw), front = Spot3(m, hw), f = front - back; if (m.bus != null && f.sqrMagnitude > 0.01f) { Vector3 rt = new Vector3(f.z, 0f, -f.x).normalized; back += rt * m.bus.Side(m.lane, m.s - hw); front += rt * m.bus.Side(m.lane, m.s + hw); f = front - back; } if (f.sqrMagnitude < 0.01f) f = m.t.forward; m.t.SetPositionAndRotation(Offset + (front + back) * 0.5f, Quaternion.LookRotation(f)); if ((m.t.position - Offset - me).sqrMagnitude < 90f * 90f) for (int i = 0; i < m.wheels.Length; i++) m.wheels[i].localRotation = Quaternion.AngleAxis(m.roll, Vector3.right) * m.rest[i];
         }
         /// <summary>A place on the way of the car, also a little before or after its present lane.</summary>
         static Vector3 Spot3(Mover m, float o)
@@ -842,7 +842,7 @@ namespace ViceCity
         {
             MoveRoads(dt); if (crosses == null) return; Vector3 me = GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.transform.position - Offset : Vector3.one * 1e5f;
             // cars that are far away come back near the player, out of sight
-            if (flow.Count > 0) for (int k = 0; k < 2; k++) { Mover m = flow[flowNext++ % flow.Count]; float d = m.lane == null ? 1e6f : (m.t.position - Offset - me).magnitude; if (d > 300f || m.stuck > 40f && d > 60f) { m.stuck = Mathf.Min(m.stuck, 41f); Place(m, me, d > 900f ? 40f : 160f, 290f); } }
+            if (flow.Count > 0) for (int k = 0; k < 2; k++) { Mover m = flow[flowNext++ % flow.Count]; float d = m.lane == null ? 1e6f : (m.t.position - Offset - me).magnitude; if (m.bus == null && (d > 300f || m.stuck > 40f && d > 60f)) { m.stuck = Mathf.Min(m.stuck, 41f); Place(m, me, d > 900f ? 40f : 160f, 290f); } }
             int shown = 0;
             foreach (Mover m in flow)
             {
@@ -859,11 +859,11 @@ namespace ViceCity
                 }
                 if (l.turn != null && crosses[l.to].kind == 2) foreach (Lane e in ring[l.to]) foreach (Mover o in e.cars) if (o != m) { Vector3 d = o.t.position - Offset - pos; float z = Vector3.Dot(d, f), x = Vector3.Cross(f, d).y; if (z > 0.5f && z < 13f && Mathf.Abs(x) < 2.3f) gap = Mathf.Min(gap, z - (m.len + o.len) * 0.5f - 1f); }
                 if ((pos - me).sqrMagnitude < 90f * 90f) { gap = Mathf.Min(gap, Ahead(pos, f, m.len, me)); foreach (Vehicle v in Vehicle.All) if (v != null) gap = Mathf.Min(gap, Ahead(pos, f, m.len, v.transform.position - Offset) - 1.6f); }
-                Vector3 a1 = Spot3(m, 3f), a2 = Spot3(m, 9f) - a1; float bend = a2.sqrMagnitude > 0.01f ? Mathf.Clamp01(1.12f - (1f - Vector3.Dot(a2.normalized, f)) * 2.4f) : 1f, want = Mathf.Min(m.max * slow * (l.alley ? 0.45f : 1f) * Mathf.Max(0.42f, bend), gap <= 0.3f ? 0f : Mathf.Sqrt(2f * 3.6f * gap));
+                if (m.bus != null) gap = Mathf.Min(gap, m.bus.Hold()); Vector3 a1 = Spot3(m, 3f), a2 = Spot3(m, 9f) - a1; float bend = a2.sqrMagnitude > 0.01f ? Mathf.Clamp01(1.12f - (1f - Vector3.Dot(a2.normalized, f)) * 2.4f) : 1f, want = Mathf.Min(m.max * slow * (l.alley ? 0.45f : 1f) * Mathf.Max(0.42f, bend), gap <= 0.3f ? 0f : Mathf.Sqrt(2f * 3.6f * gap));
                 m.v = Mathf.MoveTowards(m.v, want, dt * (want < m.v ? 9f : 2.4f)); m.stuck = m.v < 0.3f ? m.stuck + dt : 0f; m.s += m.v * dt; m.roll += m.v * dt / m.r * Mathf.Rad2Deg;
                 if (m.s >= l.len && i == 0)
                 {
-                    if (l.turn != null) { Out(crosses[l.to]); l.cars.RemoveAt(0); m.s -= l.len; m.lane = l.turn.to; m.lane.cars.Add(m); m.way = Choose(m.lane); }
+                    if (l.turn != null) { Out(crosses[l.to]); l.cars.RemoveAt(0); m.s -= l.len; m.lane = l.turn.to; m.lane.cars.Add(m); m.way = m.bus != null ? m.bus.Step() : Choose(m.lane); }
                     else if (m.way == null || m.way.path.cars.Count > 0 && m.way.path.cars[m.way.path.cars.Count - 1].s < 2f) m.s = l.len - 0.01f;
                     else { Cross c = crosses[l.to]; if (c.own != l.gate) { c.own = l.gate; c.since = Time.time; } c.inside++; l.cars.RemoveAt(0); m.s -= l.len; m.lane = m.way.path; m.lane.cars.Add(m); }
                 }
@@ -965,7 +965,7 @@ namespace ViceCity
         void Update()
         {
             Shader.SetGlobalFloat(FrameId, Time.frameCount % 8); if (!Application.isPlaying) return; Nature(Time.deltaTime, false);
-            if (!On) return; if (Time.timeScale > 0f) { MoveCars(Time.deltaTime); if (GameManager.I != null && GameManager.I.Player != null) SwapParked(GameManager.I.Player.transform.position); }
+            if (!On) return; if (Time.timeScale > 0f) { MoveCars(Time.deltaTime); if (transit != null) transit.Tick(Time.deltaTime); if (GameManager.I != null && GameManager.I.Player != null) SwapParked(GameManager.I.Player.transform.position); }
             Camera c = Camera.main; if (c == null) return; if (c.farClipPlane < 6000f) c.farClipPlane = 6000f;   // the sea reaches the horizon
             cubeTimer -= Time.unscaledDeltaTime;
             if (cityCube == null) Reflect(Eye(c), 63); else if (cubeTimer <= 0f) { Reflect(Eye(c), 1 << face); face = (face + 1) % 6; cubeTimer = 0.2f; }
@@ -1265,5 +1265,386 @@ namespace ViceCity
             float vol = GameSettings.SfxVolume * (WeatherSystem.PlayerIndoors ? 0.2f : 1f); waves.volume = Mathf.Lerp(waves.volume, Mathf.Max(close * (0.10f + 0.22f * Mathf.Clamp01(wnd)), surf * (0.20f + 0.20f * Mathf.Clamp01(wnd)) * (0.62f + 0.38f * Mathf.Sin(Time.time * 0.75f) * Mathf.Sin(Time.time * 0.31f + 1f))) * vol, 0.05f); hornIn -= dt; cryIn -= dt;
             if (hornIn <= 0f && close > 0f) { hornIn = 47f; if (Night > 0.5f || fog > 0.30f) { horn.volume = 0.75f * vol; horn.Play(); } } if (cryIn <= 0f && Mathf.Max(close, surf) > 0.6f) { cryIn = UnityEngine.Random.Range(4f, 13f); if (Night < 0.6f && fall < 0.3f) { cry.pitch = UnityEngine.Random.Range(0.9f, 1.12f); cry.PlayOneShot(cries[UnityEngine.Random.Range(0, 4)], UnityEngine.Random.Range(0.05f, 0.18f) * vol); } }
         }
+    }
+}
+
+namespace ViceCity
+{
+    /// <summary>
+    /// Buses and dolmuş of NOMI City: lines with stops, crowded vehicles, the NomiKart, and everything that happens on the way (an aunt who asks for
+    /// the seat, loud telephones, a singing group, quarrels). They drive in the normal traffic (see Network and MoveCars).
+    /// </summary>
+    public partial class NomiCity
+    {
+        Transit transit; public static void StopTick() { if (I != null && I.transit != null) I.transit.Late(); } public static bool OnBus { get { return I != null && I.transit != null && I.transit.my != null; } }
+        const string CardKey = "nomikart_bakiye"; public static float Card { get { return PlayerPrefs.GetFloat(CardKey, 4f); } set { PlayerPrefs.SetFloat(CardKey, Mathf.Max(0f, value)); } }
+        public static string TransitLines() { return I == null || I.transit == null ? "" : I.transit.Describe(); }
+        public static bool NearestStop(out string name, out Vector3 at) { name = ""; at = Vector3.zero; return I != null && I.transit != null && I.transit.Nearest(out name, out at); }
+        public static void QaBus(string line, string what) { if (I != null && I.transit != null) I.transit.Qa(line, what); }
+
+        class Stop { public bool big; public string ad; public Lane lane; public float s, off; public Vector3 pole, right, fwd; public readonly System.Collections.Generic.List<Line> lines = new System.Collections.Generic.List<Line>(); public readonly System.Collections.Generic.List<Per> wait = new System.Collections.Generic.List<Per>(); public Transform root; public int crowd; }
+        class Line { public string no, ad; public bool mini; public float fare; public int look; public float[] via; public string[] names; public readonly System.Collections.Generic.List<Lane> way = new System.Collections.Generic.List<Lane>(); public readonly System.Collections.Generic.List<int> at = new System.Collections.Generic.List<int>(); public readonly System.Collections.Generic.List<Stop> stops = new System.Collections.Generic.List<Stop>(); }
+        class Per { public NomiInsan h; public Transform t; public int seed, place = -1, kind; public readonly System.Collections.Generic.List<Vector3> path = new System.Collections.Generic.List<Vector3>(); public int leg, enter = -1; public bool leaving; public string pose = "otur"; }
+        [System.Serializable] class Plan { public string ad = ""; public float L = 0, W = 0, H = 0, r = 0; public float[] koltuk = null, ayakta = null, teker = null, levha = null, kapi = null, surucu = null, akbil = null; }
+        [System.Serializable] class Plans { public Plan[] arac = null; }
+
+        class Bus
+        {
+            public Line l; public Plan p; public Mover m; public Transform root; public int at, next; public bool open; public float door, dwell; public readonly System.Collections.Generic.List<Transform> leaf = new System.Collections.Generic.List<Transform>(); public readonly System.Collections.Generic.List<Vector3> leafAt = new System.Collections.Generic.List<Vector3>();
+            public readonly System.Collections.Generic.List<Vector3> place = new System.Collections.Generic.List<Vector3>(); public readonly System.Collections.Generic.List<float> yaw = new System.Collections.Generic.List<float>(); public int seats; public Per[] who; public Per driver; public AudioSource engine; public bool asked; public TextMesh inside;
+            public readonly System.Collections.Generic.List<Per> walkers = new System.Collections.Generic.List<Per>();
+            public Stop Goal { get { return l.stops[next]; } }
+            /// <summary>The next lane of the line.</summary>
+            public Turn Way() { Lane a = l.way[at], b = l.way[(at + 1) % l.way.Count]; foreach (Turn t in a.outs) if (t.to == b) return t; return a.outs.Count > 0 ? a.outs[0] : null; }
+            public Turn Step() { at = (at + 1) % l.way.Count; return Way(); }
+            public bool HereStop { get { return l.at[next] == at && m.lane == Goal.lane; } }
+            /// <summary>Metres to the point where it has to stop.</summary>
+            public float Hold() { if (dwell > 0f || open || door > 0.02f) return 0f; return HereStop ? Mathf.Max(0f, Goal.s - m.s) : 999f; }
+            public float Side(Lane q, float s) { foreach (Stop g in new[] { Goal, l.stops[(next + l.stops.Count - 1) % l.stops.Count] }) if (q == g.lane) { float d = Mathf.Abs(s - g.s); if (d < 20f) return g.off * Mathf.SmoothStep(0f, 1f, (20f - d) / 13f); } return 0f; }
+            public int Free(bool seat) { int n = 0; for (int i = seat ? 0 : seats; i < (seat ? seats : who.Length); i++) if (who[i] == null) n++; return n; }
+            public Vector3 Door(int i) { return new Vector3(p.W * 0.5f, Floor, -(p.kapi[i * 3] + p.kapi[i * 3 + 1]) * 0.5f); }
+            public int Doors { get { return p.kapi.Length / 3; } }
+            public float Floor { get { return p.akbil[2]; } }
+        }
+
+        class Transit
+        {
+            readonly NomiCity c; readonly System.Collections.Generic.List<Line> lines = new System.Collections.Generic.List<Line>(); readonly System.Collections.Generic.List<Stop> stops = new System.Collections.Generic.List<Stop>(); readonly System.Collections.Generic.List<Bus> buses = new System.Collections.Generic.List<Bus>(); readonly System.Collections.Generic.Dictionary<Lane, Stop> byLane = new System.Collections.Generic.Dictionary<Lane, Stop>();
+            readonly Transform parts; Plans plans; int seed = 4000; System.Random r = new System.Random(77); int made;
+            public Transit(NomiCity c)
+            {
+                this.c = c; parts = c.transform.Find("Parca"); TextAsset ta = Resources.Load<TextAsset>("NomiSehir/arac"); if (parts == null || ta == null || c.lanes.Count == 0) return; plans = JsonUtility.FromJson<Plans>(ta.text); Physics.SyncTransforms();
+                L("DTB", "DENİZ - TEPE - BULVAR", false, 2f, 0, new[] { 520f, -742f, 330f, -390f, 14f, -60f, -410f, 370f, 204f, 460f, 360f, 740f }, "ALTIN SAHİL", "AŞAĞI MAHALLE", "SİS MEYDANI", "TEPE MEYDANI", "TEPE PARKI", "LUNAPARK");
+                L("30D", "LİMAN - SANAYİ", false, 2f, 1, new[] { -300f, -728f, -159f, -370f, -62f, -10f, -330f, 740f, -430f, 1000f, -85f, 1200f }, "SİSLİ LİMAN", "HAVUZLU PARK", "SİS MEYDANI", "DEMİR VADİ FABRİKASI", "SANAYİ", "ŞEHİR HASTANESİ");
+                L("25E", "ESKİ ŞEHİR - AVM", false, 2f, 2, new[] { -540f, -20f, -230f, 170f, 40f, 640f, -85f, 740f, 155f, -190f }, "ULU CAMİ", "ÇARŞI", "KUZEY BULVARI", "NOMI PARK AVM", "SAAT KULESİ");
+                L("19N", "ÇEVRE YOLU RİNG", false, 2f, 0, new[] { 620f, -300f, 482f, 330f, -100f, 470f, -620f, 200f, -620f, -300f, 0f, -628f }, "DOĞU ÇEVRE", "GÜNDOĞDU", "KUZEY KAPI", "BATI ÇEVRE", "ESKİ ŞEHİR ALTI", "RIHTIM");
+                L("HVL", "MEYDAN - HAVALİMANI", false, 3f, 2, new[] { -62f, -20f, 40f, 560f, 40f, 1100f, 180f, 1330f, -180f, 1330f }, "SİS MEYDANI", "BULVAR SONU", "SİS EJDERİ", "HAVALİMANI", "HAVALİMANI OTOPARKI");
+                L("D1", "MEYDAN - LUNAPARK", true, 1.5f, 0, new[] { -40f, 10f, 482f, 300f, 655f, 960f, 230f, 1200f }, "SİS MEYDANI", "GÜNDOĞDU", "LUNAPARK DOĞU KAPI", "KUZEY OTELLERİ");
+                L("D2", "SAHİL - ÇARŞI", true, 1.5f, 1, new[] { 440f, -742f, 155f, -200f, -200f, 140f, -159f, -400f }, "ALTIN SAHİL", "SAAT KULESİ", "ÇARŞI", "HAVUZLU PARK");
+                foreach (Stop s in stops) Pole(s); foreach (Line l in lines) for (int i = 0; i < 2; i++) Make(l, i); Debug.Log("[Ulasim] hat " + lines.Count + " durak " + stops.Count + " arac " + buses.Count);
+            }
+
+            // ------------------------------------------------------------------ lines and stops
+            void L(string no, string ad, bool mini, float fare, int look, float[] via, params string[] names)
+            {
+                Line l = new Line { no = no, ad = ad, mini = mini, fare = fare, look = look, via = via, names = names }; System.Collections.Generic.List<Lane> key = new System.Collections.Generic.List<Lane>(); for (int i = 0; i + 1 < via.Length; i += 2) { Lane q = Close(L0(via[i], via[i + 1])); if (q != null && (key.Count == 0 || key[key.Count - 1] != q)) key.Add(q); }
+                if (key.Count < 2) return; for (int i = 0; i < key.Count; i++) { System.Collections.Generic.List<Lane> leg = Path(key[i], key[(i + 1) % key.Count]); if (leg == null) { Debug.LogWarning("[Ulasim] yol yok " + no + " " + i); return; } leg.RemoveAt(leg.Count - 1); l.way.AddRange(leg); }
+                float since = 0f; for (int i = 0; i < l.way.Count; i++) { Lane q = l.way[i]; int k = key.IndexOf(q); since += q.len; if (!Fit(q) || k < 0 && since < 300f) continue; since = 0f; Stop s; if (!byLane.TryGetValue(q, out s)) { s = NewStop(q); if (k >= 0 && k < names.Length) { s.ad = names[k]; s.big = true; } stops.Add(s); byLane[q] = s; } if (!s.lines.Contains(l)) s.lines.Add(l); l.at.Add(i); l.stops.Add(s); }
+                if (l.stops.Count > 1) lines.Add(l);
+            }
+            static bool Fit(Lane q) { return q.len > 46f && !q.alley && q.turn == null; }
+            Lane Close(Vector3 p) { Lane best = null; float b = 1e9f; foreach (Lane q in c.lanes) if (Fit(q) && !(Twin(q) && q.side == 0)) for (int i = 0; i < q.p.Length; i++) { float d = (q.p[i] - p).sqrMagnitude; if (d < b) { b = d; best = q; } } return best; }
+            bool Twin(Lane a) { foreach (Lane q in c.lanes) if (q.edge == a.edge && q.side == 1) return true; return false; }
+            System.Collections.Generic.List<Lane> Path(Lane a, Lane b)
+            {
+                System.Collections.Generic.Dictionary<Lane, float> cost = new System.Collections.Generic.Dictionary<Lane, float> { { a, 0f } }; System.Collections.Generic.Dictionary<Lane, Lane> via = new System.Collections.Generic.Dictionary<Lane, Lane>(); System.Collections.Generic.Queue<Lane> todo = new System.Collections.Generic.Queue<Lane>(); todo.Enqueue(a); int n = 0;
+                while (todo.Count > 0 && n++ < 200000) { Lane q = todo.Dequeue(); float k = cost[q]; foreach (Turn t in q.outs) { Lane w = t.to; if (w.alley) continue; float v = k + w.len + t.path.len + (w.edge == q.edge ? 400f : 0f) + (w.weight < 1f ? 0f : w.weight > 2f ? -0.1f * w.len : 0f), old; if (!cost.TryGetValue(w, out old) || v < old - 0.01f) { cost[w] = v; via[w] = q; todo.Enqueue(w); } } }
+                if (!via.ContainsKey(b)) return null; System.Collections.Generic.List<Lane> o = new System.Collections.Generic.List<Lane> { b }; Lane x = b; while (x != a && o.Count < 500) { x = via[x]; o.Add(x); } o.Reverse(); return o;
+            }
+            Stop NewStop(Lane q)
+            {
+                Stop s = new Stop { lane = q, s = q.len * 0.5f }; int h = 0; Vector3 p = Along(q, s.s, ref h), f = (Along(q, Mathf.Min(s.s + 1f, q.len - 0.01f), ref h) - p).normalized; s.fwd = f; s.right = new Vector3(f.z, 0f, -f.x); float kerb = 4.6f; bool found = false; p.y = 0f;
+                for (float d = 1.6f; d < 9.5f && !found; d += 0.12f) { foreach (RaycastHit hit in Physics.RaycastAll(Offset + p + s.right * d + Vector3.up * 1.2f, Vector3.down, 1.6f)) { float y = hit.point.y - Offset.y; if (y > 0.07f && y < 0.32f && hit.normal.y > 0.9f && hit.collider.attachedRigidbody == null) { kerb = d; found = true; break; } } }
+                s.off = Mathf.Clamp(kerb - 1.55f, 0f, 5.5f); s.pole = p + s.right * (kerb + 0.75f) + f * 5.6f; int e = 0; string q0; Vector3 w = Offset + p; q0 = c.StreetOf(-p.x, -p.z); s.ad = q0; foreach (Stop o in stops) if (o.ad == q0 || o.ad.StartsWith(q0 + " ")) e++; if (e > 0) s.ad = q0 + " " + (e + 1); s.crowd = 2 + r.Next(5);
+                // the parked cars leave the place to the bus
+c.Clear(p, f, s.right, kerb); return s;
+            }
+            void Pole(Stop s)
+            {
+                Transform shelter = s.big ? c.transform.Find("Depo/durak") : null; if (shelter != null) { GameObject g = Instantiate(shelter.gameObject, c.transform); g.name = "Durak evi"; g.transform.localPosition = s.pole + s.right * 1.55f - s.fwd * 6.5f + Vector3.up * 0.13f; g.transform.localRotation = Quaternion.LookRotation(-s.right); g.SetActive(true); }
+                Transform t = Part("kzm_durak", c.transform, s.pole + Vector3.up * 0.13f, Mathf.Atan2(s.fwd.x, s.fwd.z) * Mathf.Rad2Deg); s.root = t; t.name = "Durak " + s.ad; string a = ""; foreach (Line l in s.lines) a += (a.Length > 0 ? "  " : "") + l.no; for (int i = 0; i < 2; i++) { Text(t, s.ad, new Vector3(0f, 2.23f, i == 0 ? 0.04f : -0.04f), i == 0 ? 180f : 0f, 0.62f, 0.10f, Color.white); Text(t, a, new Vector3(0f, 1.62f, i == 0 ? 0.04f : -0.04f), i == 0 ? 180f : 0f, 0.36f, 0.10f, new Color(0.05f, 0.12f, 0.35f)); }
+            }
+            Transform Part(string name, Transform par, Vector3 at, float yaw)
+            {
+                Transform h = new GameObject(name).transform; h.SetParent(par, false); h.localPosition = at; h.localRotation = Quaternion.Euler(0f, yaw, 0f); Transform src = parts.Find(name); if (src == null) { Debug.LogWarning("[Ulasim] parca yok " + name); return h; } GameObject g = Instantiate(src.gameObject, h, false); g.transform.localPosition = Vector3.zero; g.SetActive(true); return h;
+            }
+            static TextMesh Text(Transform par, string text, Vector3 p, float yaw, float w, float h, Color col)
+            {
+                GameObject g = new GameObject("Yazi"); g.transform.SetParent(par, false); g.transform.localPosition = p; g.transform.localRotation = Quaternion.Euler(0f, yaw, 0f); TextMesh tm = g.AddComponent<TextMesh>(); tm.font = UITheme.Display; tm.fontSize = 96; tm.characterSize = 1f; tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center; tm.color = col; tm.text = text;
+                g.GetComponent<MeshRenderer>().sharedMaterial = MeshFactory.SignTextMaterial(tm.font); g.AddComponent<WorldTextFit>().Target = new Vector2(w, h); return tm;
+            }
+
+            // ------------------------------------------------------------------ vehicles
+            void Make(Line l, int n)
+            {
+                Plan p = System.Array.Find(plans.arac, q => q.ad == (l.mini ? "dolmus" : "otobus")); string kind = l.mini ? "dolmus" : "otobus"; Bus b = new Bus { l = l, p = p }; b.root = new GameObject("Hat " + l.no + " " + (n + 1)).transform; b.root.SetParent(c.transform.Find("Araclar"), false);
+                Part("kzm_" + kind + "_" + "abc"[l.look], b.root, Vector3.zero, 0f); Mover m = new Mover { t = b.root, max = l.mini ? 12f : 10.5f, len = l.mini ? 8.2f : 12.4f, r = p.r, bus = b }; m.rb = b.root.gameObject.AddComponent<Rigidbody>(); m.rb.isKinematic = true; b.m = m;
+                System.Action<Vector3, Vector3> box = (a, d) => { BoxCollider k = b.root.gameObject.AddComponent<BoxCollider>(); k.center = a; k.size = d; }; box(new Vector3(0f, p.H * 0.5f + 0.15f, 0f), new Vector3(p.W, p.H - 0.35f, p.L));
+                System.Collections.Generic.List<Transform> wh = new System.Collections.Generic.List<Transform>(); for (int i = 0; i + 2 < p.teker.Length; i += 3) wh.Add(Part("kzm_tkr_" + kind, b.root, new Vector3(-p.teker[i], p.teker[i + 2], -p.teker[i + 1]), 0f)); m.wheels = wh.ToArray(); m.rest = new Quaternion[wh.Count]; for (int i = 0; i < wh.Count; i++) m.rest[i] = Quaternion.identity;
+                for (int i = 0; i < b.Doors; i++) { float a = p.kapi[i * 3], z = p.kapi[i * 3 + 1], w = (z - a) * 0.5f; for (int k = 0; k < 2; k++) { Vector3 at = new Vector3(p.W * 0.5f - 0.02f, b.Floor + 0.01f, -(a + w * (k + 0.5f))); Transform t = Part("kzm_kapi_" + kind, b.root, at, 90f); t.localScale = new Vector3(w / (l.mini ? 0.5f : 0.6f), 1f, 1f); b.leaf.Add(t); b.leafAt.Add(at); } }
+                for (int i = 0; i + 4 < p.levha.Length; i += 5) Text(b.root, i == 0 || i == 15 ? l.no + (l.mini ? "" : "   " + l.ad) : l.no + "  " + l.ad, new Vector3(-p.levha[i], p.levha[i + 2], -p.levha[i + 1]), 180f - p.levha[i + 3], p.levha[i + 4], 0.22f, new Color(1f, 0.66f, 0.10f)); if (!l.mini) b.inside = Text(b.root, "NOMI", new Vector3(0f, p.H - 0.385f, 3.83f), 0f, 0.92f, 0.13f, new Color(1f, 0.66f, 0.10f));
+                for (int i = 0; i + 3 < p.koltuk.Length; i += 4) { b.place.Add(new Vector3(-p.koltuk[i], p.koltuk[i + 2] + 0.02f, -p.koltuk[i + 1] + 0.02f)); b.yaw.Add(-p.koltuk[i + 3]); } b.seats = b.place.Count; for (int i = 0; i + 3 < p.ayakta.Length; i += 4) { b.place.Add(new Vector3(-p.ayakta[i], p.ayakta[i + 2] + 0.01f, -p.ayakta[i + 1])); b.yaw.Add(-p.ayakta[i + 3] * Mathf.Rad2Deg); }
+                b.who = new Per[b.place.Count]; for (int i = 0; i < b.who.Length; i++) if (r.NextDouble() < (i < b.seats ? 0.86 : 0.5)) b.who[i] = New(i, b); b.driver = New(-1, b); b.driver.pose = "sofor";
+                b.engine = b.root.gameObject.AddComponent<AudioSource>(); b.engine.clip = Sound("motor"); b.engine.loop = true; b.engine.spatialBlend = 1f; b.engine.minDistance = 5f; b.engine.maxDistance = 60f; b.engine.rolloffMode = AudioRolloffMode.Linear; b.engine.dopplerLevel = 0f; b.engine.playOnAwake = false; b.engine.outputAudioMixerGroup = null;
+                b.next = n * l.stops.Count / 2; b.at = (l.at[b.next] + l.way.Count - 1) % l.way.Count; for (int k = 0; k < l.way.Count; k++) { if (Put(b, l.way[b.at].len * 0.35f)) break; b.at = (b.at + l.way.Count - 1) % l.way.Count; } c.flow.Add(m); c.movers.Add(m); buses.Add(b);
+            }
+            Per New(int place, Bus b) { return new Per { seed = seed++, place = place, pose = place >= b.seats ? r.Next(3) == 0 ? "telefon" : "tut" : r.Next(6) == 0 ? "telefon2" : "otur" }; }
+            /// <summary>Puts the bus on the lane l.way[at] at a free place.</summary>
+            bool Put(Bus b, float s)
+            {
+                Mover m = b.m; Lane q = b.l.way[b.at]; foreach (Mover o in q.cars) if (o != m && Mathf.Abs(o.s - s) < (o.len + m.len) * 0.5f + 3f) return false; c.Leave(m); int i = 0; while (i < q.cars.Count && q.cars[i].s > s) i++; q.cars.Insert(i, m); m.lane = q; m.s = s; m.hint = 0; m.v = 5f; m.stuck = 0f; m.way = b.Way(); c.Show(m, Vector3.one * 1e5f); return true;
+            }
+
+            // ------------------------------------------------------------------ every frame
+            public void Tick(float dt)
+            {
+                PlayerController pl = GameManager.I != null ? GameManager.I.Player : null; if (pl == null || buses.Count == 0) return; Vector3 me = pl.transform.position; Camera cam = Camera.main; Vector3 eye = cam != null ? cam.transform.position : me; made = 0;
+                foreach (Bus b in buses) Run(b, dt, eye, me); foreach (Stop s in stops) Wait(s, dt, eye); Mine(pl, dt);
+            }
+            /// <summary>Called after the city itself, so that the line at the bottom of the screen stays.</summary>
+            public void Late() { PlayerController pl = GameManager.I != null ? GameManager.I.Player : null; if (pl != null && my == null && buses.Count > 0 && Time.deltaTime > 0f) AtStop(pl, Time.deltaTime); }
+            void Run(Bus b, float dt, Vector3 eye, Vector3 me)
+            {
+                if (b == my || b == called) { Mover q = b.m; if (q.lane != null && q.lane.turn == null && q.lane.len - q.s < 75f && !(b.HereStop && q.s < b.Goal.s - 1f)) { Cross x = c.crosses[q.lane.to]; if (x.kind == 1 && (x.prio == q.lane.gate || Time.time > x.prioTill)) { x.prio = q.lane.gate; x.prioTill = Time.time + 0.6f; } } }
+                float d = (b.root.position - eye).magnitude; bool near = b == my || d < (b.driver.h != null ? 85f : 70f); Mover m = b.m;
+                if (b.door <= 0.02f && !b.open && b.HereStop && m.v < 0.25f && Mathf.Abs(b.Goal.s - m.s) < 0.6f && b.dwell <= 0f) { b.open = true; b.dwell = near ? 9f : 3f; if (near) Play(b, "hava", 0.7f); Change(b, near); }
+                if (b.open) { b.dwell -= dt; if (b.dwell < 0.5f && near && b.walkers.Count > 0 && b.dwell > -14f) { } else if (b.dwell <= 0f && !(near && Asking(b, me))) { b.open = false; b.dwell = 0f; if (near) Play(b, "hava", 0.6f); foreach (Per p in b.walkers) End(b, p); b.walkers.Clear(); b.next = (b.next + 1) % b.l.stops.Count; b.asked = false; } }
+                b.door = Mathf.MoveTowards(b.door, b.open ? 1f : 0f, dt * 1.1f); if (near || b.door < 1f) for (int i = 0; i < b.leaf.Count; i++) { float k = Mathf.SmoothStep(0f, 1f, b.door), w = Mathf.Abs(b.p.kapi[i / 2 * 3 + 1] - b.p.kapi[i / 2 * 3]) * 0.5f; b.leaf[i].localPosition = b.leafAt[i] + new Vector3(Mathf.Min(1f, k * 4f) * 0.085f, 0f, (i % 2 == 0 ? 1f : -1f) * k * w * 0.92f); }
+                if (b.inside != null && near) { string t = b.asked ? "DURACAK" : b.Goal.ad; if (b.inside.text != t) { b.inside.text = t; WorldTextFit w = b.inside.GetComponent<WorldTextFit>(); if (w != null) { Vector2 size = w.Target; DestroyImmediate(w); b.inside.transform.localScale = Vector3.one; b.inside.gameObject.AddComponent<WorldTextFit>().Target = size; } } }
+                bool hear = d < 60f; if (hear && !b.engine.isPlaying) b.engine.Play(); else if (!hear && b.engine.isPlaying) b.engine.Stop(); if (hear) { b.engine.volume = (b == my ? 0.30f : 0.42f) * GameSettings.SfxVolume; b.engine.pitch = Mathf.Lerp(b.engine.pitch, 0.78f + m.v * 0.055f, dt * 2f); }
+                // people
+                Body(b, b.driver, near, new Vector3(-b.p.surucu[0], b.p.surucu[2] + 0.02f, -b.p.surucu[1]), 0f); for (int i = 0; i < b.who.Length; i++) { Per p = b.who[i]; if (p == null || p == mark || p.enter >= 0 || p.leaving) continue; Body(b, p, near && (b == my || d < 45f || i % 2 == 0), b.place[i], b.yaw[i]); }
+                for (int i = b.walkers.Count - 1; i >= 0; i--) if (Walk(b, b.walkers[i], dt)) b.walkers.RemoveAt(i); if (near) { foreach (Per p in b.who) if (p != null && p != mark && p.h != null) p.h.Live(dt, b == my); if (b.driver.h != null) b.driver.h.Live(dt, b == my); }
+            }
+            void Body(Bus b, Per p, bool on, Vector3 at, float yaw)
+            {
+                if (on && p.h == null) { if (made >= 2) return; made++; if (p.t == null) { p.t = new GameObject("yolcu").transform; p.t.SetParent(b.root, false); } p.t.localPosition = at; p.t.localRotation = Quaternion.Euler(0f, yaw, 0f); p.h = NomiInsan.Guest(p.t, p.pose, p.seed, p.kind == 1 ? "k5" : p.kind == 2 ? "e4" : null); }
+                else if (!on && p.h != null) { Destroy(p.t.gameObject); p.h = null; p.t = null; }
+            }
+            static void Kill(Per p) { if (p.t != null) Destroy(p.t.gameObject); p.t = null; p.h = null; }
+
+            /// <summary>People get off and get on at a stop.</summary>
+            void Change(Bus b, bool near)
+            {
+                Stop s = b.Goal; int off = 0; for (int i = 0; i < b.who.Length; i++) { Per p = b.who[i]; if (p == null || p == mark || p.kind == 1 && b == my) continue; if (r.NextDouble() < 0.16 && off < 7) { off++; b.who[i] = null; if (near && p.h != null) { p.leaving = true; p.leg = 0; p.path.Clear(); Out(b, p, i); p.h.Do("git"); b.walkers.Add(p); } else Kill(p); } }
+                int on = Mathf.Min(s.wait.Count > 0 ? s.wait.Count : s.crowd, b.Free(true) + b.Free(false) - (b == my || my == null && near ? 0 : 1)); System.Collections.Generic.List<Per> q = new System.Collections.Generic.List<Per>(); for (int i = 0; i < on; i++) { Per p; if (s.wait.Count > 0) { p = s.wait[0]; s.wait.RemoveAt(0); } else p = new Per { seed = seed++ }; q.Add(p); } s.crowd = 1 + r.Next(5);
+                if (b == my && auntIn <= 0 && mySeat >= 0 && q.Count > 0) { foreach (Per p in q) if (p.kind == 0 && p.h == null) { p.kind = 1; aunt = p; break; } if (aunt == null) { Per p = q[0]; if (p.h != null) Kill(p); p.kind = 1; aunt = p; } }
+                int nth = 0; foreach (Per p in q)
+                {
+                    int to = -1; if (p != aunt) for (int i = 0; i < b.seats && to < 0; i++) { int k = (i * 7 + p.seed) % b.seats; if (b.who[k] == null && k != mySeatOn(b)) to = k; } if (to < 0) { float best = 1e9f; for (int i = b.seats; i < b.who.Length; i++) if (b.who[i] == null && !(b == my && i == myStand)) { float dd = p == aunt ? (b.place[i] - anchor.localPosition).sqrMagnitude : i; if (dd < best) { best = dd; to = i; } } } if (to < 0) { if (p == aunt) aunt = null; Kill(p); continue; }
+                    b.who[to] = p; p.place = to; p.pose = New(to, b).pose; if (p == aunt) p.pose = "tut"; if (!near) { Kill(p); continue; }
+                    if (p.t == null) { if (made > 6) continue; p.t = new GameObject("yolcu").transform; p.t.SetParent(b.root, false); p.t.position = Offset + s.pole + s.right * (0.6f + nth * 0.3f) - s.fwd * (nth * 0.6f - 0.5f); } if (p.h == null) p.h = NomiInsan.Guest(p.t, "git", p.seed, p.kind == 1 ? "k5" : null); else p.h.Do("git"); if (p.h == null) { Kill(p); continue; }
+                    p.t.SetParent(b.root, true); p.enter = nth; p.leg = 0; p.path.Clear(); int door = b.Doors > 1 && nth % 4 == 3 ? 1 : 0; Vector3 g = b.Door(door); g.y = 0.15f; p.path.Add(g + new Vector3(0.75f, 0f, 0f)); g.y = b.Floor; g.x -= 0.35f; p.path.Add(g); if (door == 0) p.path.Add(new Vector3(0.12f, b.Floor, g.z)); p.path.Add(new Vector3(0f, b.Floor, b.place[to].z)); p.path.Add(b.place[to]); b.walkers.Add(p); nth++;
+                }
+            }
+            int mySeatOn(Bus b) { return b == my ? mySeat : -1; }
+            void Out(Bus b, Per p, int from) { int door = b.Doors > 1 ? 1 + r.Next(b.Doors - 1) : 0; Vector3 g = b.Door(door); p.path.Add(new Vector3(0f, b.Floor, b.place[from].z)); p.path.Add(new Vector3(0f, b.Floor, g.z)); p.path.Add(new Vector3(g.x - 0.2f, b.Floor, g.z)); p.path.Add(new Vector3(g.x + 1.1f, 0.14f, g.z)); p.path.Add(new Vector3(g.x + 1.9f, 0.14f, g.z - 9f - r.Next(8))); }
+            bool Walk(Bus b, Per p, float dt)
+            {
+                if (p.h == null) { End(b, p); return true; } if (p.enter > 0) { float w = b.dwell; p.enter = w < 9f - p.enter * 0.55f ? 0 : p.enter; p.h.Do("bekle"); p.h.Live(dt, true); return false; } Vector3 to = p.path[p.leg], d = to - p.t.localPosition; float step = (p.leaving ? 1.5f : 1.7f) * dt; p.h.Do("git"); if (d.magnitude <= step) { p.t.localPosition = to; if (++p.leg >= p.path.Count) { End(b, p); return true; } } else p.t.localPosition += d.normalized * step;
+                Vector3 f = d; f.y = 0f; if (f.sqrMagnitude > 0.001f) p.t.localRotation = Quaternion.RotateTowards(p.t.localRotation, Quaternion.LookRotation(f), 420f * dt); p.h.Live(dt, true); return false;
+            }
+            void End(Bus b, Per p) { p.enter = -1; if (p.leaving) { Kill(p); return; } if (p.t != null && p.place >= 0) { p.t.localPosition = b.place[p.place]; p.t.localRotation = Quaternion.Euler(0f, b.yaw[p.place], 0f); if (p.h != null) p.h.Do(p.pose); } }
+
+            /// <summary>The people who wait at the stops.</summary>
+            void Wait(Stop s, float dt, Vector3 eye)
+            {
+                float d = (Offset + s.pole - eye).sqrMagnitude; if (d > 75f * 75f) { if (s.wait.Count > 0) { foreach (Per p in s.wait) Kill(p); s.wait.Clear(); } return; }
+                if (s.wait.Count < s.crowd && made < 2) { made++; int i = s.wait.Count; Per p = new Per { seed = seed++ }; p.t = new GameObject("bekleyen").transform; p.t.SetParent(c.transform, false); p.t.localPosition = s.pole + s.right * (0.25f + (i % 2) * 0.8f) - s.fwd * (1.1f + i * 0.85f) + Vector3.up * 0.12f; p.t.localRotation = Quaternion.LookRotation(-s.right + s.fwd * ((float)r.NextDouble() - 0.3f)); p.h = NomiInsan.Guest(p.t, r.Next(3) == 0 ? "telefon" : "bekle", p.seed); s.wait.Add(p); }
+                foreach (Per p in s.wait) if (p.h != null) p.h.Live(dt, false);
+            }
+
+            // ------------------------------------------------------------------ the player at the stop
+            Bus called; float hold; string board = ""; float boardAt;
+            void AtStop(PlayerController pl, float dt)
+            {
+                if (pl.CurrentVehicle != null || pl.FunSeat != null || GameManager.I.Hud == null) return; Vector3 me = pl.transform.position;
+                foreach (Bus b in buses) if (b.open && b.door > 0.8f)
+                {
+                    if (Flat(me, b.root.TransformPoint(b.Door(0) + Vector3.right * 0.7f)) < 2.6f) { GameManager.I.Hud.SetPrompt("[E]  " + b.l.no + " · " + b.l.ad + (b.l.mini ? "   (nakit $" + b.l.fare.ToString("0.0") + ")" : "   (NomiKart $" + b.l.fare.ToString("0") + "  ·  bakiyen $" + Card.ToString("0") + ")")); if (GInput.GetKeyDown(KeyCode.E)) Board(b, 0); return; }
+                    if (b.Doors > 1 && Flat(me, b.root.TransformPoint(b.Door(1) + Vector3.right * 0.7f)) < 2.2f) { GameManager.I.Hud.SetPrompt("[E]  Orta kapıdan kaçak bin"); if (GInput.GetKeyDown(KeyCode.E)) Board(b, 1); return; }
+                }
+                Stop s = null; foreach (Stop q in stops) if (Flat(me, Offset + q.pole) < 7f) { s = q; break; } if (s == null) { hold = 0f; return; } hold += dt;
+                if (Time.time > boardAt)
+                {
+                    boardAt = Time.time + 1f; board = "DURAK  " + s.ad; foreach (Line l in s.lines) { float best = 1e9f; foreach (Bus b in buses) if (b.l == l) best = Mathf.Min(best, Far(b, s)); float sec = best / 7.5f; board += "   ·   " + l.no + "  " + (sec < 25f ? "geliyor" : Mathf.Max(1, Mathf.CeilToInt(sec / 60f)) + " dk"); }
+                    // nobody has to wait long: a bus that nobody sees turns up a few streets before the stop
+                    bool soon = false; foreach (Bus b in buses) if (s.lines.Contains(b.l) && Far(b, s) < 260f) { soon = true; if (called == null || Far(called, s) > 260f) called = b; } if (!soon && hold > 3f) { Line l = s.lines[r.Next(s.lines.Count)]; foreach (Bus b in buses) if (b.l == l && Bring(b, s, me)) { called = b; break; } }
+                }
+                GameManager.I.Hud.SetPrompt(board);
+            }
+            static float Flat(Vector3 a, Vector3 b) { a.y = b.y = 0f; return (a - b).magnitude; }
+            float Far(Bus b, Stop s) { int g = b.l.stops.IndexOf(s); if (g < 0) return 1e9f; if (b.HereStop && b.Goal == s && b.m.s <= s.s + 1f) return s.s - b.m.s; float d = b.m.lane.turn == null ? b.m.lane.len - b.m.s : 5f; int i = b.at, end = b.l.at[g]; for (int k = 0; k < b.l.way.Count; k++) { i = (i + 1) % b.l.way.Count; if (i == end) return d + s.s; d += b.l.way[i].len + 14f; } return d; }
+            bool Bring(Bus b, Stop s, Vector3 me)
+            {
+                if (b == my || (b.root.position - me).magnitude < 150f || b.open) return false; int g = b.l.stops.IndexOf(s), i = b.l.at[g]; float d = s.s; for (int k = 0; k < 12; k++) { i = (i + b.l.way.Count - 1) % b.l.way.Count; Lane q = b.l.way[i]; d += q.len + 14f; Vector3 p = Offset + q.p[q.p.Length / 2]; if (d < 130f || (p - me).magnitude < 95f || q.len < 26f) continue; int was = b.at, n0 = b.next; b.at = i; int nx = g; for (int z = 0; z < b.l.at.Count; z++) { int a = (b.l.at[z] - i + b.l.way.Count) % b.l.way.Count, o = (b.l.at[nx] - i + b.l.way.Count) % b.l.way.Count; if (a < o) nx = z; } b.next = nx; if (Put(b, q.len * 0.5f)) return true; b.at = was; b.next = n0; return false; } return false;
+            }
+
+            // ------------------------------------------------------------------ the player on board
+            public Bus my; int mySeat = -1, myStand = -1, auntIn = 1, shame; Transform anchor, view; readonly System.Collections.Generic.List<Vector3> steps = new System.Collections.Generic.List<Vector3>(); System.Action then; bool paid, sneaked, thrown; float evt = 14f, calm; Per aunt, mark; int ridden; string mood = "";
+            bool Asking(Bus b, Vector3 me) { return my == null && b.dwell > -6f && Flat(me, b.root.TransformPoint(b.Door(0))) < 4f && GameManager.I.Player.FunSeat == null || b == my && steps.Count > 0 && b.dwell > -8f; }
+            void Board(Bus b, int door)
+            {
+                PlayerController pl = GameManager.I.Player; my = b; mySeat = myStand = -1; paid = thrown = b.asked = false; sneaked = door > 0; shame = 0; auntIn = 1; ridden = 0; evt = 12f; aunt = null; mood = ""; b.dwell = Mathf.Max(b.dwell, 3f); anchor = new GameObject("NOMI yeri").transform; anchor.SetParent(b.root, false); Vector3 g = b.Door(door); anchor.localPosition = g + Vector3.left * 0.3f; anchor.localRotation = Quaternion.Euler(0f, -90f, 0f); pl.RidePrompt = ""; pl.FunSeat = anchor; pl.FunTilt = true; pl.FunWalk = 1f; CameraRig.RideEye = 1.55f; Transform cam = new GameObject("kamera").transform; cam.SetParent(anchor.parent, false); cam.localPosition = new Vector3(-1.5f, 0f, 0f); view = cam; CameraRig.Ride(anchor, cam, b.l.mini ? 10.5f : 13f, b.l.mini ? 4.2f : 5.2f);
+                if (door > 0) { Subtitles.Say("Yolcu", "Kardeş kart basmadın, gördüm ama…"); Place(true); return; } GoTo(new Vector3(0.18f, b.Floor, g.z), Pay);
+            }
+            void GoTo(Vector3 to, System.Action done) { steps.Clear(); Vector3 a = anchor.localPosition; if (Mathf.Abs(a.x) > 0.25f && Mathf.Abs(a.z - to.z) > 0.6f) steps.Add(new Vector3(0f, my.Floor, a.z)); if (Mathf.Abs(to.z - a.z) > 0.6f) steps.Add(new Vector3(0f, my.Floor, to.z)); steps.Add(to); then = done; }
+            void Pay()
+            {
+                Bus b = my; if (b.l.mini) { Place(false); return; }
+                if (Card >= b.l.fare) { Card -= b.l.fare; paid = true; Play(b, "bip", 0.8f); GameManager.I.Notify("NomiKart · kalan $" + Card.ToString("0"), UITheme.Good); Place(false); return; }
+                Play(b, "hata", 0.8f); Subtitles.Say("Makine", "Yetersiz bakiye."); ReplyPrompt.Offer(b.root, "Telefondan $20 yükle", "Bir kart basar mısınız?", "Boş ver, ineyim", i =>
+                {
+                    if (my != b) return; if (i == 0) { if (GameManager.I.SpendMoney(20f)) { Card += 20f; GameManager.I.Notify("NomiKart'a $20 yüklendi", UITheme.Good); Pay(); } else { Subtitles.Say("Şoför", "Para da mı yok? Hadi geç bakalım, bu seferlik benden."); paid = true; Place(false); } }
+                    else if (i == 1) { if (r.NextDouble() < 0.65) { Play(b, "bip", 0.8f); paid = true; Subtitles.Say("Yolcu", Pick("Tabii kardeşim, ben basarım. Lafı mı olur!", "Gel gel, benden olsun. Herkesin başına gelir.")); Place(false); } else { Subtitles.Say("Yolcu", "Benimki de boş vallahi, kusura bakma."); Calls(1.6f, () => Pay()); } }
+                    else GetOff();
+                }, 12f);
+            }
+            static string Pick(params string[] a) { return a[UnityEngine.Random.Range(0, a.Length)]; }
+            System.Action later; float laterAt; void Calls(float sec, System.Action a) { later = a; laterAt = Time.time + sec; }
+
+            void Place(bool quiet)
+            {
+                Bus b = my; int free = b.Free(true); if (free == 0) { Stand(); if (!quiet) Subtitles.Say("Şoför", Pick("Arkaya doğru ilerleyelim beyler, arkalar boş!", "İlerleyelim, kapıda durmayalım!")); return; } if (quiet) { Seat(false); return; }
+                ReplyPrompt.Offer(b.root, "Boş koltuğa otur", "En arkaya geç", "Ayakta dur", i => { if (my != b) return; if (i == 2) Stand(); else Seat(i == 1); }, 7f); Calls(7.2f, () => { if (my == b && mySeat < 0 && myStand < 0 && steps.Count == 0) Seat(false); });
+            }
+            void Seat(bool back)
+            {
+                int best = -1; float q = 1e9f; for (int i = 0; i < my.seats; i++) if (my.who[i] == null) { float d = back ? my.place[i].z : Mathf.Abs(my.place[i].z - anchor.localPosition.z) + (Mathf.Abs(my.place[i].x) > 0.7f ? 0f : 0.3f); if (d < q) { q = d; best = i; } } if (best < 0) { Stand(); return; }
+                later = null; Free(); mySeat = best; myStand = -1; my.who[best] = mark = new Per(); int s = best; GoTo(my.place[best], () => { anchor.localRotation = Quaternion.Euler(0f, my.yaw[s], 0f); anchor.localPosition = my.place[s] + Vector3.up * 0.06f; GameManager.I.Player.FunWalk = -1f; CameraRig.RideEye = 1.22f; if (my.l.mini && !paid) Fare(); });
+            }
+            void Free() { if (mySeat >= 0 && my.who[mySeat] == mark) my.who[mySeat] = null; if (myStand >= 0 && my.who[myStand] == mark) my.who[myStand] = null; mark = null; }
+            void Stand()
+            {
+                int best = -1; float q = 1e9f; for (int i = my.seats; i < my.who.Length; i++) if (my.who[i] == null) { float d = Mathf.Abs(my.place[i].z - anchor.localPosition.z); if (d < q) { q = d; best = i; } } later = null; Free(); mySeat = -1; myStand = best; if (best >= 0) my.who[best] = mark = new Per(); int s = best; GameManager.I.Player.FunWalk = 1f; CameraRig.RideEye = 1.55f;
+                GoTo(best >= 0 ? my.place[best] : new Vector3(0f, my.Floor, anchor.localPosition.z - 1f), () => { if (s >= 0) anchor.localRotation = Quaternion.Euler(0f, 90f, 0f); GameManager.I.Player.FunWalk = 0f; if (my.l.mini && !paid) Fare(); });
+            }
+            void Fare()
+            {
+                Bus b = my; ReplyPrompt.Offer(b.root, "Bir kişi uzatın  $" + b.l.fare.ToString("0.0"), "Duymazdan gel", "Müsait bir yerde…", i =>
+                {
+                    if (my != b) return; if (i == 0 && GameManager.I.SpendMoney(b.l.fare)) { paid = true; AudioManager.I.PlaySfx2D(Sfx.Cash, 0.6f); Subtitles.Say("Yolcu", "Kaptan, bir kişi uzatıyorlar."); } else if (i == 2) b.asked = true;
+                    else { Subtitles.Say("Şoför", "Arkadan bir kişi eksik! Parasını vermeyen kim?"); Calls(3.2f, () => { if (my != b || paid) return; ReplyPrompt.Offer(b.root, "Pardon, al kaptan", "Ben verdim ya!", null, k => { if (my != b) return; if (k == 0 && GameManager.I.SpendMoney(b.l.fare)) { paid = true; AudioManager.I.PlaySfx2D(Sfx.Cash, 0.6f); Subtitles.Say("Şoför", "Tamam gülüm, sıkıntı yok."); } else { Subtitles.Say("Şoför", "Verdiysen ben niye görmedim? Hadi in aşağı, in!"); thrown = b.asked = true; } }, 9f); }); }
+                }, 11f);
+            }
+
+            void Mine(PlayerController pl, float dt)
+            {
+                if (my == null) return; Bus b = my; if (pl.FunSeat != anchor) { Drop(); return; } GameManager g = GameManager.I;
+                if (later != null && Time.time > laterAt) { System.Action a = later; later = null; a(); if (my == null) return; }
+                if (steps.Count > 0)
+                {
+                    Vector3 d = steps[0] - anchor.localPosition; float k = 1.6f * dt; pl.FunWalk = 1.6f; if (d.magnitude <= k) { anchor.localPosition = steps[0]; steps.RemoveAt(0); if (steps.Count == 0) { pl.FunWalk = 0f; System.Action a = then; then = null; if (a != null) a(); if (my == null) return; } } else { anchor.localPosition += d.normalized * k; Vector3 f = d; f.y = 0f; if (f.sqrMagnitude > 0.001f) anchor.localRotation = Quaternion.RotateTowards(anchor.localRotation, Quaternion.LookRotation(f), 420f * dt); }
+                }
+                bool settled = steps.Count == 0 && (mySeat >= 0 || myStand >= 0); int free = b.Free(true);
+                pl.RidePrompt = !settled ? "" : (b.open && b.door > 0.7f ? "[E]  İn: " + b.Goal.ad : b.asked ? b.l.no + "  ·  Durduruyor: " + b.Goal.ad : b.l.no + "  ·  Sıradaki: " + b.Goal.ad + "  ·  [E] " + (b.l.mini ? "Müsait bir yerde" : "DUR")) + (mySeat >= 0 ? "  ·  [R] Kalk" : free > 0 ? "  ·  [R] Otur" : "") + "  ·  [V] Kamera";
+                if (!settled || g.IsModalOpen || ReplyPrompt.Open) return;
+                if (GInput.GetKeyDown(KeyCode.R)) { if (mySeat >= 0) Stand(); else if (free > 0) Seat(false); return; }
+                if (b.open && b.door > 0.7f) { if (thrown) { Subtitles.Say("Şoför", "Hadi bakalım, güle güle!"); GetOff(); return; } if (GInput.GetKeyDown(KeyCode.E)) { GetOff(); return; } wasOpen = true; }
+                else if (wasOpen && !b.open) { wasOpen = false; ridden++; auntIn--; if (aunt != null && mySeat >= 0) { evt = 99f; Calls(1.5f, Aunt); } else if (sneaked && !paid && r.NextDouble() < 0.4) Calls(3f, Check); }
+                else if (GInput.GetKeyDown(KeyCode.E) && !b.asked) { b.asked = true; if (b.l.mini) { Say("Müsait bir yerde inebilir miyim?"); Subtitles.Say("Şoför", "Tabii gülüm, durakta indiriyorum."); } else Play(b, "dur", 0.7f); }
+                if (b.m.v > 3f) evt -= dt; if (evt <= 0f && later == null) { evt = UnityEngine.Random.Range(17f, 30f); Happen(); }
+            }
+            bool wasOpen;
+            static void Say(string t) { Subtitles.Say(CharacterSwitch.ActiveName, t, new Color(0.45f, 0.75f, 1f)); }
+
+            void GetOff()
+            {
+                Bus b = my; PlayerController pl = GameManager.I.Player; int door = b.Doors > 1 && b.open && anchor.localPosition.z < 2.5f ? 1 : 0; Vector3 at = b.root.TransformPoint(b.Door(door) + Vector3.right * 1.35f); at.y = Offset.y + 0.3f; float yaw = b.root.eulerAngles.y + 90f; bool xp = ridden > 0 && !thrown; Drop(); pl.EndRide(at, yaw); GameManager.I.LastSafePosition = at; if (xp) GameManager.I.AddXp(5 + ridden * 2);
+            }
+            void Drop() { if (my != null) Free(); ReplyPrompt.Close(my != null ? my.root : null); my = null; mySeat = myStand = -1; steps.Clear(); later = then = null; aunt = null; Quiet(); PlayerController pl = GameManager.I.Player; pl.FunTilt = false; pl.FunWalk = -1f; CameraRig.RideEye = 1.27f; CameraRig.Ride(null, null, 0f, 0f); if (anchor != null) Destroy(anchor.gameObject); if (view != null) Destroy(view.gameObject); anchor = view = null; }
+
+            // ------------------------------------------------------------------ what happens on the way
+            void Aunt()
+            {
+                Bus b = my; Per a = aunt; if (b == null || a == null || mySeat < 0) { aunt = null; evt = 15f; return; } if (a.h != null) { Vector3 f = anchor.localPosition - a.t.localPosition; f.y = 0f; if (f.sqrMagnitude > 0.01f) a.t.localRotation = Quaternion.LookRotation(f); }
+                Subtitles.Say("Teyze", Pick("Evladım, dizlerim tutmuyor. Bir yer verir misin?", "Yavrum, elimde poşetler, ayakta zor duruyorum. Oturayım mı şuraya?", "Ah belim ah! Gençler oturuyor, biz ayaktayız…"));
+                ReplyPrompt.Offer(b.root, "Buyur teyzem, otur", "Ben de yorgunum teyze", "Görmemiş gibi yap", i =>
+                {
+                    if (my != b || a.place < 0) return; if (i == 0) { Give(a); return; } shame++;
+                    Subtitles.Say(i == 1 ? "Teyze" : "Amca", i == 1 ? Pick("Yorgunmuş! Sen bu yaşta yorulursan biz ne yapalım?", "Bizim zamanımızda büyüğe yer verilirdi evladım, ayıp ayıp!") : Pick("Delikanlı! Teyzeyi görmüyor musun, kalksana!", "Uyuyor numarası yapıyor bir de. Vah vah, gençliğe bak!"));
+                    Calls(3.6f, () => { if (my != b || mySeat < 0) return; ReplyPrompt.Offer(b.root, "Haklısınız, pardon", "Kalkmıyorum!", "Size ne ya, karışmayın!", k => { if (my != b) return; if (k == 0) { Give(a); return; } Fight(k == 2 ? 2 : 1); }, 9f); });
+                }, 10f); evt = 26f; auntIn = 3 + r.Next(3);
+            }
+            void Give(Per a)
+            {
+                int seat = mySeat; Bus b = my; Stand(); aunt = null; b.who[a.place] = null; b.who[seat] = a; a.place = seat; a.pose = "otur"; a.path.Clear(); a.leg = 0; a.path.Add(b.place[seat]); a.enter = 0; b.walkers.Add(a); Calls(1.6f, () => { Subtitles.Say("Teyze", Pick("Sağ ol yavrum, berhudar ol. Annen seni ne güzel yetiştirmiş!", "Eksik olma evladım, dünyalar senin olsun!")); GameManager.I.AddXp(20); GameManager.I.Notify("Yer verdin  ·  +20 XP", UITheme.Good); });
+            }
+            void Fight(int hard)
+            {
+                Bus b = my; shame += hard; aunt = null; if (CameraRig.Main != null) CameraRig.Main.Shake(0.05f); Subtitles.Say("Yolcular", hard > 1 ? Pick("Oooo! Konuşmaya bak!  Terbiyesiz!", "Kaptan, indir şunu ya!") : Pick("Cık cık cık…  Ne günlere kaldık.", "Teyzem gel sen benim yerime otur."));
+                Calls(3.4f, () => { if (my != b) return; if (shame >= 3) { Subtitles.Say("Şoför", "Yeter artık! İlk durakta iniyorsun, otobüsümde kavga istemem!"); thrown = b.asked = true; } else Subtitles.Say("Şoför", "Arkadakiler! Kavga etmeyin, bak kenara çekerim!"); });
+            }
+            void Check()
+            {
+                Bus b = my; if (b == null) return; Subtitles.Say("Kontrolör", "İyi günler, kart kontrolü! Kartınızı görebilir miyim?"); ReplyPrompt.Offer(b.root, "Cezayı öde ($50)", "Basmıştım, makine bozuk", "Sonraki durakta kaç", i => { if (my != b) return; if (i == 0 && GameManager.I.SpendMoney(50f)) { paid = true; Subtitles.Say("Kontrolör", "Bir dahakine kartınızı basın lütfen."); } else if (i == 1 && r.NextDouble() < 0.4) { paid = true; Subtitles.Say("Kontrolör", "Makine gerçekten bozukmuş. Buyurun, oturun."); } else { b.asked = true; if (i != 2) thrown = true; Subtitles.Say("Kontrolör", i == 2 ? "Nereye bakıyorsun öyle? Kartın yok değil mi?" : "Kartsız yolculuk yok. İlk durakta iniyoruz."); } }, 10f);
+            }
+            AudioSource loud; void Quiet() { if (loud != null) loud.Stop(); mood = ""; }
+            void Loud(string clip, float vol) { if (loud == null) { loud = c.gameObject.AddComponent<AudioSource>(); loud.spatialBlend = 0f; loud.loop = true; } loud.clip = Sound(clip); loud.volume = vol * GameSettings.SfxVolume; loud.Play(); }
+            void Happen()
+            {
+                Bus b = my; if (mood.Length > 0) { Quiet(); return; } int k = r.Next(6);
+                if (k <= 1)
+                {
+                    mood = "video"; Loud("video", 0.34f); Subtitles.Say("", "Arka koltuktaki sesi sonuna kadar açmış, durmadan video kaydırıyor.");
+                    ReplyPrompt.Offer(b.root, "Sesini kısar mısın?", "Kulaklık tak kardeşim!", "Boş ver", i => { if (my != b || i == 2) return; if (i == 0) { Subtitles.Say("Genç", Pick("Pardon abi, fark etmemişim.", "Tamam ya, kıstım.")); Quiet(); } else { shame++; Subtitles.Say("Genç", "Sana ne abi, araba senin mi?"); Calls(3f, () => { if (my != b) return; ReplyPrompt.Offer(b.root, "Tamam, uzatmayalım", "Kıs dedim sana!", null, z => { if (my != b) return; if (z == 1) { if (r.NextDouble() < 0.5) { Subtitles.Say("Genç", "Tamam tamam, kızma!"); Quiet(); } else Fight(1); } }, 7f); }); } }, 9f);
+                }
+                else if (k == 2)
+                {
+                    mood = "koro"; Loud("koro", 0.4f); Subtitles.Say("", "Maçtan dönen bir grup el çırpıp şarkı tutturdu.");
+                    ReplyPrompt.Offer(b.root, "Sen de alkışla", "Sessiz olur musunuz?", "Camdan dışarı bak", i => { if (my != b) return; if (i == 0) { Subtitles.Say("Grup", "Helal olsun! NOMI bizim kankamız!"); GameManager.I.AddXp(8); } else if (i == 1) { Subtitles.Say("Grup", Pick("Tamam başkan, biraz kısalım.", "Hadi be, iki dakika eğleniyoruz!")); if (r.NextDouble() < 0.6) Quiet(); } }, 9f);
+                }
+                else if (k == 3) Subtitles.Say("Amca", Pick("ALO! Alo, duyamıyorum! Otobüsteyim, OTOBÜSTE!", "Alo hanım, çayı koy, iki durağa kaldım!", "Yok canım, daha köprüyü geçmedik. Alo? Alo!"));
+                else if (k == 4) { if (CameraRig.Main != null) CameraRig.Main.Shake(0.09f); Subtitles.Say(b.l.mini ? "Yolcu" : "Teyze", Pick("Yavaş kaptan, patates mi taşıyorsun!", "Ay! Tutunun, düşeceğiz şimdi!")); }
+                else Subtitles.Say("Yolcu", Pick("Şu camı biraz açsak mı? Piştik burada.", "Bu saatte hep böyle tıklım tıklım.", "Kaptan, klimayı açar mısın?", "Afedersiniz, bu " + b.Goal.ad + " tarafına gidiyor mu?"));
+            }
+
+            // ------------------------------------------------------------------ sounds of our own
+            static readonly System.Collections.Generic.Dictionary<string, AudioClip> clips = new System.Collections.Generic.Dictionary<string, AudioClip>();
+            static void Play(Bus b, string n, float v) { if (AudioManager.I != null && b.engine.enabled) AudioSource.PlayClipAtPoint(Sound(n), b.root.position + Vector3.up * 1.6f, v * GameSettings.SfxVolume); }
+            static AudioClip Sound(string n)
+            {
+                AudioClip a; if (clips.TryGetValue(n, out a) && a != null) return a; const int sr = 22050; float len = n == "motor" ? 2f : n == "hava" ? 0.9f : n == "bip" ? 0.32f : n == "hata" ? 0.75f : n == "dur" ? 0.6f : n == "video" ? 16f : 9.6f; float[] d = new float[(int)(sr * len)]; System.Random q = new System.Random(n.Length * 7 + n[0]); float lo = 0f, hold = 0f; const float T = 2f * Mathf.PI;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = i / (float)sr, w = (float)q.NextDouble() * 2f - 1f, y = 0f; lo += (w - lo) * (n == "motor" ? 0.05f : 0.35f);
+                    if (n == "motor") { y = 0.34f * Mathf.Sin(T * 34f * t) + 0.24f * Mathf.Sin(T * 68f * t + 0.6f) + 0.13f * Mathf.Sin(T * 102f * t + 1.3f) + 0.08f * Mathf.Sin(T * 17f * t) + lo * 0.5f * (0.7f + 0.3f * Mathf.Sin(T * 34f * t)); }
+                    else if (n == "hava") y = lo * Mathf.Exp(-t * 4.5f) * Mathf.Min(1f, t * 60f) * 0.8f;
+                    else if (n == "bip") y = (t < 0.13f || t > 0.17f) && t < 0.31f ? 0.4f * Mathf.Sin(T * (t < 0.15f ? 1760f : 2349f) * t) : 0f;
+                    else if (n == "hata") y = t % 0.25f < 0.16f ? 0.35f * Mathf.Sin(T * 440f * t) + 0.12f * Mathf.Sin(T * 1320f * t) : 0f;
+                    else if (n == "dur") y = 0.4f * Mathf.Exp(-t * 6f) * (Mathf.Sin(T * 1318f * t) + 0.4f * Mathf.Sin(T * 2637f * t));
+                    else if (n == "video")
+                    {   // every two seconds another clip: a jingle, a beat, a voice that squeaks, laughter
+                        int k = (int)(t / 2f); float u = t - k * 2f, b = u * (4f + k % 3); int st = (int)b; float e = Mathf.Exp(-(b - st) * 3.5f); int[] sc = { 0, 3, 5, 7, 10, 12, 15 }; float f = 220f * Mathf.Pow(2f, (sc[(st * (3 + k) + k * 2) % 7] + k * 5 % 12) / 12f); y = k % 4 == 2 ? 0.22f * Mathf.Sin(T * (300f + 160f * Mathf.Sin(u * 23f)) * u) * Mathf.Abs(Mathf.Sin(u * 9f)) : 0.22f * e * Mathf.Sign(Mathf.Sin(T * f * 2f * u)) * 0.6f + 0.22f * e * Mathf.Sin(T * f * u); if (k % 2 == 0) y += 0.35f * Mathf.Exp(-Mathf.Repeat(u, 0.5f) * 18f) * Mathf.Sin(T * 58f * u); hold += (y - hold) * 0.45f; y = (y - hold) * 0.9f + hold * 0.25f;
+                    }
+                    else
+                    {   // a terrace of men who sing "la la la" and clap, a melody of our own
+                        int[] tune = { 0, 0, 4, 5, 7, 7, 5, 4, 5, 5, 9, 7, 5, 4, 2, 2, 0, 0, 4, 5, 7, 7, 9, 11, 12, 9, 7, 5, 4, 2, 0, 0 }; float b = t / 0.3f; int st = (int)b % 32; float u = b - (int)b, e = Mathf.Min(1f, u * 9f) * Mathf.Min(1f, (1f - u) * 5f); for (int v = 0; v < 5; v++) { float f = 146.8f * Mathf.Pow(2f, tune[st] / 12f) * (1f + (v - 2) * 0.006f + 0.004f * Mathf.Sin(t * (4.6f + v * 0.7f))); for (int h = 1; h < 9; h++) { float fr = h * f, form = Mathf.Exp(-Mathf.Pow((fr - 720f) / 260f, 2f)) + 0.6f * Mathf.Exp(-Mathf.Pow((fr - 1150f) / 220f, 2f)) + 0.35f / h; y += 0.045f * form * Mathf.Sin(T * fr * t + v * 1.7f + h); } } y *= e; float cl = Mathf.Repeat(b, 2f) * 0.3f; y += w * 0.4f * Mathf.Exp(-cl * 55f);
+                    }
+                    d[i] = Mathf.Clamp(y, -0.95f, 0.95f);
+                }
+                a = AudioClip.Create("ulasim_" + n, d.Length, 1, sr, false); a.SetData(d, 0); clips[n] = a; return a;
+            }
+
+            // ------------------------------------------------------------------ telephone and tests
+            public string Describe() { string o = ""; foreach (Line l in lines) { string a = ""; System.Collections.Generic.HashSet<string> seen = new System.Collections.Generic.HashSet<string>(); foreach (string s in l.names) if (seen.Add(s)) a += (a.Length > 0 ? " › " : "") + s; o += (o.Length > 0 ? "\n\n" : "") + "<b><color=" + (l.mini ? "#FFD24A" : "#58B8FF") + ">" + l.no + "</color></b>  " + l.ad + "  <color=#8A97AB>" + (l.mini ? "dolmuş · nakit $" : "otobüs · $") + l.fare.ToString("0.#") + "</color>\n<size=14><color=#8A97AB>" + a + "</color></size>"; } return o; }
+            public bool Nearest(out string name, out Vector3 at) { name = ""; at = Vector3.zero; PlayerController pl = GameManager.I != null ? GameManager.I.Player : null; if (pl == null) return false; float b = 1e9f; foreach (Stop s in stops) { float d = Flat(pl.transform.position, Offset + s.pole); if (d < b) { b = d; name = s.ad + "  (" + Mathf.RoundToInt(d) + " m)"; at = Offset + s.pole; } } return b < 1e8f; }
+            public void Qa(string line, string what)
+            {
+                PlayerController pl = GameManager.I.Player; Bus b = buses.Find(q => q.l.no == line);
+                if (what == "durak") { Stop s = b.l.stops[1]; pl.Teleport(Offset + s.pole + s.right * 0.4f + s.fwd * 1f + Vector3.up * 0.4f, Mathf.Atan2(-s.right.x, -s.right.z) * Mathf.Rad2Deg); Debug.Log("[Ulasim] durak " + s.ad + " kaldirim payi " + s.off); }
+                else if (what == "gel") { foreach (Stop s in stops) if (Flat(pl.transform.position, Offset + s.pole) < 7f) { Debug.Log("[Ulasim] getir " + Bring(b, s, pl.transform.position) + " uzak " + Far(b, s)); break; } }
+                else if (what == "bin") { if (my == null) foreach (Bus q in buses) if (q.open && Flat(pl.transform.position, q.root.position) < 14f) { Board(q, 0); break; } Debug.Log("[Ulasim] bindi " + (my != null)); }
+                else if (what == "zorla") { b.open = true; b.dwell = 6f; Board(b, 0); }
+                else if (what == "teyze") { if (my != null) { auntIn = 0; } }
+                else if (what == "olay") evt = 0f; else if (what == "in") { if (my != null) GetOff(); } else if (what == "durum") foreach (Bus q in buses) Debug.Log("[Ulasim] " + q.l.no + " yol " + q.at + "/" + q.l.way.Count + " hiz " + q.m.v.ToString("0.0") + " takili " + q.m.stuck.ToString("0") + " siradaki " + q.Goal.ad + " yolcu " + (q.who.Length - q.Free(true) - q.Free(false)) + "/" + q.who.Length + " acik " + q.open + (q.m.stuck > 5f && q.m.lane.turn == null ? " NEDEN kavsak " + c.crosses[q.m.lane.to].kind + " kol " + c.crosses[q.m.lane.to].ways + " sahip " + c.crosses[q.m.lane.to].own + " kapi " + q.m.lane.gate + " ic " + c.crosses[q.m.lane.to].inside + " git " + c.MayGo(q.m) + " way " + (q.m.way != null) + " sira " + q.m.lane.cars.IndexOf(q.m) + " kalan " + (q.m.lane.len - q.m.s).ToString("0") + " cikis " + (q.m.way != null && q.m.way.to.cars.Count > 0 ? (q.m.way.to.cars[q.m.way.to.cars.Count - 1].s - q.m.way.to.cars[q.m.way.to.cars.Count - 1].len * 0.5f).ToString("0") : "-") : ""));
+                else if (what == "hizli") Time.timeScale = 3f;
+            }
+        }
+        /// <summary>Takes parked cars out of the bus bay and small things off the pavement of a stop, also out of the far pictures.</summary>
+        void Clear(Vector3 p, Vector3 f, Vector3 right, float kerb)
+        {
+            if (things == null) return; Vector3 o = p + right * kerb; Bounds area = new Bounds(o, new Vector3(50f, 40f, 50f)); foreach (Cell c in cells)
+            {
+                if (!c.b.Intersects(area)) continue; for (int j = 0; j < c.ix.Count; j++)
+                {
+                    int i = c.ix[j]; Thing t = things[i]; if (t.gone) continue; Vector3 d = t.p - p; float z = Vector3.Dot(d, f), x = Vector3.Dot(d, right) - kerb; Kind3 k = kinds3[t.k]; bool tall = k.name.StartsWith("agac") || k.name.StartsWith("palmiye") || k.name == "lamba" || k.name == "trafik" || k.name == "fener";
+                    if (k.car ? Mathf.Abs(z) > 20.5f || x < -4.2f || x > 1f : tall || z < -6f || z > 7.5f || x < -0.3f || x > 3f) continue;
+                    things[i].gone = true; if (c.live[j] != null) { c.live[j].SetActive(false); parked.Remove(c.live[j].transform); } int q = c.farKind.IndexOf(t.k); if (q < 0) continue; Vector3 at = (Matrix4x4.TRS(transform.position + t.p, Quaternion.Euler(0f, t.yaw, 0f), Vector3.one * t.s) * k.local).GetColumn(3);
+                    System.Collections.Generic.List<Matrix4x4> m = new System.Collections.Generic.List<Matrix4x4>(c.far[q]); int hit = m.FindIndex(e => ((Vector3)e.GetColumn(3) - at).sqrMagnitude < 0.0004f); if (hit >= 0) { m.RemoveAt(hit); if (m.Count == 0) { c.far.RemoveAt(q); c.farKind.RemoveAt(q); } else c.far[q] = m.ToArray(); }
+                }
+            }
+        }
+        string StreetOf(float x, float y) { Ag g = Net(); float b = 1e18f; string n = "Durak"; foreach (Sok s in g.yol) { int i; float t, d = Near(s, x, y, out i, out t); if (d < b) { b = d; n = s.n; } } if (n == "kuzey") { string q = North(x, y); n = q ?? "KUZEY YOLU"; } return n.ToUpper(new System.Globalization.CultureInfo("tr-TR")); }
     }
 }

@@ -497,6 +497,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: RenkTemiz
+    second: {fileID: 2100000, guid: b66b2d20d9919a54db510171695e4b67, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: SahaKirmizi
     second: {fileID: 2100000, guid: e66ebca7afaa5eb4aac8e920d6a81044, type: 2}
   - first:

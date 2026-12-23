@@ -146,7 +146,7 @@ namespace ViceCity
                 transform.position = FunSeat.position;
                 Vector3 rf = FunSeat.forward; rf.y = 0f;
                 if (FunTilt) transform.rotation = FunSeat.rotation; else if (rf.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(rf);
-                if (Avatar != null) { Avatar.anim.SetSeated(true); Avatar.anim.SetMove(0f, true); }
+                if (Avatar != null) { Avatar.anim.SetSeated(FunWalk < 0f); Avatar.anim.SetMove(Mathf.Max(0f, FunWalk), true); }
                 if (GameManager.I.Hud != null) GameManager.I.Hud.SetPrompt(RidePrompt);
                 return;
             }
@@ -814,7 +814,7 @@ namespace ViceCity
         }
 
         /// <summary>Fun rides (ferris wheel, carousel): the player sits on this transform until it is cleared.</summary>
-        public Transform FunSeat; public bool FunTilt;
+        public Transform FunSeat; public bool FunTilt; public float FunWalk = -1f;   /* below 0 = sits, else stands or walks at this speed (on the bus) */
         public string RidePrompt = "";
         public void EndRide(Vector3 exit, float yaw) { FunSeat = null; if (Avatar != null) Avatar.anim.SetSeated(false); Teleport(exit, yaw); }
 

@@ -509,6 +509,8 @@ namespace ViceCity
                     case "araba": car = VehicleFactory.Spawn(q[1], me + fo * 4f + Vector3.up * 0.3f, pl.transform.eulerAngles.y + (q.Length > 2 ? N(q[2]) : 90f), false, false); yield return new WaitForSecondsRealtime(0.8f); break;
                     case "bin": pl.EnterVehicle(car); yield return new WaitForSecondsRealtime(0.6f); Debug.Log("[Senaryo] bin " + (car == null ? "araba yok" : car.name + " canli=" + car.IsAlive + " yer=" + (car.transform.position - me)) + " icinde=" + (pl.CurrentVehicle != null)); break;
                     case "imzala": Justice.I.QaSign(); break;
+                    case "ulasim": NomiCity.QaBus(q[1], q[2]); break;
+                    case "secenek": ReplyPrompt.QaPick(int.Parse(q[1])); break;
                     case "oyuncak": NomiNorth.QaChoice = q.Length > 2 ? int.Parse(q[2]) : 0; NomiNorth.QaBoss = q.Length < 4; NomiNorth.I.QaRide(q[1]); break;
                     case "in": pl.ForceExitVehicle(); yield return new WaitForSecondsRealtime(1.6f); break;
                     case "yolcu": { GameObject tw = CharacterSwitch.Twin; CharacterRig tr = tw != null ? tw.GetComponentInChildren<CharacterRig>(true) : null; if (tr != null && car != null) { tw.SetActive(true); foreach (Collider c in tw.GetComponentsInChildren<Collider>()) c.enabled = false; CarBody.SitIn(car.body, tw.transform, tr, 1); } else Debug.Log("[Senaryo] ikiz yok"); break; }

@@ -201,14 +201,14 @@ namespace ViceCity
         }
 
         // ---- on a ride, in a bus or on board a plane: the eyes of the passenger, or a view of the whole thing from behind
-        static Transform rideSeat, rideBody; public static float RideDist = 10f, RideUp = 3f; public static CameraRig Main { get { return GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.Cam : null; } } static bool rideNew; float rideYaw; Quaternion rideTurn = Quaternion.identity;
+        static Transform rideSeat, rideBody; public static float RideDist = 10f, RideUp = 3f, RideEye = 1.27f; public static CameraRig Main { get { return GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.Cam : null; } } static bool rideNew; float rideYaw; Quaternion rideTurn = Quaternion.identity;
         public static void Ride(Transform seat, Transform body, float dist, float up) { rideSeat = seat; rideBody = body; RideDist = dist; RideUp = up; rideNew = true; if (Main != null) Main.initialized = false; }
         void RideView()
         {
             bool fp = FirstPerson && !PhoneView; if (rideNew) { rideNew = false; rideYaw = Yaw = rideSeat.eulerAngles.y; Pitch = 8f; rideTurn = rideBody.rotation; } float dy = Mathf.DeltaAngle(rideYaw, Yaw);
             if (fp)
             {
-                if (!eyesOut) { eyesOut = true; footNear = Cam.nearClipPlane; Cam.nearClipPlane = 0.03f; } Quaternion r = rideSeat.rotation; transform.rotation = r * Quaternion.Euler(Pitch, dy, 0f); transform.position = rideSeat.TransformPoint(new Vector3(0f, 1.27f, 0.10f)) + ShakeOffset() * 0.3f;
+                if (!eyesOut) { eyesOut = true; footNear = Cam.nearClipPlane; Cam.nearClipPlane = 0.03f; } Quaternion r = rideSeat.rotation; transform.rotation = r * Quaternion.Euler(Pitch, dy, 0f); transform.position = rideSeat.TransformPoint(new Vector3(0f, RideEye, 0.10f)) + ShakeOffset() * 0.3f;
             }
             else
             {

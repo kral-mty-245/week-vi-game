@@ -590,7 +590,7 @@ namespace ViceCity
 
         void Update()
         {
-            if (data == null || !NomiCity.On || GameManager.I == null) return; PlayerController p = P; if (p == null) return; float dt = Time.deltaTime; if (dt <= 0f) return; Camera c = Camera.main; Vector3 eye = c != null ? c.transform.position : p.transform.position;
+            if (NomiCity.On) NomiCity.StopTick(); if (data == null || !NomiCity.On || GameManager.I == null) return; PlayerController p = P; if (p == null) return; float dt = Time.deltaTime; if (dt <= 0f) return; Camera c = Camera.main; Vector3 eye = c != null ? c.transform.position : p.transform.position;
             if (p.transform.position.z > NomiCity.Offset.z - 560f && eye.z > NomiCity.Offset.z - 560f && !Riding) { foreach (Light q in glow) q.enabled = false; return; }
             foreach (Ride r in rides) r.Tick(dt, eye); if (coaster != null) coaster.Tick(dt, eye); Tills(p); Stairs(p, eye, dt); Machines(eye, dt); Inside(eye); Music(eye);
         }
