@@ -237,6 +237,19 @@ namespace ViceCity
             return ps;
         }
 
+        static Material cloudHot, cloudDark;
+        /// <summary>A burst of soft puffs (Resources/Fx/Puf): burning ones or smoke.</summary>
+        static void Cloud(Transform at, bool hot, int count, float lifeA, float lifeB, float speedA, float speedB, float sizeA, float sizeB, Color a, Color b, float gravity)
+        {
+            Material m = hot ? cloudHot : cloudDark;
+            if (m == null) { Shader s = Resources.Load<Shader>("Fx/Puf"); if (s == null || !s.isSupported) return; m = new Material(s); m.SetFloat("_Glow", hot ? 1.6f : 0f); if (hot) { m.renderQueue = 3010; cloudHot = m; } else cloudDark = m; }
+            GameObject go = new GameObject(hot ? "Alev" : "Duman"); go.transform.SetParent(at, false); ParticleSystem ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); var main = ps.main; main.loop = false; main.startLifetime = new ParticleSystem.MinMaxCurve(lifeA, lifeB); main.startSpeed = new ParticleSystem.MinMaxCurve(speedA, speedB); main.startSize = new ParticleSystem.MinMaxCurve(sizeA, sizeB); main.startColor = new ParticleSystem.MinMaxGradient(a, b); main.startRotation = new ParticleSystem.MinMaxCurve(0f, 6.283f); main.gravityModifier = gravity; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission; em.rateOverTime = 0; em.SetBursts(new[] { new ParticleSystem.Burst(hot ? 0f : 0.05f, count) }); var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.6f; var lim = ps.limitVelocityOverLifetime; lim.enabled = true; lim.dampen = 0.14f; lim.limit = hot ? 1.5f : 1.1f;
+            var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(0.25f, 0.85f), new Keyframe(1f, hot ? 1.1f : 1.6f))); var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-0.5f, 0.5f);
+            var col = ps.colorOverLifetime; col.enabled = true; Gradient g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(hot ? new Color(0.75f, 0.45f, 0.35f) : Color.white, 1f) }, new[] { new GradientAlphaKey(hot ? 1f : 0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.7f, 0.45f), new GradientAlphaKey(0f, 1f) }); col.color = g;
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = m; r.renderMode = ParticleSystemRenderMode.Billboard; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; ps.Play();
+        }
+
         public static void Explosion(Vector3 pos, float radius, float damage, bool hurtPlayer)
         {
             if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Explosion, pos, 1f);
@@ -246,22 +259,12 @@ namespace ViceCity
                 if (rig != null) rig.Shake(0.7f);
             }
             GameObject go = new GameObject("Explosion");
-            go.transform.position = pos;
-            ParticleSystem ps = go.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.startLifetime = 1.1f;
-            main.startSpeed = new ParticleSystem.MinMaxCurve(5f, 22f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 1.4f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.8f, 0.25f, 1f), new Color(1f, 0.15f, 0.04f, 1f));
-            main.maxParticles = 120;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            var emission = ps.emission; emission.rateOverTime = 0;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 55) });
-            var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = 0.5f;
-            var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = SparkMaterial;
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            ps.Play();
+            go.transform.position = pos; float big = Mathf.Clamp(radius / 8f, 0.4f, 2.5f);
+            Cloud(go.transform, true, 34, 0.55f, 1.1f, 2f, 11f * big, 1.6f * big, 3.4f * big, new Color(1f, 0.62f, 0.2f), new Color(1f, 0.3f, 0.06f), -0.05f);
+            Cloud(go.transform, false, 30, 2.4f, 4.6f, 1.5f, 6f * big, 2.4f * big, 5f * big, new Color(0.10f, 0.095f, 0.09f), new Color(0.24f, 0.23f, 0.22f), -0.16f);
+            GameObject bits = new GameObject("Kivilcim"); bits.transform.SetParent(go.transform, false); ParticleSystem ps = bits.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); var main = ps.main; main.loop = false; main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 1.5f); main.startSpeed = new ParticleSystem.MinMaxCurve(9f, 26f * big); main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.09f); main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.4f, 1f), new Color(1f, 0.4f, 0.1f, 1f)); main.gravityModifier = 1.1f; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = ps.emission; emission.rateOverTime = 0; emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 46) }); var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = 0.4f;
+            var renderer = bits.GetComponent<ParticleSystemRenderer>(); renderer.sharedMaterial = SparkMaterial; renderer.renderMode = ParticleSystemRenderMode.Stretch; renderer.velocityScale = 0.035f; renderer.lengthScale = 1.5f; ps.Play();
 
             GameObject lightGo = new GameObject("ExplosionLight");
             lightGo.transform.position = pos + Vector3.up * 2f;
@@ -295,7 +298,7 @@ namespace ViceCity
                 float pd = Vector3.Distance(pos, GameManager.I.Player.transform.position);
                 if (pd < radius) GameManager.I.DamagePlayer(damage * (1f - pd / radius) * 0.55f, "patlama");
             }
-            TimedDestroy td = go.AddComponent<TimedDestroy>(); td.life = 2.2f;
+            TimedDestroy td = go.AddComponent<TimedDestroy>(); td.life = 5.2f;
         }
 
         public static void Muzzle(Vector3 pos, Vector3 dir, Color color)

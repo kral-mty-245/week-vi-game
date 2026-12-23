@@ -94,7 +94,7 @@ namespace ViceCity
         static readonly Vector4 BankRect = new Vector4(165f, 1372f, 64f, 48f);
         static readonly Vector4 HotelRect = new Vector4(-165f, 1372f, 52f, 44f);
         static readonly Vector4 Hotel2Rect = new Vector4(0f, 1726f, 84f, 44f);
-        static readonly Vector4 TerminalRect = new Vector4(-150f, 1880f, 240f, 56f);
+        static readonly Vector4 TerminalRect = new Vector4(-150f, 1880f, 240f, 56f); public static readonly Vector3 LaxDoor = new Vector3(-150f, 0.5f, 1846f);
 
         void ReserveBigLandmarks()
         {

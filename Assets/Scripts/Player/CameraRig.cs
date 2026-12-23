@@ -177,7 +177,7 @@ namespace ViceCity
                 if (v.body.WindscreenTop(out top)) e.y = Mathf.Clamp(e.y, sw.y + 0.17f * k, Mathf.Max(sw.y + 0.17f * k, top.y - 0.02f - (top.z - e.z) * 0.36f));
                 return e;
             }
-            if (v.air != null) return v.air.IsJet ? new Vector3(0f, 2.5f, 3.2f) : new Vector3(0f, 2.05f, 2.2f);
+            if (v.air != null) return v.air.Eye;
             if (v.def.cls == VehicleClass.Bike) return v.BikeSeat + new Vector3(0f, 1.36f, 0.34f);
             Bounds b = new Bounds(); bool any = false; Matrix4x4 w = v.transform.worldToLocalMatrix;
             foreach (MeshFilter f in v.GetComponentsInChildren<MeshFilter>())
@@ -201,11 +201,11 @@ namespace ViceCity
         }
 
         // ---- on a ride, in a bus or on board a plane: the eyes of the passenger, or a view of the whole thing from behind
-        static Transform rideSeat, rideBody; public static float RideDist = 10f, RideUp = 3f, RideEye = 1.27f; public static CameraRig Main { get { return GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.Cam : null; } } static bool rideNew; float rideYaw; Quaternion rideTurn = Quaternion.identity;
+        static Transform rideSeat, rideBody; public static float RideDist = 10f, RideUp = 3f, RideEye = 1.27f; public static bool RideOut; public static CameraRig Main { get { return GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.Cam : null; } } static bool rideNew; float rideYaw; Quaternion rideTurn = Quaternion.identity;
         public static void Ride(Transform seat, Transform body, float dist, float up) { rideSeat = seat; rideBody = body; RideDist = dist; RideUp = up; rideNew = true; if (Main != null) Main.initialized = false; }
         void RideView()
         {
-            bool fp = FirstPerson && !PhoneView; if (rideNew) { rideNew = false; rideYaw = Yaw = rideSeat.eulerAngles.y; Pitch = 8f; rideTurn = rideBody.rotation; } float dy = Mathf.DeltaAngle(rideYaw, Yaw);
+            bool fp = FirstPerson && !PhoneView && !RideOut; if (rideNew) { rideNew = false; rideYaw = Yaw = rideSeat.eulerAngles.y; Pitch = 8f; rideTurn = rideBody.rotation; } float dy = Mathf.DeltaAngle(rideYaw, Yaw);
             if (fp)
             {
                 if (!eyesOut) { eyesOut = true; footNear = Cam.nearClipPlane; Cam.nearClipPlane = 0.03f; } Quaternion r = rideSeat.rotation; transform.rotation = r * Quaternion.Euler(Pitch, dy, 0f); transform.position = rideSeat.TransformPoint(new Vector3(0f, RideEye, 0.10f)) + ShakeOffset() * 0.3f;
@@ -246,7 +246,7 @@ namespace ViceCity
             float speed01 = Mathf.Clamp01(VehicleTarget.SpeedKmh / 220f);
             float targetDistance = 6.4f + speed01 * 2.2f;
             float targetHeight = 2.4f;
-            if (VehicleTarget.air != null) { targetDistance = VehicleTarget.air.IsJet ? 15f : 12f; targetHeight = 3.6f; }
+            if (VehicleTarget.air != null) { targetDistance = VehicleTarget.air.ViewDist; targetHeight = VehicleTarget.air.ViewUp; }
             else if (VehicleTarget.def != null && VehicleTarget.def.length > 9f) { targetDistance += VehicleTarget.def.length * 0.55f; targetHeight = 4.6f; }   // the yacht: stay outside the hull
             vehicleAlignTimer += Time.deltaTime;
             bool fp = FirstPerson || PhoneView;
@@ -261,14 +261,14 @@ namespace ViceCity
                 Yaw = Mathf.LerpAngle(Yaw, targetYaw, Time.unscaledDeltaTime * (VehicleTarget.air != null ? 2.6f : 1.2f));
                 Pitch = Mathf.Lerp(Pitch, 10f, Time.unscaledDeltaTime * 1.2f);
             }
-            Vector3 anchor = pos + Vector3.up * 1.2f;
+            Vector3 anchor = pos + Vector3.up * (VehicleTarget.air != null ? VehicleTarget.air.Middle : 1.2f); bool liner = VehicleTarget.air != null && VehicleTarget.air.Liner;
             // on a hill the view stays parallel to the road, slowly, so a slope does not swing the picture
             float along = Mathf.Cos((Yaw - VehicleTarget.transform.eulerAngles.y) * Mathf.Deg2Rad);
             hillPitch = Mathf.Lerp(hillPitch, VehicleTarget.SlopePitch * 0.85f * along, 1f - Mathf.Exp(-2.5f * Time.unscaledDeltaTime));
             Quaternion rot = Quaternion.Euler(Pitch + hillPitch, Yaw, 0);
             Vector3 desired = anchor + rot * new Vector3(0, targetHeight, -targetDistance);
             RaycastHit hit;
-            if (Physics.SphereCast(anchor, 0.3f, (desired - anchor).normalized, out hit, Vector3.Distance(anchor, desired), ~(1 << 2), QueryTriggerInteraction.Ignore))
+            if (Physics.SphereCast(anchor, 0.3f, (desired - anchor).normalized, out hit, Vector3.Distance(anchor, desired), liner ? ~((1 << 2) | (1 << Pedestrian.VehicleLayer)) : ~(1 << 2), QueryTriggerInteraction.Ignore))
             {
                 desired = anchor + (desired - anchor).normalized * Mathf.Max(1f, hit.distance - 0.2f);
             }
@@ -278,7 +278,7 @@ namespace ViceCity
             currentFov = Mathf.Lerp(currentFov, fov, Time.unscaledDeltaTime * 4f);
             Cam.fieldOfView = currentFov + FovOffset;
             smoothPos = Vector3.Lerp(smoothPos, desired, 1f - Mathf.Exp(-11f * Time.unscaledDeltaTime));
-            smoothRot = Quaternion.Slerp(smoothRot, Quaternion.LookRotation((pos + Vector3.up * 1.1f - desired).normalized, Vector3.up), 1f - Mathf.Exp(-11f * Time.unscaledDeltaTime));
+            smoothRot = Quaternion.Slerp(smoothRot, Quaternion.LookRotation((pos + Vector3.up * (liner ? VehicleTarget.air.Middle : 1.1f) - desired).normalized, Vector3.up), 1f - Mathf.Exp(-11f * Time.unscaledDeltaTime));
             ApplyShake();
             transform.position = smoothPos + ShakeOffset();
             transform.rotation = smoothRot;

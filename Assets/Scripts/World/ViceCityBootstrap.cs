@@ -1175,8 +1175,8 @@ namespace ViceCity
         IEnumerator StartGameRoutine(bool loadFromSave, bool online, bool ortakoy = false, bool story = false)
         {
             if ((HasFlag("-vcStory") || !string.IsNullOrEmpty(Arg("-vcStory"))) && !online) { story = true; loadFromSave = false; SaveSystem.Slot = SaveSystem.MaxSlots; }
-            if (HasFlag("-vcOrtakoy")) ortakoy = true;
-            bool nomi = (HasFlag("-vcNomi") || wantNomi) && !online && !ortakoy && !story && NomiCity.Available; wantNomi = false;
+            if (HasFlag("-vcOrtakoy") && arrived < 0) ortakoy = true;
+            bool nomi = (HasFlag("-vcNomi") && arrived < 0 || wantNomi) && !online && !ortakoy && !story && NomiCity.Available; wantNomi = false;
             if (!online && Mods.AnyOn)
             {
                 GameSave peek = loadFromSave ? SaveSystem.Load() : null;
@@ -1229,6 +1229,7 @@ namespace ViceCity
             Game.OnWorldReady(load);
 
             if (load && Game.Player != null) Game.ApplySave(save);
+            if (arrived == 2 && Game.Player != null) { Game.Player.Teleport(OrtakoyMap.SpawnPoint, 180f); Game.LastSafePosition = OrtakoyMap.SpawnPoint; } arrived = -1;
 
             if (!load && (HasFlag("-vcNoCine") || ortakoy || story || nomi) && Cine != null)
             {
@@ -1289,6 +1290,15 @@ namespace ViceCity
             Game.Player.Teleport(target, 0f);
             Debug.Log("[Bootstrap] Spawn, görev işaretinden ayrıldı.");
         }
+
+        /// <summary>A flight to another city: the same game goes on there. 0 Los Angeles, 2 Ortaköy, 3 NOMI City.</summary>
+        public void TravelTo(int map, Vector3 at, float yaw)
+        {
+            if (starting || Game == null || Game.Player == null || Game.OnlineMode || StoryMode.On) { if (Game != null) Game.Notify("Şu an başka şehre uçamazsın.", UITheme.Amber); return; }
+            GameSave s = Game.BuildSave(); s.map = map; s.playerX = at.x; s.playerY = at.y; s.playerZ = at.z; s.playerYaw = yaw; s.wanted = 0; if (!SaveSystem.Save(s)) { Game.Notify("Uçuş kaydedilemedi, uçak kalkmadı.", UITheme.Bad); return; }
+            ReturnToMenu(); arrived = map; StartCoroutine(StartGameRoutine(true, false));
+        }
+        int arrived = -1;
 
         public void ReturnToMenu()
         {

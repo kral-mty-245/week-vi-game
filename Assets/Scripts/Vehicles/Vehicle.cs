@@ -1317,12 +1317,12 @@ namespace ViceCity
             float impact = 0f;
             for (int i = 0; i < c.contactCount; i++)
             {
-                Vector3 cn = c.GetContact(i).normal; float into = Mathf.Abs(Vector3.Dot(c.relativeVelocity, cn));
-                if (cn.y > 0.6f && into < 14f) continue;     // the ground under the wheels
+                Vector3 cn = c.GetContact(i).normal; float into = Mathf.Abs(Vector3.Dot(c.relativeVelocity, cn)); if (cn.y > 0.6f && air != null && NomiAir.Liner(def.id)) into = Mathf.Abs(c.relativeVelocity.y);   // a wing rolling at 300 km/h: only the drop counts
+                if (cn.y > 0.6f && into < (air != null && NomiAir.Liner(def.id) ? 24f : 14f)) continue;     // the ground under the wheels
                 impact = Mathf.Max(impact, into);
             }
             if (c.contactCount == 0 || impact <= 0f || (CarContacts.IsGround(c.collider) && Mathf.Abs(c.relativeVelocity.y) < 14f)) return;
-            if (air != null) impact = c.relativeVelocity.magnitude;
+            if (air != null && !NomiAir.Liner(def.id)) impact = c.relativeVelocity.magnitude;
             if (QaCrash && driver != null) Debug.Log("[QA crash] " + impact.ToString("0.0") + " " + c.collider.name + " at " + (c.GetContact(0).point - OrtakoyMap.Offset) + " n=" + c.GetContact(0).normal);
             // flying into something at speed is the end of an aircraft
             if (air != null && driver != null && impact > 26f && c.collider.name != "Edge") { TakeDamage(9999f, c.GetContact(0).point, c.GetContact(0).normal, false, null); return; }

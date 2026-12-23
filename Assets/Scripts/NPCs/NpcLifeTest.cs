@@ -484,7 +484,7 @@ namespace ViceCity
             Application.logMessageReceived += OnLog; GameManager g = GameManager.I; Vehicle car = null; Pedestrian man = null; while (g == null || g.Phase != GamePhase.Playing || g.Player == null) { yield return null; g = GameManager.I; } yield return new WaitForSecondsRealtime(2.5f);
             foreach (string raw in System.IO.File.ReadAllLines(file))
             {
-                string[] q = raw.Trim().Split(' '); if (q[0].Length == 0 || q[0][0] == '#') continue; PlayerController pl = g.Player; CameraRig cam = CameraRig.Instance; Vector3 me = pl.transform.position, fo = pl.transform.forward;
+                string[] q = raw.Trim().Split(' '); if (q[0].Length == 0 || q[0][0] == '#') continue; while (q[0] != "bekle" && (GameManager.I == null || GameManager.I.Phase != GamePhase.Playing || GameManager.I.Player == null) || GameManager.I == null || GameManager.I.Player == null) yield return null; g = GameManager.I; PlayerController pl = g.Player; CameraRig cam = CameraRig.Instance; Vector3 me = pl.transform.position, fo = pl.transform.forward;
                 switch (q[0])
                 {
                     case "bekle": yield return new WaitForSecondsRealtime(N(q[1])); break;
@@ -493,14 +493,14 @@ namespace ViceCity
                     case "harita": ViceCityBootstrap.I.UI.Map.Open(); yield return null; if (q.Length > 1) ViceCityBootstrap.I.UI.Map.QaView(N(q[1]), q.Length > 3 ? new Vector3(N(q[2]), 0f, N(q[3])) : me); yield return new WaitForSecondsRealtime(0.4f); break;
                     case "haritakapat": ViceCityBootstrap.I.UI.Map.Close(); break;
                     case "rota": Waypoint.Set(NomiCity.On ? NomiCity.Offset + new Vector3(-N(q[1]), 0f, -N(q[2])) : new Vector3(N(q[1]), 0f, N(q[2]))); yield return new WaitForSecondsRealtime(0.5f); { float l = 0f; List<Vector3> r = Waypoint.Route; for (int i = 1; r != null && i < r.Count; i++) l += Vector3.Distance(r[i - 1], r[i]); Debug.Log("[Senaryo] rota nokta=" + (r != null ? r.Count : 0) + " boy=" + l.ToString("0") + " kus=" + Vector3.Distance(me, Waypoint.Target).ToString("0")); } break;
-                    case "telefon": g.Phone.Open(); yield return new WaitForSecondsRealtime(1.2f); break;
+                    case "telefon": g.Phone.Open(); if (q.Length > 1) g.Phone.SetApp(q[1]); yield return new WaitForSecondsRealtime(1.2f); break;
                     case "telefonkapat": g.Phone.Close(); yield return new WaitForSecondsRealtime(0.6f); break;
                     case "sohbet": if (ChatUI.I != null) ChatUI.I.Open(); break;
                     case "goz": cam.FirstPerson = q[1] == "1"; pl.Avatar.SetFirstPerson(cam.FirstPerson); yield return new WaitForSecondsRealtime(0.4f); break;
                     case "bak": cam.Yaw = N(q[1]); cam.Pitch = N(q[2]); break;
                     case "silah": pl.Combat.AddWeapon(q[1], 90, true); pl.Combat.Equip(q[1]); yield return new WaitForSecondsRealtime(0.4f); break;
                     case "nisan": GInput.SetAim(q[1] == "1"); yield return new WaitForSecondsRealtime(0.6f); break;
-                    case "git": pl.Teleport(NomiCity.On ? NomiCity.Offset + new Vector3(-N(q[1]), 0.5f, -N(q[2])) : new Vector3(N(q[1]), N(q[2]), N(q[3])), q.Length > 4 ? N(q[4]) : 0f); g.LastSafePosition = pl.transform.position; yield return new WaitForSecondsRealtime(0.8f); break;
+                    case "git": pl.Teleport(NomiCity.On ? NomiCity.Offset + new Vector3(-N(q[1]), q.Length > 3 ? N(q[3]) : 0.5f, -N(q[2])) : new Vector3(N(q[1]), N(q[2]), N(q[3])), q.Length > 4 ? N(q[4]) : 0f); g.LastSafePosition = pl.transform.position; yield return new WaitForSecondsRealtime(0.8f); break;
                     case "ol": g.DamagePlayer(99999f, "deneme"); break;
                     case "tutukla": Justice.I.Tase(me + Vector3.forward * 3f, 3f); yield return new WaitForSecondsRealtime(1f); Justice.I.BeginArrest(q.Length > 1 && q[1] == "hapis"); break;
                     case "yildiz": g.SetWanted((int)N(q[1])); break;
@@ -510,6 +510,7 @@ namespace ViceCity
                     case "bin": pl.EnterVehicle(car); yield return new WaitForSecondsRealtime(0.6f); Debug.Log("[Senaryo] bin " + (car == null ? "araba yok" : car.name + " canli=" + car.IsAlive + " yer=" + (car.transform.position - me)) + " icinde=" + (pl.CurrentVehicle != null)); break;
                     case "imzala": Justice.I.QaSign(); break;
                     case "ulasim": NomiCity.QaBus(q[1], q[2]); break;
+                    case "hava2": NomiAir.Qa(q); break;
                     case "secenek": ReplyPrompt.QaPick(int.Parse(q[1])); break;
                     case "oyuncak": NomiNorth.QaChoice = q.Length > 2 ? int.Parse(q[2]) : 0; NomiNorth.QaBoss = q.Length < 4; NomiNorth.I.QaRide(q[1]); break;
                     case "in": pl.ForceExitVehicle(); yield return new WaitForSecondsRealtime(1.6f); break;
@@ -525,6 +526,7 @@ namespace ViceCity
                     case "poz": { Ragdoll rd = man != null ? man.GetComponentInChildren<Ragdoll>() : null; Debug.Log("[Senaryo] poz " + (rd != null ? rd.ActiveTime.ToString("0.0") + " sakin=" + rd.StillTime.ToString("0.0") + " kalca=" + (rd.HipsPosition.y - me.y).ToString("0.00") + " " + rd.Active + " " + rd.Pose : "yok")); break; }
                     case "zemin": { GameObject w = GameObject.CreatePrimitive(PrimitiveType.Cube); w.name = "QaZemin"; stage = me + Vector3.up * 80f; w.transform.position = stage + Vector3.down * 0.5f; w.transform.localScale = new Vector3(120f, 1f, 120f); w.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.Concrete; pl.Teleport(stage + Vector3.up * 0.2f, 0f); g.LastSafePosition = stage; yield return new WaitForSecondsRealtime(0.8f); break; }
                     case "kamera": eyeOn = q.Length > 6; if (eyeOn) { eyeAt = new Vector3(N(q[1]), N(q[2]), N(q[3])); eyeTo = new Vector3(N(q[4]), N(q[5]), N(q[6])); eyeBody = q.Length > 7 && q[7] == "araba" && car != null ? car.transform : null; } if (cam != null) cam.enabled = !eyeOn; break;
+                    case "patlat": VFX.Explosion(me + fo * N(q[1]) + Vector3.up * 0.8f, 8f, 10f, false); break;
                     case "komut": yield return SenaryoEk(q); break;
                     default: Debug.Log("[Senaryo] bilinmeyen " + q[0]); break;
                 }

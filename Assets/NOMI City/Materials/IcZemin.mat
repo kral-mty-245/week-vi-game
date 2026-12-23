@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _A:
-        m_Texture: {fileID: 2800000, guid: 9e660d3a2ff1ea442ab8455cfe674c36, type: 3}
+        m_Texture: {fileID: 2800000, guid: 6dc893b1b33dcad489995147473908e5, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _A2:
@@ -32,7 +32,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _M:
-        m_Texture: {fileID: 2800000, guid: 9dc7f8f61c859db418c80b77b3b0a246, type: 3}
+        m_Texture: {fileID: 2800000, guid: 805a810d925eb4a4e9b9cd8797ee7f95, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _M2:
@@ -40,7 +40,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _N:
-        m_Texture: {fileID: 2800000, guid: f5e29bc236e313343807f158cb5f1d39, type: 3}
+        m_Texture: {fileID: 2800000, guid: c7dc95f5088614d49933bbc1161ea817, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _N2:
@@ -50,23 +50,23 @@ Material:
     m_Ints: []
     m_Floats:
     - _Coat: 0
-    - _Det: 0.15
+    - _Det: 0.1
     - _Dirt: 0
     - _EmitDay: 0.15
     - _Ground: 1
     - _Kiyi: 0
     - _Mix: 0
-    - _NK: 0.35
+    - _NK: 0.06
     - _Pal: 0
     - _Rand: 0
-    - _Smooth: 2.2
+    - _Smooth: 2.4
     - _Streak: 0
     - _Sway: 0
     m_Colors:
     - _Emit: {r: 0, g: 0, b: 0, a: 1}
-    - _Tile: {r: 0.333, g: 0.333, b: 0, a: 0}
+    - _Tile: {r: 0.22, g: 0.22, b: 0, a: 0}
     - _Tile2: {r: 0.33, g: 0.33, b: 0, a: 0}
-    - _Tint: {r: 1.7679429, g: 1.8049724, b: 1.8051147, a: 1}
+    - _Tint: {r: 0.9975124, g: 1.0443531, b: 1.075233, a: 1}
     - _Tint2: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

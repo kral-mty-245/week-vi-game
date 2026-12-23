@@ -38,6 +38,7 @@ namespace ViceCity
             new AppDef("save", "KYT", "Kaydet", "Kaydet", new Color(0.3f, 0.8f, 0.55f)),
             new AppDef("cheats", "★", "Hileler", "Hileler", new Color(0.7f, 0.4f, 1f)),
             new AppDef("kart", "KRT", "NomiKart", "NomiKart · Ulaşım", new Color(0.15f, 0.75f, 0.85f)),
+            new AppDef("bilet", "UÇK", "Uçak Bileti", "Uçak Bileti", new Color(1f, 0.62f, 0.15f)),
             new AppDef("settings", "AYR", "Ayarlar", "Ayarlar", new Color(0.62f, 0.64f, 0.7f)),
         };
 
@@ -337,7 +338,7 @@ namespace ViceCity
             }
         }
 
-        void SetApp(string id)
+        public void SetApp(string id)
         {
             // in an online session there are no cheats; on the owner's own accounts the tile opens the panel instead
             if (id == "cheats" && OnlineSession && AdminAccess.IsMe) { Close(); AdminPanel.Ensure().Open(); return; }
@@ -380,6 +381,7 @@ namespace ViceCity
             else if (app == "social") BuildSocial();
             else if (app == "weather") BuildWeather();
             else if (app == "kart") BuildCard();
+            else if (app == "bilet") BuildTickets();
             else BuildSettings();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         }
@@ -552,6 +554,21 @@ namespace ViceCity
                 Button sell = UIFactory.Button(row, "Sell", "SAT 10", () => { if (GameManager.I.Economy.SellStock(sid, 10)) { if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.5f); Rebuild(); } }, UITheme.Amber, 14);
                 SetRect(sell.GetComponent<RectTransform>(), new Vector2(0.53f, 0.08f), new Vector2(0.96f, 0.42f), Vector2.zero, Vector2.zero);
             }
+        }
+
+        bool withFriend;
+        /// <summary>Flights: the tours and the way to the other cities.</summary>
+        void BuildTickets()
+        {
+            GameManager g = GameManager.I; if (g == null) return; if (g.OnlineMode || StoryMode.On) { AddInfo("Uçak bileti şimdilik yalnızca tek kişilik serbest oyunda alınır."); return; }
+            if (!NomiCity.On)
+            {
+                AddInfo("<size=24><b><color=#FFB347>BAŞKA ŞEHRE UÇ</color></b></size>\nServis seni havalimanına götürür, oyunun orada devam eder."); System.Action<string, int, float> go = (name, map, cost) => AddAction(name.ToUpper(new System.Globalization.CultureInfo("tr-TR")) + "  ·  $" + cost.ToString("0"), () => { if (g.Wanted > 0) { g.Notify("Aranırken uçağa binemezsin!", UITheme.Bad); return; } if (!g.SpendMoney(cost)) { g.Notify("Bilet için paran yetmiyor.", UITheme.Bad); return; } Close(); NomiAir.Travel(map, name); }, UITheme.Cyan);
+                if (NomiCity.Available) go("NOMI City", 3, 300f); if (OrtakoyMap.GameMode) go("Los Angeles", 0, 350f); else go("İstanbul (Ortaköy)", 2, 350f); return;
+            }
+            if (NomiAir.I == null) { AddInfo("Havalimanı kapalı."); return; } if (NomiAir.Status != "") { AddInfo(NomiAir.Status); if (!NomiAir.OnBoard) AddAction("BİLETİ İPTAL ET", () => { NomiAir.Cancel(); Rebuild(); }, UITheme.Bad); return; }
+            AddInfo("<size=24><b><color=#FFB347>NOMI CITY HAVALİMANI</color></b></size>\nBiletini al, check-in yap, güvenlikten geç, kapıda sıraya gir."); AddAction(withFriend ? "ARKADAŞINLA: EVET (iki bilet)" : "ARKADAŞINLA: HAYIR", () => { withFriend = !withFriend; Rebuild(); }, UITheme.Violet);
+            foreach (NomiAir.Flight f in NomiAir.flights) { AddInfo("<b>" + f.no + "   " + f.to + "</b>   KAPI " + f.gate + "\n<color=#8FA0B8>" + f.about + "</color>"); for (int i = 0; i < 3; i++) { if (f.price[i] <= 0f) continue; int k = i; NomiAir.Flight h = f; AddAction(NomiAir.Classes[i] + "  ·  $" + (f.price[i] * (withFriend ? 2f : 1f)).ToString("0"), () => { if (NomiAir.Buy(h, k, withFriend)) Rebuild(); }, i == 0 ? UITheme.Cyan : i == 1 ? UITheme.Good : UITheme.Amber); } }
         }
 
         /// <summary>The card for the buses of NOMI City: balance, top up, lines, the way to the next stop.</summary>

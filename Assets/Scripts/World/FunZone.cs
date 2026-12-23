@@ -544,7 +544,7 @@ namespace ViceCity
         void Tills(PlayerController p)
         {
             GameManager g = GameManager.I; if (game != null) { Booth(p, g); return; } if (p.CurrentVehicle != null || p.FunSeat != null || g.Hud == null || g.IsModalOpen) return;
-            Vector3 me = p.transform.position; till = null; float best = 2.6f; foreach (Mark m in data.kasa) { if (Mathf.Abs(m.A.y - me.y) > 1.6f) continue; float d = Flat(m.A, me); if (d < best + m.w * 0.2f) { best = d; till = m; } } if (till == null) return;
+            Vector3 me = p.transform.position; till = null; float best = 2.6f; foreach (Mark m in data.kasa) { if (m.tip == "checkin" || Mathf.Abs(m.A.y - me.y) > 1.6f) continue; float d = Flat(m.A, me); if (d < best + m.w * 0.2f) { best = d; till = m; } } if (till == null) return;
             bool play = till.tip == "stant_balon" || till.tip == "stant_halka" || till.tip == "stant_ordek" || till.tip == "stant_oyuncak", food = !play && till.tip.StartsWith("stant");
             g.Hud.SetPrompt("[E]  " + till.ad + (play ? "  ·  oyna  $5" : food ? "  ·  al  $6" : "")); if (!GInput.GetKeyDown(KeyCode.E)) return;
             if (play) { if (!g.SpendMoney(5)) return; game = till; gameT = 0f; gameTry = 3; gameHit = 0; gameSpeed = 0.85f; gameZone = Random.Range(0.2f, 0.8f); AudioManager.I.PlaySfx2D(Sfx.Cash); }
@@ -578,7 +578,7 @@ namespace ViceCity
             for (int j = 0; j < data.robot.Length; j++) { Mark m = data.robot[j]; if (m.parts == null) { Vector3 at = transform.InverseTransformPoint(m.A), f = m.b != null ? V(m.b) : Vector3.forward; f.y = 0f; Part("kzm_robot_t", transform, at); Transform k = Part("kzm_robot_k", transform, at + Vector3.up * 0.95f), o = Part("kzm_robot_o", k, Vector3.up * 1.6f); m.parts = new[] { k, o }; m.w = Quaternion.LookRotation(f).eulerAngles.y; } float u = t * 0.9f + j * 1.3f; m.parts[0].localRotation = Quaternion.Euler(0f, m.w + Mathf.Sin(u) * 80f, 0f) * Quaternion.Euler(12f + 14f * Mathf.Sin(u * 2f), 0f, 0f); m.parts[1].localRotation = Quaternion.Euler(10f + 26f * Mathf.Sin(u * 2f + 0.6f), 0f, 0f); }
         }
         /// <summary>Ceiling lamps next to the camera inside the big buildings (map metres: x0, y0, x1, y1, floor height, floors).</summary>
-        static readonly float[,] Houses = { { -159f, 792f, -11f, 872f, 5.6f, 3f }, { -130f, 1146f, -40f, 1178f, 4f, 3f }, { -399f, 776f, -301f, 824f, 9f, 1f } };
+        static readonly float[,] Houses = { { -159f, 792f, -11f, 872f, 5.6f, 3f }, { -130f, 1146f, -40f, 1178f, 4f, 3f }, { -399f, 776f, -301f, 824f, 9f, 1f }, { -110f, 1358f, 190f, 1418f, 5.6f, 2f } };
         void Inside(Vector3 eye)
         {
             Vector3 l = transform.InverseTransformPoint(eye); float x = -l.x, y = -l.z; int h = -1; for (int i = 0; i < Houses.GetLength(0); i++) if (x > Houses[i, 0] && x < Houses[i, 2] && y > Houses[i, 1] && y < Houses[i, 3] && l.y < Houses[i, 4] * Houses[i, 5] + 1f) h = i;
