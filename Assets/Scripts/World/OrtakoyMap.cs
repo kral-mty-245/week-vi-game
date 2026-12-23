@@ -66,12 +66,15 @@ namespace ViceCity
                 g.Notify("Ortaköy  ·  Mecidiye Mahallesi", UITheme.Amber);
             }
             I.FillStreets();
+            if (g.City != null && !g.OnlineMode && !StoryMode.On) g.City.ShowCity(false);
         }
 
         public static void ToLosAngeles()
         {
             GameManager g = GameManager.I;
             if (g == null || g.Player == null || g.City == null) return;
+            if (NomiCity.On) { g.Notify("NOMI City'den Los Angeles'a ana menüden geçebilirsin.", UITheme.Muted); return; }
+            if (!g.City.Built) { ViceCityBootstrap.I.BringLosAngeles(ToLosAngeles); return; }
             g.Player.ForceExitVehicle();
             Leave();
             g.Player.Teleport(g.City.SpawnPoint, 0f);
@@ -87,6 +90,7 @@ namespace ViceCity
             Waypoint.Clear();
             if (InteriorManager.I != null && InteriorManager.I.Inside) InteriorManager.I.ForceLeave();
             if (g != null && g.City != null) g.City.RenderMapFor(CityGenerator.MapCenter, CityGenerator.MapHalfExtent);
+            if (g != null && g.City != null) g.City.ShowCity(true);
             if (I != null) I.CarsOff(); if (I != null && I.root != null) I.root.gameObject.SetActive(false);
         }
 
@@ -94,6 +98,7 @@ namespace ViceCity
         public static void Follow(Vector3 p)
         {
             bool there = p.z < -3000f;
+            if (!there && GameManager.I != null && GameManager.I.City != null && !GameManager.I.City.Built) return;   // no Los Angeles in this game
             if (there && !(GameMode && I != null && I.built && I.root.gameObject.activeSelf)) Activate(false);
             else if (!there && GameMode) Leave();
         }

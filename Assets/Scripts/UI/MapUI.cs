@@ -22,7 +22,8 @@ namespace ViceCity
         }
 
         private CanvasGroup group;
-        private RawImage mapImage;
+        private RawImage mapImage, sea;
+        readonly List<RectTransform> quarterRects = new List<RectTransform>();
         private RectTransform view;
         private RectTransform overlay;
         private RectTransform playerMarker, homeMarker, missionMarker, objectiveMarker, gangMarker, selRing;
@@ -49,12 +50,13 @@ namespace ViceCity
             bg.color = new Color(13f / 255f, 16f / 255f, 20f / 255f, 1f);
 
             view = UIFactory.Rect(root, "View", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            mapImage = view.gameObject.AddComponent<RawImage>();
-            mapImage.color = Color.white;
+            sea = view.gameObject.AddComponent<RawImage>(); sea.color = new Color(0.10f, 0.20f, 0.27f, 1f);   // around the picture; also catches the mouse
             view.gameObject.AddComponent<RectMask2D>();
             MapPointer mp = view.gameObject.AddComponent<MapPointer>();
             mp.map = this;
 
+            RectTransform paper = UIFactory.Rect(view, "Paper", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            mapImage = paper.gameObject.AddComponent<RawImage>(); mapImage.color = Color.white; mapImage.raycastTarget = false;
             overlay = UIFactory.Rect(view, "Overlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
 
             for (int i = 0; i < GameData.Zones.Count; i++)
@@ -67,6 +69,12 @@ namespace ViceCity
                 lr.sizeDelta = new Vector2(240, 22);
                 zoneRects.Add(lr);
                 zoneNorm.Add(WorldToMap(new Vector3(z.center.x, 0, z.center.y)));
+            }
+
+            for (int i = 0; i < NomiCity.QuarterNames.Length; i++)
+            {
+                Text l = UIFactory.Label(overlay, "Quarter", NomiCity.QuarterNames[i], 17, new Color(1f, 1f, 1f, 0.75f), TextAnchor.MiddleCenter, UITheme.Display); l.raycastTarget = false; l.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+                RectTransform lr = l.rectTransform; lr.anchorMin = lr.anchorMax = new Vector2(0.5f, 0.5f); lr.sizeDelta = new Vector2(300, 26); l.gameObject.SetActive(false); quarterRects.Add(lr);
             }
 
             gangMarker = MakeIcon("Gang", "star", new Color(1f, 0.2f, 0.2f), 22f);
@@ -94,7 +102,7 @@ namespace ViceCity
             RectTransform zb = UIFactory.Panel(root, "ZoneBox", new Color(0, 0, 0, 0.72f), 4f);
             zb.anchorMin = zb.anchorMax = new Vector2(0, 0); zb.pivot = new Vector2(0, 0);
             zb.anchoredPosition = new Vector2(30, 52); zb.sizeDelta = new Vector2(300, 44);
-            zoneLabel = UIFactory.Label(zb, "Zone", "VENICE BEACH", 20, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display);
+            zoneLabel = UIFactory.Label(zb, "Zone", "", 20, UITheme.White, TextAnchor.MiddleCenter, UITheme.Display);
             SetRect(zoneLabel.rectTransform, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-10, 0));
 
             RectTransform hb = UIFactory.Panel(root, "Hints", new Color(0, 0, 0, 0.72f), 4f);
@@ -141,6 +149,7 @@ namespace ViceCity
             {
                 case OrtakoyMap.MosqueKind: return "moon";
                 case OrtakoyMap.ParkKind: return "tree";
+                case NomiCity.SquareKind: return "dot";
                 case ShopKind.Gunshop: return "gun";
                 case ShopKind.Clothing: return "shirt";
                 case ShopKind.Bank: case ShopKind.RealEstate: return "dollar";
@@ -170,6 +179,7 @@ namespace ViceCity
             {
                 case OrtakoyMap.MosqueKind: return new Color(0.35f, 1f, 0.75f);
                 case OrtakoyMap.ParkKind: return new Color(0.5f, 1f, 0.4f);
+                case NomiCity.SightKind: return new Color(1f, 0.85f, 0.3f); case NomiCity.SquareKind: return new Color(0.6f, 0.85f, 1f); case ShopKind.Marina: return new Color(0.45f, 0.8f, 1f);
                 case ShopKind.Restaurant: case ShopKind.Cafe: case ShopKind.Burger: case ShopKind.Pizza: case ShopKind.Bar: case ShopKind.Bakery: return new Color(1f, 0.72f, 0.25f);
                 case ShopKind.Market: case ShopKind.Bakkal: case ShopKind.Greengrocer: case ShopKind.Butcher: return new Color(0.45f, 0.95f, 0.5f);
                 case ShopKind.Hospital: case ShopKind.Pharmacy: return new Color(1f, 0.4f, 0.4f);
@@ -180,7 +190,7 @@ namespace ViceCity
             }
         }
 
-        static string KindName(ShopKind k) { if (k == OrtakoyMap.MosqueKind) return "Camiler"; if (k == OrtakoyMap.ParkKind) return "Parklar"; string n; return GameData.ShopNames != null && GameData.ShopNames.TryGetValue(k, out n) ? n : k.ToString(); }
+        static string KindName(ShopKind k) { if (k == OrtakoyMap.MosqueKind) return "Camiler"; if (k == OrtakoyMap.ParkKind) return "Parklar"; if (k == NomiCity.SightKind) return "Görülecek yerler"; if (k == NomiCity.SquareKind) return "Meydanlar"; string n; return GameData.ShopNames != null && GameData.ShopNames.TryGetValue(k, out n) ? n : k.ToString(); }
 
         void RebuildEntries()
         {
@@ -190,14 +200,14 @@ namespace ViceCity
             Entry pl = new Entry { label = CharacterSwitch.ActiveName, icon = "arrow", color = new Color(0.55f, 1f, 0.6f), type = 0 };
             pl.pos.Add(pp); pl.names.Add(CharacterSwitch.ActiveName);
             entries.Add(pl);
-            if (HomeManager.I != null && HomeManager.I.EntrancePos != Vector3.zero)
+            if (HomeManager.I != null && HomeManager.I.EntrancePos != Vector3.zero && OnMap(HomeManager.I.EntrancePos))
             {
                 Entry h = new Entry { label = "Evim", icon = "house", color = new Color(0.45f, 1f, 0.55f), type = 1 };
                 h.pos.Add(HomeManager.I.EntrancePos); h.names.Add("Evim");
                 entries.Add(h);
             }
             Vector3 other;
-            if (CharacterSwitch.OtherVisible(out other))
+            if (CharacterSwitch.OtherVisible(out other) && OnMap(other))
             {
                 string on = CharacterSwitch.NameAt(1 - CharacterSwitch.ActiveIndex);
                 Entry o = new Entry { label = on, icon = "arrow", color = new Color(1f, 0.45f, 0.8f), type = 3 };
@@ -376,14 +386,19 @@ namespace ViceCity
 
         readonly List<Image> shopIcons = new List<Image>();
         readonly List<Text> shopNames = new List<Text>();
-        static List<ShopInstance> Places { get { return OrtakoyMap.PlayerInside ? OrtakoyMap.I.MapPlaces : GameManager.I.City.MapPlaces; } }
+        static List<ShopInstance> Places { get { return NomiCity.On ? NomiCity.MapPlaces : OrtakoyMap.PlayerInside ? OrtakoyMap.I.MapPlaces : GameManager.I.City.MapPlaces; } }
+
+        /// <summary>Ortaköy and NOMI City: coloured icons with names.</summary>
+        static bool Named { get { return NomiCity.On || OrtakoyMap.PlayerInside; } }
+        /// <summary>Is this place on the map that is open now? (the cities lie far apart in the same world)</summary>
+        static bool OnMap(Vector3 p) { p = MapBlips.MapPos(p); float h = CityGenerator.MapHalfNow * 1.02f; return Mathf.Abs(p.x - CityGenerator.MapCenterNow.x) < h && Mathf.Abs(p.z - CityGenerator.MapCenterNow.y) < h; }
 
         void UpdateShopIcons()
         {
             if (GameManager.I == null || GameManager.I.City == null) return;
             List<ShopInstance> shops = Places;
             for (int i = shops.Count; i < shopIcons.Count; i++) shopIcons[i].gameObject.SetActive(false);
-            bool names = OrtakoyMap.PlayerInside && zoom >= 6.5f;
+            bool names = NomiCity.On && zoom >= 2f || OrtakoyMap.PlayerInside && zoom >= 6.5f;
             float limX = view.rect.width * 0.5f + 20f, limY = view.rect.height * 0.5f + 20f;
             float sz = Mathf.Lerp(16f, 26f, Mathf.InverseLerp(1.5f, 8f, zoom));
             bool hasKind = entries.Count > 0 && entries[sel].type == 2;
@@ -413,11 +428,11 @@ namespace ViceCity
                 if (!on) continue;
                 shopIcons[i].sprite = PixelIcons.Get(KindIcon(shops[i].kind));
                 shopIcons[i].rectTransform.anchoredPosition = v;
-                if (OrtakoyMap.PlayerInside) { Color kc = KindColor(shops[i].kind); kc.a = hasKind && !hl ? 0.55f : 1f; shopIcons[i].color = kc; }
+                if (Named) { Color kc = KindColor(shops[i].kind); kc.a = hasKind && !hl ? 0.55f : 1f; shopIcons[i].color = kc; }
                 else shopIcons[i].color = hl ? Color.white : new Color(0.92f, 0.93f, 0.95f, hasKind ? 0.5f : 1f);
-                float s = (hl ? sz * 1.2f : sz) * (OrtakoyMap.PlayerInside ? 1.3f : 1f);
+                float s = (hl ? sz * 1.2f : sz) * (Named ? 1.3f : 1f);
                 shopIcons[i].rectTransform.sizeDelta = new Vector2(s, s * 12f / 14f);
-                Text nm = shopNames[i]; bool say = names || (OrtakoyMap.PlayerInside && hl && zoom >= 2.5f);
+                Text nm = shopNames[i]; bool say = names || (Named && hl && zoom >= 2.5f);
                 if (nm.gameObject.activeSelf != say) nm.gameObject.SetActive(say);
                 if (say && nm.text != shops[i].name) nm.text = shops[i].name;
             }
@@ -436,8 +451,8 @@ namespace ViceCity
             if (TryPickShopAt(lp)) return;
             Vector2 norm = focus + lp / (ViewSize * zoom);
             float half = CityGenerator.MapHalfNow;
-            Vector3 w = new Vector3(Mathf.Lerp(CityGenerator.MapCenterNow.x - half, CityGenerator.MapCenterNow.x + half, norm.x), 0f,
-                                    Mathf.Lerp(CityGenerator.MapCenterNow.y - half, CityGenerator.MapCenterNow.y + half, norm.y));
+            Vector3 w = new Vector3(Mathf.LerpUnclamped(CityGenerator.MapCenterNow.x - half, CityGenerator.MapCenterNow.x + half, norm.x), 0f,
+                                    Mathf.LerpUnclamped(CityGenerator.MapCenterNow.y - half, CityGenerator.MapCenterNow.y + half, norm.y));
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null) w.y = OrtakoyMap.I.WorldHeight(w);
             Waypoint.Set(w);
         }
@@ -567,8 +582,8 @@ namespace ViceCity
         {
             p = MapBlips.MapPos(p, GameManager.I != null && GameManager.I.Player != null && (p - GameManager.I.Player.transform.position).sqrMagnitude < 0.01f);
             float half = CityGenerator.MapHalfNow;
-            float x = Mathf.InverseLerp(CityGenerator.MapCenterNow.x - half, CityGenerator.MapCenterNow.x + half, p.x);
-            float y = Mathf.InverseLerp(CityGenerator.MapCenterNow.y - half, CityGenerator.MapCenterNow.y + half, p.z);
+            float x = (p.x - CityGenerator.MapCenterNow.x) / (2f * half) + 0.5f;   // not clamped: what is off the map must not line up along its edge
+            float y = (p.z - CityGenerator.MapCenterNow.y) / (2f * half) + 0.5f;
             return new Vector2(x, y);
         }
 
@@ -643,6 +658,8 @@ namespace ViceCity
             else pinchPrev = 0f;
         }
 
+        static readonly System.Globalization.CultureInfo Tr = new System.Globalization.CultureInfo("tr-TR");
+        static Vector2 Clamp01(Vector2 v) { return new Vector2(Mathf.Clamp01(v.x), Mathf.Clamp01(v.y)); }
         void Update()
         {
             if (GameManager.I == null) return;
@@ -654,10 +671,11 @@ namespace ViceCity
                 if ((focus - focusGoal).sqrMagnitude < 1e-8f) flying = false;
             }
 
-            float W = view.rect.width, H = view.rect.height, S = ViewSize * zoom;
-            mapImage.uvRect = new Rect(focus.x - W / S * 0.5f, focus.y - H / S * 0.5f, W / S, H / S);
+            float S = ViewSize * zoom;
+            mapImage.rectTransform.anchoredPosition = ToView(new Vector2(0.5f, 0.5f)); mapImage.rectTransform.sizeDelta = new Vector2(S, S);
 
-            bool ortakoy = OrtakoyMap.PlayerInside;
+            bool ortakoy = Named, nomi = NomiCity.On;
+            for (int i = 0; i < quarterRects.Count; i++) { if (quarterRects[i].gameObject.activeSelf != (nomi && zoom < 6f)) quarterRects[i].gameObject.SetActive(nomi && zoom < 6f); if (nomi) quarterRects[i].anchoredPosition = ToView(WorldToMap(NomiCity.QuarterAt(i))); }
             for (int i = 0; i < zoneRects.Count; i++) { zoneRects[i].gameObject.SetActive(!ortakoy && zoom < 6f); zoneRects[i].anchoredPosition = ToView(zoneNorm[i]); }
             gangMarker.gameObject.SetActive(!ortakoy);
             gangMarker.anchoredPosition = ToView(WorldToMap(CityGenerator.GangCenter));
@@ -666,25 +684,25 @@ namespace ViceCity
             GameManager g = GameManager.I;
             if (g.Player != null)
             {
-                playerMarker.anchoredPosition = ToView(WorldToMap(g.Player.transform.position));
+                playerMarker.anchoredPosition = ToView(Clamp01(WorldToMap(g.Player.transform.position)));
                 Transform pt = g.Player.CurrentVehicle != null ? g.Player.CurrentVehicle.transform : g.Player.transform;
                 playerMarker.localRotation = Quaternion.Euler(0, 0, -pt.eulerAngles.y);
                 ZoneDef z = GameData.ZoneAt(MapBlips.MapPos(g.Player.transform.position, true));
-                if (ortakoy) zoneLabel.text = "ORTAKÖY  ·  İSTANBUL";
+                if (nomi) zoneLabel.text = NomiCity.Zone(g.Player.transform.position).ToUpper(Tr); else if (ortakoy) zoneLabel.text = "ORTAKÖY  ·  İSTANBUL";
                 else if (z != null) zoneLabel.text = z.name.ToUpperInvariant();
             }
             bool home = HomeManager.I != null && HomeManager.I.EntrancePos != Vector3.zero && !ortakoy;
             homeMarker.gameObject.SetActive(home);
             if (home) homeMarker.anchoredPosition = ToView(WorldToMap(HomeManager.I.EntrancePos));
             MissionSystem ms = g.Missions;
-            missionMarker.gameObject.SetActive(ms != null && ms.HasStartMarker);
+            missionMarker.gameObject.SetActive(ms != null && ms.HasStartMarker && OnMap(ms.StartMarker));
             if (ms != null && ms.HasStartMarker) missionMarker.anchoredPosition = ToView(WorldToMap(ms.StartMarker));
-            objectiveMarker.gameObject.SetActive(ms != null && ms.HasObjectiveMarker);
+            objectiveMarker.gameObject.SetActive(ms != null && ms.HasObjectiveMarker && OnMap(ms.ObjectiveMarker));
             if (ms != null && ms.HasObjectiveMarker) objectiveMarker.anchoredPosition = ToView(WorldToMap(ms.ObjectiveMarker));
 
             if (entries.Count == 0) RebuildEntries();
             UpdateShopIcons();
-            blips.Update(MapBlips.Gather(), wp => (Vector2?)ToView(WorldToMap(wp)), 13f);
+            blips.Update(MapBlips.Gather(), wp => OnMap(wp) ? (Vector2?)ToView(WorldToMap(wp)) : null, 13f);
             UpdateFriendNames();
             LayoutRows();
 

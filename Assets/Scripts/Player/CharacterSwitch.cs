@@ -161,6 +161,12 @@ namespace ViceCity
                 yaw = PlayerPrefs.GetFloat("vcSwYaw");
             }
             else { pos = PickStartSpot(p.transform.position); yaw = Random.Range(0f, 360f); }
+            if (!Alone && OrtakoyMap.GameMode && pos.z > -3000f && GameManager.I.City != null && !GameManager.I.City.Built)
+            {
+                // Los Angeles is not loaded: the other one is somewhere in Ortaköy too
+                System.Random dice = new System.Random(); pos = OrtakoyMap.SpawnPoint + new Vector3(4f, 0f, 4f); Vector3 q;
+                for (int i = 0; i < 30; i++) if (OrtakoyMap.I.TryPedSpawn(p.transform.position, dice, out q)) { pos = q; if ((q - p.transform.position).sqrMagnitude > 50f * 50f) break; }
+            }
             twin.SetActive(false);
             twin.transform.position = Alone || pos.z < -3000f && !OrtakoyMap.GameMode ? pos : WorldGuard.SafeSpot(pos);
             twin.SetActive(true);
@@ -366,7 +372,9 @@ namespace ViceCity
         {
             if (twin == null) return;
             Collider col = twin.GetComponent<Collider>();
-            if (twinCar != null)
+            twin.transform.localScale = Vector3.one; if (twinRig != null && twinRig.transform.parent == twin.transform) twinRig.transform.localScale = Vector3.one;
+            if (twinCar != null && twinCar.body != null && twinCar.body.HasSeat && twinRig != null && twinRig.anim != null) { CarBody.SitIn(twinCar.body, twin.transform, twinRig, 0); if (col != null) col.enabled = false; }
+            else if (twinCar != null)
             {
                 twin.transform.SetParent(twinCar.transform, false);
                 twin.transform.localPosition = new Vector3(-0.38f, twinCar.def != null && twinCar.def.cls == VehicleClass.Bike ? 0.55f : 0.18f, 0.05f);

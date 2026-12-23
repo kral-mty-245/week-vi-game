@@ -384,6 +384,12 @@ namespace ViceCity
                         int a = b0 + i * ring + k, b = b0 + i * ring + (k + 1) % ring, e = a + ring, f = b + ring; ix.Add(a); ix.Add(b); ix.Add(e); ix.Add(b); ix.Add(f); ix.Add(e);
                     }
             }
+            /// <summary>An egg: NOMI's hands are made of these.</summary>
+            public void Ball(List<int> ix, Vector3 at, Vector3 half, Quaternion q, int ring = 28, int rows = 18)
+            {
+                int b0 = v.Count; for (int i = 0; i <= rows; i++) { float a = Mathf.PI * i / rows, s = Mathf.Sin(a), c = Mathf.Cos(a); for (int k = 0; k < ring; k++) { float b = Mathf.PI * 2f * k / ring; v.Add(at + q * Vector3.Scale(half, new Vector3(s * Mathf.Cos(b), c, s * Mathf.Sin(b)))); } }
+                for (int i = 0; i < rows; i++) for (int k = 0; k < ring; k++) { int a = b0 + i * ring + k, b = b0 + i * ring + (k + 1) % ring, e = a + ring, f = b + ring; if (i > 0) { ix.Add(a); ix.Add(b); ix.Add(e); } if (i < rows - 1) { ix.Add(b); ix.Add(f); ix.Add(e); } }
+            }
             public Mesh Make(bool mirror)
             {
                 Mesh m = new Mesh { name = "FpHand" }; List<Vector3> o = v;
@@ -405,7 +411,7 @@ namespace ViceCity
         /// </summary>
         public static GameObject Make(string name, Transform parent, CharacterRig who, float rx, float rz, Vector3 elbow, bool mirror, bool trigger, bool rude, bool support = false)
         {
-            Builder b = new Builder(); if (mirror) elbow.x = -elbow.x;
+            Builder b = new Builder(); if (mirror) elbow.x = -elbow.x; if (NomiSkin.Is(who)) return MakeNomi(b, name, parent, rx, rz, mirror, rude, support);
             Vector3 w = P(rx + 0.026f, -0.004f, -rz - 0.080f);
             b.Tube(b.skin, Vector3.up, new[] { w, P(rx + 0.022f, -0.002f, -rz - 0.040f), P(rx + 0.015f, -0.001f, -rz * 0.3f), P(rx + 0.010f, 0f, rz * 0.75f) },
                 new[] { new Vector2(0.027f, 0.021f), new Vector2(0.037f, 0.019f), new Vector2(0.041f, 0.015f), new Vector2(0.039f, 0.0105f) }, 4, 16);
@@ -434,6 +440,16 @@ namespace ViceCity
             GameObject g = new GameObject(name); g.transform.SetParent(parent, false); g.AddComponent<MeshFilter>().sharedMesh = b.Make(mirror); MeshRenderer mr = g.AddComponent<MeshRenderer>();
             mr.sharedMaterials = new[] { MaterialLibrary.Skin(st.skin), longSleeve ? MaterialLibrary.Cloth(st.jacketColor) : who != null && who.shirtRenderer != null ? who.shirtRenderer.sharedMaterial : MaterialLibrary.Cloth(st.shirt), MaterialLibrary.Cloth(new Color(0.9f, 0.9f, 0.88f)) };
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g;
+        }
+        /// <summary>NOMI has round floating hands with a small thumb, no arms and no fingers (one appears for the rude gesture).</summary>
+        static GameObject MakeNomi(Builder b, string name, Transform parent, float rx, float rz, bool mirror, bool rude, bool support)
+        {
+            Vector3 half = P(0.043f + rx * 0.35f, 0.054f, 0.052f + rz * 0.45f), at = P(rx * 0.55f + 0.014f, support ? -0.012f : -0.006f, -rz * 0.35f - 0.014f); b.Ball(b.skin, at, half, Quaternion.identity);
+            if (support) b.Ball(b.skin, P(rx * 0.7f, 0.046f, -rz - 0.022f), P(0.017f, 0.031f, 0.018f), Quaternion.Euler(0f, 0f, 24f));
+            else if (rude) b.Ball(b.skin, P(at.x - half.x * 0.80f, 0.022f, at.z + 0.012f), P(0.018f, 0.019f, 0.031f), Quaternion.Euler(0f, -14f, 0f));
+            else b.Ball(b.skin, P(at.x - half.x * 0.86f, 0.036f, at.z + 0.012f), P(0.018f, 0.019f, 0.031f), Quaternion.Euler(-12f, -14f, 0f));
+            if (rude) b.Tube(b.skin, Vector3.up, new[] { P(at.x, 0f, at.z), P(at.x, 0f, at.z + half.z * 0.9f), P(at.x, 0f, at.z + half.z + 0.034f), P(at.x, 0f, at.z + half.z + 0.062f) }, new[] { R(0.019f), R(0.0185f), R(0.0175f), R(0.0150f) }, 4, 18);
+            GameObject g = new GameObject(name); g.transform.SetParent(parent, false); g.AddComponent<MeshFilter>().sharedMesh = b.Make(mirror); MeshRenderer mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterials = new[] { NomiSkin.Blue, NomiSkin.Blue, NomiSkin.Blue }; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g;
         }
         public static void Drop(Transform t) { foreach (MeshFilter f in t.GetComponentsInChildren<MeshFilter>(true)) if (f.sharedMesh != null && f.sharedMesh.name == "FpHand") Object.Destroy(f.sharedMesh); Object.Destroy(t.gameObject); }
     }

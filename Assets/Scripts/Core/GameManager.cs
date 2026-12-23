@@ -626,16 +626,18 @@ namespace ViceCity
             if (AudioManager.I != null) AudioManager.I.StopMusic(0.5f);
         }
 
+        /// <summary>The start point of the city this game is in: nobody is ever sent to another city.</summary>
+        public Vector3 CityStart { get { return NomiCity.On ? NomiCity.Spawn : OrtakoyMap.GameMode || OrtakoyMap.PlayerInside ? OrtakoyMap.SpawnPoint : City != null ? City.SpawnPoint : LastSafePosition; } }
+        public static string CityName { get { return NomiCity.On ? "NOMI City" : OrtakoyMap.GameMode || OrtakoyMap.PlayerInside ? "Ortaköy" : "Los Angeles"; } }
+
         public void Respawn()
         {
             Health = 100;
             Armor = 0;
             ClearWanted();
             if (!StoryMode.InMission) Money = Mathf.Floor(Money * 0.9f);
-            Vector3 pos = LastSafePosition;
-            if (City != null) pos = City.SpawnPoint;
-            if (!LastDeathWasArrest && CityGenerator.HospitalDoor != Vector3.zero) pos = CityGenerator.HospitalDoor;
-            if (OrtakoyMap.PlayerInside) pos = OrtakoyMap.SpawnPoint; if (NomiCity.On) pos = NomiCity.Spawn;
+            Vector3 pos = CityStart;
+            if (!LastDeathWasArrest && !NomiCity.On && !OrtakoyMap.GameMode && CityGenerator.HospitalDoor != Vector3.zero) pos = CityGenerator.HospitalDoor;
             if (Player != null && Player.Avatar != null) { Ragdoll rd = Player.Avatar.GetComponent<Ragdoll>(); if (rd != null && rd.Active) rd.Deactivate(Player.transform); }
             LastDamageSource = null;
             // the player may have died inside a car: get out first, otherwise the car drags them back
@@ -645,7 +647,7 @@ namespace ViceCity
             if (Cine != null) Cine.ResetEffects();
             SetPhase(GamePhase.Playing);
             if (Missions != null) Missions.OnPlayerRespawn();
-            Notify(LastDeathWasArrest ? "Kefaletle serbest bırakıldın. Polisten uzak dur." : "Los Angeles seni geri aldı. Biraz daha dikkatli ol.", UITheme.Amber);
+            Notify(LastDeathWasArrest ? "Kefaletle serbest bırakıldın. Polisten uzak dur." : CityName + " seni geri aldı. Biraz daha dikkatli ol.", UITheme.Amber);
             lastHurtTime = -99f;
             if (OnStatsChanged != null) OnStatsChanged();
         }
@@ -720,7 +722,7 @@ namespace ViceCity
         {
             if (Player == null && City != null)
             {
-                Vector3 spawn = loadedFromSave ? LastSafePosition : City.SpawnPoint;
+                Vector3 spawn = loadedFromSave ? LastSafePosition : CityStart;
                 Player = PlayerController.Create(spawn, 0f);
             }
             SetPhase(GamePhase.Playing);
@@ -729,7 +731,7 @@ namespace ViceCity
             if (loadedFromSave)
             {
                 if (Missions != null) Missions.ResumeFromSave();
-                Notify("Los Angeles'a geri döndün, " + ProfileName + ".", UITheme.Cyan);
+                Notify(CityName + "'" + (NomiCity.On ? "ye" : OrtakoyMap.GameMode ? "e" : "a") + " geri döndün, " + ProfileName + ".", UITheme.Cyan);
             }
             else if (OnlineMode)
             {
@@ -881,7 +883,7 @@ namespace ViceCity
         {
             if (PauseScreen != null) PauseScreen.Hide();
             SetPhase(GamePhase.Loading);
-            if (UI != null) UI.ShowLoadingSimple("KAYIT YÜKLENİYOR", "Los Angeles'a dönülüyor...");
+            if (UI != null) UI.ShowLoadingSimple("KAYIT YÜKLENİYOR", "Şehir hazırlanıyor...");
             yield return null;
             yield return new WaitForSecondsRealtime(0.3f);
             ApplySave(s);

@@ -71,8 +71,7 @@ namespace ViceCity
         /// <summary>After the city is built (and batched): make the glass bays and tie each one to its shop.</summary>
         public static void Init(CityGenerator city)
         {
-            if (I != null) Destroy(I.gameObject);
-            I = new GameObject("ShopPortals").AddComponent<ShopPortals>();
+            if (I == null) I = new GameObject("ShopPortals").AddComponent<ShopPortals>();   // Ortaköy's shops stay in it when Los Angeles is loaded later
             I.Setup(city);
         }
 
@@ -104,7 +103,7 @@ namespace ViceCity
             }
             Debug.Log("[Portal] bays=" + pending.Count + " walk-through shops=" + tied);
             pending.Clear();
-            SetupCamera();
+            if (cam == null) SetupCamera();
         }
 
         bool Make(Pending p, ShopInstance best)

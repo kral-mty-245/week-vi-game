@@ -229,6 +229,7 @@ namespace ViceCity
             float yaw = pl.transform.eulerAngles.y - transform.eulerAngles.y, camYaw = (CameraRig.Instance != null ? CameraRig.Instance.Yaw : 0f) - transform.eulerAngles.y;
             if (Mathf.Abs(lp.x) > 5.4f || lp.z < -24f || lp.z > 22f || lp.y < MainY - 0.2f || lp.y > 9f) lp = AboardSpot;
             bool la = toLa;
+            if (la && !g.City.Built) { bool there = false; fade.Close(); ViceCityBootstrap.I.BringLosAngeles(() => there = true); while (!there) yield return null; fade = IntroSkip.Show(1f); fade.HideButton(); fade.Black = 1f; }
             if (la) OrtakoyMap.Leave(); else OrtakoyMap.Activate(false);
             Ferry o = la ? InLosAngeles : InOrtakoy;
             if (o != null)

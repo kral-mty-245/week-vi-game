@@ -339,6 +339,7 @@ namespace ViceCity
         }
 
         // ================================================================== arrest
+        public void QaSign() { paperOpen = false; }
         public bool ShouldJail(int wanted) { return Arrests >= 1 || wanted >= 3 || ProfileLevel == 0; }
 
         int FineFor(int wanted)
@@ -381,7 +382,7 @@ namespace ViceCity
             Ragdoll rd = pl.Avatar != null ? pl.Avatar.GetComponent<Ragdoll>() : null;
             if (rd != null && rd.Active) rd.Deactivate(pl.transform);
             if (InteriorManager.I != null) InteriorManager.I.ForceLeave();
-            Vector3 station = StationDoor();
+            Vector3 station = StationDoor();   // in the city the player was caught in
 
             if (jail)
             {
@@ -454,6 +455,12 @@ namespace ViceCity
         static Vector3 StationDoor()
         {
             GameManager g = GameManager.I;
+            if (NomiCity.On) return NomiCity.Spawn;
+            if (OrtakoyMap.GameMode || OrtakoyMap.PlayerInside)
+            {
+                foreach (ShopInstance o in OrtakoyMap.I.shops) if (o.kind == ShopKind.Police) return WorldGuard.SafeSpot(o.entrance + Vector3.up * 0.1f);
+                return OrtakoyMap.SpawnPoint;
+            }
             ShopInstance s = g != null && g.City != null ? g.City.ShopOfKind(ShopKind.Police) : null;
             if (s != null) return s.entrance + (s.entrance - s.center).normalized * 2f + Vector3.up * 0.1f;
             return g != null ? g.LastSafePosition : Vector3.up;

@@ -20,8 +20,9 @@ namespace ViceCity
             public CharacterJoint joint;
             public Vector3 lp;
             public Quaternion lr;
-            public int layer;
+            public int layer; public Part up;
         }
+        float side, seed, checkAt, alive = 1f, stagger, grounded; bool dead; int hurtSide;
 
         CharacterRig rig;
         readonly List<Part> parts = new List<Part>();
@@ -57,17 +58,81 @@ namespace ViceCity
             AddPart(rig.hips, null, 12f, 20f, 20f);
             AddPart(rig.torso, rig.hips, 15f, 25f, 30f);
             AddPart(rig.head, rig.torso, 5f, 35f, 40f);
-            AddPart(rig.armL, rig.torso, 3f, 80f, 70f);
+            AddPart(rig.armL, rig.torso, 3f, 115f, 70f);
             AddPart(rig.elbowL, rig.armL, 2f, 5f, 10f, true);
-            AddPart(rig.armR, rig.torso, 3f, 80f, 70f);
+            AddPart(rig.armR, rig.torso, 3f, 115f, 70f);
             AddPart(rig.elbowR, rig.armR, 2f, 5f, 10f, true);
-            AddPart(rig.legL, rig.hips, 7f, 45f, 30f);
+            AddPart(rig.legL, rig.hips, 7f, 75f, 30f);
             AddPart(rig.kneeL, rig.legL, 5f, 5f, 8f, true);
-            AddPart(rig.legR, rig.hips, 7f, 45f, 30f);
+            AddPart(rig.legR, rig.hips, 7f, 75f, 30f);
             AddPart(rig.kneeR, rig.legR, 5f, 5f, 8f, true);
 
+            seed = Random.value * 50f; side = Random.value < 0.5f ? -1f : 1f; hurtSide = Random.Range(0, 3); dead = IsDead(); alive = 1f; grounded = 0f; checkAt = 0f;
+            // a light push is caught with a few steps, a hard one sweeps the feet away
+            float push = new Vector2(velocity.x, velocity.z).magnitude; stagger = dead || velocity.y > 2.6f ? 0f : Mathf.Clamp01(1.25f - push / 7f) * Random.Range(0.7f, 1.3f);
             Push(velocity, spin);
         }
+
+        bool IsDead()
+        {
+            Pedestrian p = GetComponentInParent<Pedestrian>(); if (p != null) return p.IsDead; PlayerController pl = GetComponentInParent<PlayerController>(); return pl != null && GameManager.I != null && GameManager.I.Phase == GamePhase.Dead;
+        }
+
+        // ---- muscles: somebody who is alive does not fall like a sack
+        /// <summary>Turns a limb towards a pose given against its parent (degrees).</summary>
+        void Drive(Transform bone, float x, float y, float z, float force)
+        {
+            Part p = Find(bone); if (p == null || p.rb == null || p.up == null || p.up.rb == null || force <= 0f) return;
+            Quaternion d = p.up.rb.rotation * Quaternion.Euler(x, y, z) * Quaternion.Inverse(p.rb.rotation); if (d.w < 0f) d = new Quaternion(-d.x, -d.y, -d.z, -d.w); float a; Vector3 ax; d.ToAngleAxis(out a, out ax); if (float.IsInfinity(ax.x) || a < 0.5f) return;
+            Vector3 rel = p.rb.angularVelocity - p.up.rb.angularVelocity; p.rb.AddTorque(Vector3.ClampMagnitude(ax * (Mathf.Min(a, 90f) * Mathf.Deg2Rad * 130f) - rel * 13f, 170f) * force, ForceMode.Acceleration);
+        }
+        void Upright(Transform bone, Vector3 lean, float force)
+        {
+            Part p = Find(bone); if (p == null || p.rb == null || force <= 0f) return; Vector3 ax = Vector3.Cross(p.rb.rotation * Vector3.up, (Vector3.up + lean).normalized); p.rb.AddTorque((ax * 95f - Vector3.ProjectOnPlane(p.rb.angularVelocity, Vector3.up) * 12f) * force, ForceMode.Acceleration);
+        }
+        void Muscles(float dt)
+        {
+            if (Time.time > checkAt) { checkAt = Time.time + 0.2f; if (!dead) dead = IsDead(); }
+            alive = Mathf.MoveTowards(alive, dead ? 0f : 1f, dt * 1.6f); if (alive <= 0f) return;
+            Rigidbody hips = parts[0].rb, chest = parts.Count > 1 ? parts[1].rb : hips; Vector3 v = hips.linearVelocity, flat = new Vector3(v.x, 0f, v.z); RaycastHit h; float up = 9f;
+            if (Physics.Raycast(hips.position + Vector3.up * 0.2f, Vector3.down, out h, 4f, ~((1 << Layer) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)) up = h.distance - 0.2f;
+            float t = activeTime, w = t * 11f + seed, f = alive;
+            // 1) staggering: the legs step after the body until the strength is gone
+            if (stagger > 0f && t < stagger + 0.35f)
+            {
+                float k = f * Mathf.Clamp01((stagger + 0.35f - t) * 3f); Vector3 local = Quaternion.Inverse(hips.rotation) * flat; float stride = Mathf.Clamp(flat.magnitude * 11f, 8f, 42f), s = Mathf.Sin(w), dir = local.z >= 0f ? 1f : -1f;
+                if (up < 1.25f) { hips.AddForce(Vector3.up * Mathf.Clamp((0.9f - up) * 150f - v.y * 16f + (up < 0.95f ? 28f : 0f), 0f, 70f) * k, ForceMode.Acceleration); hips.AddForce(-flat * 1.1f * k, ForceMode.Acceleration); }
+                Upright(rig.hips, flat * 0.02f, k); Upright(rig.torso, flat * -0.05f, k * 0.9f);
+                Drive(rig.legL, -dir * s * stride - 8f, 0f, 0f, k); Drive(rig.legR, dir * s * stride - 8f, 0f, 0f, k); Drive(rig.kneeL, Mathf.Max(6f, 46f * Mathf.Max(0f, Mathf.Cos(w) * dir)), 0f, 0f, k); Drive(rig.kneeR, Mathf.Max(6f, 46f * Mathf.Max(0f, -Mathf.Cos(w) * dir)), 0f, 0f, k);
+                // arms out for balance
+                Drive(rig.armL, -25f - 30f * s, 0f, -58f - 16f * Mathf.Sin(w * 0.7f), k * 0.8f); Drive(rig.armR, -25f + 30f * s, 0f, 58f + 16f * Mathf.Sin(w * 0.7f + 1f), k * 0.8f); Drive(rig.elbowL, -38f, 0f, 0f, k * 0.6f); Drive(rig.elbowR, -38f, 0f, 0f, k * 0.6f); return;
+            }
+            bool down = up < 0.42f; grounded = down ? grounded + dt : 0f; Quaternion inv = Quaternion.Inverse(chest.rotation); Vector3 g = inv * Vector3.down;
+            if (!down && up > 1.5f)
+            {
+                // 2) high in the air: rowing with the arms, kicking
+                Drive(rig.armL, -70f + 65f * Mathf.Sin(w), 0f, -45f, f * 0.75f); Drive(rig.armR, -70f + 65f * Mathf.Sin(w + 2.4f), 0f, 45f, f * 0.75f); Drive(rig.elbowL, -35f, 0f, 0f, f * 0.5f); Drive(rig.elbowR, -35f, 0f, 0f, f * 0.5f);
+                Drive(rig.legL, -28f + 34f * Mathf.Sin(w * 0.8f), 0f, 0f, f * 0.6f); Drive(rig.legR, -28f - 34f * Mathf.Sin(w * 0.8f), 0f, 0f, f * 0.6f); Drive(rig.kneeL, 48f, 0f, 0f, f * 0.5f); Drive(rig.kneeR, 48f, 0f, 0f, f * 0.5f); Drive(rig.head, 12f, 0f, 0f, f * 0.6f);
+            }
+            else if (!down || v.magnitude > 2.2f)
+            {
+                // 3) the ground comes: hands between the face and the road when falling forwards, elbows back when falling backwards, chin on the chest; rolling on it: curled up
+                bool face = g.z > 0.1f; float roll = down ? 1f : 0f, reach = face ? Mathf.Lerp(-88f, -112f, roll) : Mathf.Lerp(34f, -70f, roll), elbow = Mathf.Lerp(face ? -22f : -18f, -96f, roll);
+                Drive(rig.armL, reach, 0f, Mathf.Lerp(-16f, 14f, roll) - g.x * 25f, f); Drive(rig.armR, reach, 0f, Mathf.Lerp(16f, -14f, roll) - g.x * 25f, f); Drive(rig.elbowL, elbow, 0f, 0f, f * 0.9f); Drive(rig.elbowR, elbow, 0f, 0f, f * 0.9f);
+                Drive(rig.head, face ? -26f : 34f, 0f, 0f, f); Drive(rig.torso, 14f + 14f * roll, 0f, 0f, f * 0.6f); float leg = -18f - 44f * roll; Drive(rig.legL, leg - 9f * side, 0f, 0f, f * 0.6f); Drive(rig.legR, leg + 9f * side, 0f, 0f, f * 0.6f); Drive(rig.kneeL, 30f + 45f * roll, 0f, 0f, f * 0.6f); Drive(rig.kneeR, 30f + 45f * roll, 0f, 0f, f * 0.6f);
+            }
+            else
+            {
+                // 4) lying there: holds what hurts, breathes, moves the legs a little
+                float k = f * 0.34f, b = Mathf.Sin(t * 2.6f + seed); Drive(rig.torso, 10f + 5f * b, 0f, 0f, k * 0.7f); Drive(rig.head, 12f + 7f * b, 14f * Mathf.Sin(t * 1.3f + seed), 0f, k);
+                Transform arm = side < 0f ? rig.armL : rig.armR, fore = side < 0f ? rig.elbowL : rig.elbowR, leg = side < 0f ? rig.legL : rig.legR, shin = side < 0f ? rig.kneeL : rig.kneeR;
+                if (hurtSide == 0) { Drive(arm, -42f, 0f, 22f * -side, k); Drive(fore, -98f, 0f, 0f, k); } else if (hurtSide == 1) { Drive(arm, -118f, 0f, 10f * -side, k); Drive(fore, -112f, 0f, 0f, k); } else { Drive(arm, -34f, 0f, 0f, k); Drive(fore, -14f, 0f, 0f, k); }
+                Drive(leg, -48f - 14f * b, 0f, 0f, k); Drive(shin, 74f + 12f * b, 0f, 0f, k);
+            }
+        }
+
+        /// <summary>QA: angles of the joints in degrees (negative = limb forwards).</summary>
+        public string Pose { get { string s = ""; foreach (Part p in parts) if (p.up != null && p.rb != null) { float x = (Quaternion.Inverse(p.up.rb.rotation) * p.rb.rotation).eulerAngles.x; s += p.t.name + "=" + Mathf.DeltaAngle(0f, x).ToString("0") + " "; } return s; } }
 
         void Push(Vector3 velocity, Vector3 spin)
         {
@@ -103,10 +168,10 @@ namespace ViceCity
                 Part pp = Find(parent);
                 if (pp != null)
                 {
-                    p.joint = bone.gameObject.AddComponent<CharacterJoint>();
+                    p.up = pp; p.joint = bone.gameObject.AddComponent<CharacterJoint>();
                     p.joint.connectedBody = pp.rb;
                     p.joint.enableProjection = true;
-                    p.joint.axis = hinge ? Vector3.right : Vector3.up;
+                    bool knee = bone == rig.kneeL || bone == rig.kneeR; p.joint.axis = hinge ? knee ? Vector3.left : Vector3.right : Vector3.up;   // knees bend the other way than elbows
                     p.joint.swingAxis = hinge ? Vector3.up : Vector3.right;
                     SoftJointLimit low = new SoftJointLimit { limit = hinge ? -120f : -twist };
                     SoftJointLimit high = new SoftJointLimit { limit = hinge ? 25f : twist };
@@ -158,8 +223,9 @@ namespace ViceCity
         {
             if (!active || parts.Count == 0 || parts[0].rb == null) return;
             activeTime += Time.fixedDeltaTime;
+            Muscles(Time.fixedDeltaTime);
             float v = parts[0].rb.linearVelocity.magnitude + (parts.Count > 1 && parts[1].rb != null ? parts[1].rb.linearVelocity.magnitude : 0f);
-            if (v < 0.6f) stillTime += Time.fixedDeltaTime; else stillTime = 0f;
+            if (v < (grounded > 1.2f ? 1.3f : 0.6f)) stillTime += Time.fixedDeltaTime; else stillTime = 0f;
             // a body that rolled under the map is caught
             if (parts[0].t.position.y < -20f) stillTime = 99f;
         }

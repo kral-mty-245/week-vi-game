@@ -400,7 +400,11 @@ namespace ViceCity
             else if (cats < maxCats) kind = Animal.Kind.Cat;
             else return;
             Vector3 pp = GameManager.I.Player.transform.position;
-            Vector3 pos = city.StreetPointNear(pp + new Vector3((float)rng.NextDouble() * 160f - 80f, 0, (float)rng.NextDouble() * 160f - 80f));
+            Vector3 pos;
+            if (NomiCity.On) { if (NomiCity.I == null || !NomiCity.I.PedPoint(pp, rng, initial ? 12f : 40f, 120f, out pos)) return; }
+            else if (OrtakoyMap.PlayerInside) { if (!OrtakoyMap.I.TryPedSpawn(pp, rng, out pos)) return; }
+            else if (!city.Built) return;
+            else pos = city.StreetPointNear(pp + new Vector3((float)rng.NextDouble() * 160f - 80f, 0, (float)rng.NextDouble() * 160f - 80f));
             float d = Vector3.Distance(pos, pp);
             if (d < (initial ? 12f : 40f) || d > 130f) return;
             Animal.Create(kind, pos, rng.Next());

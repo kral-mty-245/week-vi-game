@@ -97,6 +97,8 @@ namespace ViceCity
         public static void TeleportTo(Vector3 p, float yaw = 0f)
         {
             if (G == null || G.Player == null) return;
+            bool nomi = p.z > 8000f, ort = p.z < -3000f;
+            if (nomi != NomiCity.On || ort != OrtakoyMap.GameMode) { Say("Orası başka şehirde. Şu an " + GameManager.CityName + "'desin."); return; }
             // find the ground below the target
             Vector3 top = new Vector3(p.x, 300f, p.z);
             RaycastHit hit;
@@ -321,7 +323,7 @@ namespace ViceCity
 
             // ---- teleport: special places
             C = Categories[11];
-            Add(C, "Başlangıç noktası", () => { if (G.City != null) TeleportTo(G.City.SpawnPoint); });
+            Add(C, "Başlangıç noktası", () => { TeleportTo(G.CityStart); });
             Add(C, "Kızıl Köpekler karargâhı (kapı)", () => TeleportTo(new Vector3(-790f, 0f, 0f), 90f));
             Add(C, "Kızıl Köpekler karargâhı (içeri)", () => TeleportTo(new Vector3(-850f, 0f, 0f)));
             Add(C, "Çete kasası", () => TeleportTo(CityGenerator.GangSafe));

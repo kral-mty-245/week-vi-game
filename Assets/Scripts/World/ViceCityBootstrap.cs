@@ -287,6 +287,7 @@ namespace ViceCity
             else if (HasFlag("-vcLobby") && UI.Menu != null && UI.Menu.Lobby != null) UI.Menu.Lobby.Open();   // QA: online lobby
 
             if (!string.IsNullOrEmpty(Arg("-vcMenuShot"))) StartCoroutine(MenuShot(Arg("-vcMenuShot")));   // QA: picture of the main menu
+            string senArg = Arg("-vcSenaryo"); if (!string.IsNullOrEmpty(senArg)) { Senaryo sn = new GameObject("Senaryo").AddComponent<Senaryo>(); sn.file = senArg; sn.dir = Arg("-vcSenaryoOut") ?? "."; }
             string shot = Arg("-vcShot");
             if (!string.IsNullOrEmpty(shot)) StartCoroutine(CaptureRoutine(shot));
             if (HasFlag("-vcPosLog")) StartCoroutine(PosLogRoutine());
@@ -371,8 +372,15 @@ namespace ViceCity
         }
 
         /// <summary>Builds the city and everything that depends on it. Safe to call again: only the dynamic parts are re-created.</summary>
-        IEnumerator BuildWorldRoutine(System.Action<float, string> progress)
+        IEnumerator BuildWorldRoutine(System.Action<float, string> progress, bool la = true)
         {
+            if (!la)
+            {
+                // NOMI City and Ortaköy: Los Angeles is not loaded at all (or switched off when it was already built)
+                City.BuildBase(); Game.City = City; City.ShowCity(false);
+                progress(0.9f, "Gökyüzü ve hava hazırlanıyor"); yield return null; yield break;
+            }
+            if (worldBuilt) City.ShowCity(true);
             if (!worldBuilt)
             {
                 yield return StartCoroutine(City.Build((p, label) => progress(Mathf.Clamp01(p) * 0.85f, label)));
@@ -381,8 +389,9 @@ namespace ViceCity
                 yield return null;
                 Collectibles.SpawnAll(City, 40);
                 Collectibles.gameObject.AddComponent<StuntJumps>().Build();
-                new GameObject("FunZone").AddComponent<FunZone>().Build();
-                new GameObject("Swimmers").AddComponent<Swimmers>().Build(14);
+                extras.Clear(); extras.Add(Collectibles.gameObject);
+                GameObject fz = new GameObject("FunZone"); fz.AddComponent<FunZone>().Build(); extras.Add(fz);
+                GameObject sw = new GameObject("Swimmers"); sw.AddComponent<Swimmers>().Build(14); extras.Add(sw);
                 Races.Init(UI.WorldCanvas.transform);
                 Events.Init();
                 if (Home != null) Home.BuildExterior();
@@ -392,6 +401,20 @@ namespace ViceCity
             yield return null;
             Traffic.Initialize();
             progress(1f, "Los Angeles hazır");
+        }
+        readonly List<GameObject> extras = new List<GameObject>();
+        public void ShowExtras(bool on) { foreach (GameObject g in extras) if (g != null) g.SetActive(on); }
+
+        /// <summary>From Ortaköy to Los Angeles for the first time: the city is built behind the loading screen, then `then` moves the player.</summary>
+        public void BringLosAngeles(System.Action then) { if (!bringing) StartCoroutine(BringRoutine(then)); }
+        bool bringing;
+        IEnumerator BringRoutine(System.Action then)
+        {
+            bringing = true; bool was = Game.InCutscene; Game.InCutscene = true;
+            UI.Loading.Show("WeeK VII", "Los Angeles'a gidiliyor...", true); float hour = Game.DayNight != null ? Game.DayNight.TimeOfDay : 12f;
+            yield return StartCoroutine(BuildWorldRoutine((p, label) => UI.Loading.SetProgress(p, label)));
+            if (Game.DayNight != null) Game.DayNight.SetTime(hour);
+            Game.InCutscene = was; bringing = false; then(); yield return null; PopulateCity(); yield return new WaitForSecondsRealtime(0.3f); UI.Loading.Hide();
         }
 
         static Vector3 ParseVec(string raw, Vector3 fallback)
@@ -1183,7 +1206,7 @@ namespace ViceCity
             if (!SkipVideos) yield return StartCoroutine(UI.Video.StartBackground(LoadingVideoFile));
             float loadStart = Time.realtimeSinceStartup;
 
-            yield return StartCoroutine(BuildWorldRoutine((p, label) => UI.Loading.SetProgress(p, label)));
+            yield return StartCoroutine(BuildWorldRoutine((p, label) => UI.Loading.SetProgress(p, label), !(nomi || ortakoy && !story)));
 
             // keep the clip on screen long enough to be seen even when the machine loads quickly
             float minimum = SkipVideos ? 0f : 5f;
@@ -1195,7 +1218,7 @@ namespace ViceCity
             Game.StartNewGame();
             Game.ProfileName = string.IsNullOrEmpty(GameSettings.ProfileName) ? Game.ProfileName : GameSettings.ProfileName;
             if (load) Game.LastSafePosition = new Vector3(save.playerX, save.playerY, save.playerZ);
-            if (ortakoy && load) OrtakoyMap.Activate(false);   // before the save moves the player there
+            if (ortakoy && (load || !story)) { UI.Loading.SetProgress(0.92f, "Ortaköy kuruluyor"); yield return null; OrtakoyMap.Activate(false); }   // before the player is put there
 
             if (nomi) { UI.Loading.SetProgress(0.95f, "NOMI City yükleniyor"); yield return StartCoroutine(NomiCity.Enter()); }
             Game.OnWorldReady(load);
@@ -1244,7 +1267,7 @@ namespace ViceCity
             if (Npcs != null) Npcs.PopulateInitial();
             if (Traffic != null) Traffic.PopulateInitial();
             if (Animals != null) Animals.PopulateInitial();
-            if (City != null) City.SpawnIslandCars();
+            if (City != null && City.Built) City.SpawnIslandCars();
         }
 
         /// <summary>The mission beacon shares the spawn point, so step the player out of it.</summary>

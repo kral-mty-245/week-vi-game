@@ -473,6 +473,66 @@ namespace ViceCity
     }
 
 
+    /// <summary>QA: -vcSenaryo=file plays a list of steps in any city, -vcSenaryoOut=folder gets the pictures. One step a line: "command argument argument".</summary>
+    public class Senaryo : MonoBehaviour
+    {
+        public string file, dir = ".";
+        static float N(string s) { return float.Parse(s, System.Globalization.CultureInfo.InvariantCulture); }
+        int errors; void OnLog(string c, string s, LogType t) { if (t == LogType.Exception || t == LogType.Error) errors++; }
+        IEnumerator Start()
+        {
+            Application.logMessageReceived += OnLog; GameManager g = GameManager.I; Vehicle car = null; Pedestrian man = null; while (g == null || g.Phase != GamePhase.Playing || g.Player == null) { yield return null; g = GameManager.I; } yield return new WaitForSecondsRealtime(2.5f);
+            foreach (string raw in System.IO.File.ReadAllLines(file))
+            {
+                string[] q = raw.Trim().Split(' '); if (q[0].Length == 0 || q[0][0] == '#') continue; PlayerController pl = g.Player; CameraRig cam = CameraRig.Instance; Vector3 me = pl.transform.position, fo = pl.transform.forward;
+                switch (q[0])
+                {
+                    case "bekle": yield return new WaitForSecondsRealtime(N(q[1])); break;
+                    case "resim": yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(dir + "/" + q[1] + ".png"); yield return null; yield return null; break;
+                    case "nerede": Debug.Log("[Senaryo] nerede " + me + " yerel=" + (me - NomiCity.Offset) + " sehir=" + GameManager.CityName + " evre=" + g.Phase + " can=" + g.Health + " LAkurulu=" + (g.City != null && g.City.Built) + " bellek=" + (UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20) + "MB hata=" + errors); break;
+                    case "harita": ViceCityBootstrap.I.UI.Map.Open(); yield return null; if (q.Length > 1) ViceCityBootstrap.I.UI.Map.QaView(N(q[1]), q.Length > 3 ? new Vector3(N(q[2]), 0f, N(q[3])) : me); yield return new WaitForSecondsRealtime(0.4f); break;
+                    case "haritakapat": ViceCityBootstrap.I.UI.Map.Close(); break;
+                    case "rota": Waypoint.Set(NomiCity.On ? NomiCity.Offset + new Vector3(-N(q[1]), 0f, -N(q[2])) : new Vector3(N(q[1]), 0f, N(q[2]))); yield return new WaitForSecondsRealtime(0.5f); { float l = 0f; List<Vector3> r = Waypoint.Route; for (int i = 1; r != null && i < r.Count; i++) l += Vector3.Distance(r[i - 1], r[i]); Debug.Log("[Senaryo] rota nokta=" + (r != null ? r.Count : 0) + " boy=" + l.ToString("0") + " kus=" + Vector3.Distance(me, Waypoint.Target).ToString("0")); } break;
+                    case "telefon": g.Phone.Open(); yield return new WaitForSecondsRealtime(1.2f); break;
+                    case "telefonkapat": g.Phone.Close(); yield return new WaitForSecondsRealtime(0.6f); break;
+                    case "sohbet": if (ChatUI.I != null) ChatUI.I.Open(); break;
+                    case "goz": cam.FirstPerson = q[1] == "1"; pl.Avatar.SetFirstPerson(cam.FirstPerson); yield return new WaitForSecondsRealtime(0.4f); break;
+                    case "bak": cam.Yaw = N(q[1]); cam.Pitch = N(q[2]); break;
+                    case "silah": pl.Combat.AddWeapon(q[1], 90, true); pl.Combat.Equip(q[1]); yield return new WaitForSecondsRealtime(0.4f); break;
+                    case "nisan": GInput.SetAim(q[1] == "1"); yield return new WaitForSecondsRealtime(0.6f); break;
+                    case "git": pl.Teleport(NomiCity.On ? NomiCity.Offset + new Vector3(-N(q[1]), 0.5f, -N(q[2])) : new Vector3(N(q[1]), N(q[2]), N(q[3])), q.Length > 4 ? N(q[4]) : 0f); g.LastSafePosition = pl.transform.position; yield return new WaitForSecondsRealtime(0.8f); break;
+                    case "ol": g.DamagePlayer(99999f, "deneme"); break;
+                    case "tutukla": Justice.I.Tase(me + Vector3.forward * 3f, 3f); yield return new WaitForSecondsRealtime(1f); Justice.I.BeginArrest(q.Length > 1 && q[1] == "hapis"); break;
+                    case "yildiz": g.SetWanted((int)N(q[1])); break;
+                    case "hava": WeatherSystem.I.Force((WeatherType)System.Enum.Parse(typeof(WeatherType), q[1])); break;
+                    case "saat": g.DayNight.SetTime(N(q[1])); break;
+                    case "araba": car = VehicleFactory.Spawn(q[1], me + fo * 4f + Vector3.up * 0.3f, pl.transform.eulerAngles.y + (q.Length > 2 ? N(q[2]) : 90f), false, false); yield return new WaitForSecondsRealtime(0.8f); break;
+                    case "bin": pl.EnterVehicle(car); yield return new WaitForSecondsRealtime(0.6f); Debug.Log("[Senaryo] bin " + (car == null ? "araba yok" : car.name + " canli=" + car.IsAlive + " yer=" + (car.transform.position - me)) + " icinde=" + (pl.CurrentVehicle != null)); break;
+                    case "imzala": Justice.I.QaSign(); break;
+                    case "in": pl.ForceExitVehicle(); yield return new WaitForSecondsRealtime(1.6f); break;
+                    case "yolcu": { GameObject tw = CharacterSwitch.Twin; CharacterRig tr = tw != null ? tw.GetComponentInChildren<CharacterRig>(true) : null; if (tr != null && car != null) { tw.SetActive(true); foreach (Collider c in tw.GetComponentsInChildren<Collider>()) c.enabled = false; CarBody.SitIn(car.body, tw.transform, tr, 1); } else Debug.Log("[Senaryo] ikiz yok"); break; }
+                    case "kapi": if (car != null) car.body.LeaveDoor(74f); break;
+                    case "duvar": { GameObject w = GameObject.CreatePrimitive(PrimitiveType.Cube); w.name = "QaDuvar"; w.transform.localScale = new Vector3(N(q[3]), N(q[4]), N(q[5])); w.transform.position = car.transform.TransformPoint(new Vector3(N(q[1]), N(q[4]) * 0.5f, N(q[2]))); w.transform.rotation = car.transform.rotation; w.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.Concrete; break; }
+                    case "duvarsil": foreach (GameObject w in FindObjectsByType<GameObject>(FindObjectsSortMode.None)) if (w.name == "QaDuvar") Destroy(w); break;
+                    case "hiz": { car.rb.linearVelocity = car.transform.TransformDirection(new Vector3(q.Length > 3 ? N(q[3]) : 0f, 0f, N(q[1]))); float t = 0f, len = N(q[2]); while (t < len) { t += Time.deltaTime; Vector3 v = car.transform.InverseTransformDirection(car.rb.linearVelocity); if (q.Length > 4 && Mathf.Abs(v.z) > 0.5f) car.rb.linearVelocity = car.transform.TransformDirection(new Vector3(0f, v.y, N(q[1]))); yield return null; } Debug.Log("[Senaryo] araba " + car.body.BitState + " cam " + car.body.GlassState + " can=" + car.health.ToString("0")); break; }
+                    case "yan": cam.Yaw = car.transform.eulerAngles.y + N(q[1]); cam.Pitch = N(q[2]); yield return new WaitForSecondsRealtime(0.7f); break;
+                    case "tamir": car.Repair(9999f); Debug.Log("[Senaryo] tamir " + car.body.BitState); break;
+                    case "insan": man = ViceCityBootstrap.I.Npcs.SpawnCivilian(me + fo * N(q[1])); yield return new WaitForSecondsRealtime(0.8f); break;
+                    case "it": if (man != null) { Vector3 v = pl.transform.TransformDirection(new Vector3(N(q[1]), N(q[2]), N(q[3]))); man.Knockdown(v, pl.transform.right * (q.Length > 4 ? N(q[4]) : 1f)); } break;
+                    case "poz": { Ragdoll rd = man != null ? man.GetComponentInChildren<Ragdoll>() : null; Debug.Log("[Senaryo] poz " + (rd != null ? rd.ActiveTime.ToString("0.0") + " sakin=" + rd.StillTime.ToString("0.0") + " kalca=" + (rd.HipsPosition.y - me.y).ToString("0.00") + " " + rd.Active + " " + rd.Pose : "yok")); break; }
+                    case "zemin": { GameObject w = GameObject.CreatePrimitive(PrimitiveType.Cube); w.name = "QaZemin"; stage = me + Vector3.up * 80f; w.transform.position = stage + Vector3.down * 0.5f; w.transform.localScale = new Vector3(120f, 1f, 120f); w.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.Concrete; pl.Teleport(stage + Vector3.up * 0.2f, 0f); g.LastSafePosition = stage; yield return new WaitForSecondsRealtime(0.8f); break; }
+                    case "kamera": eyeOn = q.Length > 6; if (eyeOn) { eyeAt = new Vector3(N(q[1]), N(q[2]), N(q[3])); eyeTo = new Vector3(N(q[4]), N(q[5]), N(q[6])); eyeBody = q.Length > 7 && q[7] == "araba" && car != null ? car.transform : null; } if (cam != null) cam.enabled = !eyeOn; break;
+                    case "komut": yield return SenaryoEk(q); break;
+                    default: Debug.Log("[Senaryo] bilinmeyen " + q[0]); break;
+                }
+            }
+            Debug.Log("[Senaryo] bitti hata=" + errors); yield return new WaitForSecondsRealtime(0.4f); Application.Quit();
+        }
+        Vector3 stage; bool eyeOn; Vector3 eyeAt, eyeTo; Transform eyeBody;
+        void LateUpdate() { if (!eyeOn) return; Camera c = Camera.main; if (c == null) return; Vector3 o = eyeBody != null ? eyeBody.position : stage; c.transform.position = o + eyeAt; c.transform.rotation = Quaternion.LookRotation(eyeTo - eyeAt); c.fieldOfView = 45f; }
+        IEnumerator SenaryoEk(string[] q) { yield break; }
+    }
+
     /// <summary>QA: -vcFpTest=prefix photographs every gun and every car from the own eyes (-vcFpOnly=ak47,sedan,third for some of them).</summary>
     public class FpTest : MonoBehaviour
     {

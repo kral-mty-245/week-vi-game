@@ -696,6 +696,64 @@ namespace ViceCity
             float r = Mathf.Sqrt(x * x + y * y); quarter = b != null && b.t == "eski" ? "ESKİ ŞEHİR" : b != null && b.t == "meydan" && r < 130f && best < 60f * 60f ? "SİS MEYDANI" : r < 235f ? "MERKEZ" : y > 300f ? "TEPE MAHALLESİ" : y < -350f ? "AŞAĞI MAHALLE" : x > 0f ? "GÜNDOĞDU" : "ÇARŞI MAHALLESİ"; if (r > 660f) { street = ""; quarter = "YEŞİL KUŞAK"; } return street + quarter;
         }
 
+        // ---- the way through the streets (GPS)
+        static float Near(Sok s, float x, float y, out int seg, out float t)
+        {
+            float best = 1e18f; seg = 0; t = 0f; for (int i = 0; i + 3 < s.p.Length; i += 2) { float ax = s.p[i], ay = s.p[i + 1], dx = s.p[i + 2] - ax, dy = s.p[i + 3] - ay, k = Mathf.Clamp01(((x - ax) * dx + (y - ay) * dy) / Mathf.Max(0.0001f, dx * dx + dy * dy)), u = ax + dx * k - x, v = ay + dy * k - y, m = u * u + v * v; if (m < best) { best = m; seg = i / 2; t = k; } } return best;
+        }
+        static Vector2 At(Sok s, int i) { return new Vector2(s.p[i * 2], s.p[i * 2 + 1]); }
+        static float Len(Sok s) { float l = 0f; for (int i = 0; i + 1 < s.p.Length / 2; i++) l += Vector2.Distance(At(s, i), At(s, i + 1)); return l; }
+        static float LenTo(Sok s, int seg, float t) { float l = 0f; for (int i = 0; i < seg; i++) l += Vector2.Distance(At(s, i), At(s, i + 1)); return l + Vector2.Distance(At(s, seg), At(s, seg + 1)) * t; }
+        /// <summary>The shortest way along the streets of NOMI City, as points in the world. Both ends snap to the nearest street.</summary>
+        public static bool FindRoute(Vector3 from, Vector3 to, System.Collections.Generic.List<Vector3> o)
+        {
+            if (!On) return false; Ag g = Net(); if (g == null || g.yol == null) return false; from -= Offset; Vector3 goal = to; to -= Offset; int ea = -1, eb = -1, sa = 0, sb = 0; float ta = 0f, tb = 0f, ba = 1e18f, bb = 1e18f;
+            for (int e = 0; e < g.yol.Length; e++) { int s; float t, d = Near(g.yol[e], -from.x, -from.z, out s, out t); if (d < ba) { ba = d; ea = e; sa = s; ta = t; } d = Near(g.yol[e], -to.x, -to.z, out s, out t); if (d < bb) { bb = d; eb = e; sb = s; tb = t; } }
+            if (ea < 0 || eb < 0) return false; System.Collections.Generic.List<Vector2> w = new System.Collections.Generic.List<Vector2>(); Sok A = g.yol[ea], B = g.yol[eb]; float la = LenTo(A, sa, ta), lb = LenTo(B, sb, tb), LA = Len(A), LB = Len(B); Vector2 pa = Vector2.Lerp(At(A, sa), At(A, sa + 1), ta), pb = Vector2.Lerp(At(B, sb), At(B, sb + 1), tb);
+            int n = g.dugum.Length; float[] cost = new float[n]; int[] via = new int[n]; bool[] done = new bool[n]; for (int i = 0; i < n; i++) { cost[i] = 1e18f; via[i] = -1; } cost[A.a] = la; cost[A.b] = Mathf.Min(cost[A.b], LA - la);
+            float[] len = new float[g.yol.Length]; for (int e = 0; e < len.Length; e++) len[e] = Len(g.yol[e]) * (g.yol[e].k == "e" ? 1.35f : g.yol[e].k == "a" ? 0.9f : 1f);   // rather the wide streets than the alleys
+            for (int k = 0; k < n; k++)
+            {
+                int c = -1; for (int i = 0; i < n; i++) if (!done[i] && cost[i] < 1e17f && (c < 0 || cost[i] < cost[c])) c = i; if (c < 0) break; done[c] = true;
+                for (int e = 0; e < g.yol.Length; e++) { Sok s = g.yol[e]; int q = s.a == c ? s.b : s.b == c ? s.a : -1; if (q >= 0 && cost[c] + len[e] < cost[q]) { cost[q] = cost[c] + len[e]; via[q] = e; } }
+            }
+            float viaA = cost[B.a] + lb, viaB = cost[B.b] + LB - lb; w.Add(pa);
+            if (ea == eb && Mathf.Abs(la - lb) <= Mathf.Min(viaA, viaB) + 0.01f) { if (la < lb) for (int i = sa + 1; i <= sb; i++) w.Add(At(A, i)); else for (int i = sa; i > sb; i--) w.Add(At(A, i)); }
+            else
+            {
+                int at = viaA < viaB ? B.a : B.b; if (cost[at] > 1e17f) return false; System.Collections.Generic.List<int> way = new System.Collections.Generic.List<int>(); int c = at; while (via[c] >= 0 && way.Count < n) { way.Add(via[c]); Sok s = g.yol[via[c]]; c = s.a == c ? s.b : s.a; } way.Reverse();
+                if (c == A.a && (c != A.b || la <= LA - la)) for (int i = sa; i >= 0; i--) w.Add(At(A, i)); else for (int i = sa + 1; i < A.p.Length / 2; i++) w.Add(At(A, i));
+                foreach (int e in way) { Sok s = g.yol[e]; int m = s.p.Length / 2; if (s.a == c) { for (int i = 0; i < m; i++) w.Add(At(s, i)); c = s.b; } else { for (int i = m - 1; i >= 0; i--) w.Add(At(s, i)); c = s.a; } }
+                if (at == B.a) for (int i = 0; i <= sb; i++) w.Add(At(B, i)); else for (int i = B.p.Length / 2 - 1; i > sb; i--) w.Add(At(B, i));
+            }
+            w.Add(pb); o.Add(from + Offset); Vector2 last = Vector2.one * 1e6f;
+            for (int i = 0; i < w.Count; i++)
+            {
+                if ((w[i] - last).sqrMagnitude < 1f) continue; if (i > 0 && i + 1 < w.Count) { Vector2 u = (w[i] - last).normalized, v = (w[i + 1] - w[i]).normalized; if (Vector2.Dot(u, v) > 0.9995f && (w[i] - last).sqrMagnitude < 60f * 60f) continue; }
+                last = w[i]; o.Add(Offset + L0(w[i].x, w[i].y) + Vector3.up * 0.05f);
+            }
+            goal.y = Mathf.Max(goal.y, Offset.y); o.Add(goal); return true;
+        }
+
+        // ---- what the map shows
+        public const ShopKind SightKind = (ShopKind)1002, SquareKind = (ShopKind)1003;
+        static System.Collections.Generic.List<ShopInstance> places;
+        public static System.Collections.Generic.List<ShopInstance> MapPlaces
+        {
+            get
+            {
+                if (places != null) return places; places = new System.Collections.Generic.List<ShopInstance>();
+                Put(SightKind, "Sis Anıtı", 14f, -14f); Put(SightKind, "Saat Kulesi", 155f, -196f); Put(SightKind, "Sis Düdüğü Feneri", 206f, -1096f); Put(SightKind, "Körfez Dönme Dolabı", 661f, -962f); Put(SightKind, "Altın Sahil", 620f, -786f); Put(SightKind, "Eski Şehir", -424f, -180f);
+                Put(SightKind, "Konteyner Terminali", -300f, -878f); Put(SightKind, "Balık Hali", 52f, -792f); Put(OrtakoyMap.MosqueKind, "Eski Şehir Camii", -544f, -12f); Put(ShopKind.Marina, "Körfez Marina", 424f, -790f);
+                Put(SquareKind, "Sis Meydanı", -62f, -29f); Put(SquareKind, "Gündoğdu Meydanı", 482f, 318f); Put(SquareKind, "Aşağı Mahalle Meydanı", 330f, -396f); Put(SquareKind, "Tepe Meydanı", -410f, 385f); Put(OrtakoyMap.ParkKind, "Havuzlu Park", -159f, -380f); Put(OrtakoyMap.ParkKind, "Tepe Parkı", 204f, 476f);
+                return places;
+            }
+        }
+        static void Put(ShopKind k, string name, float x, float y) { Vector3 p = Offset + L0(x, y); places.Add(new ShopInstance { kind = k, name = name, zone = "NOMI City", center = p, entrance = p, landmark = true }); }
+        public static readonly string[] QuarterNames = { "MERKEZ", "TEPE MAHALLESİ", "AŞAĞI MAHALLE", "GÜNDOĞDU", "ÇARŞI MAHALLESİ", "ESKİ ŞEHİR", "SİSLİ LİMAN", "ALTIN SAHİL", "SİS KÖRFEZİ" };
+        static readonly float[] quarterAt = { 60f, 110f, 0f, 430f, 90f, -480f, 440f, 60f, -230f, 170f, -424f, -120f, -200f, -780f, 640f, -700f, 380f, -1010f };
+        public static Vector3 QuarterAt(int i) { return Offset + L0(quarterAt[i * 2], quarterAt[i * 2 + 1]); }
+
         // ---- traffic: every lane is a line, junctions are short lines between two lanes; one side goes at a time
         class Mover { public Transform t; public Transform[] wheels; public Quaternion[] rest; public float s, v, max, len, r, roll, stuck; public int hint; public Mover next; public Rigidbody rb; public Lane lane, go; public Turn way; }
         class Lane : Road { public int from, to, side, edge, gate; public float weight; public bool alley; public Turn turn; public readonly System.Collections.Generic.List<Turn> outs = new System.Collections.Generic.List<Turn>(); }
@@ -930,9 +988,9 @@ namespace ViceCity
     /// </summary>
     public partial class NomiCity
     {
-        const WeatherType C0 = WeatherType.Clear, C1 = WeatherType.Cloudy, Lo = WeatherType.Lodos, Ra = WeatherType.Rain;
+        const WeatherType C0 = WeatherType.Clear, C1 = WeatherType.Cloudy, Lo = WeatherType.Lodos, Ra = WeatherType.Rain, Sn = WeatherType.Snow;
         /// <summary>What the sky does by itself: mostly calm, big disasters are rare.</summary>
-        public static readonly WeatherType[] Pool = { C0, C0, C0, C0, C0, C0, C0, C0, C0, C0, C0, C0, C1, C1, C1, C1, C1, C1, Lo, Lo, Lo, Lo, Lo, Lo, Ra, Ra, Ra, Ra, Ra, WeatherType.Storm, WeatherType.Storm, WeatherType.Fog, WeatherType.Fog, WeatherType.Hail, WeatherType.Dust, WeatherType.Meteor, WeatherType.Meteor, WeatherType.Tornado, WeatherType.Quake, WeatherType.Flood };
+        public static readonly WeatherType[] Pool = { C0, C0, C0, C0, C0, C0, C0, C0, C0, C0, C0, C0, C1, C1, C1, C1, C1, C1, Lo, Sn, Sn, Sn, Sn, Sn, Sn, Sn, Sn, WeatherType.Blizzard, Ra, Ra, Ra, Ra, Ra, WeatherType.Storm, WeatherType.Storm, WeatherType.Fog, WeatherType.Fog, WeatherType.Hail, WeatherType.Dust, WeatherType.Meteor, WeatherType.Meteor, WeatherType.Tornado, WeatherType.Quake, WeatherType.Flood };
         public float wind = 0.2f, hail, snow, flood, dust, twist, quake, bow, meteor, fall, power = 1f, windYaw = 38f; public Material[] fxMats; public WeatherType kind = WeatherType.Clear;
         float hailLie, phase, quakeClock, quakeNow, dark, boltAz, boltSeed, bolt, slow = 1f, orbitTimer, looseTimer, topTimer; Vector2 air; Vector3 camWas, topAt = Vector3.one * 1e6f, foot; Vector2 dir = Vector2.right;
         GameObject fx, rainGo, hailGo, splashGo, bitsGo, floodGo, twistGo; Camera topCam; RenderTexture top; AudioSource windSnd, deepSnd;

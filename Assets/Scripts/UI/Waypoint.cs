@@ -186,6 +186,7 @@ namespace ViceCity
         void Plan(Vector3 from)
         {
             route.Clear();
+            if (NomiCity.On) { if (!NomiCity.FindRoute(from, target, route)) { route.Clear(); route.Add(from); route.Add(target); } return; }
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null && OrtakoyMap.I.FindRoute(from, target, route)) return;
             if (!OrtakoyMap.PlayerInside && RoadGraph.Route(from, target, route)) return;
             route.Clear();

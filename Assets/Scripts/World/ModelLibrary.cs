@@ -451,7 +451,39 @@ namespace ViceCity
                 string js = System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadUInt16()));
                 foreach (string line in js.Split('\n')) { int e = line.IndexOf('='); if (e > 0) d.meta[line.Substring(0, e)] = line.Substring(e + 1).Trim(); }
             }
-            return d;
+            Loosen(d); return d;
+        }
+
+        // ---- things that can break off: the mirrors are cut out of the door meshes, the lamps become a left and a right one
+        static void Loosen(Data d)
+        {
+            foreach (Part p in d.parts.ToArray())
+            {
+                if (p.lod != 0) continue; bool door = p.kind == 0 && (p.name == "kapiSol" || p.name == "kapiSag"), lamp = p.name == "lambacam" || p.name == "stopcam" || p.name == "stop"; if (!door && !lamp) continue;
+                Vector3[] v = p.mesh.vertices; int[] t = p.mesh.triangles; List<int> a = new List<int>(), b = new List<int>();
+                if (lamp)
+                {
+                    for (int i = 0; i < t.Length; i += 3) { List<int> to = v[t[i]].x + v[t[i + 1]].x + v[t[i + 2]].x + p.pivot.x * 3f < 0f ? a : b; to.Add(t[i]); to.Add(t[i + 1]); to.Add(t[i + 2]); }
+                    if (a.Count == 0 || b.Count == 0) continue; d.parts.Remove(p); d.parts.Add(Cut(p, a, p.name + "Sol", p.pivot)); d.parts.Add(Cut(p, b, p.name + "Sag", p.pivot)); continue;
+                }
+                // pieces of the mesh that hang together (corners at the same place count as one)
+                Dictionary<Vector3Int, int> at = new Dictionary<Vector3Int, int>(); int[] id = new int[v.Length], up = new int[v.Length]; for (int i = 0; i < v.Length; i++) { Vector3Int k = Vector3Int.RoundToInt(v[i] / 0.0015f); int q; if (!at.TryGetValue(k, out q)) at[k] = q = i; id[i] = q; up[i] = i; }
+                System.Func<int, int> root = null; root = x => { while (up[x] != x) { up[x] = up[up[x]]; x = up[x]; } return x; };
+                for (int i = 0; i < t.Length; i += 3) { int r0 = root(id[t[i]]); up[root(id[t[i + 1]])] = r0; up[root(id[t[i + 2]])] = root(r0); }
+                Dictionary<int, Bounds> box = new Dictionary<int, Bounds>(); float far = 0f;
+                for (int i = 0; i < t.Length; i++) { int r = root(id[t[i]]); Vector3 c = v[t[i]] + p.pivot; Bounds bb; if (box.TryGetValue(r, out bb)) bb.Encapsulate(c); else bb = new Bounds(c, Vector3.zero); box[r] = bb; far = Mathf.Max(far, Mathf.Abs(c.x)); }
+                Bounds all = new Bounds(); bool any = false; HashSet<int> mirror = new HashSet<int>();
+                foreach (KeyValuePair<int, Bounds> k in box) { Vector3 s = k.Value.size; if (s.x < 0.12f || s.x > 0.25f || s.y > 0.38f || s.z > 0.14f || Mathf.Max(Mathf.Abs(k.Value.min.x), Mathf.Abs(k.Value.max.x)) < far - 0.04f || k.Value.center.y < 0.7f) continue; mirror.Add(k.Key); if (any) all.Encapsulate(k.Value); else { all = k.Value; any = true; } }
+                if (!any) continue; for (int i = 0; i < t.Length; i += 3) { List<int> to = mirror.Contains(root(id[t[i]])) ? a : b; to.Add(t[i]); to.Add(t[i + 1]); to.Add(t[i + 2]); }
+                Part m = Cut(p, a, p.name == "kapiSol" ? "aynaSol" : "aynaSag", all.center); p.mesh.triangles = b.ToArray(); d.parts.Add(m);
+            }
+        }
+        static Part Cut(Part p, List<int> tri, string name, Vector3 pivot)
+        {
+            Vector3[] v = p.mesh.vertices, n = p.mesh.normals; Color32[] c = p.mesh.colors32; List<Vector4> uv = new List<Vector4>(); p.mesh.GetUVs(0, uv); Dictionary<int, int> map = new Dictionary<int, int>();
+            List<Vector3> v2 = new List<Vector3>(), n2 = new List<Vector3>(); List<Color32> c2 = new List<Color32>(); List<Vector4> u2 = new List<Vector4>(); int[] ix = new int[tri.Count];
+            for (int i = 0; i < ix.Length; i++) { int q; if (!map.TryGetValue(tri[i], out q)) { q = v2.Count; map[tri[i]] = q; v2.Add(v[tri[i]] + p.pivot - pivot); n2.Add(n[tri[i]]); c2.Add(c[tri[i]]); if (uv.Count > 0) u2.Add(uv[tri[i]]); } ix[i] = q; }
+            Mesh m = new Mesh { name = name + "_0" }; m.SetVertices(v2); m.SetNormals(n2); m.SetColors(c2); if (u2.Count > 0) m.SetUVs(0, u2); m.SetTriangles(ix, 0); m.RecalculateBounds(); return new Part { name = name, lod = p.lod, kind = p.kind, pivot = pivot, mesh = m };
         }
         static Vector3 V3(System.IO.BinaryReader r) { float x = r.ReadSingle(), y = r.ReadSingle(), z = r.ReadSingle(); return new Vector3(x, y, z); }
 
@@ -536,7 +568,7 @@ namespace ViceCity
     public class CarBody : MonoBehaviour
     {
         class Pane { public string name; public GameObject go; public MeshRenderer r; public Mesh mesh; public Vector3 mid; public int state, holes; }
-        CarModels.Data data; Transform car, steer, hood; GameObject engine; MeshRenderer tail;
+        CarModels.Data data; Transform car, steer, hood; GameObject engine; readonly List<MeshRenderer> tails = new List<MeshRenderer>();
         readonly List<Renderer> painted = new List<Renderer>(); readonly List<Pane> panes = new List<Pane>();
         Vector3 steerAxis; float steerNow, hoodNow, hoodVel; bool hoodLoose, braking;
         public Transform DoorL, DoorR; public Color PaintColor;
@@ -566,8 +598,9 @@ namespace ViceCity
             foreach (CarModels.Part p in d.parts)
             {
                 if (p.name.StartsWith("teker") || p.kind != 0 && p.kind != 2) continue;
+                Transform holder0; if (p.name.StartsWith("ayna") && hang.TryGetValue(p.name == "aynaSol" ? "kapiSol" : "kapiSag", out holder0)) { MeshRenderer q = Add(holder0, p, p.pivot - at[holder0.name], paint, true); lod[0].Add(q); painted.Add(q); bits.Add(new Bit { name = p.name, r = q, t = q.transform, mesh = p.mesh, mid = p.pivot, side = p.pivot.x < 0f ? -1 : 1, kind = 0 }); continue; }
                 MeshRenderer r = Add(car, p, p.pivot, p.kind == 2 ? CarModels.Tail(false) : paint, p.name != "motor" && p.name != "direksiyon" && p.kind != 2);
-                lod[p.lod].Add(r); if (p.kind != 2) painted.Add(r); else tail = r;
+                lod[p.lod].Add(r); if (p.kind != 2) painted.Add(r); else { tails.Add(r); if (p.lod == 0) bits.Add(new Bit { name = p.name, r = r, t = r.transform, mesh = p.mesh, mid = p.pivot + p.mesh.bounds.center, side = p.pivot.x + p.mesh.bounds.center.x < 0f ? -1 : 1, kind = 2 }); }
                 if (p.lod != 0) continue;
                 if (p.name == "kaput") hood = r.transform;
                 else if (p.name == "direksiyon") steer = r.transform;
@@ -582,6 +615,7 @@ namespace ViceCity
                 string on = p.name == "camSol" ? "kapiSol" : p.name == "camSag" ? "kapiSag" : p.name == "camArka" ? "bagaj" : ""; Transform h;
                 hang.TryGetValue(on, out h);
                 MeshRenderer r = Add(h != null ? h : car, p, h != null ? p.pivot - at[on] : p.pivot, CarModels.Glass(p.kind), false); lod[p.lod].Add(r);
+                if (p.kind > 1 && p.lod == 0) bits.Add(new Bit { name = p.name, r = r, t = r.transform, mesh = p.mesh, mid = p.pivot + p.mesh.bounds.center, side = p.pivot.x + p.mesh.bounds.center.x < 0f ? -1 : 1, kind = p.kind });
                 if (p.kind == 1) panes.Add(new Pane { name = p.name, go = r.gameObject, r = r, mesh = p.mesh, mid = p.pivot + p.mesh.bounds.center });
             }
             float tilt = d.F("direksiyonEgim", 24f) * Mathf.Deg2Rad; steerAxis = new Vector3(0f, Mathf.Sin(tilt), -Mathf.Cos(tilt));
@@ -622,6 +656,12 @@ namespace ViceCity
         public Vector3 Seat { get { return car.TransformPoint(data.V("surucu", new Vector3(-0.36f, 0.34f, -0.37f)) + Vector3.up * (Astride ? 0f : 0.2f * SeatScale)); } }   // the sitting clip sinks the hips by 0.46
         public Quaternion SeatRotation { get { return car.rotation; } }
         public Transform Car { get { return car; } }
+        /// <summary>Somebody who is not the player sits down on a seat (0 driver, 1 beside): same size and pose as the driver.</summary>
+        public static void SitIn(CarBody b, Transform t, CharacterRig rig, int seat)
+        {
+            float k = b.SeatScale; t.SetParent(b.car, false); t.localScale = Vector3.one * k; t.localRotation = Quaternion.identity; t.localPosition = b.SeatLocal(seat) + Vector3.up * ((b.Astride ? 0f : 0.2f * k) - 0.98f * k);
+            rig.anim.SetMove(0f, true); rig.anim.SetSeated(true, b.Astride ? 26f : 8f);
+        }
         public int Seats { get { return Mathf.Max(1, (int)data.F("kisi", 1f)); } }
         static readonly Dictionary<string, float> backRow = new Dictionary<string, float> { { "luxury", 0.9f }, { "suv", 0.93f }, { "minivan", 0.9f }, { "pickup", 0.64f }, { "firetruck", 1.1f } };
         /// <summary>Hips in the car's own space: 0 driver, 1 beside the driver, 2 and 3 behind.</summary>
@@ -711,6 +751,11 @@ namespace ViceCity
                 MaterialPropertyBlock m = new MaterialPropertyBlock(); m.SetFloat(CrackId, 1f); m.SetVector(HitId, new Vector4(q.x + 0.5f, (flat ? q.z : q.y) + 0.5f, 0f, 0f)); p.r.SetPropertyBlock(m);
                 Vector3 wn = t.TransformDirection(n.normalized); if (Vector3.Dot(wn, dir) > 0f) wn = -wn; CarShot.Hole(t, at, wn, true, 1f);
             }
+            foreach (Bit b in bits)
+            {
+                if (b.gone || b.kind == 2 || !b.r.gameObject.activeInHierarchy) continue; float d = max + 0.1f; Vector3 n = Vector3.up; if (!Cross(b.mesh, b.t.InverseTransformPoint(ray.origin), b.t.InverseTransformDirection(ray.direction), ref d, ref n)) continue;
+                Break(b, dir * 2.5f + Vector3.up); gone |= b.kind != 0;
+            }
             return gone;
         }
         /// <summary>Upper edge of the windscreen, in car space.</summary>
@@ -730,13 +775,95 @@ namespace ViceCity
         public void Tick(float steerDeg, bool brake, float speed, float dt)
         {
             if (steer != null) { steerNow = Mathf.Lerp(steerNow, steerDeg * data.F("direksiyonKat", 3.4f), 1f - Mathf.Exp(-12f * dt)); steer.localRotation = Quaternion.AngleAxis(-steerNow, steerAxis); }
-            if (brake != braking && tail != null) { braking = brake; tail.sharedMaterial = CarModels.Tail(brake); }
+            if (brake != braking) { braking = brake; foreach (MeshRenderer q in tails) if (q != null) q.sharedMaterial = CarModels.Tail(brake && !TailDead(q)); }
             if (hood != null && hoodLoose && dt > 0f)
             {
                 // the lock is broken: the wind lifts the bonnet and shakes it
                 float h = Mathf.Min(dt, 0.04f), want = 16f + Mathf.Clamp(speed, 0f, 45f) * 0.75f + Mathf.Sin(Time.time * 23f) * Mathf.Min(6f, speed * 0.25f);
                 hoodVel += ((want - hoodNow) * 60f - hoodVel * 7f) * h; hoodNow = Mathf.Clamp(hoodNow + hoodVel * h, 0f, 62f); hood.localRotation = Quaternion.Euler(-hoodNow, 0f, 0f);
             }
+        }
+
+        // ---- what breaks off: mirrors, lamps, doors, the bonnet
+        class Bit { public string name; public MeshRenderer r; public Transform t; public Mesh mesh; public Vector3 mid; public int side, kind; public bool gone; }
+        class Door { public Transform t; public int side; public float ang, vel; public bool open, gone; }
+        readonly List<Bit> bits = new List<Bit>(); List<Door> doors; bool hoodGone; Vector3 lastVel; float hoodTime; static readonly Collider[] near = new Collider[12];
+        public const float DoorWide = 74f;
+        List<Door> Doors() { if (doors == null) { doors = new List<Door>(); if (DoorL != null) doors.Add(new Door { t = DoorL, side = -1 }); if (DoorR != null) doors.Add(new Door { t = DoorR, side = 1 }); } return doors; }
+        Door DoorOf(int side) { foreach (Door d in Doors()) if (d.side == side) return d; return null; }
+        bool TailDead(MeshRenderer q) { foreach (Bit b in bits) if (b.kind == 2 && b.r == q) return b.gone; return false; }
+        public float DoorAngle { get { Door d = DoorOf(-1); return d != null && d.open ? d.ang : 0f; } }
+        public bool DoorGone { get { Door d = DoorOf(-1); return d != null && d.gone; } }
+        /// <summary>The driver's door is not closed: from now on it swings by itself (it shuts when the car pulls away forwards).</summary>
+        public void LeaveDoor(float angle) { Door d = DoorOf(-1); if (d == null || d.gone) return; d.open = true; d.ang = angle; d.vel = 0f; }
+        /// <summary>Somebody takes hold of the driver's door.</summary>
+        public void TakeDoor() { Door d = DoorOf(-1); if (d != null) d.open = false; }
+        /// <summary>Broken headlamp glass: 0 none, 1 one side, 2 both.</summary>
+        public int LampsOut { get { int n = 0; foreach (Bit b in bits) if (b.kind == 3 && b.gone) n++; return n; } }
+        public string BitState { get { string s = ""; foreach (Bit b in bits) if (b.gone) s += b.name + " "; foreach (Door d in Doors()) s += (d.side < 0 ? "kapiSol" : "kapiSag") + (d.gone ? "=koptu " : d.open ? "=" + d.ang.ToString("0") + " " : "=kapali "); return s + (hoodGone ? "kaput=koptu" : ""); } }
+
+        void Break(Bit b, Vector3 velocity)
+        {
+            if (b.gone) return; b.gone = true; Camera cam = Camera.main; bool seen = cam == null || (cam.transform.position - b.t.position).sqrMagnitude < 80f * 80f;
+            if (b.kind == 0) { if (seen) CarPiece.Drop(b.t, velocity, GetComponentsInChildren<Collider>(), 1.2f); if (AudioManager.I != null && seen) AudioManager.I.PlaySfx(Sfx.GlassBreak, b.t.position, 0.45f, 1.35f); b.r.gameObject.SetActive(false); }
+            else if (b.kind == 2) b.r.sharedMaterial = CarModels.Tail(false);
+            else { if (seen) { GlassBurst.Make(b.mesh, b.t, velocity); if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.GlassBreak, b.t.position, 0.5f, 1.2f); } b.r.gameObject.SetActive(false); }
+        }
+        void Tear(Door d, Vector3 velocity)
+        {
+            if (d.gone) return; d.gone = true; d.open = false; CarPiece.Drop(d.t, velocity, GetComponentsInChildren<Collider>(), 22f); d.t.gameObject.SetActive(false); if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.CarCrash, d.t.position, 0.7f, 1.25f);
+        }
+
+        /// <summary>A knock at `world` (m/s into the car): what sits there gets loose. Much smaller knocks than those that dent the body are enough.</summary>
+        public void HitParts(Vector3 world, float impact, Vector3 velocity)
+        {
+            if (car == null) return; Vector3 l = car.InverseTransformPoint(world); Vector3 fly = velocity * 0.55f + Vector3.up * 1.6f;
+            foreach (Bit b in bits)
+            {
+                if (b.gone) continue; float dx = l.x - b.mid.x, dz = l.z - b.mid.z, d = Mathf.Sqrt(dx * dx + dz * dz); bool same = l.x * b.side > 0f;
+                if (b.kind == 0) { if (same && Mathf.Abs(dz) < 0.55f && Mathf.Abs(l.x) > Mathf.Abs(b.mid.x) - 0.3f && impact > 3f || same && Mathf.Abs(l.x) > Mathf.Abs(b.mid.x) - 0.3f && impact > 12f && Random.value < 0.6f || impact > 20f && Random.value < 0.45f) Break(b, fly + car.right * (b.side * 1.5f)); }
+                else if (l.z * b.mid.z > 0f && Mathf.Abs(l.z) > Mathf.Abs(b.mid.z) - 0.7f && (d < 0.75f && impact > 5f || impact > 8f && same && d < 1.1f || impact > 13f && (same || impact > 18f))) Break(b, fly * 0.6f);
+            }
+            float hw = 0f; foreach (Bit b in bits) if (b.kind == 0) hw = Mathf.Max(hw, Mathf.Abs(b.mid.x)); if (hw < 0.1f) hw = 0.9f;
+            foreach (Door d in Doors())
+            {
+                if (d.gone) continue; bool atDoor = l.x * d.side > hw - 0.35f && Mathf.Abs(l.z - (d.t.localPosition.z - 0.5f)) < 1f;
+                if (d.open && impact > 9f && atDoor) Tear(d, fly); else if (atDoor && impact > 23f && Random.value < 0.6f) Tear(d, fly); else if (!d.open && (atDoor && impact > 13f || impact > 25f) && Random.value < 0.4f) { d.open = true; d.ang = 8f; d.vel = 160f; }
+            }
+            if (hoodLoose && !hoodGone && l.z > 0.9f && impact > 17f) DropHood(velocity);
+        }
+        void DropHood(Vector3 velocity) { if (hood == null || hoodGone) return; hoodGone = true; CarPiece.Drop(hood, velocity * 0.6f + Vector3.up * 5f, GetComponentsInChildren<Collider>(), 16f); hood.gameObject.SetActive(false); if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.CarCrash, hood.position, 0.6f, 1.3f); }
+
+        /// <summary>The nearest thing within r that is neither this car, nor the ground, nor a person.</summary>
+        Collider Touch(Vector3 at, float r)
+        {
+            int n = Physics.OverlapSphereNonAlloc(at, r, near, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer)), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++) { Collider c = near[i]; if (c.transform.IsChildOf(transform) || c.attachedRigidbody != null && c.attachedRigidbody.mass < 60f || c is TerrainCollider || c.GetComponentInParent<PlayerController>() != null) continue; return c; }
+            return null;
+        }
+
+        /// <summary>Every physics step of a car that is driven: open doors swing, and what sticks out of the body can be knocked off.</summary>
+        public void Swing(Rigidbody rb, bool driven, float dt)
+        {
+            if (car == null || rb == null || dt <= 0f) return; Vector3 w = rb.linearVelocity, v = transform.InverseTransformDirection(w), a = transform.InverseTransformDirection(w - lastVel) / dt; lastVel = w; if (a.sqrMagnitude > 60f * 60f) a = a.normalized * 60f; float speed = w.magnitude;
+            if (driven && speed > 3f)
+                foreach (Bit b in bits) if (!b.gone && b.kind == 0 && b.t.gameObject.activeInHierarchy && Touch(b.t.TransformPoint(new Vector3(b.side * 0.05f, 0f, 0f)), 0.085f) != null) { Break(b, w * 0.35f + Vector3.up * 1.5f - car.right * (b.side * 0.8f)); PadSupport.Rumble(0.25f, 0.4f, 0.12f); }
+            foreach (Door d in Doors())
+            {
+                if (!d.open || d.gone) continue; float s = Mathf.Sin(d.ang * Mathf.Deg2Rad), c = Mathf.Cos(d.ang * Mathf.Deg2Rad);
+                // inertia of the leaf (hinged in front), the wind, a little friction
+                float acc = -a.z * s * 62f + a.x * -d.side * c * 62f - v.z * Mathf.Abs(v.z) * s * 1.1f - d.vel * 2.2f; if (Mathf.Abs(d.vel) < 6f && Mathf.Abs(acc) < 40f) acc = -d.vel * 10f;
+                d.vel = Mathf.Clamp(d.vel + acc * dt, -520f, 520f); d.ang += d.vel * dt; if (d.ang > DoorWide) { d.ang = DoorWide; d.vel *= -0.25f; }
+                if (d.ang < 1.5f) { if (d.vel < -25f || speed < 1f) { d.ang = 0f; if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.CarDoor, d.t.position, 0.9f); d.open = false; d.vel = 0f; } else { d.ang = 1.5f; d.vel = Mathf.Abs(d.vel) * 0.2f; } }
+                d.t.localRotation = Quaternion.Euler(0f, d.side < 0 ? d.ang : -d.ang, 0f);
+                if (d.ang > 14f && speed > 0.8f)
+                {
+                    Bounds bb = d.t.GetComponent<MeshFilter>().sharedMesh.bounds; bool hit = false; for (int k = 0; k < 2 && !hit; k++) hit = Touch(d.t.TransformPoint(new Vector3(bb.center.x, Mathf.Lerp(bb.min.y, bb.max.y, 0.45f), Mathf.Lerp(bb.max.z, bb.min.z, k == 0 ? 0.92f : 0.55f))), 0.12f) != null;
+                    // backwards the leaf is bent against its hinges and comes off, forwards it is only slammed shut
+                    if (hit && v.z < -1f) Tear(d, w * 0.4f + Vector3.up * 1.2f + car.right * (d.side * 1.6f)); else if (hit && v.z > 0.8f) d.vel = -Mathf.Max(260f, v.z * 60f);
+                }
+            }
+            if (hoodLoose && !hoodGone) { hoodTime = v.z > 36f ? hoodTime + dt : 0f; if (hoodTime > 1.6f) DropHood(w); }
         }
 
         public void PopHood() { if (hood == null || hoodLoose) return; hoodLoose = true; hoodVel = 160f; if (engine != null) engine.SetActive(true); }
@@ -782,6 +909,8 @@ namespace ViceCity
         public void Fix()
         {
             foreach (Pane p in panes) { p.state = p.holes = 0; p.r.SetPropertyBlock(null); p.go.SetActive(true); foreach (Transform h in p.go.transform) if (h.name == "BulletHole") Destroy(h.gameObject); }
+            foreach (Bit b in bits) { b.gone = false; b.r.gameObject.SetActive(true); } hoodGone = false; if (hood != null) hood.gameObject.SetActive(true); foreach (MeshRenderer q in tails) if (q != null) q.sharedMaterial = CarModels.Tail(braking);
+            foreach (Door q in Doors()) { q.open = q.gone = false; q.ang = q.vel = 0f; q.t.gameObject.SetActive(true); q.t.localRotation = Quaternion.identity; }
             Lean(0f, 0f);
             hoodLoose = false; hoodNow = hoodVel = 0f; if (hood != null) hood.localRotation = Quaternion.identity; if (engine != null) engine.SetActive(false);
         }
@@ -790,7 +919,26 @@ namespace ViceCity
         {
             foreach (Pane p in panes) { p.state = 2; p.go.SetActive(false); }
             PopHood(); foreach (Renderer r in painted) if (r != null) r.sharedMaterial = CarModels.Burnt;
-            if (tail != null) tail.sharedMaterial = CarModels.Burnt;
+            foreach (MeshRenderer q in tails) if (q != null) q.sharedMaterial = CarModels.Burnt;
+        }
+    }
+
+    /// <summary>A part of a car lying about: a real rigid body with the part's own shape, cleared away after a while.</summary>
+    public static class CarPiece
+    {
+        static readonly Queue<GameObject> all = new Queue<GameObject>();
+        public static GameObject Drop(Transform part, Vector3 velocity, Collider[] own, float mass)
+        {
+            GameObject g = Object.Instantiate(part.gameObject, part.position, part.rotation); g.name = "CarPiece"; g.transform.localScale = part.lossyScale; g.SetActive(true); Bounds b = new Bounds(); bool any = false;
+            foreach (MeshFilter f in g.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (f.sharedMesh == null || !f.gameObject.activeInHierarchy) continue; Bounds m = f.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++) { Vector3 q = g.transform.InverseTransformPoint(f.transform.TransformPoint(m.center + Vector3.Scale(m.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i >> 1 & 2) - 1)))); if (any) b.Encapsulate(q); else { b = new Bounds(q, Vector3.zero); any = true; } }
+            }
+            foreach (Collider c in g.GetComponentsInChildren<Collider>(true)) Object.Destroy(c); BoxCollider box = g.AddComponent<BoxCollider>(); box.center = b.center; box.size = Vector3.Max(b.size * 0.92f, Vector3.one * 0.03f); foreach (Transform t in g.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 2;
+            if (own != null) foreach (Collider c in own) if (c != null && c.enabled && c.gameObject.activeInHierarchy) Physics.IgnoreCollision(box, c);
+            Rigidbody r = g.AddComponent<Rigidbody>(); r.mass = mass; r.interpolation = RigidbodyInterpolation.Interpolate; r.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative; r.linearVelocity = velocity; r.angularVelocity = Random.insideUnitSphere * (mass > 10f ? 3.5f : 11f); r.linearDamping = 0.1f; r.angularDamping = 0.35f;
+            all.Enqueue(g); while (all.Count > 24) { GameObject old = all.Dequeue(); if (old != null) Object.Destroy(old); } Object.Destroy(g, 90f); return g;
         }
     }
 

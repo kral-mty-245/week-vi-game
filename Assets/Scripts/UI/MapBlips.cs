@@ -28,10 +28,10 @@ namespace ViceCity
             list.Clear();
             GameManager g = GameManager.I;
             if (g == null) return list;
-            if (shopsWithin > 0f && OrtakoyMap.PlayerInside && g.Player != null)
+            if (shopsWithin > 0f && (NomiCity.On || OrtakoyMap.PlayerInside) && g.Player != null)
             {
                 Vector3 me = MapPos(g.Player.transform.position, true);
-                foreach (ShopInstance s in OrtakoyMap.I.MapPlaces) if (Mathf.Abs(s.entrance.x - me.x) < shopsWithin && Mathf.Abs(s.entrance.z - me.z) < shopsWithin) list.Add(new Blip { pos = s.entrance, kind = BlipKind.Shop, shop = s.kind });
+                foreach (ShopInstance s in NomiCity.On ? NomiCity.MapPlaces : OrtakoyMap.I.MapPlaces) if (Mathf.Abs(s.entrance.x - me.x) < shopsWithin && Mathf.Abs(s.entrance.z - me.z) < shopsWithin) list.Add(new Blip { pos = s.entrance, kind = BlipKind.Shop, shop = s.kind });
             }
             if (g.Traffic != null)
             {
@@ -73,7 +73,7 @@ namespace ViceCity
             // the other playable character (Kaan / Elif) standing somewhere in the city
             Vector3 other;
             if (CharacterSwitch.OtherVisible(out other)) list.Add(new Blip { pos = other, kind = BlipKind.Other });
-            Ferry dock = OrtakoyMap.PlayerInside ? Ferry.InOrtakoy : Ferry.InLosAngeles;
+            Ferry dock = NomiCity.On ? null : OrtakoyMap.PlayerInside ? Ferry.InOrtakoy : Ferry.InLosAngeles;
             if (dock != null) list.Add(new Blip { pos = dock.transform.position, kind = BlipKind.Ferry });
             if (PoliceCheckpoint.Active(out other)) list.Add(new Blip { pos = other, kind = BlipKind.Checkpoint });
             // 4.10: the thief who failed to steal the player''s car

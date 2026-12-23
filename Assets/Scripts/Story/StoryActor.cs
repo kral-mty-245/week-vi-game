@@ -11,7 +11,7 @@ namespace ViceCity
         public string name; public Color color = Color.white; readonly int lead = -1; GameObject body; CharacterRig rig; CubeAnimator cube;
         public Doing Mode { get; private set; }
         Vector3 goal; float speed = 1.6f; bool arrived = true; Vehicle car; Transform face; float nextShot; GameObject prop; readonly List<Vector3> path = new List<Vector3>();
-        Vector3 lastPlayer; float stuckFar; Vector3 rideSeat;
+        Vector3 lastPlayer; float stuckFar; Vector3 rideSeat, rideSize = Vector3.zero;
         public StoryFoe Target; public bool Fights = true; bool gunOut;
 
         public StoryActor(int lead, string name, Color c) { this.lead = lead; this.name = name; color = c; }
@@ -140,6 +140,8 @@ namespace ViceCity
             rideSeat = seat ?? (v.def.boat ? new Vector3(0.75f, 0.55f, -0.6f) : v.def.cls == VehicleClass.Bike ? new Vector3(0f, 0.62f, -0.5f) : new Vector3(0.38f, -0.08f, 0.02f));
             T.SetParent(v.transform, false); T.localPosition = rideSeat; T.localRotation = Quaternion.identity;
             NoProp(); Aim(false); Sit(true);
+            // our own cars have a real cabin: everybody is made small enough for the seat, like the driver
+            if (seat == null && !v.def.boat && v.def.cls != VehicleClass.Bike && v.body != null && v.body.HasSeat && Rig != null && Rig.anim != null) { rideSize = T.localScale; CarBody.SitIn(v.body, T, Rig, 1); }
             if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.CarDoor, v.transform.position, 0.6f);
         }
         public void Unride()
@@ -147,7 +149,7 @@ namespace ViceCity
             if (T == null) { Mode = Doing.None; car = null; return; }
             Vector3 p = car != null ? car.transform.position + car.transform.right * (car.def.width * 0.5f + 0.8f) : T.position;
             float yaw = car != null ? car.transform.eulerAngles.y : T.eulerAngles.y;
-            T.SetParent(null, true); T.rotation = Quaternion.Euler(0f, yaw, 0f); T.position = Ground(p, p.y + 1.5f);
+            T.SetParent(null, true); if (rideSize != Vector3.zero) { T.localScale = rideSize; rideSize = Vector3.zero; } T.rotation = Quaternion.Euler(0f, yaw, 0f); T.position = Ground(p, p.y + 1.5f);
             car = null; Mode = Doing.None; Sit(false);
         }
 

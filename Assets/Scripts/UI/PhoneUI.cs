@@ -216,12 +216,14 @@ namespace ViceCity
         {
             int a = NomiPhone ? 1 : 0;
             PlayerController pc = GameManager.I != null ? GameManager.I.Player : null; Color skin = pc != null && pc.Avatar != null && pc.Avatar.style != null ? pc.Avatar.style.skin : new Color(0.72f, 0.52f, 0.38f);
-            if (hand != null) { float m = 1.35f; hand.color = new Color(Mathf.Min(1f, skin.r / 0.80f * m * 0.85f), Mathf.Min(1f, skin.g / 0.60f * m * 0.85f), Mathf.Min(1f, skin.b / 0.47f * m * 0.85f)); }
+            bool blueHand = pc != null && NomiSkin.Is(pc.Avatar); if (hand != null && blueHand != handNomi) { Texture2D ht = Resources.Load<Texture2D>(blueHand ? "phone_hand_nomi" : "phone_hand"); if (ht != null) { hand.sprite = Sprite.Create(ht, new Rect(0, 0, ht.width, ht.height), new Vector2(0.5f, 0.5f), 100f); handNomi = blueHand; } }
+            if (hand != null && handNomi) hand.color = Color.white; else if (hand != null) { float m = 1.35f; hand.color = new Color(Mathf.Min(1f, skin.r / 0.80f * m * 0.85f), Mathf.Min(1f, skin.g / 0.60f * m * 0.85f), Mathf.Min(1f, skin.b / 0.47f * m * 0.85f)); }
             if (a == lookFor || shellImg == null) return; lookFor = a; bool n = a == 1;
             shellImg.color = n ? new Color(0.78f, 0.42f, 0.62f) : Shell; wall.texture = Resources.Load<Texture2D>(n ? "phone_wall2" : "phone_wall1");
             stickers.SetActive(n);
             HighlightTiles();
         }
+        bool handNomi;
         private bool slideOpen;
         private float slide;   // 0 hidden .. 1 shown
         bool carHold; Vector2 lag;
@@ -312,7 +314,7 @@ namespace ViceCity
         void BuildWeather()
         {
             WeatherSystem w = WeatherSystem.I; if (w == null) { AddInfo("Hava durumu alınamadı."); return; }
-            AddInfo("<size=24><b><color=#FFFFFF>" + w.CurrentName + "</color></b></size>\n\n" + (OrtakoyMap.GameMode ? "İstanbul · Ortaköy" : "Los Angeles") + "\nBulut: %" + Mathf.RoundToInt(w.CloudAmount * 100f) + "\nYağmur: %" + Mathf.RoundToInt(w.RainIntensity * 100f));
+            AddInfo("<size=24><b><color=#FFFFFF>" + w.CurrentName + "</color></b></size>\n\n" + (NomiCity.On ? "NOMI City" : OrtakoyMap.GameMode ? "İstanbul · Ortaköy" : "Los Angeles") + "\nBulut: %" + Mathf.RoundToInt(w.CloudAmount * 100f) + "\nYağmur: %" + Mathf.RoundToInt(w.RainIntensity * 100f));
             AddInfo(w.RainIntensity > 0.2f ? "Yollar ıslak, frene erken bas." : w.Icy > 0.1f ? "Yollarda buz var, yavaş sür." : "Yollar kuru. Gezmek için güzel bir gün.");
         }
 
@@ -355,7 +357,7 @@ namespace ViceCity
             if (home) HighlightTiles();
             int unread = 0;
             for (int i = 0; i < messages.Count; i++) if (!messages[i].read) unread++;
-            WeatherSystem ws = WeatherSystem.I; counters.text = (ws != null ? ws.CurrentName : "Açık") + "   <color=#FFFFFFB0>" + (OrtakoyMap.GameMode ? "İstanbul" : "L.A.") + "</color>";
+            WeatherSystem ws = WeatherSystem.I; counters.text = (ws != null ? ws.CurrentName : "Açık") + "   <color=#FFFFFFB0>" + (NomiCity.On ? "NOMI City" : OrtakoyMap.GameMode ? "İstanbul" : "L.A.") + "</color>";
             noteCount.text = unread.ToString(); string nw = "";
             for (int i = messages.Count - 1, k = 0; i >= 0 && k < 2; i--) if (!messages[i].read) { k++; string bd = messages[i].body; nw += (k > 1 ? "\n" : "") + "<b>" + messages[i].from + "</b>  " + (bd.Length > 44 ? bd.Substring(0, 42) + "…" : bd); }
             noteText.text = nw.Length > 0 ? nw : "Yeni bildirim yok.";

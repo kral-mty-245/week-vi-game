@@ -812,7 +812,7 @@ namespace ViceCity
         void FixedUpdate()
         {
             if (!IsAlive || rb == null) return;
-            preCollisionVel = rb.linearVelocity;
+            preCollisionVel = rb.linearVelocity; if (body != null && air == null && IsAlive && !OnRail) body.Swing(rb, driver != null && !Cheats.GodCar, Time.fixedDeltaTime);
             if (SpeedKmh > 12f && !def.boat) CheckRunOver();
             if (driver != null && SpeedKmh > 22f && !def.boat) WarnPedestrians();
             if (OnRail) return;   // TrafficRail moves the (kinematic) car
@@ -1073,7 +1073,9 @@ namespace ViceCity
                 headlight.color = new Color(1f, 0.95f, 0.82f);
                 headlight.shadows = LightShadows.None;
             }
+            int dead = body != null ? body.LampsOut : 0; if (dead >= 2) want = false;
             if (headlight != null && headlight.enabled != want) headlight.enabled = want;
+            if (headlight != null && want) headlight.intensity = dead == 1 ? 6f : 14f;
         }
 
         public void Horn()
@@ -1327,6 +1329,7 @@ namespace ViceCity
             if (impact > 3f && GameManager.I != null && GameManager.I.Player != null && GameManager.I.Player.CurrentVehicle == this)
                 PadSupport.Rumble(Mathf.Clamp01(impact / 25f), Mathf.Clamp01(impact / 40f), 0.12f + Mathf.Clamp01(impact / 30f) * 0.3f);
             if (loose && impact > 6f && (c.collider.GetComponentInParent<Vehicle>() == null || impact > 11f)) { if (QaCrash) Debug.Log("[QA crew] CRASHED impact=" + impact.ToString("0.0") + " into " + c.collider.name); EndLoose(true); }
+            if (body != null && air == null && impact > 2.5f && !(Cheats.GodCar && driver != null)) for (int i = 0; i < Mathf.Min(4, c.contactCount); i++) if (c.GetContact(i).normal.y < 0.6f) body.HitParts(c.GetContact(i).point, impact, preCollisionVel);
             if (impact < 9f) return;   // parking bumps, curbs, scraping walls under ~32 km/h: no damage at all
 
             if (Time.time - lastCollisionTime < 0.5f) return;

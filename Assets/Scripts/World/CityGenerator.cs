@@ -61,28 +61,44 @@ namespace ViceCity
             I = this;
         }
 
-        public IEnumerator Build(Action<float, string> progress)
+        /// <summary>Sun, sky, weather and the map cameras: all that NOMI City and Ortaköy need from here. Los Angeles itself is only built when somebody goes there.</summary>
+        public void BuildBase()
         {
-            buildStart = Time.realtimeSinceStartup;
-            Shops.Clear();
-            ShopPortals.ClearPending();
-            MeshFactory.StreetLamps.Clear();
-            ParkingSpots.Clear();
-            ParkingRotations.Clear();
-            LandmarkPoints.Clear();
-            landmarkBlocks.Clear();
-            if (!MaterialLibrary.Ready) MaterialLibrary.Initialize();   // the menu backdrop may have initialised it already
-            if (CityRoot != null) Destroy(CityRoot.gameObject);
+            if (baseReady && CityRoot != null) return;
+            baseReady = true; if (!MaterialLibrary.Ready) MaterialLibrary.Initialize();
             CityRoot = new GameObject("ViceCityWorld").transform;
             StaticRoot = new GameObject("Static").transform; StaticRoot.SetParent(CityRoot, false);
             DynamicRoot = new GameObject("Dynamic").transform; DynamicRoot.SetParent(CityRoot, false);
             envRoot = new GameObject("Environment").transform; envRoot.SetParent(StaticRoot, false);
             shopRoot = new GameObject("Shops").transform; shopRoot.SetParent(CityRoot, false);
             propRoot = new GameObject("Props").transform; propRoot.SetParent(StaticRoot, false);
+            SetupEnvironment(); CreateMapCameras(); ShopPortals.Init(this);
+        }
+        bool baseReady, hidden;
+        /// <summary>Los Angeles is switched off as a whole while the player is in another city (less to draw, less to compute).</summary>
+        public void ShowCity(bool on)
+        {
+            if (!Built || CityRoot == null || hidden == !on) return; hidden = !on;
+            foreach (Transform t in StaticRoot) if (t != envRoot) t.gameObject.SetActive(on);
+            foreach (Transform t in envRoot) if (t.GetComponent<Light>() == null) t.gameObject.SetActive(on);
+            shopRoot.gameObject.SetActive(on); DynamicRoot.gameObject.SetActive(on);
+            foreach (string n in new[] { "FerryLine" }) { Transform t = transform.Find(n); if (t != null) t.gameObject.SetActive(on); }
+            if (ViceCityBootstrap.I != null) ViceCityBootstrap.I.ShowExtras(on);
+            Debug.Log("[City] Los Angeles " + (on ? "acik" : "kapali"));
+        }
+
+        public IEnumerator Build(Action<float, string> progress)
+        {
+            buildStart = Time.realtimeSinceStartup;
+            Shops.Clear();
+            ShopPortals.ClearPending();
+            ParkingSpots.Clear();
+            ParkingRotations.Clear();
+            LandmarkPoints.Clear();
+            landmarkBlocks.Clear();
+            BuildBase();
 
             progress?.Invoke(0.02f, "Los Angeles silüeti oluşturuluyor...");
-            yield return null;
-            SetupEnvironment();
             yield return null;
 
             progress?.Invoke(0.12f, "Okyanus ve sahil hazırlanıyor...");
@@ -139,7 +155,6 @@ namespace ViceCity
             ShopPortals.Init(this);   // after batching: the doors have to move
 
             progress?.Invoke(0.94f, "Harita ve minimap hazırlanıyor...");
-            CreateMapCameras();
             yield return new WaitForEndOfFrame();
             RenderFullMap();
             yield return null;

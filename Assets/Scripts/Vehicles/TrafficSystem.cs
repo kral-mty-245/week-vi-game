@@ -36,6 +36,7 @@ namespace ViceCity
         /// <summary>Fills the roads around the player at game start (needs the player to exist), and puts boats on the water.</summary>
         public void PopulateInitial()
         {
+            if (GameManager.I.City == null || !GameManager.I.City.Built || OrtakoyMap.GameMode || NomiCity.On) return;
             for (int i = 0; i < Mathf.RoundToInt(maxTraffic * 0.7f); i++) SpawnTrafficCar(true);
             for (int i = 0; i < boats.Count; i++) if (boats[i] != null) Destroy(boats[i].gameObject);
             boats.Clear();

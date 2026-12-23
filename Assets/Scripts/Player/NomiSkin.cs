@@ -14,15 +14,19 @@ namespace ViceCity
         static GameObject source;
         static Material blue, eye, earIn;
 
+        /// <summary>NOMI's skin (also for the hands seen from the own eyes).</summary>
+        public static Material Blue { get { if (blue == null) blue = new Material(MaterialLibrary.CarPaint(new Color(0.16f, 0.40f, 0.86f))) { name = "NOMI_Mavi" }; return blue; } }
+        public static bool Is(CharacterRig r) { return r != null && r.doll != null; }
+
         /// <summary>Puts NOMI on the rig (no-op if the model is missing, the rig then stays a normal person).</summary>
         public static bool Apply(CharacterRig rig)
         {
             if (rig == null) return false;
             if (source == null) source = Resources.Load<GameObject>("Models/NOMI");
             if (source == null) { Debug.LogWarning("[NOMI] Models/NOMI missing"); return false; }
-            if (blue == null)
+            if (blue == null || eye == null)
             {
-                blue = MaterialLibrary.CarPaint(new Color(0.16f, 0.40f, 0.86f)); blue = new Material(blue) { name = "NOMI_Mavi" };
+                blue = Blue;
                 eye = new Material(MaterialLibrary.CarPaint(new Color(0.02f, 0.025f, 0.05f))) { name = "NOMI_Goz" };
                 earIn = new Material(MaterialLibrary.CarPaint(new Color(0.10f, 0.28f, 0.66f))) { name = "NOMI_KulakIci" };
             }
@@ -57,6 +61,9 @@ namespace ViceCity
                     grip.position = hand.bounds.center;
                     grip.localScale = Vector3.one * 1.6f;   // or the gun disappears inside the big round hand
                     rig.handR = grip; doll.grip = grip;
+                    // the rude gesture: a finger of its own on the round hand
+                    GameObject fg = GameObject.CreatePrimitive(PrimitiveType.Capsule); fg.name = "NOMI_Parmak"; Object.Destroy(fg.GetComponent<Collider>()); fg.transform.SetParent(grip, false); fg.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    fg.transform.localPosition = new Vector3(0f, 0f, 0.115f); fg.transform.localScale = new Vector3(0.042f, 0.062f, 0.042f); Renderer fgr = fg.GetComponent<Renderer>(); fgr.sharedMaterial = blue; rig.renderers.Add(fgr); fg.layer = rig.gameObject.layer; fg.SetActive(false); rig.finger = fg;
                 }
             }
             doll.Rest(rig);

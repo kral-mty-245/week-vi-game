@@ -23,7 +23,7 @@ namespace ViceCity
         RectTransform list;
         ScrollRect scroll;
         InputField input;
-        GameObject retryBtn;
+        GameObject retryBtn, adminBtn;
         Tab tab = Tab.City;
         string peerId, peerName;
         bool dirty, autoTried, scrollToEnd;
@@ -69,6 +69,11 @@ namespace ViceCity
             RectTransform retry = UIFactory.Place(panel, "RetryBox", new Vector2(1, 1), new Vector2(-144, -14), new Vector2(170, 56));
             UIFactory.Button(retry, "Retry", "TEKRAR DENE", () => OnlineService.Ensure().Connect(), UITheme.Amber, 18);
             retryBtn = retry.gameObject;
+
+            // only on the owner's own accounts, in an online game: the panel without the four-key shortcut (many keyboards cannot report four keys at once)
+            RectTransform admin = UIFactory.Place(panel, "AdminBox", new Vector2(1, 1), new Vector2(-144, -14), new Vector2(230, 56));
+            UIFactory.Button(admin, "Admin", "KONTROL PANELİ", () => { Close(); AdminPanel.Ensure().Open(); }, UITheme.Pink, 18);
+            adminBtn = admin.gameObject; adminBtn.SetActive(false);
 
             // tabs
             float tabY = -106;
@@ -307,7 +312,7 @@ namespace ViceCity
             bool online = svc.Status == OnlineService.State.Online;
             statusText.text = svc.StatusText + (online ? "  ·  " + (svc.Players.Count + 1) + " kişi şehirde  ·  sen: " + Esc(svc.MyName) : "");
             statusText.color = online ? UITheme.Good : svc.Status == OnlineService.State.Failed ? UITheme.Bad : UITheme.Muted;
-            retryBtn.SetActive(svc.Status == OnlineService.State.Failed || svc.Status == OnlineService.State.Off);
+            bool again = svc.Status == OnlineService.State.Failed || svc.Status == OnlineService.State.Off; retryBtn.SetActive(again); adminBtn.SetActive(!again && GameManager.I != null && GameManager.I.OnlineMode && AdminAccess.IsMe);
             micLabel.text = svc.MicOn ? "MİK AÇIK" : "MİK";
             micBg.color = svc.MicOn ? new Color(0.55f, 0.1f, 0.2f, 0.95f) : new Color(0.06f, 0.08f, 0.12f, 0.92f);
 

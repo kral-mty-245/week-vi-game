@@ -15,6 +15,7 @@ namespace ViceCity
         private PlayerController pl;
 
         /// <summary>Cars and trucks have doors; bikes, boats and the tank are entered directly.</summary>
+        static readonly bool LeaveQa = System.Environment.CommandLine.Contains("-vcKapi");
         public static bool HasDoor(Vehicle v)
         {
             if (v == null || v.def == null) return false;
@@ -100,14 +101,14 @@ namespace ViceCity
             L("at door", v);
             if (pl.Combat != null) pl.Combat.SetVisible(false);
             if (v.rider != null) { v.ThrowRider(); yield return new WaitForSeconds(0.45f); if (v == null) { Abort(); yield break; } }
-            Transform door = door0 ? BuildDoor(v) : null;
+            Transform door = door0 ? BuildDoor(v) : null; float a0 = v.body != null ? v.body.DoorAngle : 0f; if (v.body != null) v.body.TakeDoor(); if (v.body != null && v.body.DoorGone) door0 = false;
             if (door0 && AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.CarDoor, vt.position, 0.8f);
             for (t = door0 ? 0f : 1f; t < 0.4f; t += Time.deltaTime)
             {
                 if (v == null) { Abort(); yield break; }
                 pt.position = DoorSpot(vt, w, l, groundY);
                 FaceCar(pt, vt);
-                if (door != null) door.localRotation = Quaternion.Euler(0f, 74f * Smooth(t / 0.4f), 0f);
+                if (door != null) door.localRotation = Quaternion.Euler(0f, Mathf.Max(a0, 74f * Smooth(t / 0.4f)), 0f);
                 yield return null;
             }
             if (door != null) door.localRotation = Quaternion.Euler(0f, 74f, 0f);
@@ -156,6 +157,8 @@ namespace ViceCity
                     Sit(avatar, v, bike, size, stand, turn, Smooth(k), bike ? 0.34f : 0.05f); yield return null;
                 }
                 if (v == null) { Abort(); yield break; }
+                // in a hurry the door sometimes stays open: it slams shut by itself when the car shoots forward
+                bool hurry = door0 && door != null && v.body != null && v.body.DoorL == door && Random.value < (LeaveQa ? 1f : GameManager.I != null && GameManager.I.Wanted > 0 ? 0.45f : 0.12f); if (hurry) { v.body.LeaveDoor(74f); door0 = false; door = null; }
                 for (t = 0f; t < (door0 ? 0.32f : 0f); t += Time.deltaTime)
                 {
                     if (v == null) { Abort(); yield break; }
@@ -216,7 +219,7 @@ namespace ViceCity
         IEnumerator GetOut(Vehicle v)
         {
             Busy = true; pl.SetScripted(true);
-            bool bike = v.def.cls == VehicleClass.Bike; CharacterRig a = pl.Avatar; float size = bike ? 1f : v.body.SeatScale, t; Transform door = !bike && HasDoor(v) ? v.body.DoorL : null;
+            bool bike = v.def.cls == VehicleClass.Bike; CharacterRig a = pl.Avatar; float size = bike ? 1f : v.body.SeatScale, t; Transform door = !bike && HasDoor(v) && !v.body.DoorGone ? v.body.DoorL : null; if (door != null) v.body.TakeDoor();
             if (pl.Combat != null) pl.Combat.SetVisible(false);
             a.gameObject.SetActive(true); a.anim.SetMove(0f, true, false, false); a.anim.SetSeated(true, bike ? 26f : 8f);
             float o = door != null ? 0.3f : 0f, dur = bike ? 0.6f : 0.75f;
@@ -228,6 +231,7 @@ namespace ViceCity
                 Sit(a, v, bike, size, pl.transform.position, pl.transform.rotation, 1f - Smooth(k), bike ? 0.3f : 0.04f); yield return null;
             }
             if (pl.CurrentVehicle == null) { pl.StandUp(); pl.SetScripted(false); }
+            if (door != null && v != null && v.body != null && Random.value < (LeaveQa ? 1f : GameManager.I != null && GameManager.I.Wanted > 0 ? 0.75f : 0.22f)) { v.body.LeaveDoor(74f); door = null; }
             for (t = 0f; door != null && t < 0.3f; t += Time.deltaTime) { door.localRotation = Quaternion.Euler(0f, 74f * (1f - Smooth(t / 0.3f)), 0f); yield return null; }
             if (door != null) { door.localRotation = Quaternion.identity; if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.CarDoor, door.position, 0.8f); }
             Busy = false;
