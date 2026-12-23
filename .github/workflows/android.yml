@@ -38,6 +38,9 @@ jobs:
           key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: Library-Android-
 
+      - name: Yükleme videosu (ExternalAssets/Videos)
+        run: cp ExternalAssets/Videos/*.mp4 Assets/StreamingAssets/Videos/
+
       - name: APK build
         uses: game-ci/unity-builder@v4
         env:

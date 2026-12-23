@@ -47,6 +47,9 @@ if (Test-Path $vidSrc) {
     if (Test-Path $vidDst) { Remove-Item -Recurse -Force $vidDst }
     New-Item -ItemType Directory -Force -Path $vidDst | Out-Null
     Copy-Item -Path (Join-Path $vidSrc '*.mp4') -Destination $vidDst -Force
+    # Taha's own loading video lives outside Assets: a change inside StreamingAssets makes Unity rebuild the player graph (blocked here)
+    $own = Join-Path $project 'ExternalAssets\Videos'
+    if (Test-Path $own) { Copy-Item -Path (Join-Path $own '*.mp4') -Destination $vidDst -Force }
 }
 
 # Unity Gaming Services settings (Vivox server, environment...) are written at build time next to the project and normally
