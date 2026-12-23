@@ -1492,6 +1492,7 @@ namespace ViceCity
         public static Vehicle Spawn(string id, Vector3 pos, float yaw, bool parked = false, bool ai = false)
         {
             VehicleDef def = GameData.Vehicle(id);
+            if (def == null && id != null && id.StartsWith("mod:")) def = GameData.Vehicle("sedan");   // a saved mod car whose mod is switched off
             if (def == null) return null;
             GameObject root = new GameObject("Vehicle_" + id);
             root.transform.position = pos;
@@ -1509,6 +1510,7 @@ namespace ViceCity
 
         public static void BuildVisual(Transform root, VehicleDef def)
         {
+            if (Mods.BuildCar(root, def)) return;
             if (CarBody.TryBuild(root, def) != null) return;   // our own model
             float w = def.width, h = def.height, l = def.length;
             Material paint = MaterialLibrary.CarPaint(def.color);

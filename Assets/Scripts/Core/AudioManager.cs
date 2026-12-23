@@ -445,7 +445,7 @@ namespace ViceCity
 
         AudioClip ClipFor(Sfx sfx)
         {
-            AudioClip rec = Recorded(sfx);
+            AudioClip rec = Mods.Clip(sfx) ?? Recorded(sfx);
             if (rec != null) return rec;
             switch (sfx)
             {

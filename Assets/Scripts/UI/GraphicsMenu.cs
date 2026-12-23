@@ -200,3 +200,61 @@ namespace ViceCity
         }
     }
 }
+
+namespace ViceCity
+{
+    using System.Collections.Generic;
+
+    /// <summary>Ayarlar → MODLAR: what lies in the folder, YÜKLE, on/off, call a mod car, visit a mod map; and the MOD BİLGİSİ page to hand to an AI.</summary>
+    public class ModMenu : MonoBehaviour
+    {
+        static ModMenu I; GameObject root, guide; RectTransform content; Text info; string said = "";
+        public static bool IsOpen { get { return I != null && I.root != null && I.root.activeSelf; } }
+        public static void Show()
+        {
+            if (!Mods.Supported) return; if (I == null) { GameObject go = new GameObject("ModMenu"); DontDestroyOnLoad(go); I = go.AddComponent<ModMenu>(); } if (I.root == null) I.Build(); I.said = ""; I.root.SetActive(true); I.guide.SetActive(false); Mods.Scan(); I.Fill();
+        }
+        /// <summary>Asked before a story starts: with a mod switched on it does not.</summary>
+        public static bool StoryBlocked() { if (!Mods.AnyOn) return false; Show(); I.said = "<color=#FF4A5C>Mod açıkken hikâye oynanamaz.</color> Önce modları kapat, sonra hikâyene kaldığın yerden devam et."; I.Fill(); return true; }
+
+        void Build()
+        {
+            Canvas c = UIFactory.CreateCanvas("ModCanvas", 985); DontDestroyOnLoad(c.gameObject); UIFactory.EnsureEventSystem(); root = c.gameObject; RectTransform r = UIFactory.Full(c.transform, "Root"); r.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.03f, 0.05f, 0.98f);
+            Text title = UIFactory.Label(r, "Title", "MODLAR", 38, UITheme.White, TextAnchor.UpperLeft, UITheme.Display); title.rectTransform.offsetMin = new Vector2(48, 0); title.rectTransform.offsetMax = new Vector2(0, -28);
+            info = UIFactory.Label(r, "Info", "", 18, UITheme.Muted, TextAnchor.UpperLeft); info.rectTransform.offsetMin = new Vector2(48, 0); info.rectTransform.offsetMax = new Vector2(-48, -84); info.supportRichText = true;
+            RectTransform listRt = UIFactory.Rect(r, "List", Vector2.zero, Vector2.one, new Vector2(48, 120), new Vector2(-48, -150)); ScrollRect sr; content = UIFactory.ScrollList(listRt, "L", out sr);
+            RectTransform b = UIFactory.Rect(r, "Bottom", Vector2.zero, new Vector2(1, 0), new Vector2(48, 30), new Vector2(-48, 100)); HorizontalLayoutGroup h = b.gameObject.AddComponent<HorizontalLayoutGroup>(); h.spacing = 12; h.childControlWidth = true; h.childForceExpandWidth = true; h.childControlHeight = true;
+            UIFactory.Button(b, "Dir", "KLASÖRÜ AÇ", () => { try { System.IO.Directory.CreateDirectory(Mods.Root); Application.OpenURL(new System.Uri(Mods.Root).AbsoluteUri); } catch (System.Exception) { } }, UITheme.Amber, 20); UIFactory.Button(b, "Scan", "YENİLE", () => { said = ""; Mods.Scan(); Fill(); }, UITheme.Violet, 20); UIFactory.Button(b, "Guide", "MOD BİLGİSİ", () => guide.SetActive(true), UITheme.Pink, 20); UIFactory.Button(b, "Close", "KAPAT", Close, UITheme.Cyan, 22);
+            // the page for the AI: everything on one screen, to photograph or to copy
+            RectTransform g = UIFactory.Full(c.transform, "Guide"); g.gameObject.AddComponent<Image>().color = new Color(0.98f, 0.98f, 0.97f, 1f); guide = g.gameObject;
+            Text t = UIFactory.Label(g, "Text", Mods.Guide.Replace("<", "‹").Replace(">", "›"), 19, new Color(0.05f, 0.05f, 0.08f), TextAnchor.UpperLeft); t.rectTransform.offsetMin = new Vector2(36, 78); t.rectTransform.offsetMax = new Vector2(-36, -14); t.supportRichText = false; t.resizeTextForBestFit = true; t.resizeTextMinSize = 10; t.resizeTextMaxSize = 21; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate; foreach (Shadow s in t.GetComponents<Shadow>()) Destroy(s);
+            RectTransform gb = UIFactory.Rect(g, "B", Vector2.zero, new Vector2(1, 0), new Vector2(36, 12), new Vector2(-36, 68)); HorizontalLayoutGroup gh = gb.gameObject.AddComponent<HorizontalLayoutGroup>(); gh.spacing = 12; gh.childControlWidth = true; gh.childForceExpandWidth = true; gh.childControlHeight = true;
+            Button cp = null; cp = UIFactory.Button(gb, "Copy", "YAZIYI KOPYALA", () => { GUIUtility.systemCopyBuffer = Mods.Guide; UIFactory.ButtonText(cp).text = "KOPYALANDI"; }, UITheme.Pink, 20); UIFactory.Button(gb, "Back", "GERİ", () => guide.SetActive(false), UITheme.Cyan, 20);
+        }
+        void Fill()
+        {
+            UIFactory.Clear(content); bool play = GameManager.I != null && GameManager.I.Player != null && GameManager.I.Phase != GamePhase.Menu, story = play && StoryMode.On, online = play && GameManager.I.OnlineMode;
+            info.text = (said != "" ? said : story ? "Hikâyedesin: modlar burada açılamaz." : online ? "Online'dasın: modlar burada çalışmaz." : "Modu (klasör ya da zip) şu klasöre koy, YENİLE'ye, sonra YÜKLE'ye bas.") + "\n<color=#53C9DD>" + Mods.Root + "</color>";
+            if (Mods.All.Count == 0) { RectTransform e = Row(120); UIFactory.Label(e, "E", "Klasörde henüz mod yok.\nMOD BİLGİSİ ekranının fotoğrafını çekip bir yapay zekâya ver, sana mod yapsın.", 22, UITheme.White, TextAnchor.MiddleCenter); }
+            foreach (ModInfo m0 in Mods.All)
+            {
+                ModInfo m = m0; RectTransform r = Row(m.error != "" ? 128 : 96); UIFactory.Panel(r, "Bg", new Color(1, 1, 1, m.On ? 0.09f : 0.04f), 12); string by = (m.version != "" ? "  <size=15>" + m.version + "</size>" : "") + (m.author != "" ? "  <size=15><color=#96A3BA>" + m.author + "</color></size>" : "");
+                Text l = UIFactory.Label(r, "L", "<b>" + m.name + "</b>" + by + "\n<size=15><color=#96A3BA>" + (m.about != "" ? m.about : m.holds) + (m.about != "" && m.holds != "" ? "   (" + m.holds + ")" : "") + "</color></size>" + (m.error != "" ? "\n<size=15><color=#FF4A5C>" + m.error.Replace("<", "‹") + "</color></size>" : ""), 21, UITheme.White, TextAnchor.MiddleLeft); l.supportRichText = true; l.rectTransform.offsetMin = new Vector2(18, 0); l.rectTransform.offsetMax = new Vector2(-560, 0);
+                if (m.broken) continue;
+                if (!m.Installed) { Btn(r, 0, "YÜKLE", UITheme.Amber, () => { string e = Mods.Install(m); said = e == null ? "<color=#4EE38E>" + m.name + " yüklendi.</color> Şimdi AÇ'a bas." : "<color=#FF4A5C>" + m.name + " yüklenemedi: " + e + "</color>"; Fill(); }); continue; }
+                Btn(r, 0, m.On ? "AÇIK" : "KAPALI", m.On ? UITheme.Good : UITheme.Muted, () => { if (!m.On && StoryMode.On && GameManager.I != null && GameManager.I.Phase != GamePhase.Menu) { said = "<color=#FF4A5C>Hikâyede mod açılamaz.</color>"; Fill(); return; } m.On = !m.On; said = m.name + (m.On ? " açıldı." : " kapatıldı."); Mods.Refresh(); Fill(); });
+                if (m.On && play && !story && !online)
+                {
+                    int k = 1; if (m.cars.Count > 0) { Btn(r, k++, "ARABAYI ÇAĞIR", UITheme.Pink, () => { Leave(); foreach (string id in m.cars) Mods.Call(id); }); } if (m.place != null) Btn(r, k++, "HARİTAYA GİT", UITheme.Violet, () => { Leave(); Mods.Go(m); });
+                }
+                if (Mods.All.IndexOf(m) >= 0 && !m.On && play && m.holds.Contains("doku")) Btn(r, 1, "DOKU ADLARI", UITheme.Violet, () => { said = Mods.ListTextures() + " klasöre yazıldı."; Fill(); });
+            }
+        }
+        void Leave() { Close(); if (GameManager.I == null) return; if (GameManager.I.PauseScreen != null) GameManager.I.PauseScreen.Hide(); GameManager.I.ResumeGame(); }
+        static void Btn(RectTransform r, int i, string text, Color c, System.Action a) { RectTransform b = UIFactory.Rect(r, "B" + i, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-190 - i * 184, -26), new Vector2(-12 - i * 184, 26)); UIFactory.Button(b, "Btn", text, a, c, 18); }
+        RectTransform Row(float h) { RectTransform r = UIFactory.Rect(content, "Row", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); LayoutElement le = r.gameObject.AddComponent<LayoutElement>(); le.preferredHeight = h; le.minHeight = h; return r; }
+        void Update() { if (IsOpen && GInput.GetKeyDown(KeyCode.Escape) && Application.isFocused) { if (guide.activeSelf) guide.SetActive(false); else Close(); } }
+        void Close() { root.SetActive(false); }
+        public static void Qa(int page) { Show(); if (page == 1) I.guide.SetActive(true); if (page == 9) I.Close(); }
+    }
+}

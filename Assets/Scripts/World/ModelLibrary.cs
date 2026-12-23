@@ -69,7 +69,7 @@ namespace ViceCity
         /// <summary>Puts the model for this vehicle on top of its box visual (boxes become the far LOD).</summary>
         public static void DressVehicle(Transform root, VehicleDef def)
         {
-            if (!Enabled || def == null || root.GetComponent<CarBody>() != null) return;
+            if (!Enabled || def == null || root.GetComponent<CarBody>() != null || root.GetComponent<ModCar>() != null) return;
             Entry e;
             if (!Vehicles.TryGetValue(def.id, out e)) return;
             GameObject prefab = Get(e.file);

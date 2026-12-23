@@ -35,6 +35,8 @@ namespace ViceCity
         /// <summary>Spare the machine (fewer people, cars, lights, lower resolution): phones and the Linux build.</summary>
         public static bool Light { get { return Mobile || Linux; } }
         public const string TouchKey = "wk_touch";
+        /// <summary>The Linux edition that runs from a USB stick (smart boards): no mods there.</summary>
+        public static bool UsbEdition { get { if (usbEd < 0) usbEd = Linux && (Environment.GetEnvironmentVariable("WK_PORTABLE") == "1" || System.IO.File.Exists(System.IO.Path.Combine(UnityEngine.Application.dataPath, "../usb.txt"))) ? 1 : 0; return usbEd == 1; } } static int usbEd = -1;
         /// <summary>Linux: has the player picked touch or keyboard + mouse yet?</summary>
         public static bool ControlsChosen { get { return PlayerPrefs.HasKey(TouchKey); } }
         /// <summary>Linux: touch buttons (true) or keyboard + mouse. A change restarts the game, the whole UI is built for one of them.</summary>

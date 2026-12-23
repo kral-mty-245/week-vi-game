@@ -139,6 +139,7 @@ namespace ViceCity
             BigButton(page.transform, 0, "SES · KONTROL · ALTYAZI", () => settingsPanel.SetActive(true));
             BigButton(page.transform, 1, "GRAFİK AYARLARI", GraphicsMenu.Show);
             BigButton(page.transform, 2, "TAM EKRAN AÇ / KAPAT", () => { GameSettings.Fullscreen = !GameSettings.Fullscreen; Screen.fullScreen = GameSettings.Fullscreen; });
+            if (Mods.Supported) BigButton(page.transform, 3, "MODLAR", ModMenu.Show);
             return page;
         }
 

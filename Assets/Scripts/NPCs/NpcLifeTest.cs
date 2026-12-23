@@ -530,7 +530,16 @@ namespace ViceCity
         }
         Vector3 stage; bool eyeOn; Vector3 eyeAt, eyeTo; Transform eyeBody;
         void LateUpdate() { if (!eyeOn) return; Camera c = Camera.main; if (c == null) return; Vector3 o = eyeBody != null ? eyeBody.position : stage; c.transform.position = o + eyeAt; c.transform.rotation = Quaternion.LookRotation(eyeTo - eyeAt); c.fieldOfView = 45f; }
-        IEnumerator SenaryoEk(string[] q) { yield break; }
+        IEnumerator SenaryoEk(string[] q)
+        {
+            GameManager g = GameManager.I;
+            if (q[1] == "la") { OrtakoyMap.ToLosAngeles(); float t = 0f; while (t < 60f && (!g.City.Built || OrtakoyMap.PlayerInside)) { yield return new WaitForSecondsRealtime(0.5f); t += 0.5f; } yield return new WaitForSecondsRealtime(3f); }
+            if (q[1] == "modekran") { ModMenu.Qa((int)N(q[2])); yield return new WaitForSecondsRealtime(0.6f); }
+            if (q[1] == "modkur") { foreach (ModInfo m in Mods.All.ToArray()) if (m.id == q[2]) { Debug.Log("[Senaryo] modkur " + m.id + " " + (m.Installed ? "zaten" : Mods.Install(m) ?? "tamam")); break; } foreach (ModInfo m in Mods.All) if (m.id == q[2]) m.On = true; Mods.Refresh(); yield return new WaitForSecondsRealtime(4f); foreach (ModInfo m in Mods.All) if (m.id == q[2]) Debug.Log("[Senaryo] mod " + m.name + " acik=" + m.On + " araba=" + m.cars.Count + " hata=" + m.error.Replace("\n", " / ")); }
+            if (q[1] == "modkapa") { foreach (ModInfo m in Mods.All) m.On = false; Mods.Refresh(); yield return new WaitForSecondsRealtime(1.5f); }
+            if (q[1] == "modaraba") foreach (ModInfo m in Mods.All) foreach (string id in m.cars) Mods.Call(id);
+            if (q[1] == "modgit") foreach (ModInfo m in Mods.All) if (m.place != null) { Mods.Go(m); break; }
+        }
     }
 
     /// <summary>QA: -vcFpTest=prefix photographs every gun and every car from the own eyes (-vcFpOnly=ak47,sedan,third for some of them).</summary>

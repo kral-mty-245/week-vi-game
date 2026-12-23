@@ -218,6 +218,11 @@ namespace ViceCity
                 Button whl = UIFactory.Button(card, "Wheel", "DİREKSİYON ►", WheelSupport.OpenWheel, UITheme.Violet, 20);
                 SetRect(whl.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -330 - 0.24f * 400), new Vector2(-44, -280 - 0.24f * 400));
             }
+            if (Mods.Supported)
+            {
+                Button mod = UIFactory.Button(card, "Mods", "MODLAR ►", ModMenu.Show, UITheme.Good, 20);
+                SetRect(mod.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -330 - 0.35f * 400), new Vector2(-44, -280 - 0.35f * 400));
+            }
             RefreshSettingsLabels();
 
             Button close = UIFactory.Button(card, "Close", "KAPAT", () => settingsModal.SetActive(false), UITheme.Cyan, 24);
