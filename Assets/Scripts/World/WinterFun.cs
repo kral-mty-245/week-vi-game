@@ -97,7 +97,7 @@ namespace ViceCity
         static string CityNow { get { return NomiCity.On ? "nomi" : OrtakoyMap.GameMode || OrtakoyMap.PlayerInside ? "ortakoy" : "la"; } }
 
         /// <summary>A flat free place near the start of the city. Null: none found.</summary>
-        static Vector3? Free(Vector3 c, float r0, float r1, Vector3 half, List<Vector3> taken, float apart)
+        static Vector3? Free(Vector3 c, float r0, float r1, Vector3 half, List<Vector3> taken, float apart, bool seen = false)
         {
             RaycastHit h; int mask = ~(1 << 2);
             for (float r = r0; r <= r1; r += 2.5f) for (int a = 0; a < 16; a++)
@@ -105,7 +105,7 @@ namespace ViceCity
                 float an = (a + r * 0.37f) / 16f * Mathf.PI * 2f; Vector3 q = c + new Vector3(Mathf.Cos(an) * r, 0f, Mathf.Sin(an) * r); bool near = false; foreach (Vector3 t in taken) if ((t - q).sqrMagnitude < apart * apart) near = true; if (near) continue;
                 if (!Physics.Raycast(q + Vector3.up * 40f, Vector3.down, out h, 60f, mask, QueryTriggerInteraction.Ignore) || Mathf.Abs(h.point.y - c.y) > 1.2f || h.normal.y < 0.97f) continue; if (Road(h.point, half.x)) continue;
                 if (Physics.CheckBox(h.point + Vector3.up * (half.y + 0.35f), half, Quaternion.identity, mask, QueryTriggerInteraction.Ignore)) continue; bool level = true; for (int k = 0; k < 4 && level; k++) { RaycastHit g; Vector3 e = h.point + new Vector3(k % 2 == 0 ? half.x : -half.x, 1f, k < 2 ? half.z : -half.z); level = Physics.Raycast(e, Vector3.down, out g, 2f, mask, QueryTriggerInteraction.Ignore) && Mathf.Abs(g.point.y - h.point.y) < 0.25f; }
-                if (level) return h.point;
+                if (level && (!seen || !Physics.Linecast(c + Vector3.up * 2.4f, h.point + Vector3.up * 4.6f, mask, QueryTriggerInteraction.Ignore))) return h.point;
             }
             return null;
         }
@@ -134,8 +134,8 @@ namespace ViceCity
 
         void Build(Vector3 s)
         {
-            square = new GameObject("KisSenligi").transform; square.SetParent(transform, false); men.Clear(); List<Vector3> taken = new List<Vector3> { s }; Vector3? t = Free(s, 9f, 60f, new Vector3(2.4f, 5f, 2.4f), taken, 7f);
-            if (t.HasValue) { treeAt = t.Value; taken.Add(treeAt); Tree(treeAt); } else treeAt = Vector3.one * 1e6f; System.Random r = new System.Random(24); int made = 0;
+            square = new GameObject("KisSenligi").transform; square.SetParent(transform, false); men.Clear(); List<Vector3> taken = new List<Vector3> { s }; float big = 1f; Vector3 room = new Vector3(2.4f, 5f, 2.4f); Vector3? t = Free(s, 9f, 60f, room, taken, 7f, true); if (!t.HasValue) { big = 0.68f; t = Free(s, 6f, 60f, room * 0.7f, taken, 5f, true); } if (!t.HasValue) t = Free(s, 6f, 80f, room * 0.7f, taken, 5f);
+            if (t.HasValue) { treeAt = t.Value; taken.Add(treeAt); Tree(treeAt, big); } else treeAt = Vector3.one * 1e6f; System.Random r = new System.Random(24); int made = 0;
             for (int i = 0; i < 6; i++) { Vector3? q = Free(s + new Vector3((float)r.NextDouble() * 50f - 25f, 0f, (float)r.NextDouble() * 50f - 25f), 4f, 34f, new Vector3(0.7f, 0.9f, 0.7f), taken, 6f); if (!q.HasValue) continue; taken.Add(q.Value); Man m = new Man { pos = q.Value, yaw = (float)r.NextDouble() * 360f }; men.Add(m); Snowman(m); made++; }
             Debug.Log("[Kis] " + builtFor + " agac " + (t.HasValue ? treeAt.ToString("0") : "yok") + " kardan adam " + made);
         }
@@ -168,9 +168,9 @@ namespace ViceCity
             cone = new Mesh { name = "Koni" }; cone.SetVertices(v); cone.SetNormals(n); cone.SetTriangles(t, 0); cone.RecalculateBounds(); return cone;
         }
 
-        void Tree(Vector3 at)
+        void Tree(Vector3 at, float big)
         {
-            Transform r = new GameObject("YilbasiAgaci").transform; r.SetParent(square, false); r.position = at; const float H = 9.2f; bool fine = MaterialLibrary.Fancy; System.Random d = new System.Random(31); Material leaf = fine ? MaterialLibrary.Leaves(new Color(0.09f, 0.27f, 0.12f), 0.42f) : MaterialLibrary.Cloth(new Color(0.08f, 0.30f, 0.14f));
+            Transform r = new GameObject("YilbasiAgaci").transform; r.SetParent(square, false); r.position = at; r.localScale = Vector3.one * big; const float H = 9.2f; bool fine = MaterialLibrary.Fancy; System.Random d = new System.Random(31); Material leaf = fine ? MaterialLibrary.Leaves(new Color(0.09f, 0.27f, 0.12f), 0.42f) : MaterialLibrary.Cloth(new Color(0.08f, 0.30f, 0.14f));
             Prim(PrimitiveType.Cylinder, r, new Vector3(0f, 0.7f, 0f), new Vector3(0.5f, 0.8f, 0.5f), MaterialLibrary.PalmTrunk); Prim(PrimitiveType.Cylinder, r, new Vector3(0f, 0.18f, 0f), new Vector3(2.2f, 0.2f, 2.2f), MaterialLibrary.Cloth(new Color(0.55f, 0.08f, 0.09f)));
             const int L = 8;
             if (fine) { List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); List<Vector2> uv = new List<Vector2>(); List<int> t = new List<int>(); for (int i = 0; i < 11; i++) { float k = i / 10f, w = Mathf.Lerp(2.35f, 0.30f, k); MaterialLibrary.Crown(d, new Vector3(0f, 1.6f + k * (H - 2.1f), 0f), new Vector3(w, 0.78f, w), i < 6 ? 60 : 34, v, n, uv, t); } Mesh m = new Mesh { name = "YilbasiAgaci", indexFormat = IndexFormat.UInt32 }; m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateBounds(); GameObject g = new GameObject("Yaprak"); g.transform.SetParent(r, false); g.AddComponent<MeshFilter>().sharedMesh = m; g.AddComponent<MeshRenderer>().sharedMaterial = leaf; }
@@ -199,7 +199,7 @@ namespace ViceCity
         {
             float h = G.DayNight != null ? G.DayNight.TimeOfDay : 12f; if (lastHour >= 23f && h < 1f && !G.InCutscene && CityNow != "la") StartShow(16, "Gece yarısı! Havai fişek gösterisi başladı."); lastHour = h;
             if (show <= 0 || Time.time < next) return; show--; next = Time.time + (show < 6 ? 0.22f : UnityEngine.Random.Range(0.35f, 0.9f)); Transform cam = Camera.main != null ? Camera.main.transform : p; Vector3 f = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized; if (f.sqrMagnitude < 0.1f) f = Vector3.forward;
-            Vector3 o = treeAt.x < 1e5f && square != null && (treeAt - p.position).sqrMagnitude < 90f * 90f ? treeAt : p.position; Rocket(o + f * UnityEngine.Random.Range(55f, 95f) + Vector3.Cross(Vector3.up, f) * UnityEngine.Random.Range(-55f, 55f), UnityEngine.Random.Range(48f, 82f));
+            Vector3 o = treeAt.x < 1e5f && square != null && (treeAt - p.position).sqrMagnitude < 90f * 90f ? treeAt : p.position; Rocket(o + f * UnityEngine.Random.Range(95f, 150f) + Vector3.Cross(Vector3.up, f) * UnityEngine.Random.Range(-60f, 60f), UnityEngine.Random.Range(36f, 60f));
         }
         static Material SparkMat { get { if (spark == null) { Shader s = Shader.Find("Universal Render Pipeline/Particles/Unlit"); spark = new Material(s) { name = "FisekKivilcim" }; const int S = 32; Texture2D t = new Texture2D(S, S, TextureFormat.RGBA32, true); for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) { float u = (x + 0.5f) / S * 2f - 1f, w = (y + 0.5f) / S * 2f - 1f, a = Mathf.Clamp01(1f - Mathf.Sqrt(u * u + w * w)); t.SetPixel(x, y, new Color(a * a, a * a, a * a, a * a)); } t.Apply(); spark.SetTexture("_BaseMap", t); spark.SetFloat("_Surface", 1f); spark.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); spark.SetInt("_DstBlend", (int)BlendMode.One); spark.SetInt("_ZWrite", 0); spark.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); spark.renderQueue = 3020; spark.SetColor("_BaseColor", Color.white * (NomiCity.On ? 6f : 3.2f)); } return spark; } }
         /// <summary>One rocket: it climbs with a tail, then bursts into a ball, a ring or a willow.</summary>
@@ -221,7 +221,7 @@ namespace ViceCity
         {
             Transform p = G.Player.transform; string k = q.Length > 1 ? q[1] : "";
             if (k == "top") { if (man != null) { Vector3 to = man.transform.position + Vector3.up * 1.3f, from = p.position + Vector3.up * 1.55f + p.forward * 0.6f; float d = Vector3.Distance(from, to); Throw(from, (to - from).normalized * 24f + Vector3.up * (d / 24f * 9.81f * 0.5f), true, null); } else { nextThrow = 0f; TryThrow(); } }
-            else if (k == "agac" || k == "adam") { Vector3 at = k == "agac" ? treeAt : men.Count > 0 ? men[0].pos : p.position; if (at.x < 1e5f) { float r = k == "agac" ? 13f : 3.2f; Vector3 d = G.CityStart - at; d.y = 0f; d.Normalize(); RaycastHit h; Vector3 s = at + d * r; if (Physics.Raycast(s + Vector3.up * 3f, Vector3.down, out h, 8f, ~(1 << 2), QueryTriggerInteraction.Ignore)) s = h.point + Vector3.up * 0.1f; G.Player.Teleport(s, Quaternion.LookRotation(-d).eulerAngles.y); } }
+            else if (k == "agac" || k == "adam") { Vector3 at = k == "agac" ? treeAt : men.Count > 0 ? men[0].pos : p.position; if (at.x < 1e5f) { float r = k == "agac" ? 13f : 3.2f; Vector3 d = G.CityStart - at; d.y = 0f; d.Normalize(); RaycastHit h; for (int i = 0; i < 16; i++) { Vector3 e = Quaternion.Euler(0f, i * 22.5f, 0f) * d; if (!Physics.SphereCast(at + Vector3.up * 1.8f + e * 3f, 0.4f, e, out h, r + 3f, ~(1 << 2), QueryTriggerInteraction.Ignore)) { d = e; break; } } Vector3 s = at + d * r; if (Physics.Raycast(s + Vector3.up * 3f, Vector3.down, out h, 8f, ~(1 << 2), QueryTriggerInteraction.Ignore)) s = h.point + Vector3.up * 0.1f; G.Player.Teleport(s, Quaternion.LookRotation(-d).eulerAngles.y); } }
             else if (k == "goster") StartShow(30, "Deneme gösterisi"); else if (k == "kir" && men.Count > 0) Break(men[0], p.forward * 8f);
             Debug.Log("[Kis] " + k + " kar=" + Snow.ToString("0.00") + " agac=" + (square != null ? treeAt.ToString("0") : "-") + " adam=" + men.Count + " isabet=" + hits + " top=" + balls.Count + " iz=" + pAt); yield return null;
         }
@@ -232,13 +232,13 @@ namespace ViceCity
         void Prints(Vector3 pos, bool foot)
         {
             if (snow < 0.4f) { if (prints != null && dirty) { for (int i = 0; i < pv.Length; i++) pv[i] = Vector3.zero; prints.vertices = pv; dirty = false; } return; }
-            if (foot && G.Player.isActiveAndEnabled) Step(0, pos); walkCheck -= Time.deltaTime; if (walkCheck > 0f) return; walkCheck = 0.12f; int n = Physics.OverlapSphereNonAlloc(pos, 16f, near, ~(1 << 2), QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++) { Pedestrian q = near[i].GetComponent<Pedestrian>(); if (q != null) Step(q.gameObject.GetHashCode(), q.transform.position); } if (walks.Count > 90) walks.Clear();
+            if (foot && G.Player.isActiveAndEnabled) Step(0, pos); walkCheck -= Time.deltaTime; if (walkCheck > 0f) return; walkCheck = 0.12f; int n = Physics.OverlapSphereNonAlloc(pos, 18f, near, 1 << Pedestrian.PedestrianLayer, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++) { Pedestrian q = near[i].GetComponentInParent<Pedestrian>(); if (q != null) Step(q.gameObject.GetHashCode(), q.transform.position); } if (walks.Count > 90) walks.Clear();
         }
         static readonly Collider[] near = new Collider[96];
         void Step(int id, Vector3 p)
         {
-            Walk w; if (!walks.TryGetValue(id, out w)) { walks[id] = new Walk { last = p }; return; } Vector3 d = p - w.last; d.y = 0f; float l = d.magnitude; if (l < 0.62f) return; if (l > 4f) { w.last = p; return; } RaycastHit h; w.last = p; w.side = 1 - w.side; if (!Physics.Raycast(p + Vector3.up * 0.6f, Vector3.down, out h, 1.6f, ~(1 << 2), QueryTriggerInteraction.Ignore) || h.normal.y < 0.8f || h.rigidbody != null || h.collider.GetComponentInParent<Vehicle>() != null) return;
+            Walk w; if (!walks.TryGetValue(id, out w)) { walks[id] = new Walk { last = p }; return; } Vector3 d = p - w.last; d.y = 0f; float l = d.magnitude; if (l < 0.62f) return; if (l > 4f) { w.last = p; return; } RaycastHit h; w.last = p; w.side = 1 - w.side; if (!Physics.Raycast(p + Vector3.up * 0.6f, Vector3.down, out h, 1.6f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore) || h.normal.y < 0.8f || h.rigidbody != null || h.collider.GetComponentInParent<Vehicle>() != null) return;
             d /= l; Vector3 s = Vector3.Cross(h.normal, d); d = Vector3.Cross(s, h.normal); Vector3 c = h.point + h.normal * 0.018f + s * (w.side == 0 ? -0.10f : 0.10f); if (prints == null) MakePrints(); int k = pAt * 4; pAt = (pAt + 1) % Max; pv[k] = c - s * 0.075f - d * 0.17f; pv[k + 1] = c + s * 0.075f - d * 0.17f; pv[k + 2] = c + s * 0.075f + d * 0.17f; pv[k + 3] = c - s * 0.075f + d * 0.17f; prints.vertices = pv; prints.bounds = new Bounds(p, Vector3.one * 400f); dirty = true;
         }
         void MakePrints()
@@ -250,7 +250,7 @@ namespace ViceCity
         /// <summary>Multiplies the snow under it a little darker: works by day and by night.</summary>
         public static Material Track(Texture2D tex)
         {
-            Material m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")) { name = "KarIzi" }; m.SetColor("_BaseColor", new Color(0.10f, 0.13f, 0.20f, 0.36f)); if (tex != null) m.SetTexture("_BaseMap", tex); m.SetFloat("_Surface", 1f); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha); m.SetInt("_ZWrite", 0); m.renderQueue = 2990; return m;
+            Material m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")) { name = "KarIzi" }; m.SetColor("_BaseColor", new Color(0.10f, 0.13f, 0.20f, 0.52f)); if (tex != null) m.SetTexture("_BaseMap", tex); m.SetFloat("_Surface", 1f); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha); m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha); m.SetInt("_ZWrite", 0); m.renderQueue = 2990; return m;
         }
     }
 

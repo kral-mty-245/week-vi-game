@@ -89,11 +89,12 @@ half3 NomiLight(NomiSurf s, float3 pw, float3 v, float4 posCS)
     half spao = saturate(ao + .25 * s.smooth); c += EnvironmentBRDF(b, (amb + bounce) * ao, refl * spao, fr);
     if (s.coat > 0) { half cf = (.04 + .96 * Pow4(1 - saturate(dot(s.n, v))) * (1 - saturate(dot(s.n, v)))) * s.coat; half3 cr = NomiReflection(pw, s.n, v, .03, vis.w); c = c * (1 - cf) + cr * cf; }
     #if defined(_ADDITIONAL_LIGHTS)
-    uint pixelLightCount = GetAdditionalLightsCount();
+    uint pixelLightCount = GetAdditionalLightsCount(); half3 lamp = 0;
     LIGHT_LOOP_BEGIN(pixelLightCount)
-        Light q = GetAdditionalLight(lightIndex, pw, half4(1, 1, 1, 1)); c += LightingPhysicallyBased(b, q, s.n, v);
-        if (s.trans > 0) c += s.albedo * q.color * q.distanceAttenuation * q.shadowAttenuation * s.trans * .3;
+        Light q = GetAdditionalLight(lightIndex, pw, half4(1, 1, 1, 1)); lamp += LightingPhysicallyBased(b, q, s.n, v);
+        if (s.trans > 0) lamp += s.albedo * q.color * q.distanceAttenuation * q.shadowAttenuation * s.trans * .3;
     LIGHT_LOOP_END
+    c += lamp / (1 + .55 * max(lamp.r, max(lamp.g, lamp.b)));   // snow right under a lamp does not burn out
     #endif
     return clamp(c + s.emit, 0, 80);   // no broken pixel may reach the bloom
 }

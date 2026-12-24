@@ -538,6 +538,7 @@ namespace ViceCity
                     case "zemin": { GameObject w = GameObject.CreatePrimitive(PrimitiveType.Cube); w.name = "QaZemin"; stage = me + Vector3.up * 80f; w.transform.position = stage + Vector3.down * 0.5f; w.transform.localScale = new Vector3(120f, 1f, 120f); w.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.Concrete; pl.Teleport(stage + Vector3.up * 0.2f, 0f); g.LastSafePosition = stage; yield return new WaitForSecondsRealtime(0.8f); break; }
                     case "kamera": eyeOn = q.Length > 6; if (eyeOn) { eyeAt = new Vector3(N(q[1]), N(q[2]), N(q[3])); eyeTo = new Vector3(N(q[4]), N(q[5]), N(q[6])); eyeBody = q.Length > 7 && q[7] == "araba" && car != null ? car.transform : null; } if (cam != null) cam.enabled = !eyeOn; break;
                     case "kis": if (WinterFun.I != null) yield return WinterFun.I.Qa(q, man); break;   // kis top | agac | goster | kir | adam
+                    case "faz": yield return Faz(N(q[1]), q.Length > 2 ? q[2] : ""); break;
                     case "teslim": if (man != null) man.QaGiveUp(q.Length > 1 && q[1] == "1"); break;
                     case "patlat": VFX.Explosion(me + fo * N(q[1]) + Vector3.up * 0.8f, 8f, 10f, false); break;
                     case "komut": yield return SenaryoEk(q); break;
@@ -548,6 +549,21 @@ namespace ViceCity
         }
         Vector3 stage; bool eyeOn; Vector3 eyeAt, eyeTo; Transform eyeBody;
         void LateUpdate() { if (!eyeOn) return; Camera c = Camera.main; if (c == null) return; Vector3 o = eyeBody != null ? eyeBody.position : stage; c.transform.position = o + eyeAt; c.transform.rotation = Quaternion.LookRotation(eyeTo - eyeAt); c.fieldOfView = 45f; }
+        /// <summary>QA: how long every phase of a frame takes on the main thread (works in the finished game too).</summary>
+        static double[] fazT; static string[] fazN; static long fazA;
+        struct FazBas { } struct FazSon { }
+        IEnumerator Faz(float sec, string name)
+        {
+            UnityEngine.LowLevel.PlayerLoopSystem old = UnityEngine.LowLevel.PlayerLoop.GetCurrentPlayerLoop(), root = old; List<string> names = new List<string>(); root.subSystemList = (UnityEngine.LowLevel.PlayerLoopSystem[])old.subSystemList.Clone();
+            for (int i = 0; i < root.subSystemList.Length; i++)
+            {
+                UnityEngine.LowLevel.PlayerLoopSystem s = root.subSystemList[i]; if (s.subSystemList == null) continue; List<UnityEngine.LowLevel.PlayerLoopSystem> l = new List<UnityEngine.LowLevel.PlayerLoopSystem>();
+                foreach (UnityEngine.LowLevel.PlayerLoopSystem c in s.subSystemList) { int id = names.Count; names.Add((s.type != null ? s.type.Name : "?") + "." + (c.type != null ? c.type.Name : "?")); l.Add(new UnityEngine.LowLevel.PlayerLoopSystem { type = typeof(FazBas), updateDelegate = () => fazA = System.Diagnostics.Stopwatch.GetTimestamp() }); l.Add(c); l.Add(new UnityEngine.LowLevel.PlayerLoopSystem { type = typeof(FazSon), updateDelegate = () => fazT[id] += System.Diagnostics.Stopwatch.GetTimestamp() - fazA }); }
+                s.subSystemList = l.ToArray(); root.subSystemList[i] = s;
+            }
+            fazN = names.ToArray(); fazT = new double[fazN.Length]; int vs = QualitySettings.vSyncCount, tf = Application.targetFrameRate; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; UnityEngine.LowLevel.PlayerLoop.SetPlayerLoop(root); yield return null; System.Array.Clear(fazT, 0, fazT.Length); int f0 = Time.frameCount; float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < sec) yield return null; int n = Mathf.Max(1, Time.frameCount - f0); float all = (Time.realtimeSinceStartup - t0) * 1000f / n;
+            UnityEngine.LowLevel.PlayerLoop.SetPlayerLoop(old); QualitySettings.vSyncCount = vs; Application.targetFrameRate = tf; List<int> o = new List<int>(); for (int i = 0; i < fazN.Length; i++) o.Add(i); o.Sort((a, b) => fazT[b].CompareTo(fazT[a])); string r = ""; for (int i = 0; i < 12 && i < o.Count; i++) r += "  " + fazN[o[i]] + "=" + (fazT[o[i]] * 1000.0 / System.Diagnostics.Stopwatch.Frequency / n).ToString("0.00"); Debug.Log("[Faz] " + name + " kare=" + all.ToString("0.0") + "ms" + r);
+        }
         IEnumerator SenaryoEk(string[] q)
         {
             GameManager g = GameManager.I;

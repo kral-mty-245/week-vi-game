@@ -149,11 +149,12 @@ namespace ViceCity
 
             progress?.Invoke(0.92f, "Sahne optimize ediliyor...");
             yield return null;
-            if (SmartBoard.On) SmartBoard.Lighten(); else yield return StartCoroutine(BatchStaticGeometry());
+            bool whole = !SmartBoard.On && !GInput.Light && Array.IndexOf(Environment.GetCommandLineArgs(), "-vcEskiYigin") < 0;   // one mesh per material and square instead of thousands of batched pieces
+            if (SmartBoard.On) SmartBoard.Lighten(); else if (!whole) yield return StartCoroutine(BatchStaticGeometry());
             TagCullLayers();   // CityCulling.cs
             Physics.SyncTransforms();
             ShopPortals.Init(this);   // after batching: the doors have to move
-            if (SmartBoard.On) yield return StartCoroutine(SmartBoard.Merge(StaticRoot));
+            if (SmartBoard.On || whole) yield return StartCoroutine(SmartBoard.Merge(StaticRoot, SmartBoard.On));
 
             progress?.Invoke(0.94f, "Harita ve minimap hazırlanıyor...");
             yield return new WaitForEndOfFrame();

@@ -503,7 +503,7 @@ Transform:
   m_GameObject: {fileID: 3957518629283384350}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.12082696, z: 0.04056239}
+  m_LocalPosition: {x: 0, y: 0.119478226, z: 0.04056239}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -809,7 +809,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 5688279200555484601, guid: 17ed754142868764db08344d69a064ad, type: 2}
+  m_Mesh: {fileID: -954085318143789726, guid: 17ed754142868764db08344d69a064ad, type: 2}
   m_Bones:
   - {fileID: 2215107087283142735}
   - {fileID: 6890474199869892163}
@@ -993,7 +993,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 7936392256545284465, guid: 17ed754142868764db08344d69a064ad, type: 2}
+  m_Mesh: {fileID: 7572624114731102175, guid: 17ed754142868764db08344d69a064ad, type: 2}
   m_Bones:
   - {fileID: 2215107087283142735}
   - {fileID: 6890474199869892163}

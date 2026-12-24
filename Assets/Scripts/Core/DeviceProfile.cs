@@ -393,14 +393,15 @@ namespace ViceCity
         // ---------------------------------------------------------------- the merged city
         class Chunk { public Renderer r; public Vector3 c; public float reach, size; }
         static readonly List<Chunk> chunks = new List<Chunk>(); static int at; static bool all = true;
-        class Bin { public Material m; public int layer; public float size; public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); }
+        class Bin { public Material m; public int layer; public ShadowCastingMode cast; public bool take; public float size; public List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); }
         class Src { public Vector3[] v, n; public Vector2[] uv; public int[][] t; }
 
         /// <summary>Everything still under root that no script moves becomes a few big meshes per material and square.</summary>
-        public static IEnumerator Merge(Transform root)
+        public static IEnumerator Merge(Transform root, bool board = true)
         {
             float t0 = Time.realtimeSinceStartup; Dictionary<string, Bin> bins = new Dictionary<string, Bin>(); Dictionary<Mesh, Src> srcs = new Dictionary<Mesh, Src>(); Dictionary<Transform, bool> still = new Dictionary<Transform, bool>();
-            foreach (Sway s in root.GetComponentsInChildren<Sway>(true)) DestroyImmediate(s);
+            if (board) foreach (Sway s in root.GetComponentsInChildren<Sway>(true)) DestroyImmediate(s);
+            Shader city = Shader.Find("ViceCity/Yuzey"); Dictionary<Material, bool> fits = new Dictionary<Material, bool>();
             Transform home = new GameObject("BoardMesh").transform; home.SetParent(root, false); int took = 0, left = 0, k = 0; MeshRenderer[] rs = root.GetComponentsInChildren<MeshRenderer>(false);
             foreach (MeshRenderer r in rs)
             {
@@ -410,14 +411,14 @@ namespace ViceCity
                 if (mesh == null || !mesh.isReadable || ms.Length == 0 || r.GetComponent<TextMesh>() != null) { left++; continue; }
                 Src src; if (!srcs.TryGetValue(mesh, out src)) { src = new Src { v = mesh.vertices, n = mesh.normals, uv = mesh.uv, t = new int[mesh.subMeshCount][] }; for (int i = 0; i < src.t.Length; i++) src.t[i] = mesh.GetTopology(i) == MeshTopology.Triangles ? mesh.GetTriangles(i) : null; srcs[mesh] = src; }
                 if (src.n.Length != src.v.Length) { left++; continue; }
-                bool ok = true; foreach (Material m in ms) if (m == null || m.shader != Cheap && m.shader != MaterialLibrary.UnlitShader) ok = false; if (!ok) { left++; continue; }   // vertex colours and own shaders stay as they are
-                Bounds b = r.bounds; float size = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)), cell = size < 7f ? 48f : size < 28f ? 96f : 190f; int cls = size < 7f ? 0 : size < 28f ? 1 : 2;
+                bool ok = true; foreach (Material m in ms) { if (m == null) { ok = false; break; } bool fit; if (!fits.TryGetValue(m, out fit)) fits[m] = fit = m.shader == MaterialLibrary.UnlitShader || (board ? m.shader == Cheap : m.renderQueue < 2900 && (m.shader == city || m.shader == MaterialLibrary.LitShader && !m.IsKeywordEnabled("_NORMALMAP"))); if (!fit) { ok = false; break; } } if (!ok) { left++; continue; }   // vertex colours and own shaders stay as they are
+                Bounds b = r.bounds; float size = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)), cell = (size < 7f ? 48f : size < 28f ? 96f : 190f) * (board ? 1f : 1.5f); int cls = size < 7f ? 0 : size < 28f ? 1 : 2;
                 Matrix4x4 w = r.transform.localToWorldMatrix, wn = w.inverse.transpose; bool flip = w.determinant < 0f;
                 for (int sm = 0; sm < src.t.Length && sm < ms.Length; sm++)
                 {
                     int[] st = src.t[sm]; if (st == null || st.Length == 0) continue;
-                    string key = ms[sm].GetEntityId() + "|" + r.gameObject.layer + "|" + cls + "|" + Mathf.FloorToInt(b.center.x / cell) + "|" + Mathf.FloorToInt(b.center.z / cell);
-                    Bin bin; if (!bins.TryGetValue(key, out bin)) bins[key] = bin = new Bin { m = ms[sm], layer = r.gameObject.layer, size = cls };
+                    string key = ms[sm].GetEntityId() + "|" + r.gameObject.layer + "|" + cls + (board ? "|" : "|" + (int)r.shadowCastingMode + (r.receiveShadows ? "a" : "b")) + Mathf.FloorToInt(b.center.x / cell) + "|" + Mathf.FloorToInt(b.center.z / cell);
+                    Bin bin; if (!bins.TryGetValue(key, out bin)) bins[key] = bin = new Bin { m = ms[sm], layer = r.gameObject.layer, size = cls, cast = r.shadowCastingMode, take = r.receiveShadows };
                     int o = bin.v.Count;
                     if (src.t.Length == 1 || st.Length > src.v.Length) { for (int i = 0; i < src.v.Length; i++) { bin.v.Add(w.MultiplyPoint3x4(src.v[i])); bin.n.Add(wn.MultiplyVector(src.n[i]).normalized); bin.uv.Add(src.uv.Length > i ? src.uv[i] : Vector2.zero); } for (int i = 0; i < st.Length; i += 3) { bin.t.Add(o + st[i]); bin.t.Add(o + st[flip ? i + 2 : i + 1]); bin.t.Add(o + st[flip ? i + 1 : i + 2]); } }
                     else for (int i = 0; i < st.Length; i += 3) for (int c = 0; c < 3; c++) { int id = st[i + (flip && c > 0 ? 3 - c : c)]; bin.t.Add(bin.v.Count); bin.v.Add(w.MultiplyPoint3x4(src.v[id])); bin.n.Add(wn.MultiplyVector(src.n[id]).normalized); bin.uv.Add(src.uv.Length > id ? src.uv[id] : Vector2.zero); }
@@ -429,9 +430,9 @@ namespace ViceCity
             {
                 if (++k % 150 == 0) yield return null; verts += b.v.Count;
                 Mesh m = new Mesh { name = "Board", indexFormat = b.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; m.SetVertices(b.v); m.SetNormals(b.n); m.SetUVs(0, b.uv); m.SetTriangles(b.t, 0); m.UploadMeshData(true);
-                GameObject g = new GameObject("BoardMesh"); g.layer = b.layer; g.transform.SetParent(home, true); g.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); g.AddComponent<MeshFilter>().sharedMesh = m; MeshRenderer r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = b.m; Plain(r); Track(r, b.size);
+                GameObject g = new GameObject("BoardMesh"); g.layer = b.layer; g.transform.SetParent(home, true); g.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); g.AddComponent<MeshFilter>().sharedMesh = m; MeshRenderer r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = b.m; if (board) { Plain(r); Track(r, b.size); } else { r.shadowCastingMode = b.cast; r.receiveShadows = b.take; r.lightProbeUsage = LightProbeUsage.Off; }
             }
-            Debug.Log("[Tahta] birlesti: " + took + " parca -> " + bins.Count + ", kalan " + left + ", " + (verts / 1000) + "K nokta, " + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s");
+            Debug.Log((board ? "[Tahta]" : "[City]") + " birlesti: " + took + " parca -> " + bins.Count + ", kalan " + left + ", " + (verts / 1000) + "K nokta, " + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s");
         }
         static bool Still(Transform t, Transform root, Dictionary<Transform, bool> seen)
         {

@@ -232,7 +232,7 @@ namespace ViceCity
 
         static void ApplySurfaces()
         {
-            Color sc = Color.Lerp(new Color(0.80f, 0.83f, 0.88f), new Color(0.50f, 0.55f, 0.68f), night); Shader.SetGlobalVector("_VcSnow", new Vector4(sc.r, sc.g, sc.b, snowCover)); Shader.SetGlobalVector("_VcWet", new Vector4(snowCover > 0.2f ? 0f : Mathf.Max(0f, wetness), 0f, 0f, 0f));
+            Color sc = Color.Lerp(new Color(0.80f, 0.83f, 0.88f), new Color(0.27f, 0.31f, 0.43f), night); Shader.SetGlobalVector("_VcSnow", new Vector4(sc.r, sc.g, sc.b, snowCover)); Shader.SetGlobalVector("_VcWet", new Vector4(snowCover > 0.2f ? 0f : Mathf.Max(0f, wetness), 0f, 0f, 0f));
             bool was = snowSwapped;
             SwapSnowTextures(snowCover >= 0.5f);
             if (was != snowSwapped) foreach (Snowed q in snowed) Whiten(q, snowSwapped);

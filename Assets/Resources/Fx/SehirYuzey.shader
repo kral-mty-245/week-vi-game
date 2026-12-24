@@ -118,7 +118,7 @@ Shader "ViceCity/Yuzey"
                 // snow: lies on what faces the sky, in patches; trodden and driven away where people and cars pass
                 half sn = 0; [branch] if (_VcSnow.a * _Parallax > 0.01)
                 {
-                    half hold = _VcSnow.a * _Parallax, h = mid.r * 0.55 + big.b * 0.45 + (SAMPLE_TEXTURE2D(_VcNoise, sampler_VcNoise, wp * 0.71).g - 0.5) * 0.35; if (road) { float u = frac(i.uv.x); float tr = min(min(abs(u - 0.135), abs(u - 0.345)), min(abs(u - 0.655), abs(u - 0.865))); hold -= 0.34 * (1 - smoothstep(0.02, 0.075, tr)); }
+                    half hold = _VcSnow.a * _Parallax, h = mid.r * 0.55 + big.b * 0.45 + (SAMPLE_TEXTURE2D(_VcNoise, sampler_VcNoise, wp * 0.71).r - 0.5) * 0.30; if (road) { float u = frac(i.uv.x); float tr = min(min(abs(u - 0.135), abs(u - 0.345)), min(abs(u - 0.655), abs(u - 0.865))); hold -= 0.34 * (1 - smoothstep(0.02, 0.075, tr)); }
                     float lie = leaf ? saturate(G.y * 0.9 + 0.42) : smoothstep(0.30, 0.72, G.y + (N.y - G.y) * 0.6); half edge = leaf ? 0.22 : 0.13; sn = smoothstep(1 - hold - edge, 1 - hold + edge, h) * lie;
                     if (leaf) sn = saturate(sn * (0.55 + tex.g * 1.6));
                     if (sn > 0.005)
