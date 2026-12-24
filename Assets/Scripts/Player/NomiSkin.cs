@@ -170,7 +170,10 @@ namespace ViceCity
         class Clip { public int n; public bool loop; public float speed; public Quaternion[] rot; public Vector3[] hip; }
         public static readonly string[] Bones = { "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "thigh_l", "calf_l", "foot_l", "ball_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r", "thigh_r", "calf_r", "foot_r", "ball_r" };
         public static readonly int[] Parent = { -1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 0, 10, 11, 12, 3, 14, 15, 16, 0, 18, 19, 20 };
-        static readonly string[] Men = { "e1", "e2", "e4", "e5", "e6", "e8" }, MenDark = { "e3", "e7" }, Women = { "k1", "k3", "k4", "k5", "k6", "k8" }, WomenDark = { "k2", "k7" };
+        static readonly string[] Men = { "e1", "e2", "e4", "e5", "e6", "e8", "e9", "e10", "e11", "e12", "e13", "e15", "e17", "e18" }, MenDark = { "e3", "e7", "e14", "e16" }, Women = { "k1", "k3", "k4", "k5", "k6", "k8", "k9", "k10", "k11", "k12", "k13", "k15", "k17", "k18" }, WomenDark = { "k2", "k7", "k14", "k16" }, Cops = { "p1", "p3", "p4" };
+        static readonly System.Collections.Generic.HashSet<string> Suits = new System.Collections.Generic.HashSet<string> { "e2", "e7", "e12", "e13", "e18", "k3", "k7", "k10", "k12", "k17", "k18" }, Old = new System.Collections.Generic.HashSet<string> { "e4", "e12", "e16", "k5", "k16", "k17" }, Beard = new System.Collections.Generic.HashSet<string> { "e1", "e3", "e6", "e9", "e10", "e11", "e14", "e17", "e18" }, Scarf = new System.Collections.Generic.HashSet<string> { "k9", "k10", "k11" };
+        /// <summary>Colours of headscarves; hair of people with a beard stays dark, that of old people grey.</summary>
+        static Color Hair(string id, Color natural, System.Random r) { return Scarf.Contains(id) ? Color.HSVToRGB((float)r.NextDouble(), 0.12f + 0.45f * (float)r.NextDouble(), 0.25f + 0.60f * (float)r.NextDouble()) : Old.Contains(id) ? Color.Lerp(new Color(0.42f, 0.41f, 0.40f), new Color(0.72f, 0.71f, 0.69f), (float)r.NextDouble()) : Beard.Contains(id) ? Color.Lerp(new Color(0.05f, 0.04f, 0.035f), new Color(0.16f, 0.10f, 0.06f), (float)r.NextDouble()) : natural; }
         static System.Collections.Generic.Dictionary<string, Clip> clips;
 
         CharacterRig rig; Transform[] b; Vector3 pelvis; float leg, k = 1f, wU, wL, air, t, tp, fade = 1f, rate = 1f, own; Clip cur, prev; string curName; bool formal; Material mat; SkinnedMeshRenderer[] sk; int skip; bool still, shade = true; float pend, limpT; bool cabin; static int eyeFrame = -1; static Vector3 eyeAt;
@@ -195,7 +198,7 @@ namespace ViceCity
         /// <summary>Everybody who was built before the city was there (the player) gets a real body too.</summary>
         public static void UpgradeAll()
         {
-            foreach (CharacterRig r in FindObjectsByType<CharacterRig>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (CharacterRig r in FindObjectsByType<CharacterRig>(FindObjectsInactive.Include))
                 if (r.human == null && !r.name.EndsWith("_NOMI") && Apply(r) && r.anim != null) { r.anim.Init(r); if (r.Cube != null) r.Cube.Rest(); }
         }
 
@@ -203,7 +206,7 @@ namespace ViceCity
         {
             if (!NomiCity.On || GInput.Light || rig == null || rig.style == null || rig.name == "Bake" || rig.name.StartsWith("NOMI") || !Load()) return false; Transform all = Templates(); if (all == null) return false;
             CharacterStyle s = rig.style; System.Random r = new System.Random((int)(s.skin.r * 9973f) ^ (int)(s.shirt.g * 7919f) * 31 ^ (int)(s.hair.r * 104729f) ^ (int)(s.height * 100003f)); float tone = s.skin.maxColorComponent; bool police = s.hatOn && s.hat.b < 0.2f && s.shirt.b < 0.4f && s.shirt.r < 0.15f && !s.stripe, me = rig.name == "Leo";
-            string id = me ? "e1" : police ? (s.female ? "p2" : "p1") : s.female ? (tone < 0.55f ? WomenDark : Women)[r.Next(tone < 0.55f ? 2 : 6)] : (tone < 0.55f ? MenDark : Men)[r.Next(tone < 0.55f ? 2 : 6)]; Transform src = all.Find(id); if (src == null) return false;
+            string id = me ? "e1" : police ? (s.female ? "p2" : Cops[r.Next(Cops.Length)]) : Pick(s.female ? (tone < 0.55f ? WomenDark : Women) : (tone < 0.55f ? MenDark : Men), r); Transform src = all.Find(id); if (src == null) return false;
             GameObject g = Instantiate(src.gameObject, rig.transform, false); g.name = "Insan"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.rig = rig; h.Bind();
             float tall = h.P(5).y + 0.17f, want = s.height < 0.8f ? tall * s.height : s.female ? Mathf.Lerp(1.60f, 1.74f, (float)r.NextDouble()) : me ? 1.82f : Mathf.Lerp(1.70f, 1.87f, (float)r.NextDouble()); h.k = want / tall / Mathf.Max(0.2f, rig.transform.localScale.y); 
             // the joints of the rig move to the real body, so guns, the camera and the ragdoll fit
@@ -212,21 +215,39 @@ namespace ViceCity
             g.transform.localScale = Vector3.one * h.k;
             foreach (Renderer q in rig.GetComponentsInChildren<Renderer>(true)) if (!q.transform.IsChildOf(g.transform)) q.enabled = false; rig.renderers.Clear(); rig.headRenderers.Clear();
             h.mat = new Material(h.sk[0].sharedMaterial); foreach (SkinnedMeshRenderer q in h.sk) { q.sharedMaterial = h.mat; rig.renderers.Add(q); }
-            bool suit = id == "e2" || id == "e7" || id == "k3" || id == "k7"; h.formal = suit || r.NextDouble() < 0.5;
+            bool suit = Suits.Contains(id); h.formal = suit || r.NextDouble() < 0.5;
             if (!me && !police)
             {
                 if (s.jacketColor.r < 0f || r.NextDouble() < (suit ? 0.6 : 0.75)) { Color u = suit ? Color.HSVToRGB((float)r.NextDouble(), 0.18f, 0.10f + 0.22f * (float)r.NextDouble()) : Color.Lerp(s.shirt, Color.grey * s.shirt.grayscale * 2f, 0.35f) * 0.86f; h.Tint("_Ust", u); if (suit) h.Tint("_Alt", u); }
-                if (!suit && r.NextDouble() < 0.6) h.Tint("_Alt", s.pants * 0.95f); bool old = id == "e4" || id == "k5"; Color hc = old ? Color.Lerp(new Color(0.42f, 0.41f, 0.40f), new Color(0.72f, 0.71f, 0.69f), (float)r.NextDouble()) : s.hair; if (old || id == "k4" || r.NextDouble() < 0.7) h.Tint("_Sac", hc);
+                if (!suit && r.NextDouble() < 0.6) h.Tint("_Alt", s.pants * 0.95f); h.Tint("_Sac", Hair(id, s.hair, r));
             }
             h.own = (float)r.NextDouble(); h.t = h.own * 60f; rig.human = h; return true;
         }
+        static string Pick(string[] l, System.Random r) { return l[r.Next(l.Length)]; }
         static void Set(Transform t, Vector3 p) { if (t != null) t.localPosition = p; }
         public void Tint(string what, Color c) { if (mat != null) { c.a = 1f; mat.SetColor(what, c); } }
         void OnDestroy() { if (mat != null) Destroy(mat); }
 
+        // ---- the face: shapes of the nearest level of detail (open mouth, round mouth, smile, eyelids, brows, hands)
+        static readonly string[] Shapes = { "ac", "oo", "gul", "kirp", "kas", "kiz", "kork", "el_ac", "el_yum" };
+        SkinnedMeshRenderer face; readonly int[] sx = new int[9]; readonly float[] sv = new float[9], sg = new float[9]; float blink = 1f, faceIdle;
+        void FindFace()
+        {
+            foreach (SkinnedMeshRenderer q in sk) if (q.name == "LOD0" && q.sharedMesh != null && q.sharedMesh.blendShapeCount > 0) face = q; if (face == null) return;
+            for (int i = 0; i < 9; i++) sx[i] = face.sharedMesh.GetBlendShapeIndex(Shapes[i]);
+        }
+        /// <summary>talk: the mouth moves; mood: -1 angry .. 1 happy; fear, fist 0..1.</summary>
+        void Face(bool talk, float mood, float fear, float fist, float dt)
+        {
+            if (face == null || !face.isVisible) return; float d = (transform.position - eyeAt).sqrMagnitude; if (d > 22f * 22f) { if (faceIdle > 0f) return; faceIdle = 1f; for (int i = 0; i < 9; i++) { sv[i] = 0f; if (sx[i] >= 0) face.SetBlendShapeWeight(sx[i], 0f); } return; }
+            faceIdle = 0f; float T = Time.time + own * 50f; blink -= dt; if (blink < -0.16f) blink = 1.6f + 4.2f * Mathf.PerlinNoise(T, own * 9f); float lid = blink < 0f ? 1f - Mathf.Abs(blink + 0.08f) / 0.08f : 0f;
+            float say = talk ? Mathf.Clamp01(Mathf.PerlinNoise(T * 0.7f, 5f) * 2.4f - 0.45f) : 0f, w = Mathf.PerlinNoise(T * 7.5f, own * 31f), v = Mathf.PerlinNoise(own * 17f, T * 4.3f);
+            sg[0] = say * Mathf.Clamp01(w * 1.5f - 0.25f) * 0.62f + fear * 0.35f; sg[1] = say * Mathf.Clamp01(v * 2f - 0.8f) * 0.7f; sg[2] = Mathf.Clamp01(mood) * (0.35f + 0.25f * v); sg[3] = lid; sg[4] = talk ? Mathf.Clamp01(Mathf.PerlinNoise(T * 1.3f, 2f) * 2f - 0.9f) * 0.8f : 0f; sg[5] = Mathf.Clamp01(-mood) * 0.9f; sg[6] = fear; sg[7] = talk ? Mathf.Clamp01(Mathf.PerlinNoise(T * 0.9f, 8f) * 2f - 0.7f) * 0.8f : 0f; sg[8] = fist * 0.9f;
+            for (int i = 0; i < 9; i++) { if (sx[i] < 0) continue; float n = i == 3 ? sg[3] : Mathf.Lerp(sv[i], sg[i], 1f - Mathf.Exp(-dt * (i < 2 ? 18f : 7f))); if (Mathf.Abs(n - sv[i]) < 0.004f) continue; sv[i] = n; face.SetBlendShapeWeight(sx[i], n * 100f); }
+        }
         void Bind()
         {
-            b = new Transform[22]; sk = GetComponentsInChildren<SkinnedMeshRenderer>(true); System.Collections.Generic.Dictionary<string, Transform> d = new System.Collections.Generic.Dictionary<string, Transform>(); foreach (Transform q in GetComponentsInChildren<Transform>(true)) d[q.name] = q;
+            b = new Transform[22]; sk = GetComponentsInChildren<SkinnedMeshRenderer>(true); FindFace(); System.Collections.Generic.Dictionary<string, Transform> d = new System.Collections.Generic.Dictionary<string, Transform>(); foreach (Transform q in GetComponentsInChildren<Transform>(true)) d[q.name] = q;
             for (int i = 0; i < 22; i++) b[i] = d[Bones[i]]; pelvis = P(0); leg = P(10).y; for (int i = 0; i < 22; i++) W[i] = Q[i] = Quaternion.identity;
         }
         Vector3 P(int i) { return transform.InverseTransformPoint(b[i].position); }
@@ -287,6 +308,8 @@ namespace ViceCity
             Put(cab ? transform.InverseTransformPoint(rig.transform.TransformPoint(new Vector3(0f, 0.78f, 0f)) + rig.transform.up * 0.08f) : Vector3.Lerp(transform.InverseTransformPoint(rig.hips.position), pelvis + hip * leg, wL));
             // what people hold follows the real hands
             if (!limp) { Hold(rig.handR, 17, 16); Hold(rig.handL, 9, 8); }
+            if (limp) { if (face != null && sv[3] < 1f && sx[3] >= 0) { for (int i = 0; i < 9; i++) if (sx[i] >= 0) face.SetBlendShapeWeight(sx[i], i == 3 ? 100f : i == 0 ? 14f : 0f); sv[3] = 1f; } }
+            else { bool panic = a.CurrentGesture == CharacterAnimator.Gesture.Panic, hurt = a.CurrentGesture == CharacterAnimator.Gesture.Hurt, angry = a.Aiming || a.CurrentGesture == CharacterAnimator.Gesture.Shove; Face(a.Talking || panic || n == "talk", angry || hurt ? -1f : own > 0.55f ? own - 0.4f : 0f, panic ? 1f : hurt ? 0.4f : 0f, a.Aiming || cab ? 1f : sp > 4.8f ? 0.55f : 0f, dt); }
         }
         static Quaternion Fall(Quaternion q, Vector3 up, float w) { Vector3 d = q * Vector3.down; float h = Vector3.Dot(d, up); if (h < 0.06f) return q; Vector3 f = d - up * (h - 0.03f); return f.sqrMagnitude < 0.01f ? q : Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(d, f.normalized), w) * q; }
         void Hold(Transform h, int hand, int arm) { if (h == null) return; h.SetPositionAndRotation(b[hand].position + b[hand].rotation * Vector3.down * (0.075f * transform.lossyScale.y), b[arm].rotation); }
@@ -294,14 +317,14 @@ namespace ViceCity
         void Put(Vector3 hip) { b[0].localPosition = hip; b[0].localRotation = W[0]; for (int i = 1; i < 22; i++) b[i].localRotation = Quaternion.Inverse(W[Parent[i]]) * W[i]; }
 
         // ---- guests of the coast: people without a brain who lie, sit, stand and talk at a marker
-        static readonly string[] Beach = { "e1", "k1", "e4", "k4", "e5", "k5", "e6", "k6", "e8", "k8", "e3", "k2" }; string guest, id2; float seat;
+        static readonly string[] Beach = { "e1", "k1", "e4", "k4", "e5", "k5", "e6", "k6", "e8", "k8", "e3", "k2", "e9", "k9", "e10", "k11", "e11", "k13", "e14", "k14", "e15", "k15", "e16", "k16", "e17", "k18" }; string guest, id2; float seat;
         public static NomiInsan Guest(Transform at, string what, int seed, string who = null)
         {
             if (GInput.Light || !Load()) return null; Transform all = Templates(); if (all == null) return null; System.Random r = new System.Random(seed * 7919 + 13); string id = who ?? Beach[r.Next(Beach.Length)]; Transform src = all.Find(id); if (src == null) return null;
             GameObject g = Instantiate(src.gameObject, at, false); g.name = "Misafir"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = what == "yat" || Still(what) ? Quaternion.identity : Quaternion.Euler(0f, what == "bag" || what == "bin" || what == "yuru" ? 0f : (float)r.NextDouble() * 24f - 12f, 0f); g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.Bind(); h.guest = what; h.id2 = id[0] == 'k' && seed % 2 == 0 ? "walk2" : "walk";
             float tall = h.P(5).y + 0.17f, want = id[0] == 'k' ? Mathf.Lerp(1.60f, 1.74f, (float)r.NextDouble()) : Mathf.Lerp(1.70f, 1.87f, (float)r.NextDouble()); h.k = want / tall; g.transform.localScale = Vector3.one * h.k; h.mat = new Material(h.sk[0].sharedMaterial); foreach (SkinnedMeshRenderer q in h.sk) { q.sharedMaterial = h.mat; if (what == "su") q.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
             h.Tint("_Ust", Color.HSVToRGB((float)r.NextDouble(), 0.15f + 0.5f * (float)r.NextDouble(), 0.35f + 0.45f * (float)r.NextDouble())); if (r.NextDouble() < 0.6) h.Tint("_Alt", Color.HSVToRGB((float)r.NextDouble(), 0.12f + 0.25f * (float)r.NextDouble(), 0.25f + 0.45f * (float)r.NextDouble()));
-            h.own = (float)r.NextDouble(); h.t = h.own * 60f; h.rate = 0.85f + 0.3f * h.own; h.seat = what == "yat" ? 0.52f : 0.55f; if (what == "yat") h.Lie(r); else { h.Choose(); h.Live(0f, true); } return h;
+            h.Tint("_Sac", Hair(id, Color.HSVToRGB(0.07f, 0.5f, 0.05f + 0.3f * (float)r.NextDouble() * (float)r.NextDouble()), r)); h.own = (float)r.NextDouble(); h.t = h.own * 60f; h.rate = 0.85f + 0.3f * h.own; h.seat = what == "yat" ? 0.52f : 0.55f; if (what == "yat") h.Lie(r); else { h.Choose(); h.Live(0f, true); } return h;
         }
         static bool Still(string w) { return w == "otur" || w == "sofor" || w == "telefon2" || w == "git" || w == "tut" || w == "telefon" || w == "bekle"; }
         static bool Sits(string w) { return w == "otur" || w == "bag" || w == "bin" || w == "sofor" || w == "telefon2"; }
@@ -319,6 +342,7 @@ namespace ViceCity
         public void Live(float dt, bool always)
         {
             if (cur == null || guest == "yat") return; pend += dt; if (!always) { bool seen = false; for (int i = 0; i < sk.Length; i++) if (sk[i].isVisible) seen = true; if (!seen || (Time.frameCount + (int)(own * 97f)) % 2 != 0) return; }
+            if (eyeFrame != Time.frameCount) { eyeFrame = Time.frameCount; Camera ec = Camera.main; if (ec != null) eyeAt = ec.transform.position; } Face(guest == "konus", own > 0.4f ? own - 0.3f : 0f, 0f, guest == "sofor" || guest == "tut" ? 1f : 0f, pend);
             t += pend * 30f * rate; pend = 0f; Vector3 hip = Vector3.zero; Sample(cur, t, W, 1f, ref hip); bool sit = Sits(guest); if (!sit && guest != "yuru" && guest != "git") Relax(W, ref hip, 1f); ArmsIn(W); Vector3 p = pelvis + hip * leg; if (sit) p = new Vector3(0f, seat / k, -0.04f);
             if (guest == "bag") { float up = 0.5f + 0.5f * Mathf.Sin(Time.time * 1.7f + own * 9f); up = own < 0.45f ? 1f : up * up; for (int s = 0; s < 2; s++) { int o = s * 8; float m = s == 0 ? -1f : 1f, q = Mathf.Sin(Time.time * 5f + own * 20f + s) * 7f; W[7 + o] = Quaternion.Slerp(W[7 + o], Quaternion.Euler(-158f + q, 0f, 16f * m), up); W[8 + o] = Quaternion.Slerp(W[8 + o], Quaternion.Euler(-170f + q, 0f, 9f * m), up); W[9 + o] = W[8 + o]; } }
             else if (guest == "tut") { float q = Mathf.Sin(Time.time * 1.1f + own * 20f) * 3f; W[15] = Quaternion.Euler(-150f + q, 0f, 14f); W[16] = Quaternion.Euler(-172f + q, 0f, 2f); W[17] = W[16]; }

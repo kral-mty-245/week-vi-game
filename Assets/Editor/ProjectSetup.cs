@@ -141,7 +141,7 @@ namespace ViceCity.EditorTools
 
         public static void All() { Run(() => { Textures(); Materials(); Models(); Feature(); Scene(); }); }
         public static void Look() { Run(() => { Textures(); Materials(); }); }        // only pictures and materials changed
-        public static void Map() { Run(() => { Textures(); Materials(); Models(); People(); Scene(); }); }
+        public static void Map() { Run(() => { Textures(); Materials(); Models(); People(); Scene(); FineColliders(); }); }
         static void Run(System.Action a) { try { a(); AssetDatabase.SaveAssets(); Debug.Log("[NOMI] bitti"); if (Application.isBatchMode) EditorApplication.Exit(0); } catch (System.Exception e) { Debug.LogError("[NOMI] HATA " + e); if (Application.isBatchMode) EditorApplication.Exit(1); } }
 
         static void Textures()
@@ -257,8 +257,8 @@ namespace ViceCity.EditorTools
             string dir = Mod + "Insan/"; string[] fbx = System.IO.Directory.GetFiles(dir, "*.fbx"); AssetDatabase.StartAssetEditing();
             try
             {
-                foreach (string f in System.IO.Directory.GetFiles(dir, "*.png")) { TextureImporter ti = AssetImporter.GetAtPath(f) as TextureImporter; if (ti == null || ti.userData == "insan2") continue; bool nm = f.EndsWith("_N.png"); ti.textureType = nm ? TextureImporterType.NormalMap : TextureImporterType.Default; ti.sRGBTexture = !nm; ti.maxTextureSize = nm ? 1024 : 2048; ti.wrapMode = TextureWrapMode.Clamp; ti.filterMode = FilterMode.Trilinear; ti.anisoLevel = 4; ti.alphaIsTransparency = false; ti.mipMapsPreserveCoverage = !nm; ti.alphaTestReferenceValue = 0.36f; ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.userData = "insan2"; ti.SaveAndReimport(); }
-                foreach (string f in fbx) { ModelImporter mi = AssetImporter.GetAtPath(f) as ModelImporter; if (mi == null || mi.userData == "insan2") continue; mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.Generic; mi.optimizeGameObjects = false; mi.importNormals = ModelImporterNormals.Import; mi.importTangents = ModelImporterTangents.CalculateMikk; mi.importBlendShapes = false; mi.importCameras = false; mi.importLights = false; mi.isReadable = true; mi.userData = "insan2"; mi.SaveAndReimport(); }
+                foreach (string f in System.IO.Directory.GetFiles(dir, "*.png")) { TextureImporter ti = AssetImporter.GetAtPath(f) as TextureImporter; if (ti == null || ti.userData == "insan3") continue; bool nm = f.EndsWith("_N.png"); ti.textureType = nm ? TextureImporterType.NormalMap : TextureImporterType.Default; ti.sRGBTexture = !nm; ti.maxTextureSize = nm ? 1024 : 2048; ti.wrapMode = TextureWrapMode.Clamp; ti.filterMode = FilterMode.Trilinear; ti.anisoLevel = 4; ti.alphaIsTransparency = false; ti.mipMapsPreserveCoverage = !nm; ti.alphaTestReferenceValue = 0.36f; ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.userData = "insan3"; ti.SaveAndReimport(); }
+                foreach (string f in fbx) { ModelImporter mi = AssetImporter.GetAtPath(f) as ModelImporter; if (mi == null || mi.userData == "insan3") continue; mi.materialImportMode = ModelImporterMaterialImportMode.None; mi.importAnimation = false; mi.animationType = ModelImporterAnimationType.Generic; mi.optimizeGameObjects = false; mi.importNormals = ModelImporterNormals.Import; mi.importTangents = ModelImporterTangents.CalculateMikk; mi.importBlendShapes = true; mi.importBlendShapeNormals = ModelImporterNormals.None; mi.importCameras = false; mi.importLights = false; mi.isReadable = true; mi.userData = "insan3"; mi.SaveAndReimport(); }
             }
             finally { AssetDatabase.StopAssetEditing(); }
             foreach (string f in fbx)
@@ -275,6 +275,11 @@ namespace ViceCity.EditorTools
                     SkinnedMeshRenderer sr = null; foreach (SkinnedMeshRenderer q in g.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (q.name.EndsWith("LOD" + L)) sr = q; if (sr == null) throw new System.Exception("insan " + n + " LOD" + L); Mesh sm = sr.sharedMesh, me = Object.Instantiate(sm); me.name = n + "_" + L; Matrix4x4 mx = sr.bones[0].localToWorldMatrix * sm.bindposes[0];
                     Vector3[] v = me.vertices, nr = me.normals; Vector4[] tn = me.tangents; for (int i = 0; i < v.Length; i++) { v[i] = mx.MultiplyPoint3x4(v[i]); nr[i] = mx.MultiplyVector(nr[i]).normalized; Vector3 q = mx.MultiplyVector(tn[i]).normalized; tn[i] = new Vector4(q.x, q.y, q.z, tn[i].w); } me.vertices = v; me.normals = nr; me.tangents = tn;
                     Matrix4x4[] bp = new Matrix4x4[sr.bones.Length]; Transform[] sb = new Transform[bp.Length]; for (int i = 0; i < bp.Length; i++) { int q = System.Array.IndexOf(B, sr.bones[i].name); if (q < 0) q = sr.bones[i].name.EndsWith("_l") ? 9 : sr.bones[i].name.EndsWith("_r") ? 17 : 0; sb[i] = b[q]; bp[i] = Matrix4x4.TRS(p[q], r0[q], Vector3.one).inverse; }
+                    if (me.blendShapeCount > 0)
+                    {
+                        int bn = me.blendShapeCount; string[] nm2 = new string[bn]; Vector3[][] dv = new Vector3[bn][]; Vector3[] dz = new Vector3[v.Length]; for (int q = 0; q < bn; q++) { nm2[q] = me.GetBlendShapeName(q); nm2[q] = nm2[q].Substring(nm2[q].LastIndexOf('.') + 1); dv[q] = new Vector3[v.Length]; me.GetBlendShapeFrameVertices(q, me.GetBlendShapeFrameCount(q) - 1, dv[q], null, null); for (int x = 0; x < v.Length; x++) dv[q][x] = mx.MultiplyVector(dv[q][x]); }
+                        me.ClearBlendShapes(); if (L == 0) for (int q = 0; q < bn; q++) me.AddBlendShapeFrame(nm2[q], 100f, dv[q], null, null); if (n == "e1") Debug.Log("[NOMI] ifadeler " + string.Join(" ", nm2));
+                    }
                     me.bindposes = bp; me.RecalculateBounds(); me.UploadMeshData(true); if (L == 0) { AssetDatabase.CreateAsset(me, ap); first = me; } else AssetDatabase.AddObjectToAsset(me, first); SkinnedMeshRenderer nw = new GameObject("LOD" + L).AddComponent<SkinnedMeshRenderer>(); nw.transform.SetParent(o.transform, false); nw.sharedMesh = me; nw.bones = sb; nw.rootBone = b[0]; nw.sharedMaterial = m; nw.localBounds = new Bounds(Vector3.zero, Vector3.one * 2.1f); nw.skinnedMotionVectors = false; nw.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; nw.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
                     lods[L] = new LOD(L == 0 ? 0.30f : L == 1 ? 0.10f : 0.012f, new Renderer[] { nw }); info += me.vertexCount + (L < 2 ? "/" : " kose, boy " + me.bounds.max.y.ToString("0.00"));
                 }
@@ -301,6 +306,15 @@ namespace ViceCity.EditorTools
                     bool l0 = r.name.EndsWith("LOD0"), l2 = r.name.EndsWith("LOD2"); if (b && l2 || !b && n.StartsWith("kaya") && r.name.EndsWith("LOD1")) r.gameObject.AddComponent<MeshCollider>();
                 }
                 if (!b && !air && !n.StartsWith("kaya") && n != "menhol" && n != "ls_voleybol" && n != "ls_havlu" && n != "ls_kumkale" && n != "ls_dus") { Bounds bb = new Bounds(); bool f = true; foreach (MeshRenderer r in g.GetComponentsInChildren<MeshRenderer>(true)) { if (f) bb = r.localBounds; f = false; } if (tree || n == "lamba" || n == "fener" || n == "trafik" || n == "ls_direk" || n == "ls_bayrak") { CapsuleCollider cc = g.AddComponent<CapsuleCollider>(); cc.radius = tree ? 0.24f : 0.13f; cc.height = 6f; cc.center = Vector3.up * 3f; if (n == "cali") Object.DestroyImmediate(cc); } else { Bounds w = g.GetComponentInChildren<MeshRenderer>(true).bounds; BoxCollider bc = g.AddComponent<BoxCollider>(); Vector3 lc = g.transform.InverseTransformPoint(w.center); bc.center = lc; Vector3 sz = Quaternion.Inverse(g.transform.rotation) * w.size; bc.size = new Vector3(Mathf.Abs(sz.x), w.size.y, Mathf.Abs(sz.z)) * (n == "masa" ? 0.4f : 0.9f); } }
+        }
+
+        /// <summary>Colliders of the city with triangles longer than 440 m get a finer copy (PhysX warns about them and is inexact there).</summary>
+        public static void Colliders() { Run(FineColliders); }
+        static void FineColliders()
+        {
+            var sc = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/NOMI City/NOMI City.unity", UnityEditor.SceneManagement.OpenSceneMode.Single); const string dir = "Assets/NOMI City/Carpisma"; if (!AssetDatabase.IsValidFolder(dir)) AssetDatabase.CreateFolder("Assets/NOMI City", "Carpisma"); int n = 0;
+            foreach (GameObject g in sc.GetRootGameObjects()) foreach (MeshCollider c in g.GetComponentsInChildren<MeshCollider>(true)) { if (c.sharedMesh == null) continue; Mesh f = MeshFactory.Fine(c.sharedMesh); if (f == c.sharedMesh) continue; string p = dir + "/" + c.name + ".asset"; AssetDatabase.CreateAsset(f, p); c.sharedMesh = f; n++; Debug.Log("[NOMI] ince carpisma " + c.name + " " + f.vertexCount); }
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(sc); UnityEditor.SceneManagement.EditorSceneManager.SaveScene(sc); AssetDatabase.SaveAssets(); Debug.Log("[NOMI] carpisma " + n);
         }
 
         static void Scene()

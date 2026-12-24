@@ -39,7 +39,7 @@ Shader "NOMI/Yuzey"
     // photographs without a pattern: two copies, each patch of the ground takes its own piece, so the repeat cannot be seen
     Lay Read(TEXTURE2D_PARAM(ta, sa), TEXTURE2D(tn), TEXTURE2D(tm), float2 uv, float k)
     {
-        Lay o; float2 dx = ddx(uv), dy = ddy(uv);
+        Lay o = (Lay)0; float2 dx = ddx(uv), dy = ddy(uv);
         if (_Rand < .5) { o.a = SAMPLE_TEXTURE2D_GRAD(ta, sa, uv, dx, dy); o.m = SAMPLE_TEXTURE2D_GRAD(tm, sa, uv, dx, dy); o.n = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(tn, sa, uv, dx, dy), k); return o; }
         float l = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, uv * .043).b * 9.0, i = floor(l), f = l - i; float2 oa = Hash2(float2(i, 3.7)), ob = Hash2(float2(i + 1, 3.7));
         half4 a1 = SAMPLE_TEXTURE2D_GRAD(ta, sa, uv + oa, dx, dy), a2 = SAMPLE_TEXTURE2D_GRAD(ta, sa, uv + ob, dx, dy); half w = smoothstep(.25, .75, f - .25 * dot(a1.rgb - a2.rgb, 1));

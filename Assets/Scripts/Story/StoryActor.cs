@@ -277,7 +277,7 @@ namespace ViceCity
         static int ids; readonly int idN = ++ids;
         public CharacterRig rig; CharacterController cc; public float hp = 100f, damage = 6f; public bool fists, police, idle;
         float nextShot, vy, retarget, stuck; Vector3 side, lastPos; bool down;
-        public Vector3? hold;   // stays near this spot
+        [System.NonSerialized] public Vector3? hold;   // stays near this spot
         public bool IsDead { get { return down; } }
 
         public static StoryFoe Create(Vector3 pos, bool police, string weapon)

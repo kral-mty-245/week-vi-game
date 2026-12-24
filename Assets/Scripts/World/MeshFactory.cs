@@ -5,6 +5,21 @@ namespace ViceCity
 {
     public static class MeshFactory
     {
+        /// <summary>A copy of the mesh for a collider, with edges longer than max cut in half (PhysX is inexact on huge triangles). The same mesh when nothing is long.</summary>
+        public static Mesh Fine(Mesh m, float max = 440f)
+        {
+            Vector3[] v = m.vertices; int[] t = m.triangles; float q = max * max; bool any = false; for (int i = 0; i < t.Length && !any; i += 3) for (int k = 0; k < 3; k++) if ((v[t[i + k]] - v[t[i + (k + 1) % 3]]).sqrMagnitude > q) { any = true; break; } if (!any) return m;
+            System.Collections.Generic.List<Vector3> nv = new System.Collections.Generic.List<Vector3>(v); System.Collections.Generic.List<int> o = new System.Collections.Generic.List<int>(); System.Collections.Generic.Dictionary<long, int> mid = new System.Collections.Generic.Dictionary<long, int>(); System.Collections.Generic.Stack<int> w = new System.Collections.Generic.Stack<int>(t);
+            while (w.Count > 0)
+            {
+                int c = w.Pop(), b = w.Pop(), a = w.Pop(); float ab = (nv[a] - nv[b]).sqrMagnitude, bc = (nv[b] - nv[c]).sqrMagnitude, ca = (nv[c] - nv[a]).sqrMagnitude, l = Mathf.Max(ab, Mathf.Max(bc, ca)); if (l <= q) { o.Add(a); o.Add(b); o.Add(c); continue; }
+                if (l == bc) { int x = a; a = b; b = c; c = x; } else if (l == ca) { int x = c; c = b; b = a; a = x; }
+                long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a; int h; if (!mid.TryGetValue(key, out h)) { h = nv.Count; nv.Add((nv[a] + nv[b]) * 0.5f); mid[key] = h; }
+                w.Push(a); w.Push(h); w.Push(c); w.Push(h); w.Push(b); w.Push(c);
+            }
+            Mesh r = new Mesh { name = m.name + "_carpisma", indexFormat = nv.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 }; r.SetVertices(nv); r.SetTriangles(o, 0); r.RecalculateBounds(); return r;
+        }
+
         static Material signTextMat;
 
         /// <summary>

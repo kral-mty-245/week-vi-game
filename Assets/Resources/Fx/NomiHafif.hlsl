@@ -9,5 +9,5 @@ V Vert(A i)
     V o = (V)0; UNITY_SETUP_INSTANCE_ID(i); UNITY_TRANSFER_INSTANCE_ID(i, o); o.pw = TransformObjectToWorld(i.p.xyz); o.cs = TransformWorldToHClip(o.pw); o.uv = i.uv; o.u = float4(i.u2, i.u3);
     o.n = TransformObjectToWorldNormal(i.n); o.lit = _NomiSunCol.rgb * saturate(dot(o.n, _NomiSunDir.xyz)) + Amb(o.n) * .85; return o;
 }
-half3 Out(half3 c, float3 pw) { half f = 1 - exp(-distance(GetCameraPositionWS(), pw) * _NomiFogPar.x * 1.3); c = lerp(c, _NomiFogCol.rgb, f); return c * (1 + c * .11) / (1 + c * .55); }
+half3 Out(half3 c, float3 pw) { float q = distance(GetCameraPositionWS(), pw) * _NomiFogPar.x; half f = 1 - exp(-q * q * 1.25); c = lerp(c, _NomiFogCol.rgb, f); return c * (1 + c * .11) / (1 + c * .55); }
 half3 Snow(half3 c, half3 n) { return lerp(c, half3(.80, .83, .88), saturate(n.y * 2 - .9) * _NomiYag.z * .85); }

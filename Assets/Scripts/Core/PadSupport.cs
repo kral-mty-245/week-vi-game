@@ -1582,8 +1582,8 @@ namespace ViceCity
             yield return Tap(b, 7); yield return Wait(1.2f); Debug.Log("[QA] wheel phone" + lockS()); b.Set(1, 57, 3); yield return Wait(0.5f); b.Set(1, 57, 0); yield return Wait(0.2f); Debug.Log("[QA] wheel pointer " + PadSupport.QaPointer); Shot("telefon"); yield return Wait(0.3f);
             yield return Tap(b, 2); yield return Wait(1.2f); Debug.Log("[QA] wheel phone closed" + lockS());
             yield return Tap(b, 10); yield return Wait(0.8f); Debug.Log("[QA] wheel pause" + lockS() + " time=" + Time.timeScale);
-            UnityEngine.UI.Button aim = null; foreach (UnityEngine.UI.Button q in Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None)) if (q.isActiveAndEnabled && q.interactable) { var tx = q.GetComponentInChildren<UnityEngine.UI.Text>(); if (tx != null && tx.text.Contains("AYARLAR")) aim = q; }
-            if (aim == null) { string all = ""; foreach (UnityEngine.UI.Text q in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None)) if (q.isActiveAndEnabled && q.text.Length < 24) all += q.text + "|"; Debug.Log("[QA] wheel no settings button: " + all); Shot("menu"); }
+            UnityEngine.UI.Button aim = null; foreach (UnityEngine.UI.Button q in Object.FindObjectsByType<UnityEngine.UI.Button>()) if (q.isActiveAndEnabled && q.interactable) { var tx = q.GetComponentInChildren<UnityEngine.UI.Text>(); if (tx != null && tx.text.Contains("AYARLAR")) aim = q; }
+            if (aim == null) { string all = ""; foreach (UnityEngine.UI.Text q in Object.FindObjectsByType<UnityEngine.UI.Text>()) if (q.isActiveAndEnabled && q.text.Length < 24) all += q.text + "|"; Debug.Log("[QA] wheel no settings button: " + all); Shot("menu"); }
             else
             {
                 bool hit = false; aim.onClick.AddListener(() => hit = true); RectTransform rt = (RectTransform)aim.transform; Vector2 to = RectTransformUtility.WorldToScreenPoint(null, rt.TransformPoint(rt.rect.center));

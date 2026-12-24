@@ -40,7 +40,7 @@ namespace ViceCity
     /// <summary>A guard who walks between two points and looks ahead: step into the light and the job is over.</summary>
     public class StoryWatcher : MonoBehaviour
     {
-        public StoryActor a; public Vector3 p, q; public float range = 10f; float seen, turn; bool back; GameObject cone;
+        [System.NonSerialized] public StoryActor a; public Vector3 p, q; public float range = 10f; float seen, turn; bool back; GameObject cone;
         public float Seen { get { return seen; } }
         void Start()
         {

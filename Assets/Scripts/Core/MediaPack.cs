@@ -855,8 +855,8 @@ namespace ViceCity
         void Clear()
         {
             StopAllCoroutines(); Busy = false; applied = false; foreach (ModApi a in running) a.Stop(); running.Clear(); GameManager g = GameManager.I;
-            foreach (ModCar c in FindObjectsByType<ModCar>(FindObjectsInactive.Include, FindObjectsSortMode.None)) { Vehicle v = c.GetComponent<Vehicle>(); if (v == null) continue; if (g != null && g.Player != null && g.Player.CurrentVehicle == v) g.Player.ForceExitVehicle(); Destroy(v.gameObject); }
-            foreach (ModBody b in FindObjectsByType<ModBody>(FindObjectsInactive.Include, FindObjectsSortMode.None)) b.Remove(); foreach (VehicleDef d in added) GameData.Vehicles.Remove(d); added.Clear(); cars.Clear(); clips.Clear(); people.Clear(); paints.Clear();
+            foreach (ModCar c in FindObjectsByType<ModCar>(FindObjectsInactive.Include)) { Vehicle v = c.GetComponent<Vehicle>(); if (v == null) continue; if (g != null && g.Player != null && g.Player.CurrentVehicle == v) g.Player.ForceExitVehicle(); Destroy(v.gameObject); }
+            foreach (ModBody b in FindObjectsByType<ModBody>(FindObjectsInactive.Include)) b.Remove(); foreach (VehicleDef d in added) GameData.Vehicles.Remove(d); added.Clear(); cars.Clear(); clips.Clear(); people.Clear(); paints.Clear();
             foreach (KeyValuePair<Material, Texture> p in painted) if (p.Key != null) p.Key.mainTexture = p.Value; painted.Clear(); foreach (ModInfo m in All) { m.cars.Clear(); m.place = null; } if (stage != null) Destroy(stage.gameObject); if (store != null) Destroy(store.gameObject); Physics.gravity = new Vector3(0f, -9.81f, 0f);
         }
 

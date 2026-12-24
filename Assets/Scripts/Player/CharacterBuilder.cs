@@ -32,7 +32,7 @@ namespace ViceCity
     }
 
     public class CharacterRig : MonoBehaviour
-    { public CharacterStyle style; CubeAnimator cube; public CubeAnimator Cube { get { if (cube == null) cube = GetComponentInChildren<CubeAnimator>(); return cube; } }
+    { [System.NonSerialized] public CharacterStyle style; CubeAnimator cube; public CubeAnimator Cube { get { if (cube == null) cube = GetComponentInChildren<CubeAnimator>(); return cube; } }
         public Transform hips;
         public Transform torso;
         public Transform head;

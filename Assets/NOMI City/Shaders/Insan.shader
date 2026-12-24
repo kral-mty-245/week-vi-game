@@ -21,7 +21,7 @@ Shader "NOMI/Insan"
     half4 Shade(V i, bool front)
     {
         half4 a = SAMPLE_TEXTURE2D(_A, sampler_A, i.uv.xy); clip(a.a - .36); float3 v = normalize(GetCameraPositionWS() - i.pw), n = normalize(i.n); float4 t = float4(normalize(i.t.xyz), i.t.w); n = NomiNormal(SAMPLE_TEXTURE2D(_N, sampler_N, i.uv.xy), .9, n, t); if (!front) n = -n;
-        half l = dot(a.rgb, half3(.2126, .7152, .0722)), r = l / max(pow(i.uv.z, 2.2), .004), m = saturate((a.a - .62) * 2.8); half skin = smoothstep(.72, .80, i.c.a) * (1 - smoothstep(.92, .96, i.c.a)), eye = smoothstep(.95, .98, i.c.a);
+        half l = dot(a.rgb, half3(.2126, .7152, .0722)), r = l / max(pow(abs(i.uv.z), 2.2), .004), m = saturate((a.a - .62) * 2.8); half skin = smoothstep(.72, .80, i.c.a) * (1 - smoothstep(.92, .96, i.c.a)), eye = smoothstep(.95, .98, i.c.a);
         half3 c = a.rgb * lerp(half3(1, 1, 1), half3(.56, .50, .465), skin); c = lerp(c, _Ust.rgb * min(r, 2.2), i.c.r * _Ust.a * m); c = lerp(c, _Alt.rgb * min(r, 2.2), i.c.g * _Alt.a * m); c = lerp(c, _Sac.rgb * clamp(r, 0, 2.5), i.c.b * _Sac.a * .85);
         float up = NomiOpen(i.pw + float3(0, .4, 0)); half wet = _NomiWet.x * up; NomiSurf s; s.albedo = c * lerp(1, .74, wet * (1 - skin) * (1 - eye)); s.metal = 0; s.smooth = lerp(lerp(i.c.a, .36, skin), .93, eye); s.smooth = lerp(s.smooth, max(s.smooth, lerp(.36, .55, skin)), wet * .8); s.n = n; s.ao = 1; s.smooth *= lerp(.35, 1, saturate(i.c.b + skin + eye + smoothstep(.2, .4, i.c.a))); s.emit = 0; s.trans = i.c.b * .12; s.coat = 0;
         // light that travels a little through skin: the edge of a shadow on a face is warm, not black

@@ -15,14 +15,12 @@ namespace ViceCity
         private float strength;
         // cheap fake light pools painted on the ground under every lamp (the real lights only reach the nearest 8)
         private Material poolMat;
-        private bool poolsBuilt;
         private float poolShown = -1f;
 
         void BuildPools()
         {
             List<Vector3> lamps = MeshFactory.StreetLamps;
             if (lamps.Count == 0) return;
-            poolsBuilt = true;
             const int N = 64;
             Texture2D tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
             tex.wrapMode = TextureWrapMode.Clamp;

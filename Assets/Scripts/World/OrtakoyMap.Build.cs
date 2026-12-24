@@ -116,7 +116,7 @@ namespace ViceCity
                 r.sharedMaterial = mats[k[0]];
                 if (k[0] == "grass" || k[0] == "pave" || k[0] == "road" || k[0] == "cobble" || k[0] == "walk" || k[0] == "line" || k[0] == "lamp" || k[0] == "glass" || k[0] == "gold" || k[0] == "plinth" || k[0] == "hill" || k[0] == "iron" || k[0] == "cgAmber" || k[0] == "cgClear" || k[0] == "cgStained") r.shadowCastingMode = ShadowCastingMode.Off;
                 AddCull(r, k[0], new Vector3(float.Parse(k[2]) * Chunk, 0f, 0f));
-                if (k[1] == "1") { MeshCollider mc = g.AddComponent<MeshCollider>(); mc.sharedMesh = mesh; if (System.Array.IndexOf(Floors, k[0]) >= 0) CarContacts.AddGround(mc); }
+                if (k[1] == "1") { MeshFilter mf = g.GetComponent<MeshFilter>(); mf.sharedMesh = null; MeshCollider mc = g.AddComponent<MeshCollider>(); mc.sharedMesh = MeshFactory.Fine(mesh); mf.sharedMesh = mesh; if (System.Array.IndexOf(Floors, k[0]) >= 0) CarContacts.AddGround(mc); }
             }
         }
 

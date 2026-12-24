@@ -1653,7 +1653,7 @@ namespace ViceCity
 
     public class VehicleWheelHolder : MonoBehaviour
     {
-        public List<WheelVisual> Wheels;
+        [System.NonSerialized] public List<WheelVisual> Wheels;
     }
 }
 

@@ -231,7 +231,7 @@ namespace ViceCity.EditorTools
         {
             ProjectSetup.Apply();
             ApplyBranding();
-            UseRenderPipeline("Assets/Settings/PC_RPAsset.asset");
+            UseRenderPipeline("Assets/Settings/Mobile_RPAsset.asset");
             LinkFonts();
             if (outDir == null) outDir = Path.Combine(WorkspaceRoot(), "Build", "Linux", ProductName);
             if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
@@ -261,17 +261,7 @@ namespace ViceCity.EditorTools
         /// <summary>Copies ExternalAssets/Radio (verity.mp3, manifest.mp3) to the player's StreamingAssets/Radio.</summary>
         public static void CopyRadio(string dataFolder)
         {
-            return;   // 4.12: radio songs are an optional in-game download (MediaPack), not shipped with the game
-            try
-            {
-                string src = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "ExternalAssets", "Radio");
-                if (!Directory.Exists(src)) { Debug.LogWarning("[Build] radio source folder missing: " + src); return; }
-                string dst = Path.Combine(dataFolder, "StreamingAssets", "Radio");
-                Directory.CreateDirectory(dst);
-                foreach (string f in Directory.GetFiles(src)) File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), true);
-                Debug.Log("[Build] radio copied to " + dst);
-            }
-            catch (Exception e) { Debug.LogWarning("[Build] radio copy failed: " + e.Message); }
+            // 4.12: radio songs are an optional in-game download (MediaPack), not shipped with the game
         }
 
         /// <summary>Android: the tracks must be inside the APK, so they are staged into Assets/StreamingAssets/Radio for the build only.</summary>
@@ -330,7 +320,6 @@ namespace ViceCity.EditorTools
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
-            PlayerSettings.Android.startInFullscreen = true;
             // 4.10: some budget phones (Unisoc T616 / Mali, e.g. Reeder S23 Pro Max) drew the landscape frame into a
             // portrait-sized corner with Vulkan pre-transform on: let the compositor rotate instead
             PlayerSettings.vulkanEnablePreTransform = false;
@@ -340,7 +329,7 @@ namespace ViceCity.EditorTools
 
             BuildPlayerOptions options = new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/Scenes/SampleScene.unity" },
+                scenes = new[] { "Assets/Scenes/SampleScene.unity", "Assets/NOMI City/NOMI City.unity" },
                 locationPathName = apkPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,

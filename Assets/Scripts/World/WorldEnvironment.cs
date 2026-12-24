@@ -175,7 +175,6 @@ namespace ViceCity
         public static bool PlayerIndoors { get { return (InteriorManager.I != null && InteriorManager.I.Inside) || BigBuildingZones.PlayerInside || MosqueLife.PlayerInside; } }
         private float wet;
         private float timer;
-        private float nextChange = 150f;
         private long lastSlot = -1;
         private bool manualOverride;
         /// <summary>0 = dry, 1 = soaked; roads lose grip while wet.</summary>
@@ -412,7 +411,7 @@ namespace ViceCity
         public static NomiCity Attach(GameObject root)
         {
             NomiCity n = root.GetComponent<NomiCity>(); if (n == null) n = root.AddComponent<NomiCity>(); Transform a = root.transform.Find("Ayar"); n.sky = a.GetComponent<MeshRenderer>().sharedMaterial; n.fxMats = a.GetComponent<MeshRenderer>().sharedMaterials;
-            n.noise = n.sky.GetTexture("_NomiNoise") as Texture2D; n.dirt = n.sky.GetTexture("_Kir") as Texture2D; n.detail = n.sky.GetTexture("_Detay") as Texture2D; n.vis = n.sky.GetTexture("_Acik") as Texture3D; n.visMin = n.sky.GetVector("_AcikMin"); n.visSize = n.sky.GetVector("_AcikBoy");
+            n.noise = n.sky.GetTexture("_NomiNoise") as Texture2D; n.dirt = n.sky.GetTexture("_Kir") as Texture2D; n.detail = n.sky.GetTexture("_Detay") as Texture2D; n.vis = n.sky.GetTexture("_Acik") as Texture3D; if (n.sky.HasProperty("_AcikMin")) { n.visMin = n.sky.GetVector("_AcikMin"); n.visSize = n.sky.GetVector("_AcikBoy"); }
             Transform gs = root.transform.Find("Gunes"); DayNightCycle dc = Application.isPlaying && GameManager.I != null ? GameManager.I.DayNight : null; if (dc != null && dc.Sun != null) { n.sun = dc.Sun; if (gs != null) gs.gameObject.SetActive(false); } else n.sun = gs.GetComponent<Light>(); n.volume = root.transform.Find("Efekt").GetComponent<UnityEngine.Rendering.Volume>();
             System.Collections.Generic.List<Vector4> l = new System.Collections.Generic.List<Vector4>(); System.Func<Vector3, float, Vector4> lp = (v, w) => { v = root.transform.InverseTransformPoint(v); return new Vector4(v.x, v.y, v.z, w); }; System.Collections.Generic.List<Renderer> c = new System.Collections.Generic.List<Renderer>();
             foreach (Transform g in root.transform) foreach (Transform t in g)
@@ -474,7 +473,7 @@ namespace ViceCity
             Vector3 glow = new Vector3(0.050f, 0.036f, 0.030f) * Night, ms = new Vector3(0.0045f, 0.0065f, 0.012f) * Night; float over = cloud * cloud, sc = 2.3f; Vector3 dull = Vector3.one * (0.9f * Mathf.Max(0f, up + 0.05f) * over);
             u = u * sc + dull + ms * 2f + glow * 0.4f; h = h * sc + dull * 0.8f + ms + glow; Vector3 g = Vector3.Scale(key * Mathf.Max(0f, dir.y) + u * 0.9f, new Vector3(0.13f, 0.12f, 0.105f)) + glow * 0.5f;
             float gloom = 1f - 0.52f * Mathf.Clamp01(twist) - 0.15f * Mathf.Clamp01(hail); u *= gloom; h *= gloom; g *= gloom; key *= gloom;
-            if (Lite) { float lum = (key.x + key.y + key.z) / 3f * Mathf.Max(dir.y, 0.25f) + (u.x + u.y + u.z) / 3f, E = Mathf.Clamp(1.35f / Mathf.Max(0.001f, lum), 0.15f, 9f); key *= E; u *= E; h *= E; g *= E; if (sun != null) { sun.intensity = Mathf.Max(0.0001f, Mathf.Max(key.x, Mathf.Max(key.y, key.z))); } if (volume != null) volume.enabled = false; }
+            if (Lite) { float lum = (key.x + key.y + key.z) / 3f * Mathf.Max(dir.y, 0.25f) + (u.x + u.y + u.z) / 3f, E = Mathf.Clamp(Mathf.Lerp(2.5f, 0.42f, Night) / Mathf.Max(0.001f, lum), 0.15f, 9f); key *= E * 1.75f; u *= E * 0.85f; h *= E * Mathf.Lerp(0.80f, 0.42f, Night); g *= E * 0.8f; if (sun != null) { sun.intensity = Mathf.Max(0.0001f, Mathf.Max(key.x, Mathf.Max(key.y, key.z))); } if (volume != null) volume.enabled = false; }
             Vector3 fg = Vector3.Lerp(h * 0.62f, Vector3.one * Vector3.Dot(h, Vector3.one) * 0.20f, 0.35f * over + 0.2f * fog); float dens = Mathf.Lerp(0.00034f, 0.011f, Mathf.Pow(fog, 2.2f)) + rain * 0.0009f + dust * 0.0075f + flood * 0.001f; if (dust > 0.01f) fg = Vector3.Lerp(fg, new Vector3(0.78f, 0.55f, 0.33f) * Vector3.Dot(h, Vector3.one) * 0.36f, Mathf.Clamp01(dust * 1.1f));
             if (Lite && Camera.main != null) dens = Mathf.Max(dens, 1.9f / Mathf.Max(200f, Camera.main.farClipPlane));
             Shader.SetGlobalVector("_NomiSunCol", key); Shader.SetGlobalVector("_NomiSunDir", dir); Shader.SetGlobalVector("_NomiTrueSun", s); Shader.SetGlobalVector("_NomiMoon", moon); Shader.SetGlobalVector("_NomiAmbUp", u); Shader.SetGlobalVector("_NomiAmbSide", h * 0.72f + g * 0.28f); Shader.SetGlobalVector("_NomiAmbDown", g);

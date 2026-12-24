@@ -19,15 +19,15 @@ Shader "NOMI/Yaprak"
     TEXTURE2D(_A); SAMPLER(sampler_A);
     float3 Move(float3 p, A i)
     {
-        float4x4 m = GetObjectToWorldMatrix(); float3 piv = float3(m._m03, m._m13, m._m23), w = float3(_NomiWind.x, 0, _NomiWind.y); float s = NomiGust(piv.xz), t = _NomiWind.w;
+        float4x4 m = GetObjectToWorldMatrix(); float3 piv = float3(m._m03, m._m13, m._m23), w = float3(_NomiWind.x, 0, _NomiWind.y); float s = NomiGust(piv.xz), t = _NomiWind.w; float3 res;
         if (_Palm > .5)
         {
             // the whole head moves with the trunk; every frond turns away from the wind, those on the windward side are blown over the top
             float H = i.u2.x * length(float3(m._m01, m._m11, m._m21)), u = i.u3.x, id = i.u3.y; float3 cr = piv + float3(0, H, 0), top = NomiBend(cr, piv, _Sway), o = p - cr; float L = max(length(o), 1e-3); float3 d = o / L; float ag = dot(d, w);
             float k = saturate(s * 1.25) * smoothstep(0, .6, u) * (.80 + .20 * sin(t * 2.1 + id * 5.3)); float3 g = normalize(w + float3(0, -.10 - .12 * sin(t * 1.7 + id * 3.1), 0) + d * .42); d = normalize(d * (1 - k) + g * k + float3(0, 1, 0) * (k * (1 - k) * 1.9 * saturate(-ag)));
-            float3 sd = float3(-w.z, 0, w.x); float fl = sin(t * 6.3 + id * 7.1 + u * 5) * .5 + sin(t * 10.7 + id * 3.3 - u * 8) * .3; return top + d * L + (sd * fl * .16 + float3(0, fl * .13, 0)) * u * u * (.12 + s);
+            float3 sd = float3(-w.z, 0, w.x); float fl = sin(t * 6.3 + id * 7.1 + u * 5) * .5 + sin(t * 10.7 + id * 3.3 - u * 8) * .3; res = top + d * L + (sd * fl * .16 + float3(0, fl * .13, 0)) * u * u * (.12 + s);
         }
-        float ph = dot(p, float3(1.7, 1.1, 1.5)); float3 b = NomiBend(p, piv, _Sway); float h = saturate((p.y - piv.y) * .35), a = sin(t * 1.5 + p.x * .35 + p.z * .28) * .5 + sin(t * 4.1 + ph) * .25 + sin(t * 9.3 + ph * 2.3) * .16 * s; return b + (w * (a * .5 + .55 * s) + float3(-w.z, .4, w.x) * a * .35) * h * (.05 + .30 * s) * _Wind;
+        else { float ph = dot(p, float3(1.7, 1.1, 1.5)); float3 b = NomiBend(p, piv, _Sway); float h = saturate((p.y - piv.y) * .35), a = sin(t * 1.5 + p.x * .35 + p.z * .28) * .5 + sin(t * 4.1 + ph) * .25 + sin(t * 9.3 + ph * 2.3) * .16 * s; res = b + (w * (a * .5 + .55 * s) + float3(-w.z, .4, w.x) * a * .35) * h * (.05 + .30 * s) * _Wind; } return res;
     }
     void Clip(V i) { clip(SAMPLE_TEXTURE2D(_A, sampler_A, i.uv).a - _Cut); }
     half4 Shade(V i, bool front)

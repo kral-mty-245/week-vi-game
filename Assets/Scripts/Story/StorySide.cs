@@ -94,8 +94,8 @@ namespace ViceCity
         }
         IEnumerator Rampalar()
         {
-            float y; Vehicle v = Car("sport", S(578f, -470f) + Vector3.up * 0.5f, 0f, new Color(0.1f, 0.8f, 0.4f)); yield return GetIn(v, "Gösteri arabasına bin"); MustLive(v, "Araba parçalandı.");
-            Vector3[] r = { new Vector3(575f, 0f, -420f), new Vector3(560f, 0f, -150f), new Vector3(660f, 0f, -60f) }; y = 0f;
+            Vehicle v = Car("sport", S(578f, -470f) + Vector3.up * 0.5f, 0f, new Color(0.1f, 0.8f, 0.4f)); yield return GetIn(v, "Gösteri arabasına bin"); MustLive(v, "Araba parçalandı.");
+            Vector3[] r = { new Vector3(575f, 0f, -420f), new Vector3(560f, 0f, -150f), new Vector3(660f, 0f, -60f) };
             for (int i = 0; i < 3; i++)
             {
                 Vector3 p = Land(new Vector3(r[i].x, 12f, r[i].z), 0f); Text("Kumsaldaki rampalardan atla", i + " / 3"); Goal(p, "RAMPA"); float air = 0f, a = Time.time + 3f;

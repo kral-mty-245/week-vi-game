@@ -21,7 +21,7 @@ Shader "NOMI/Hortum"
             float2 N(float2 p) { return SAMPLE_TEXTURE2D_LOD(_NomiNoise, sampler_NomiNoise, p, 0).rg; }
             float Den(float3 p)
             {
-                float h = p.y / 480; if (h < 0 || h > 1) return 0; float2 q = p.xz - float2(sin(h * 5.3 + _Time.y * .6), cos(h * 4.1 + _Time.y * .47)) * 24 * h; float r = length(q), R = 8 + 92 * pow(h, 1.75), a = atan2(q.y, q.x) * .1591549; float sw = a - _Time.y * (.75 - .45 * h) + h * 2.2;
+                float h = p.y / 480; if (h < 0 || h > 1) return 0; float2 q = p.xz - float2(sin(h * 5.3 + _Time.y * .6), cos(h * 4.1 + _Time.y * .47)) * 24 * h; float r = length(q), R = 8 + 92 * pow(abs(h), 1.75), a = atan2(q.y, q.x) * .1591549; float sw = a - _Time.y * (.75 - .45 * h) + h * 2.2;
                 float n = N(float2(sw, h * 2.6 - _Time.y * .16)).x * .62 + N(float2(sw * 3, h * 8 - _Time.y * .33)).y * .38; float k = r / R; float d = smoothstep(1.12, .72, k) * lerp(.45, 1, smoothstep(.25, .85, k)) * smoothstep(.30, .72, n + .08); d *= 1 - smoothstep(.82, 1, h) * .6;
                 float b = smoothstep(58, 8, r + 26 * (n - .5)) * smoothstep(46, 0, p.y + 22 * (n - .5)) * (.25 + n); return max(d, b);
             }

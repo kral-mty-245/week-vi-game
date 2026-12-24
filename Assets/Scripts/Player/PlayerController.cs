@@ -182,7 +182,7 @@ namespace ViceCity
         /// <summary>Applies horizontal motion plus gravity. Used when input is blocked so the player still falls.</summary>
         void MoveCharacter(Vector3 moveDir, bool sprint)
         {
-            if (cc == null) return;
+            if (cc == null || !cc.enabled || !gameObject.activeInHierarchy) return;
             verticalVelocity += -26f * Cheats.Gravity * Time.deltaTime;
             if (cc.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
             verticalVelocity = Mathf.Max(verticalVelocity, -50f);
@@ -218,7 +218,7 @@ namespace ViceCity
                 }
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(flat), Time.deltaTime * 6f);
             }
-            cc.Move((moveDir * speed + Vector3.up * verticalVelocity) * Time.deltaTime);
+            if (cc.enabled) cc.Move((moveDir * speed + Vector3.up * verticalVelocity) * Time.deltaTime);
             wasGrounded = false; lastFallSpeed = 0f;
             if (Avatar != null) { Avatar.anim.Swimming = true; Avatar.anim.SetMove(input.magnitude * speed, true, false, false); }
         }
@@ -284,7 +284,7 @@ namespace ViceCity
             verticalVelocity = Mathf.Max(verticalVelocity, -50f);
 
             Vector3 motion = moveDir * speed + Vector3.up * verticalVelocity, was = transform.position;
-            cc.Move(motion * Time.deltaTime);
+            if (cc.enabled) cc.Move(motion * Time.deltaTime);
             WatchStuck(moveDir * speed, transform.position - was, Time.deltaTime);
             if (motion.sqrMagnitude > 0.01f)
             {

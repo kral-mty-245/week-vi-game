@@ -825,7 +825,7 @@ namespace ViceCity
                 {
                     yield return new WaitForSecondsRealtime(2.5f);
                     int[] n = new int[3];
-                    foreach (Pedestrian pd in FindObjectsByType<Pedestrian>(FindObjectsSortMode.None)) if (OrtakoyMap.I != null) { int w = OrtakoyMap.I.QaWhere(pd.transform.position); n[w]++; sum[w]++; }
+                    foreach (Pedestrian pd in FindObjectsByType<Pedestrian>()) if (OrtakoyMap.I != null) { int w = OrtakoyMap.I.QaWhere(pd.transform.position); n[w]++; sum[w]++; }
                     if (i % 4 == 0) Debug.Log("[Hill] people pavement=" + n[0] + " road=" + n[1] + " house=" + n[2] + " ms=" + (Time.smoothDeltaTime * 1000f).ToString("0.0"));
                 }
                 Debug.Log("[Hill] people total pavement=" + sum[0] + " road=" + sum[1] + " house=" + sum[2]);
