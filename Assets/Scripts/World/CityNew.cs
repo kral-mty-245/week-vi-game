@@ -106,7 +106,7 @@ namespace ViceCity
             root.SetParent(StaticRoot, false);
             Color[] leafTints = { new Color(0.22f, 0.45f, 0.16f), new Color(0.30f, 0.52f, 0.18f), new Color(0.16f, 0.38f, 0.20f), new Color(0.42f, 0.55f, 0.20f) };
             Material[] leaves = new Material[leafTints.Length];
-            for (int i = 0; i < leaves.Length; i++) { leaves[i] = new Material(MaterialLibrary.PalmLeaf); leaves[i].SetColor("_BaseColor", leafTints[i]); leaves[i].name = "TreeLeaf" + i; MaterialLibrary.Snowy(leaves[i], 0.72f); }
+            for (int i = 0; i < leaves.Length; i++) { if (MaterialLibrary.Fancy) { leaves[i] = MaterialLibrary.Leaves(leafTints[i]); continue; } leaves[i] = new Material(MaterialLibrary.PalmLeaf); leaves[i].SetColor("_BaseColor", leafTints[i]); leaves[i].name = "TreeLeaf" + i; MaterialLibrary.Snowy(leaves[i], 0.72f); }
             Material bark = MaterialLibrary.PalmTrunk;
             Color[] flowerTints = { new Color(0.95f, 0.3f, 0.55f), new Color(1f, 0.82f, 0.25f), new Color(0.75f, 0.35f, 0.95f), new Color(1f, 0.5f, 0.25f) };
             Material[] flowers = new Material[flowerTints.Length];
@@ -165,8 +165,13 @@ namespace ViceCity
             Debug.Log("[NewCity] greenery: trees " + trees + ", bush groups " + bushes + ", flower beds " + beds);
         }
 
+        static int leafy;
         static void Leafy(Transform root, string name, Vector3 pos, Vector3 scale, Material m)
         {
+            if (MaterialLibrary.Fancy && m.name == "Yaprak")
+            {
+                GameObject t = new GameObject(name); t.transform.SetParent(root, false); t.transform.position = pos; t.transform.localScale = scale * 1.08f; t.transform.rotation = Quaternion.Euler(0f, leafy * 77f, 0f); t.AddComponent<MeshFilter>().sharedMesh = MaterialLibrary.CrownMesh(leafy++); t.AddComponent<MeshRenderer>().sharedMaterial = m; return;
+            }
             GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             g.name = name; g.transform.SetParent(root, false);
             g.transform.position = pos; g.transform.localScale = scale;

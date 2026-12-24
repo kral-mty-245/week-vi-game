@@ -102,9 +102,8 @@ namespace ViceCity
             // inside the APK there is no real file system path: use the H.264 clips directly
             return Path.Combine(dir, file);
 #else
-            if (File.Exists(alt)) return alt;
+            return File.Exists(alt) ? alt : Path.Combine(dir, file);
 #endif
-            return Path.Combine(dir, file);
         }
 
         static string SeenKey(string file) { return "vc_video_seen_" + file; }

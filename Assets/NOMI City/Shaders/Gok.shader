@@ -21,7 +21,7 @@ Shader "NOMI/Gok"
             float3 Air(float3 d, float3 s)
             {
                 const float Rg = 6360000, Rt = 6420000; const float3 bR = float3(5.8, 13.5, 33.1) * 1e-6; float bM = 9e-6 * (1 + _Cloud * 2); float3 o = float3(0, Rg + 60, 0); d.y = max(d.y, .004); d = normalize(d); float L = Exit(o, d, Rt), dt = L / 14; float2 od = 0; float3 r = 0, m = 0;
-                for (int i = 0; i < 14; i++) { float x = (i + .5) / 14; float3 p = o + d * (x * x * L); float w = 2 * x * dt; float h = length(p) - Rg; float2 q = Dens(h) * w; od += q; float ls = Exit(p, s, Rt) / 6; float2 ol = 0; for (int j = 0; j < 6; j++) ol += Dens(max(0, length(p + s * (j + .5) * ls) - Rg)) * ls; float cosH = dot(normalize(p), s); float shade = smoothstep(-.12, .02, cosH); float3 T = exp(-(bR * (od.x + ol.x) + bM * 1.1 * (od.y + ol.y))) * shade; r += T * q.x; m += T * q.y; }
+                [loop] for (int i = 0; i < 14; i++) { float x = (i + .5) / 14; float3 p = o + d * (x * x * L); float w = 2 * x * dt; float h = length(p) - Rg; float2 q = Dens(h) * w; od += q; float ls = Exit(p, s, Rt) / 6; float2 ol = 0; [loop] for (int j = 0; j < 6; j++) ol += Dens(max(0, length(p + s * (j + .5) * ls) - Rg)) * ls; float cosH = dot(normalize(p), s); float shade = smoothstep(-.12, .02, cosH); float3 T = exp(-(bR * (od.x + ol.x) + bM * 1.1 * (od.y + ol.y))) * shade; r += T * q.x; m += T * q.y; }
                 float mu = dot(d, s), g = .78; float pr = .0597 * (1 + mu * mu), pm = .1194 * ((1 - g * g) * (1 + mu * mu)) / ((2 + g * g) * pow(max(1e-4, 1 + g * g - 2 * g * mu), 1.5)); return (r * bR * pr + m * bM * pm) * 21;
             }
             float N(float2 p) { return SAMPLE_TEXTURE2D_LOD(_NomiNoise, sampler_NomiNoise, p, 0).r; }

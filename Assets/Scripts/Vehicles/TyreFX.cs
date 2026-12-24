@@ -9,7 +9,7 @@ namespace ViceCity
         TrailRenderer[] marks = new TrailRenderer[2];
         ParticleSystem smoke;
         Vehicle v;
-        float slip;
+        float slip; bool wasSnowy; static Material trackMat;
 
         public static void Feed(Vehicle v, float slip)
         {
@@ -65,6 +65,8 @@ namespace ViceCity
             bool player = GameManager.I != null && GameManager.I.Player != null && GameManager.I.Player.CurrentVehicle == v;
             bool grounded = Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, 1.4f, ~(1 << 2), QueryTriggerInteraction.Ignore);
             bool on = player && grounded && slip > 0.35f && v.SpeedKmh > 12f;
+            bool snowy = player && WinterFun.Snow > 0.4f && !GInput.Linux; if (snowy != wasSnowy) { wasSnowy = snowy; if (trackMat == null) trackMat = WinterFun.Track(null); foreach (TrailRenderer m in marks) if (m != null) { m.sharedMaterial = snowy ? trackMat : markMat; m.time = snowy ? 24f : 9f; } }
+            if (snowy) on = grounded && Mathf.Abs(v.SpeedKmh) > 1.5f;
             for (int i = 0; i < 2; i++) if (marks[i] != null) marks[i].emitting = on;
             if (smoke != null)
             {

@@ -23,6 +23,11 @@ namespace ViceCity
             public int layer; public Part up;
         }
         float side, seed, checkAt, alive = 1f, stagger, grounded; bool dead; int hurtSide;
+        SpringJoint grip; float gripEnd, gripTry, steady; int grips; bool catches;
+        /// <summary>Found the balance again without falling.</summary>
+        public bool Standing { get { return active && !dead && steady > 0.35f; } }
+        /// <summary>QA: how often a hand got hold of something.</summary>
+        public int Grips { get { return grips; } }
 
         CharacterRig rig;
         readonly List<Part> parts = new List<Part>();
@@ -69,7 +74,7 @@ namespace ViceCity
 
             seed = Random.value * 50f; side = Random.value < 0.5f ? -1f : 1f; hurtSide = Random.Range(0, 3); dead = IsDead(); alive = 1f; grounded = 0f; checkAt = 0f;
             // a light push is caught with a few steps, a hard one sweeps the feet away
-            float push = new Vector2(velocity.x, velocity.z).magnitude; stagger = dead || velocity.y > 2.6f ? 0f : Mathf.Clamp01(1.25f - push / 7f) * Random.Range(0.7f, 1.3f);
+            float push = new Vector2(velocity.x, velocity.z).magnitude; stagger = dead || velocity.y > 2.6f ? 0f : Mathf.Clamp01(1.25f - push / 7f) * Random.Range(0.7f, 1.3f); steady = 0f; grips = 0; gripTry = 0.12f; catches = stagger > 0.55f && Random.value < 0.75f;
             Push(velocity, spin);
         }
 
@@ -90,6 +95,19 @@ namespace ViceCity
         {
             Part p = Find(bone); if (p == null || p.rb == null || force <= 0f) return; Vector3 ax = Vector3.Cross(p.rb.rotation * Vector3.up, (Vector3.up + lean).normalized); p.rb.AddTorque((ax * 95f - Vector3.ProjectOnPlane(p.rb.angularVelocity, Vector3.up) * 12f) * force, ForceMode.Acceleration);
         }
+        /// <summary>A hand that finds a wall, a post, a railing or a slow car holds on to it until the strength or the grip is gone.</summary>
+        void Grip(Rigidbody hips, Rigidbody chest, Vector3 flat, float up, float t)
+        {
+            if (grip != null) { if (t > gripEnd || dead) { Destroy(grip); grip = null; gripTry = t + 0.5f; } return; }
+            if (t < gripTry || grips >= 3 || up > 1.7f || up < 0.35f || alive < 0.9f || flat.sqrMagnitude > 49f) return; gripTry = t + 0.08f; Vector3 fwd = flat.sqrMagnitude > 0.2f ? flat.normalized : Vector3.ProjectOnPlane(chest.rotation * Vector3.forward, Vector3.up).normalized, right = Vector3.Cross(Vector3.up, fwd); RaycastHit h; int mask = ~((1 << Layer) | (1 << Pedestrian.PedestrianLayer));
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 d = i == 0 ? right : i == 1 ? -right : i == 2 ? (fwd + right).normalized : i == 3 ? (fwd - right).normalized : fwd; Vector3 o = chest.position + Vector3.up * (i % 2 == 0 ? 0.12f : 0f);
+                if (!Physics.Raycast(o, d, out h, 0.92f, mask, QueryTriggerInteraction.Ignore) || h.normal.y > 0.6f || h.rigidbody != null && h.rigidbody.linearVelocity.sqrMagnitude > 80f) continue;
+                bool r = Vector3.Dot(h.point - chest.position, chest.rotation * Vector3.right) > 0f; Part a = Find(r ? rig.elbowR : rig.elbowL); if (a == null || a.rb == null) continue; grip = a.t.gameObject.AddComponent<SpringJoint>(); grip.autoConfigureConnectedAnchor = false; grip.anchor = new Vector3(0f, a.col.center.y - a.col.size.y * 0.5f, 0f); grip.connectedBody = h.rigidbody; grip.connectedAnchor = h.rigidbody != null ? h.rigidbody.transform.InverseTransformPoint(h.point) : h.point;
+                grip.spring = 1100f; grip.damper = 60f; grip.maxDistance = 0.04f; grip.breakForce = 1500f; grip.enableCollision = true; gripEnd = t + Random.Range(0.7f, 1.7f); grips++; return;
+            }
+        }
         void Muscles(float dt)
         {
             if (Time.time > checkAt) { checkAt = Time.time + 0.2f; if (!dead) dead = IsDead(); }
@@ -97,6 +115,8 @@ namespace ViceCity
             Rigidbody hips = parts[0].rb, chest = parts.Count > 1 ? parts[1].rb : hips; Vector3 v = hips.linearVelocity, flat = new Vector3(v.x, 0f, v.z); RaycastHit h; float up = 9f;
             if (Physics.Raycast(hips.position + Vector3.up * 0.2f, Vector3.down, out h, 4f, ~((1 << Layer) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)) up = h.distance - 0.2f;
             float t = activeTime, w = t * 11f + seed, f = alive;
+            Grip(hips, chest, flat, up, t); if (stagger > 0f && (catches || grip != null) && t < 3.2f && up > 0.55f) stagger = Mathf.Max(stagger, t + 0.25f);
+            steady = t > 0.5f && stagger > 0f && up > 0.68f && up < 1.3f && flat.sqrMagnitude < 0.8f && Vector3.Dot(chest.rotation * Vector3.up, Vector3.up) > 0.84f ? steady + dt : 0f;
             // 1) staggering: the legs step after the body until the strength is gone
             if (stagger > 0f && t < stagger + 0.35f)
             {
@@ -237,10 +257,10 @@ namespace ViceCity
         public Vector3 Deactivate(Transform root)
         {
             if (!active) return root.position;
-            active = false;
+            bool stood = Standing; active = false; steady = 0f; if (grip != null) { Destroy(grip); grip = null; }
             Vector3 hips = rig.hips.position;
             Vector3 headPos = rig.head != null ? rig.head.position : hips + root.forward;
-            Vector3 face = headPos - hips; face.y = 0f;
+            Vector3 face = headPos - hips; face.y = 0f; if (stood && rig.torso != null) { face = -rig.torso.forward; face.y = 0f; }
             bool faceDown = rig.torso != null && Vector3.Dot(rig.torso.forward, Vector3.down) > 0f;
             for (int i = parts.Count - 1; i >= 0; i--)
             {
@@ -268,7 +288,7 @@ namespace ViceCity
             rig.transform.localRotation = Quaternion.identity;
             if (rig.anim != null) { rig.anim.enabled = true; rig.anim.Recover(); }
             CubeAnimator ca = rig.GetComponent<CubeAnimator>();
-            if (ca != null) ca.Play(faceDown ? "getup_front" : "getup_back");
+            if (ca != null && !stood) ca.Play(faceDown ? "getup_front" : "getup_back");
             return stand;
         }
     }

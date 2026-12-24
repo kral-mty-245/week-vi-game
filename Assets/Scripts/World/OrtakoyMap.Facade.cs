@@ -27,7 +27,7 @@ namespace ViceCity
             for (int i = 0; i < Pastel.Length; i++)
             {
                 Texture2D em; Texture2D tx = Wall(Pastel[i], i, out em, true);
-                mats["wall" + i + "g"] = MaterialLibrary.AddFacadeTexture("ortg" + i, tx, em, new Color(1f, 0.78f, 0.48f));
+                mats["wall" + i + "g"] = MaterialLibrary.AddFacadeTexture("ortg" + i, tx, em, new Color(1f, 0.78f, 0.48f)); RealWall(mats["wall" + i + "g"]);
             }
             Color[] paint = { new Color(0.95f, 0.88f, 0.74f), new Color(0.78f, 0.86f, 0.80f), new Color(0.93f, 0.78f, 0.70f), new Color(0.80f, 0.84f, 0.92f) };
             for (int i = 0; i < paint.Length; i++)

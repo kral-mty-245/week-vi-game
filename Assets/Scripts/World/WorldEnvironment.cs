@@ -165,6 +165,7 @@ namespace ViceCity
 
         private ParticleSystem rain;
         private float snowCover;
+        public float SnowCover { get { return snowCover; } }
         /// <summary>Winter mode (default on, December): no rain or sun, snow sometimes falls, the city is white.</summary>
         static int noWinterQA = -1, winterOn = -1, icyOn = -1;   // kept here: PlayerPrefs reads the registry, and every walker and wheel asks each frame
         public static bool Winter { get { if (noWinterQA < 0) noWinterQA = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcNoWinter") >= 0 ? 1 : 0; if (winterOn < 0) winterOn = PlayerPrefs.GetInt("vcWinter", 1); return !NomiCity.On && noWinterQA == 0 && winterOn == 1; } set { winterOn = value ? 1 : 0; PlayerPrefs.SetInt("vcWinter", value ? 1 : 0); PlayerPrefs.Save(); if (I != null) I.lastSlot = -1; } }

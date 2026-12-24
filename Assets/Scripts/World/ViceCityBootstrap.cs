@@ -215,7 +215,7 @@ namespace ViceCity
             GameObject eventGo = new GameObject("CityEvents");
             eventGo.transform.SetParent(transform, false);
             Events = eventGo.AddComponent<CityEvents>();
-            eventGo.AddComponent<CityLife>();   // 2.2 city life pack
+            eventGo.AddComponent<CityLife>(); eventGo.AddComponent<WinterFun>();   // 2.2 city life pack
 
             Photos = Cam.gameObject.AddComponent<PhotoMode>();
 

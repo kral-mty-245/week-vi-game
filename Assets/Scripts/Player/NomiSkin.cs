@@ -303,9 +303,21 @@ namespace ViceCity
                 for (int s = 0; s < 2; s++) { int o = s * 8; float m1 = s == 0 ? -1f : 1f; W[6 + o] = W[3]; W[7 + o] = Quaternion.Euler(-44f, 0f, 5f * m1); W[8 + o] = Quaternion.Euler(-88f, -10f * m1, 0f); W[9 + o] = Quaternion.Euler(-78f, -12f * m1, 0f); W[10 + o] = Quaternion.Euler(-80f, 6f * m1, 0f); W[11 + o] = Quaternion.Euler(-36f, 4f * m1, 0f); W[12 + o] = W[13 + o] = Quaternion.Euler(-22f, 4f * m1, 0f); }
             }
             if (cab || cabin) { float z = rig.transform.localScale.y; transform.localScale = Vector3.one * (k * (cab ? Mathf.Min(0.95f, z * 1.29f) / Mathf.Max(0.2f, z) : 1f)); cabin = cab; }
+            // hands up: open palms beside the head, elbows out; some go down on their knees
+            bool give = !limp && !cab && a.CurrentGesture == CharacterAnimator.Gesture.Panic && sp < 0.4f && a.Grounded; sur = Mathf.MoveTowards(sur, give ? 1f : 0f, dt * 3.4f); kne = Mathf.MoveTowards(kne, give && a.Crouching ? 1f : 0f, dt * 2.2f);
+            if (sur > 0f)
+            {
+                float e = Mathf.SmoothStep(0f, 1f, sur), kn = Mathf.SmoothStep(0f, 1f, kne), sh1 = Mathf.Sin(Time.time * 17f + own * 40f) * 1.1f + Mathf.Sin(Time.time * 2.3f + own * 9f) * 2f;
+                for (int s = 0; s < 2; s++)
+                {
+                    int o = s * 8; float m1 = s == 0 ? -1f : 1f; W[6 + o] = Quaternion.Slerp(W[6 + o], T * Quaternion.Euler(0f, 0f, 9f * m1), e); W[7 + o] = Quaternion.Slerp(W[7 + o], T * Quaternion.Euler(0f, 0f, (104f + sh1 + own * 8f) * m1) * Quaternion.Euler(0f, 35f * m1, 0f), e); W[8 + o] = Quaternion.Slerp(W[8 + o], T * Quaternion.Euler(0f, 0f, (166f + sh1) * m1) * Quaternion.Euler(0f, 72f * m1, 0f), e); W[9 + o] = Quaternion.Slerp(W[9 + o], T * Quaternion.Euler(0f, 0f, (174f - sh1) * m1) * Quaternion.Euler(0f, 95f * m1, 0f), e);
+                    if (kn > 0f) { W[10 + o] = Quaternion.Slerp(W[10 + o], Quaternion.Euler(-6f, 0f, 7f * m1), kn); W[11 + o] = Quaternion.Slerp(W[11 + o], Quaternion.Euler(87f, 0f, 0f), kn); W[12 + o] = W[13 + o] = Quaternion.Slerp(W[12 + o], Quaternion.Euler(158f, 0f, 0f), kn); }
+                }
+                if (kn > 0f) { W[0] = Quaternion.Slerp(W[0], Quaternion.identity, kn); W[1] = Quaternion.Slerp(W[1], Quaternion.Euler(3f, 0f, 0f), kn); W[2] = Quaternion.Slerp(W[2], Quaternion.Euler(5f, 0f, 0f), kn); W[3] = Quaternion.Slerp(W[3], Quaternion.Euler(6f, 0f, 0f), kn); }
+            }
             // lying on the ground: legs and arms do not stay up in the air
             limpT = limp ? limpT + dt : 0f; if (limpT > 0.5f) { Vector3 up = inv * Vector3.up; float w = Mathf.Clamp01((limpT - 0.5f) * 1.4f); for (int s = 0; s < 2; s++) { int o = s * 8; W[7 + o] = Fall(W[7 + o], up, w); W[8 + o] = Fall(W[8 + o], up, w); W[9 + o] = W[8 + o]; W[10 + o] = Fall(W[10 + o], up, w); W[11 + o] = Fall(W[11 + o], up, w); W[12 + o] = W[13 + o] = W[11 + o] * Quaternion.Euler(35f * w, 0f, 0f); } }
-            Put(cab ? transform.InverseTransformPoint(rig.transform.TransformPoint(new Vector3(0f, 0.78f, 0f)) + rig.transform.up * 0.08f) : Vector3.Lerp(transform.InverseTransformPoint(rig.hips.position), pelvis + hip * leg, wL));
+            Put(cab ? transform.InverseTransformPoint(rig.transform.TransformPoint(new Vector3(0f, 0.78f, 0f)) + rig.transform.up * 0.08f) : Vector3.Lerp(Vector3.Lerp(transform.InverseTransformPoint(rig.hips.position), pelvis + hip * leg, wL), pelvis + Vector3.down * (leg * 0.5f + 0.02f), Mathf.SmoothStep(0f, 1f, kne)));
             // what people hold follows the real hands
             if (!limp) { Hold(rig.handR, 17, 16); Hold(rig.handL, 9, 8); }
             if (limp) { if (face != null && sv[3] < 1f && sx[3] >= 0) { for (int i = 0; i < 9; i++) if (sx[i] >= 0) face.SetBlendShapeWeight(sx[i], i == 3 ? 100f : i == 0 ? 14f : 0f); sv[3] = 1f; } }
@@ -317,7 +329,7 @@ namespace ViceCity
         void Put(Vector3 hip) { b[0].localPosition = hip; b[0].localRotation = W[0]; for (int i = 1; i < 22; i++) b[i].localRotation = Quaternion.Inverse(W[Parent[i]]) * W[i]; }
 
         // ---- guests of the coast: people without a brain who lie, sit, stand and talk at a marker
-        static readonly string[] Beach = { "e1", "k1", "e4", "k4", "e5", "k5", "e6", "k6", "e8", "k8", "e3", "k2", "e9", "k9", "e10", "k11", "e11", "k13", "e14", "k14", "e15", "k15", "e16", "k16", "e17", "k18" }; string guest, id2; float seat;
+        static readonly string[] Beach = { "e1", "k1", "e4", "k4", "e5", "k5", "e6", "k6", "e8", "k8", "e3", "k2", "e9", "k9", "e10", "k11", "e11", "k13", "e14", "k14", "e15", "k15", "e16", "k16", "e17", "k18" }; string guest, id2; float seat, sur, kne;
         public static NomiInsan Guest(Transform at, string what, int seed, string who = null)
         {
             if (GInput.Light || !Load()) return null; Transform all = Templates(); if (all == null) return null; System.Random r = new System.Random(seed * 7919 + 13); string id = who ?? Beach[r.Next(Beach.Length)]; Transform src = all.Find(id); if (src == null) return null;

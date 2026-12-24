@@ -141,6 +141,7 @@ namespace ViceCity.EditorTools
 
         public static void All() { Run(() => { Textures(); Materials(); Models(); Feature(); Scene(); }); }
         public static void Look() { Run(() => { Textures(); Materials(); }); }        // only pictures and materials changed
+        public static void Insanlar() { Run(() => { Textures(); Materials(); People(); Scene(); FineColliders(); }); }
         public static void Map() { Run(() => { Textures(); Materials(); Models(); People(); Scene(); FineColliders(); }); }
         static void Run(System.Action a) { try { a(); AssetDatabase.SaveAssets(); Debug.Log("[NOMI] bitti"); if (Application.isBatchMode) EditorApplication.Exit(0); } catch (System.Exception e) { Debug.LogError("[NOMI] HATA " + e); if (Application.isBatchMode) EditorApplication.Exit(1); } }
 

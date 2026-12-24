@@ -62,9 +62,94 @@ namespace ViceCity
             LampBlue = Emissive("LampBlue", new Color(0.08f, 0.35f, 1f) * 3f);
             LampWhite = Emissive("LampWhite", new Color(1f, 0.97f, 0.9f) * 2.6f);
 
-            MakeFacadeSet();
+            City(Asphalt, "asfalt", 0.30f, 0.85f, 0.46f, 2); City(AsphaltPlain, "asfalt", 0.30f, 0.85f, 0.46f); City(Sidewalk, "beton", 0.40f, 0.7f, 0.60f); City(Sand, "kum", 0.30f, 0.8f, 0.72f); City(Grass, "cim", 0.45f, 0.95f, 0.74f); City(Concrete, "beton", 0.35f, 0.9f, 0.62f); City(Roof, "cati", 0.35f, 0.8f, 0.80f); City(Wood, "ahsap", 0.55f, 0.8f, 0f); City(PalmTrunk, "kabuk", 0.8f, 0.9f, 0.2f);
+            MakeFacadeSet(); ApplySurfaces();
             Skybox = MakeSky();
             Ready = true;
+        }
+
+        // ---------------------------------------------------------------- real surfaces (computers only)
+        static Shader citySh; static bool cityAsked; static readonly Dictionary<string, Material> photo = new Dictionary<string, Material>();
+        /// <summary>Photo textures, mirroring windows, snow in patches and leafy trees in Los Angeles and Ortaköy: not on phones, the smart board or very weak computers.</summary>
+        public static bool Fancy { get { if (!cityAsked) { cityAsked = true; if (!GInput.Light && !SmartBoard.On && DeviceProfile.Detected > 0 && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcEskiYuzey") < 0) { citySh = Resources.Load<Shader>("Fx/SehirYuzey"); Material g = Photo("gurultu"), k = Photo("yaprak"); if (g == null || k == null || citySh != null && !citySh.isSupported) citySh = null; if (citySh != null) { Shader.SetGlobalTexture("_VcNoise", g.GetTexture("_DetailAlbedoMap")); Shader.SetGlobalTexture("_VcSnowN", k.GetTexture("_DetailNormalMap")); } } } return citySh != null; } }
+        static Material Photo(string n) { Material m; if (!photo.TryGetValue(n, out m)) photo[n] = m = Resources.Load<Material>("Fx/Doku/" + n); return m; }
+        /// <summary>Lays a photo texture (tile = tiles per metre) over a painted material. kind: 0 plain, 1 facade with glass, 2 road with lanes. snow: how much of it stays here.</summary>
+        public static Material City(Material m, string tex, float tile, float strength, float snow, int kind = 0)
+        {
+            if (!Fancy || m == null) return m; Material f = Photo(tex); if (f == null) return m; int q = m.renderQueue; m.shader = citySh; m.renderQueue = q; m.SetTexture("_DetailAlbedoMap", f.GetTexture("_DetailAlbedoMap")); m.SetTexture("_DetailNormalMap", f.GetTexture("_DetailNormalMap"));
+            m.SetFloat("_DetailNormalMapScale", tile); m.SetFloat("_ClearCoatMask", strength); m.SetFloat("_ClearCoatSmoothness", kind); m.SetFloat("_Parallax", snow); m.SetFloat("_BumpScale", kind == 1 && m.GetTexture("_BumpMap") != null ? 1f : 0f); m.enableInstancing = true; return m;
+        }
+        /// <summary>The leaves of a tree in this colour (cards made by Crown).</summary>
+        public static Material Leaves(Color c, float snow = 0.62f)
+        {
+            Material f = Photo("yaprak"); Material m = new Material(citySh) { name = "Yaprak" }; m.SetTexture("_BaseMap", f.GetTexture("_DetailAlbedoMap")); m.SetColor("_BaseColor", new Color(c.r * 1.9f + 0.18f, c.g * 1.25f + 0.18f, c.b * 1.5f + 0.16f)); m.SetFloat("_ClearCoatSmoothness", 3f); m.SetFloat("_Parallax", snow); m.SetFloat("_Cull", 0f); m.SetFloat("_Cutoff", 0.38f); m.SetFloat("_AlphaClip", 1f); m.SetFloat("_Smoothness", 0.22f); m.EnableKeyword("_ALPHATEST_ON"); m.renderQueue = (int)RenderQueue.AlphaTest; m.enableInstancing = true; return m;
+        }
+        /// <summary>Twigs of leaves around a middle point, all turned outwards: the cards of one crown.</summary>
+        public static void Crown(System.Random r, Vector3 c, Vector3 rad, int cards, List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<int> t)
+        {
+            float turn = (float)r.NextDouble() * 6f;
+            for (int i = 0; i < cards; i++)
+            {
+                float y = 1f - (i + 0.5f) / cards * 1.86f, q = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y)), an = i * 2.39996f + turn; Vector3 d = new Vector3(Mathf.Cos(an) * q, y, Mathf.Sin(an) * q); float deep = i % 4 == 3 ? 0.42f : 0.66f + 0.22f * (float)r.NextDouble();
+                Vector3 side = Vector3.Cross(d, Mathf.Abs(d.y) > 0.9f ? Vector3.right : Vector3.up).normalized, up = Vector3.Cross(side, d); float roll = (float)r.NextDouble() * 6.28f; Vector3 a = side * Mathf.Cos(roll) + up * Mathf.Sin(roll), b = -side * Mathf.Sin(roll) + up * Mathf.Cos(roll); b = (b + d * (0.25f + 0.9f * (float)r.NextDouble())).normalized; a = Vector3.Cross(b, Vector3.Cross(a, b)).normalized;
+                float s = 0.44f + 0.16f * (float)r.NextDouble(); int u0 = r.Next(2), v0 = r.Next(2), at = v.Count; for (int k = 0; k < 4; k++) { float x = k == 0 || k == 3 ? -1f : 1f, z = k < 2 ? -1f : 1f; Vector3 p = d * deep + (a * x + b * z) * s; v.Add(c + Vector3.Scale(p, rad)); n.Add((Vector3.Scale(p, rad).normalized * 0.8f + d * 0.35f + Vector3.up * 0.12f).normalized); uv.Add(new Vector2((u0 + (x + 1f) * 0.5f) * 0.5f, (v0 + (z + 1f) * 0.5f) * 0.5f)); }
+                t.Add(at); t.Add(at + 2); t.Add(at + 1); t.Add(at); t.Add(at + 3); t.Add(at + 2);
+            }
+        }
+        static readonly Mesh[] crowns = new Mesh[4];
+        /// <summary>A ready crown of diameter 1 around the origin (four different ones).</summary>
+        public static Mesh CrownMesh(int k)
+        {
+            k = ((k % 4) + 4) % 4; if (crowns[k] != null) return crowns[k]; List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); List<Vector2> uv = new List<Vector2>(); List<int> t = new List<int>(); Crown(new System.Random(k * 31 + 7), Vector3.zero, Vector3.one * 0.5f, 44, v, n, uv, t);
+            Mesh m = new Mesh { name = "Tac" + k }; m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateBounds(); return crowns[k] = m;
+        }
+        /// <summary>A normal map from heights (0..1), seamless.</summary>
+        static Texture2D Relief(float[] h, int S, float power)
+        {
+            Color32[] px = new Color32[S * S]; System.Threading.Tasks.Parallel.For(0, S, y => { for (int x = 0; x < S; x++) { float dx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], dy = h[(y + 1) % S * S + x] - h[(y + S - 1) % S * S + x]; Vector3 n = new Vector3(-dx * power, -dy * power, 1f); n /= Mathf.Sqrt(n.x * n.x + n.y * n.y + 1f); px[y * S + x] = new Color32((byte)(n.x * 127.5f + 127.5f), (byte)(n.y * 127.5f + 127.5f), (byte)(n.z * 127.5f + 127.5f), 255); } });
+            Texture2D t = new Texture2D(S, S, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 }; t.SetPixels32(px); t.Apply(true, true); return t;
+        }
+        /// <summary>Turns a painted wall into a real one: the darker panes lie deeper and mirror. glass: which pixels are panes.</summary>
+        public static Material CityWall(Material m, Color32[] px, bool[] glass, int S, string tex, float tile, float strength)
+        {
+            if (!Fancy) return m; float[] h = new float[S * S]; for (int i = 0; i < h.Length; i++) { Color32 c = px[i]; h[i] = glass[i] ? 0f : 0.62f + 0.38f * ((c.r * 0.3f + c.g * 0.59f + c.b * 0.11f) / 255f); px[i].a = (byte)(glass[i] ? 255 : 0); }
+            Texture2D t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 12 }; t.SetPixels32(px); t.Apply(true, true); m.SetTexture("_BaseMap", t); m.SetTexture("_BumpMap", Relief(h, S, 2.2f)); return City(m, tex, tile, strength, 0.5f, 1);
+        }
+        static float H(int a, int b) { uint x = (uint)(a * 374761393 + b * 668265263); x = (x ^ (x >> 13)) * 1274126177u; return ((x ^ (x >> 16)) & 0xffffff) / 16777215f; }
+        /// <summary>The fine version of a facade: frames, sills, blinds, curtains and rooms that are lit differently.</summary>
+        static void FineFacade(Material m, Color wall, Color window, bool curtainWall, int seed)
+        {
+            const int S = 1024; const int cols = 6, rows = 4; Color32[] px = new Color32[S * S], em = new Color32[S * S]; bool[] gl = new bool[S * S]; float[] h = new float[S * S];
+            float x0 = curtainWall ? 0.03f : 0.20f, x1 = 1f - x0, y0 = curtainWall ? 0.06f : 0.24f, y1 = curtainWall ? 0.95f : 0.84f; Color trim = Color.Lerp(wall, Color.white, 0.45f), frame = curtainWall ? new Color(0.10f, 0.11f, 0.13f) : seed % 2 == 0 ? new Color(0.88f, 0.87f, 0.84f) : new Color(0.16f, 0.15f, 0.15f);
+            System.Threading.Tasks.Parallel.For(0, S, y =>
+            {
+                for (int x = 0; x < S; x++)
+                {
+                    float gx = x / (float)S * cols, gy = y / (float)S * rows; int cx = (int)gx, cy = (int)gy, id = cy * cols + cx; float fx = gx - cx, fy = gy - cy, r1 = H(id, seed), r2 = H(id, seed + 7), r3 = H(id, seed + 13); int at = y * S + x; Color c = wall * (0.97f + 0.05f * H(x, y + 3)); float ht = 0.8f; Color e = Color.black; bool g = false; const float E = 0.028f;
+                    if (fy > 0.955f || fy < 0.012f) { c = Color.Lerp(wall, trim, 0.6f); ht = 0.95f; }                                             // band between the floors
+                    if (!curtainWall && fx > x0 - 0.055f && fx < x1 + 0.055f && fy > y0 - 0.02f && fy < y1 + 0.055f) { c = trim; ht = 1f; }         // surround
+                    if (!curtainWall && fx > x0 - 0.075f && fx < x1 + 0.075f && fy > y0 - 0.06f && fy < y0 - 0.012f) { c = trim * 0.92f; ht = 1.15f; }  // sill
+                    if (!curtainWall && fy <= y0 - 0.06f && fy > y0 - 0.16f && fx > x0 - 0.05f && fx < x1 + 0.05f) c *= 0.90f + 0.10f * Mathf.Clamp01((y0 - 0.06f - fy) * 10f);   // dirt under it
+                    if (fx > x0 && fx < x1 && fy > y0 && fy < y1)
+                    {
+                        float wx = (fx - x0) / (x1 - x0), wy = (fy - y0) / (y1 - y0), mid = Mathf.Abs(wx - 0.5f), ex = E / (x1 - x0), ey = E / (y1 - y0) * 1.1f; bool fr = wx < ex || wx > 1f - ex || wy < ey || wy > 1f - ey || mid < ex * 0.55f || !curtainWall && Mathf.Abs(wy - 0.68f) < ey * 0.5f;
+                        if (fr) { c = frame * (0.95f + 0.05f * H(x, y)); ht = 0.35f; }
+                        else
+                        {
+                            g = true; ht = 0f; bool lit = r1 < (curtainWall ? 0.34f : 0.40f); Color room = Color.Lerp(new Color(0.05f, 0.06f, 0.075f), new Color(0.15f, 0.17f, 0.20f), wy); Color warm = r2 < 0.2f ? new Color(0.62f, 0.78f, 1f) : Color.Lerp(new Color(1f, 0.74f, 0.42f), Color.Lerp(new Color(1f, 0.88f, 0.68f), window, 0.25f), r3); float light = (0.32f + 0.55f * r3) * (0.55f + 0.6f * wy) * (1f - 0.35f * mid * 2f);
+                            float curt = 0.5f - 0.5f * r2 * 0.75f, fold = 0.82f + 0.18f * Mathf.Sin(wx * 90f + r1 * 9f);
+                            if (!curtainWall && r3 > 0.35f && mid > 0.5f - curt * 0.42f) { room = new Color(0.62f, 0.59f, 0.53f) * fold * (0.8f + 0.2f * r1); light *= 0.55f * fold; g = false; ht = 0.02f; }
+                            else if (r2 > 0.62f && wy > 0.25f + r3 * 0.6f) { float slat = Mathf.Repeat(wy * 22f, 1f); room = new Color(0.60f, 0.59f, 0.56f) * (0.72f + 0.28f * slat); light *= 0.45f + 0.3f * slat; g = false; ht = 0.02f; }
+                            else if (wy < 0.30f + 0.2f * r2 && Mathf.Abs(wx - 0.25f - 0.5f * r3) < 0.16f) { room *= 0.6f; light *= 0.35f; }   // something stands in the room
+                            c = room; if (lit) e = warm * light;
+                        }
+                    }
+                    c.a = g ? 1f : 0f; px[at] = c; gl[at] = g; em[at] = e; h[at] = ht;
+                }
+            });
+            Texture2D t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 12 }; t.SetPixels32(px); t.Apply(true, true); m.SetTexture("_BaseMap", t);
+            Texture2D q = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 }; q.SetPixels32(em); q.Apply(true, true); m.SetTexture("_EmissionMap", q); m.SetTexture("_BumpMap", Relief(h, S, 1.6f)); m.SetFloat("_Smoothness", 0.16f); m.SetFloat("_Metallic", 0f);
+            City(m, curtainWall ? "beton" : "siva", 0.42f, 0.75f, 0.5f, 1);
         }
 
         private static float wetness = -1f;
@@ -96,7 +181,7 @@ namespace ViceCity
         static void SwapSnowTextures(bool on)
         {
             if (on == snowSwapped) return;
-            snowSwapped = on;
+            snowSwapped = on; if (Fancy) return;   // the city surface lays its own snow
             if (snowTex == null) { snowTex = MakeSnowTexture(new Color(0.84f, 0.87f, 0.91f), 0.06f, 91); slushTex = MakeSnowTexture(new Color(0.62f, 0.64f, 0.66f), 0.13f, 92); }
             Material[] ground = { Grass, Sand, Roof, Concrete, Sidewalk, Asphalt, AsphaltPlain };
             foreach (Material m in ground)
@@ -116,6 +201,7 @@ namespace ViceCity
         static readonly System.Collections.Generic.List<Snowed> snowed = new System.Collections.Generic.List<Snowed>();
         public static Material Snowy(Material m, float amount, Texture2D snow = null)
         {
+            if (Fancy && m.shader == citySh) { m.SetFloat("_Parallax", snow != null ? 0.60f : Mathf.Max(0.5f, amount * 0.88f)); return m; }
             Color c = m.GetColor("_BaseColor");
             Snowed s = new Snowed { m = m, c = c, t = m.GetTexture("_BaseMap"), snow = snow, to = snow != null ? Color.white : Color.Lerp(c, new Color(0.86f, 0.89f, 0.94f), amount) };
             snowed.Add(s); Whiten(s, snowSwapped); return m;
@@ -146,10 +232,12 @@ namespace ViceCity
 
         static void ApplySurfaces()
         {
+            Color sc = Color.Lerp(new Color(0.80f, 0.83f, 0.88f), new Color(0.50f, 0.55f, 0.68f), night); Shader.SetGlobalVector("_VcSnow", new Vector4(sc.r, sc.g, sc.b, snowCover)); Shader.SetGlobalVector("_VcWet", new Vector4(snowCover > 0.2f ? 0f : Mathf.Max(0f, wetness), 0f, 0f, 0f));
             bool was = snowSwapped;
             SwapSnowTextures(snowCover >= 0.5f);
             if (was != snowSwapped) foreach (Snowed q in snowed) Whiten(q, snowSwapped);
-            if (snowSwapped)
+            if (snowSwapped && Fancy) { if (Mathf.Abs(night - snowNightAt) > 0.02f) { snowNightAt = night; foreach (Snowed q in snowed) Whiten(q, true); } if (PalmLeaf != null) PalmLeaf.SetColor("_BaseColor", new Color(0.66f, 0.75f, 0.74f) * SnowNight); }
+            else if (snowSwapped)
             {
                 // snow textures carry the colour; the tint only fades it in a little and adds the icy gloss on roads
                 float k = Mathf.InverseLerp(0.5f, 1f, snowCover);
@@ -160,7 +248,7 @@ namespace ViceCity
                 foreach (Material m in new[] { Asphalt, AsphaltPlain }) if (m != null) { m.SetColor("_BaseColor", white); m.SetFloat("_Smoothness", 0.34f); }
                 return;
             }
-            float w = Mathf.Max(0f, wetness), s = snowCover;
+            float w = Mathf.Max(0f, wetness), s = Fancy ? 0f : snowCover; if (Fancy && snowCover > 0.2f) w = 0f;
             Color road = Color.Lerp(Color.Lerp(new Color(0.2f, 0.21f, 0.23f), new Color(0.09f, 0.1f, 0.12f), w), new Color(0.72f, 0.75f, 0.8f), s * 0.85f);
             float roadSmooth = Mathf.Max(Mathf.Lerp(0.24f, 0.92f, w), s * 0.7f);
             Asphalt.SetFloat("_Smoothness", roadSmooth); Asphalt.SetColor("_BaseColor", road);
@@ -172,7 +260,7 @@ namespace ViceCity
             if (Grass != null) Grass.SetColor("_BaseColor", Color.Lerp(new Color(0.36f, 0.62f, 0.30f), new Color(0.95f, 0.97f, 1f), s));
             if (Sand != null) Sand.SetColor("_BaseColor", Color.Lerp(new Color(0.92f, 0.77f, 0.53f), new Color(0.96f, 0.97f, 1f), s * 0.9f));
             if (Roof != null) Roof.SetColor("_BaseColor", Color.Lerp(new Color(0.3f, 0.3f, 0.32f), new Color(0.95f, 0.96f, 1f), s));
-            if (PalmLeaf != null) PalmLeaf.SetColor("_BaseColor", Color.Lerp(new Color(0.1f, 0.4f, 0.18f), new Color(0.75f, 0.82f, 0.8f), s * 0.6f));
+            if (PalmLeaf != null && !(Fancy && snowSwapped)) PalmLeaf.SetColor("_BaseColor", Color.Lerp(new Color(0.1f, 0.4f, 0.18f), new Color(0.75f, 0.82f, 0.8f), s * 0.6f));
         }
 
         static Shader FindShader(params string[] names)
@@ -329,6 +417,7 @@ namespace ViceCity
 
         static void AddFacade(string id, Color baseColor, Color windowColor, bool glass)
         {
+            if (Fancy) { Material fm = Lit("Facade_" + id, Color.white, 0.2f, 0f); fm.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; FineFacade(fm, baseColor, windowColor, glass, id.Length * 7 + id[0] + id[id.Length - 1]); fm.SetColor("_EmissionColor", Color.black); facades[id] = fm; facadeEmissive[id] = Color.white; return; }
             Texture2D baseTex = MakeFacadeTexture(baseColor, windowColor, glass, false);
             Texture2D emitTex = MakeFacadeTexture(baseColor, windowColor, glass, true);
             Material m = Lit("Facade_" + id, Color.white, glass ? 0.8f : 0.22f, glass ? 0.3f : 0f, baseTex);

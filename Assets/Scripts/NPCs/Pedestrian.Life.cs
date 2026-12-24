@@ -68,6 +68,28 @@ namespace ViceCity
 
         CubeAnimator Cube { get { if (cube == null && rig != null) cube = rig.GetComponent<CubeAnimator>(); return cube; } }
         void Anim(string clip, float rate = 1f) { if (Cube != null) Cube.Play(clip, rate); }
+        static readonly string[] SnowLines = { "Aa! Kar topu mu bu?", "Hahaha, tamam sen istedin!", "Yakalarsam görürsün!", "Üşüdüm be!", "Enseme girdi, enseme!", "Güzel atıştı, hakkını vereyim!", "Kaç yaşındasın sen ya?" };
+        static readonly string[] SnowCopLines = { "Memura kar topu mu atılır?", "Bir daha atarsan ceza yazarım.", "Hadi bakalım, son uyarı!" };
+        int snowHits;
+        /// <summary>A snowball of the player: most people laugh or throw one back, a hothead gets angry, a policeman only warns twice.</summary>
+        public void OnSnowball()
+        {
+            if (dead || Ragdolled || hostile || crime != Crime.None || GameManager.I == null || GameManager.I.Player == null) return; snowHits++; if (Cube != null) Cube.LookAt(PlayerHead, 4f);
+            if (isPolice) { Anim("angry_shout"); Say(SnowCopLines[Mathf.Min(snowHits - 1, 2)], UITheme.Bad, 26f, true); if (snowHits > 3 && GameManager.I.Wanted == 0) GameManager.I.SetWanted(1); return; }
+            if (brawlTimer > 0f) return; if (activity != Act.None) EndActivity(true); if (Hothead && snowHits > 1 && rng.NextDouble() < 0.5) { StartBrawl("Yeter artık be!"); return; }
+            Vector3 f = PlayerHead != null ? PlayerHead.position - transform.position : transform.forward; f.y = 0f; if (f.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(f); destination = transform.position; stateTimer = 3.5f; double r = rng.NextDouble();
+            if (r < 0.62) { Anim("laugh"); StartCoroutine(SnowBack(rng.NextDouble() < 0.35 ? 2 : 1)); } else if (r < 0.85) Anim("brush_off"); else Anim("shake_head"); Say(Pick(SnowLines), UITheme.Cyan, 26f, true);
+        }
+        System.Collections.IEnumerator SnowBack(int n)
+        {
+            yield return new WaitForSeconds(1.1f + (float)rng.NextDouble() * 0.7f);
+            for (int i = 0; i < n; i++)
+            {
+                if (dead || Ragdolled || WinterFun.I == null || PlayerHead == null) yield break; Vector3 from = transform.position + Vector3.up * 1.6f + transform.forward * 0.5f, to = PlayerHead.position + Vector3.down * 0.3f; float d = Vector3.Distance(from, to); if (d > 34f) yield break; Vector3 f = to - from; f.y = 0f; transform.rotation = Quaternion.LookRotation(f);
+                Anim("shove_back", 1.4f); float sp = 17f; to += UnityEngine.Random.insideUnitSphere * (0.25f + d * 0.035f); WinterFun.I.Throw(from, (to - from).normalized * sp + Vector3.up * (d / sp * 9.81f * 0.5f), false, this); yield return new WaitForSeconds(1.2f);
+            }
+        }
+
         void Loop(string clip) { if (Cube != null) Cube.BaseOverride = clip; }
         static Transform PlayerHead
         {

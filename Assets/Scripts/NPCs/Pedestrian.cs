@@ -100,7 +100,7 @@ namespace ViceCity
             if (ragdoll != null && ragdoll.Active)
             {
                 // knocked down: lie there until the body settles, then get back up
-                if (ragdoll.StillTime > 1.1f && ragdoll.ActiveTime > 1.8f) GetUp();
+                if (ragdoll.Standing || ragdoll.StillTime > 1.1f && ragdoll.ActiveTime > 1.8f) GetUp();
                 return;
             }
             if (GameManager.I == null || GameManager.I.Player == null) return;
@@ -734,6 +734,7 @@ namespace ViceCity
             return reactTimer > 0f;
         }
 
+        public void QaGiveUp(bool knees) { kneel = knees; surrenderTimer = 6f; }
         void Provoke(float amount, bool quiet = false)
         {
             provoke += amount;

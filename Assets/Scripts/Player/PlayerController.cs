@@ -796,7 +796,7 @@ namespace ViceCity
             if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Scream, transform.position, 0.6f, 0.95f);
             if (GameManager.I != null) GameManager.I.DamagePlayer(hurt, "kaza");
             float t = 0f;
-            while (t < 7f && rd.Active && GameManager.I != null && GameManager.I.Phase != GamePhase.Dead && !(t > 1.1f && rd.StillTime > 0.45f)) { t += Time.deltaTime; yield return null; }
+            while (t < 7f && rd.Active && GameManager.I != null && GameManager.I.Phase != GamePhase.Dead && !rd.Standing && !(t > 1.1f && rd.StillTime > 0.45f)) { t += Time.deltaTime; yield return null; }
             bool dead = GameManager.I != null && GameManager.I.Phase == GamePhase.Dead;
             while (dead && GameManager.I != null && GameManager.I.Phase == GamePhase.Dead) yield return null;
             if (!dead && rd != null && rd.Active) rd.Deactivate(transform);

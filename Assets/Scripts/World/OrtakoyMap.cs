@@ -393,6 +393,7 @@ namespace ViceCity
             Vector2 d = b - a; float l = d.sqrMagnitude;
             return (p - a - d * (l > 0f ? Mathf.Clamp01(Vector2.Dot(p - a, d) / l) : 0f)).magnitude;
         }
+        public static bool OnStreet(Vector3 w, float pad) { return I != null && I.OnRoad(Loc(w), null, pad); }
         bool OnRoad(Vector2 p, Road except, float pad)
         {
             List<Seg> l;

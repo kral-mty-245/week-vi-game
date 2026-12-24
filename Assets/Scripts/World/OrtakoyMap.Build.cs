@@ -144,15 +144,27 @@ namespace ViceCity
             mats["wood"] = MaterialLibrary.Wood; mats["water"] = MaterialLibrary.Water; mats["flower"] = MaterialLibrary.Cloth(new Color(0.88f, 0.32f, 0.55f)); mats["soil"] = MaterialLibrary.Cloth(new Color(0.30f, 0.21f, 0.14f));
             mats["sand"] = MaterialLibrary.Cloth(new Color(0.71f, 0.63f, 0.58f)); mats["softblue"] = MaterialLibrary.Cloth(new Color(0.15f, 0.38f, 0.50f)); mats["purple"] = MaterialLibrary.Cloth(new Color(0.34f, 0.24f, 0.66f)); mats["ochre"] = MaterialLibrary.Cloth(new Color(0.84f, 0.66f, 0.24f));
             mats["oldwood"] = MaterialLibrary.Cloth(new Color(0.46f, 0.37f, 0.29f)); mats["brown"] = MaterialLibrary.Cloth(new Color(0.55f, 0.43f, 0.33f)); mats["beige"] = MaterialLibrary.Cloth(new Color(0.78f, 0.73f, 0.64f)); mats["curtain"] = MaterialLibrary.Cloth(new Color(0.82f, 0.83f, 0.82f));
-            for (int i = 0; i < 2; i++) { Texture2D em; Texture2D tx = Wall(i == 0 ? new Color(0.62f, 0.49f, 0.37f) : new Color(0.80f, 0.75f, 0.66f), i, out em); mats[i == 0 ? "wallBrown" : "wallBeige"] = MaterialLibrary.AddFacadeTexture("ortAlley" + i, tx, em, new Color(1f, 0.78f, 0.48f)); }
-            FacadeMaterials();
+            for (int i = 0; i < 2; i++) { Texture2D em; Texture2D tx = Wall(i == 0 ? new Color(0.62f, 0.49f, 0.37f) : new Color(0.80f, 0.75f, 0.66f), i, out em); Material al = MaterialLibrary.AddFacadeTexture("ortAlley" + i, tx, em, new Color(1f, 0.78f, 0.48f)); mats[i == 0 ? "wallBrown" : "wallBeige"] = al; RealWall(al); }
+            FacadeMaterials(); CitySurfaces();
             mats["lamp"] = MaterialLibrary.Neon(new Color(1f, 0.86f, 0.6f), "ortlamp");
             for (int i = 0; i < Pastel.Length; i++)
             {
                 Texture2D em; Texture2D tx = Wall(Pastel[i], i, out em);
-                mats["wall" + i] = MaterialLibrary.AddFacadeTexture("ort" + i, tx, em, new Color(1f, 0.78f, 0.48f));
+                mats["wall" + i] = MaterialLibrary.AddFacadeTexture("ort" + i, tx, em, new Color(1f, 0.78f, 0.48f)); RealWall(mats["wall" + i]);
             }
         }
+
+        /// <summary>Real computers: photo textures on stone, plaster, tiles and paving, and leaves instead of green lumps. Copies, because the same colours also dress people.</summary>
+        void CitySurfaces()
+        {
+            if (!MaterialLibrary.Fancy) return;
+            foreach (string k in new[] { "stone tas .45 .8 .5", "plinth tas .45 .85 .5", "cream siva .45 .7 .4", "pink siva .45 .7 .4", "tile kiremit .55 .9 .84", "wood ahsap .5 .8 .5", "oldwood ahsap .5 .9 .5", "brown ahsap .5 .8 .4", "beige siva .45 .7 .4", "trunk kabuk .7 .9 .25", "hill cim .12 .9 .85", "turf cim .5 .9 .8", "soil kum .4 .8 .8", "sand kum .3 .8 .8" })
+            { string[] q = k.Split(' '); mats[q[0]] = MaterialLibrary.City(new Material(mats[q[0]]), q[1], F("0" + q[2]), F("0" + q[3]), F("0" + q[4])); }
+            foreach (string k in new[] { "pave", "cobble", "walk" }) MaterialLibrary.City(mats[k], k == "cobble" ? "tas" : "beton", 0.4f, 0.6f, 0.6f);
+            for (int i = 0; i < 3; i++) mats["leaf" + i] = MaterialLibrary.Leaves(mats["leaf" + i].GetColor("_BaseColor"));
+        }
+        void RealWall(Material m) { if (MaterialLibrary.Fancy && lastWall != null) MaterialLibrary.CityWall(m, lastWall, lastPane, 256, "siva", 0.45f, 0.75f); }
+        static Color32[] lastWall; static bool[] lastPane;
 
         bool wintry;
         /// <summary>Snow on the streets, roofs, trees and lawns of Ortaköy while winter mode is on.</summary>
@@ -191,7 +203,7 @@ namespace ViceCity
         /// <summary>2 x 2 windows (6.4 m x 6.2 m): frames, sills, wrought-iron grilles, curtains, a floor moulding.</summary>
         static Texture2D Wall(Color c, int seed, out Texture2D emit, bool grille = false)
         {
-            const int S = 256; Color32[] a = new Color32[S * S], e = new Color32[S * S]; System.Random r = new System.Random(seed * 77 + 5);
+            const int S = 256; Color32[] a = new Color32[S * S], e = new Color32[S * S]; System.Random r = new System.Random(seed * 77 + 5); lastPane = new bool[S * S];
             Color frame = seed % 3 == 0 ? new Color(0.35f, 0.24f, 0.17f) : new Color(0.95f, 0.95f, 0.93f), trim = Color.Lerp(c, Color.white, 0.55f);
             Color32 black = new Color32(0, 0, 0, 255);
             for (int y = 0; y < S; y++) for (int x = 0; x < S; x++)
@@ -210,12 +222,12 @@ namespace ViceCity
                     if (k % 3 != 0 && Mathf.Abs(wx) > 11) gl = Color.Lerp(gl, new Color(0.9f, 0.88f, 0.82f), 0.75f);   // curtains
                     if (k % 5 == 1 && wy > 34) gl = new Color(0.82f, 0.8f, 0.74f);                                      // blind half down
                     q = fr ? frame : gl;
-                    if (!fr && (k * 7) % 4 != 1) em = new Color(0.85f, 0.85f, 0.85f);
+                    lastPane[y * S + x] = !fr && gl.r < 0.5f; if (!fr && (k * 7) % 4 != 1) em = new Color(0.85f, 0.85f, 0.85f);
                     if (grille && (wx % 7 == 0 || wy % 23 == 2)) { q = new Color(0.08f, 0.08f, 0.09f); em = Color.black; }
                 }
                 q.a = 1f; em.a = 1f; a[y * S + x] = q; e[y * S + x] = em.r > 0f ? (Color32)em : black;
             }
-            emit = Tex(e, S); return Tex(a, S);
+            lastWall = a; emit = Tex(e, S); return Tex(a, S);
         }
 
         // ---------------------------------------------------------------- ground
@@ -515,7 +527,7 @@ namespace ViceCity
         // ---------------------------------------------------------------- trees, square, opposite shore
         void Blob(string mat, Vector3 key, Vector3 c, float r)
         {
-            Part m = M(mat, key, false); float y = R(0f, 6f);
+            Part m = M(mat, key, false); float y = R(0f, 6f); if (MaterialLibrary.Fancy && mats[mat].name == "Yaprak") { MaterialLibrary.Crown(rnd, c, new Vector3(r, r * 0.84f, r) * 1.1f, r > 1f ? 34 : 20, m.v, m.n, m.uv, m.t); return; }
             Lathe(m, c, new[] { new Vector2(0f, -r * 0.8f), new Vector2(r * 0.75f, -r * 0.5f), new Vector2(r, 0f), new Vector2(r * 0.72f, r * 0.55f), new Vector2(0f, r * 0.82f) }, 7, y);
         }
         void Greenery()
@@ -527,6 +539,7 @@ namespace ViceCity
                 if (k == 0)   // cypress
                 {
                     Box(M("trunk", g, false), g + Vector3.up * 0.5f, new Vector3(0.25f, 1.2f, 0.25f));
+                    if (MaterialLibrary.Fancy) { Part cy = M("leaf2", g, false); for (int q = 0; q < 5; q++) MaterialLibrary.Crown(rnd, g + Vector3.up * (1.6f + q * 1.75f) * s, new Vector3(1.15f - q * 0.19f, 1.35f, 1.15f - q * 0.19f) * s, 20, cy.v, cy.n, cy.uv, cy.t); continue; }
                     Lathe(M("leaf2", g, false), g, new[] { new Vector2(0.2f, 0.7f), new Vector2(1.1f * s, 2.4f * s), new Vector2(0.8f * s, 6f * s), new Vector2(0f, 10f * s) }, 7); continue;
                 }
                 Box(M("trunk", g, true), g + Vector3.up * 1.6f * s, new Vector3(0.36f * s, 3.6f * s, 0.36f * s), R(0f, 90f));

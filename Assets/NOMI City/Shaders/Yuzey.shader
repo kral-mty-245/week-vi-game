@@ -40,10 +40,12 @@ Shader "NOMI/Yuzey"
     Lay Read(TEXTURE2D_PARAM(ta, sa), TEXTURE2D(tn), TEXTURE2D(tm), float2 uv, float k)
     {
         Lay o = (Lay)0; float2 dx = ddx(uv), dy = ddy(uv);
-        if (_Rand < .5) { o.a = SAMPLE_TEXTURE2D_GRAD(ta, sa, uv, dx, dy); o.m = SAMPLE_TEXTURE2D_GRAD(tm, sa, uv, dx, dy); o.n = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(tn, sa, uv, dx, dy), k); return o; }
+        if (_Rand < .5) { o.a = SAMPLE_TEXTURE2D_GRAD(ta, sa, uv, dx, dy); o.m = SAMPLE_TEXTURE2D_GRAD(tm, sa, uv, dx, dy); o.n = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(tn, sa, uv, dx, dy), k); }
+        else {
         float l = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, uv * .043).b * 9.0, i = floor(l), f = l - i; float2 oa = Hash2(float2(i, 3.7)), ob = Hash2(float2(i + 1, 3.7));
         half4 a1 = SAMPLE_TEXTURE2D_GRAD(ta, sa, uv + oa, dx, dy), a2 = SAMPLE_TEXTURE2D_GRAD(ta, sa, uv + ob, dx, dy); half w = smoothstep(.25, .75, f - .25 * dot(a1.rgb - a2.rgb, 1));
-        o.a = lerp(a1, a2, w); o.m = lerp(SAMPLE_TEXTURE2D_GRAD(tm, sa, uv + oa, dx, dy), SAMPLE_TEXTURE2D_GRAD(tm, sa, uv + ob, dx, dy), w); o.n = UnpackNormalScale(lerp(SAMPLE_TEXTURE2D_GRAD(tn, sa, uv + oa, dx, dy), SAMPLE_TEXTURE2D_GRAD(tn, sa, uv + ob, dx, dy), w), k); return o;
+        o.a = lerp(a1, a2, w); o.m = lerp(SAMPLE_TEXTURE2D_GRAD(tm, sa, uv + oa, dx, dy), SAMPLE_TEXTURE2D_GRAD(tm, sa, uv + ob, dx, dy), w); o.n = UnpackNormalScale(lerp(SAMPLE_TEXTURE2D_GRAD(tn, sa, uv + oa, dx, dy), SAMPLE_TEXTURE2D_GRAD(tn, sa, uv + ob, dx, dy), w), k); }
+        return o;
     }
     float3 Move(float3 p, A i) { if (_Sway > 0) { float4x4 m = GetObjectToWorldMatrix(); p = NomiBend(p, float3(m._m03, m._m13, m._m23), _Sway); } return p; }
     void Clip(V i) {}
