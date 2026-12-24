@@ -164,6 +164,9 @@ namespace ViceCity
         }
 
         private static float snowCover = 0f;
+        public static float Snow { get { return snowCover; } }
+        /// <summary>Hides the snow of the city surfaces for one camera (the small map) and brings it back.</summary>
+        public static void SnowLook(bool on) { if (!Fancy || snowCover < 0.01f) return; Vector4 v = Shader.GetGlobalVector("_VcSnow"); v.w = on ? snowCover : 0f; Shader.SetGlobalVector("_VcSnow", v); }
         /// <summary>Winter: 0 = no snow, 1 = everything white (roads packed grey-white and icy-glossy).</summary>
         public static void SetSnow(float s)
         {

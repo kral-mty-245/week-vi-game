@@ -397,7 +397,7 @@ namespace ViceCity
             MapCamera.transform.position = new Vector3(MapCenter.x, 380f, MapCenter.y);
             MapCamera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             MapCamera.clearFlags = CameraClearFlags.SolidColor;
-            MapCamera.backgroundColor = new Color(0.02f, 0.06f, 0.1f);
+            MapCamera.backgroundColor = new Color(0.05f, 0.392f, 0.46f);   // the colour of the sea: the plane ends before the picture does
             MapCamera.nearClipPlane = 1f;
             MapCamera.farClipPlane = 900f;
             MapCamera.allowHDR = false;
@@ -428,15 +428,23 @@ namespace ViceCity
             MinimapRT.name = "ViceCityMinimapRT";
             MinimapRT.Create();
             MinimapCamera.targetTexture = MinimapRT;
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= MiniBegin; UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += MiniBegin; UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= MiniEnd; UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += MiniEnd;
             // phones get a smaller minimap too (top-left); a 256 texture keeps the extra pass cheap
         }
+
+        // the small map shows the streets without the snow
+        void MiniBegin(UnityEngine.Rendering.ScriptableRenderContext c, Camera cam) { if (cam == MinimapCamera && cam != null) MaterialLibrary.SnowLook(false); }
+        void MiniEnd(UnityEngine.Rendering.ScriptableRenderContext c, Camera cam) { if (cam == MinimapCamera && cam != null) MaterialLibrary.SnowLook(true); }
+
+        void OnDestroy() { UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= MiniBegin; UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= MiniEnd; }
 
         void RenderFullMap()
         {
             if (MapCamera == null || MapRT == null) return;
+            float snow = MaterialLibrary.Snow; MaterialLibrary.SetSnow(0f);   // a white city on a white map tells nothing
             SmartBoard.ShowAll(true); MapCamera.enabled = true;
             MapCamera.Render();
-            MapCamera.enabled = false; SmartBoard.ShowAll(false);
+            MapCamera.enabled = false; SmartBoard.ShowAll(false); MaterialLibrary.SetSnow(snow);
 
         }
     }
