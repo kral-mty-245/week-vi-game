@@ -360,7 +360,7 @@ namespace ViceCity
         {
             if (Mobile)
                 return "SOL JOYSTICK  hareket / direksiyon\nSAĞ EKRAN  kamerayı çevir\nATEŞ · NİŞAN · ZIPLA · KOŞ · EĞİL  düğmeleri\nEYLEM  etkileşim / araca bin-in\nARAÇTA: NİŞAN + ATEŞ pencereden ateş · RADYO istasyon seçici\nHARİTA: iki parmakla yakınlaştır, sürükle\nTELEFON · HARİTA · DURAKLAT  üstteki düğmeler\nSOHBET  şehir sohbeti, özel mesaj · MİK  sesli sohbet";
-            string s = "WASD  hareket   ·   SHIFT  koş / nitro\nE  etkileşim / araca bin-in\nARAÇTA: Q (basılı tut) radyo seçici   ·   SAĞ TIK nişan + sol tık ateş\nCTRL+O  telefon   ·   M  harita (tekerlek yakınlaştır, sürükle kaydır)\nTAB  birinci/üçüncü şahıs\nF5 / F9  kaydet / yükle   ·   ESC  duraklat\nT  online sohbet / özel mesaj   ·   V  mikrofon aç-kapa (sesli sohbet)";
+            string s = "WASD  hareket   ·   SHIFT  koş / nitro\nE  etkileşim / araca bin-in\nARAÇTA: Q (basılı tut) radyo seçici   ·   SAĞ TIK nişan + sol tık ateş\nCTRL+O ya da ORTA TEKERLEK  telefon   ·   M  harita (tekerlek yakınlaştır, sürükle kaydır)\nTAB  birinci/üçüncü şahıs\nF5 / F9  kaydet / yükle   ·   ESC  duraklat\nT  online sohbet / özel mesaj   ·   V  mikrofon aç-kapa (sesli sohbet)";
             if (PadConnected && PadSupport.ShowPs) return PadSupport.HelpText();
             if (PadConnected) s +="\n\nKOL: sol çubuk hareket · sağ çubuk kamera · RT ateş / gaz · LT nişan / fren\nA zıpla · X etkileşim · B eğil · Y silah · LB şarjör · RB koş · D-pad aşağı telefon";
             return s;

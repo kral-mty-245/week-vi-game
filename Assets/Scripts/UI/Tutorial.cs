@@ -20,7 +20,7 @@ namespace ViceCity
             "Araca binmek için yanına git ve [E]. Taksi ya da ambulansa binince iş kendiliğinden başlar.",
             "Dükkânlara girebilirsin. Kapıdaki yıldızlar güvenlik seviyesi: ne kadar çok yıldız, o kadar büyük iş.",
             "Parayla dükkân satın alabilirsin. Girişteki köşede 'İşletmeyi satın al' yazar, her 5 dakikada gelir getirir.",
-            "[M] harita: mekanlara dokun, rota çizilir. Telefon: Ctrl+O (kolda yön aşağı).",
+            "[M] harita: mekanlara dokun, rota çizilir. Telefon: Ctrl+O ya da farenin orta tekerleği (kolda yön aşağı).",
             "Denize girip yüzebilirsin. Hava durumu herkes için aynı; yağmurda yollar kaygan!",
         };
 

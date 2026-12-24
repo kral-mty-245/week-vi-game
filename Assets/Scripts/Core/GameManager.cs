@@ -205,7 +205,7 @@ namespace ViceCity
             }
             if (GInput.GetKeyDown(KeyCode.F8)) { DirectorPanel.TryToggle(); return; }
             bool ctrl = GInput.GetKey(KeyCode.LeftControl) || GInput.GetKey(KeyCode.RightControl);
-            if (((ctrl && GInput.GetKeyDown(KeyCode.O) && !(GInput.GetKey(KeyCode.A) && GInput.GetKey(KeyCode.Q))) || GInput.PhoneDown()) && Phase == GamePhase.Playing && !AdminOpen)
+            if (((ctrl && GInput.GetKeyDown(KeyCode.O) && !(GInput.GetKey(KeyCode.A) && GInput.GetKey(KeyCode.Q))) || GInput.PhoneDown() || !ChatOpen && !GInput.Mobile && GInput.GetMouseButtonDown(2)) && Phase == GamePhase.Playing && !AdminOpen)
             {
                 if (ChoiceOpen) { }
                 else if (PhoneOpen) Phone.Close();
