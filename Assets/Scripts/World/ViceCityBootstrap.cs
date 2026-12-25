@@ -1303,6 +1303,28 @@ namespace ViceCity
             Debug.Log("[Bootstrap] Spawn, görev işaretinden ayrıldı.");
         }
 
+        /// <summary>Online: this device joined a game that is already in NOMI City.</summary>
+        public static bool NomiNext;
+        bool switching;
+        /// <summary>Online, on the word of the panel: everybody changes the city, the session stays.</summary>
+        public bool SwitchOnline(bool nomi)
+        {
+            if (switching || starting || bringing || Game == null || Game.Player == null || !Game.OnlineMode || nomi == NomiCity.On) return false;
+            if (nomi && !NomiCity.Available) { Game.Notify("Oyun NOMI City'ye geçti ama bu cihazın belleği yetmiyor.", UITheme.Bad); return false; }
+            StartCoroutine(SwitchRoutine(nomi)); return true;
+        }
+        IEnumerator SwitchRoutine(bool nomi)
+        {
+            switching = true; bool was = Game.InCutscene; Game.InCutscene = true; PlayerController pl = Game.Player; UI.CloseAllModals(); UI.Loading.Show("WeeK VII", (nomi ? "NOMI City'ye" : "Los Angeles'a") + " gidiliyor...", true); UI.Loading.SetProgress(0.1f, "Yola çıkılıyor");
+            float hour = Game.DayNight != null ? Game.DayNight.TimeOfDay : 12f; if (InteriorManager.I != null && InteriorManager.I.Inside) InteriorManager.I.ForceLeave(); pl.ForceExitVehicle(); pl.RideWith = null; if (pl.FunSeat != null) pl.EndRide(pl.transform.position, 0f); Game.ClearWanted(); Waypoint.Clear();
+            if (Npcs != null) Npcs.ClearAll(); if (Animals != null) Animals.ClearAll(); if (Traffic != null) Traffic.ClearAll(); yield return null;
+            if (nomi) { UI.Loading.SetProgress(0.4f, "NOMI City yükleniyor"); yield return StartCoroutine(NomiCity.Enter()); if (Game.Player == null) { switching = false; yield break; } Spread(NomiCity.Spawn, NomiCity.SpawnYaw); CharacterSwitch.ForCity(true); yield return StartCoroutine(BuildWorldRoutine((p, l) => { }, false)); NomiCity.I.Ready(); if (Npcs != null && NetSession.I != null && NetSession.I.IsHost) Npcs.PopulateInitial(); }
+            else { NomiCity.Exit(); yield return StartCoroutine(BuildWorldRoutine((p, l) => UI.Loading.SetProgress(p, l))); if (Game.Player == null) { switching = false; yield break; } Spread(Game.CityStart, 0f); CharacterSwitch.ForCity(false); PopulateCity(); }
+            if (Game.DayNight != null) Game.DayNight.SetTime(hour); Game.InCutscene = was; switching = false; if (CameraRig.Instance != null) CameraRig.Instance.SnapBehind(); yield return new WaitForSecondsRealtime(0.4f); UI.Loading.SetProgress(1f, "Hazır"); UI.Loading.Hide(); Game.Notify(nomi ? "NOMI City  ·  online" : "Los Angeles  ·  online", UITheme.Violet); Debug.Log("[Online] sehir " + (nomi ? "NOMI" : "LA") + " yer " + Game.Player.transform.position);
+        }
+        /// <summary>Not all on the same stone.</summary>
+        void Spread(Vector3 at, float yaw) { Vector2 q = UnityEngine.Random.insideUnitCircle * 2.2f; at += new Vector3(q.x, 0.1f, q.y); Game.Player.Teleport(at, yaw); Game.LastSafePosition = at; }
+
         /// <summary>A flight to another city: the same game goes on there. 0 Los Angeles, 2 Ortaköy, 3 NOMI City.</summary>
         public void TravelTo(int map, Vector3 at, float yaw)
         {
@@ -1315,7 +1337,7 @@ namespace ViceCity
         public void ReturnToMenu()
         {
             StopAllCoroutines();
-            starting = false; NomiCity.Exit();
+            starting = switching = NomiNext = false; NomiCity.Exit();
             StoryMode.Stop();
             if (InteriorManager.I != null && InteriorManager.I.Inside) InteriorManager.I.ForceLeave();
             if (Races != null) Races.CancelRace(true);
@@ -1342,6 +1364,7 @@ namespace ViceCity
         void Update()
         {
             if (!ready || Game == null) return;
+            if (NomiNext && !starting && !switching && Game.Player != null && Game.Phase == GamePhase.Playing) { NomiNext = false; if (Game.OnlineMode) SwitchOnline(true); }
             if (PostFX != null && Game.DayNight != null)
             {
                 float n = Game.DayNight.NightAmount;

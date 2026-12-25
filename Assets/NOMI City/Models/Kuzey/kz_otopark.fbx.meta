@@ -232,6 +232,56 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: IcBeyaz
+    second: {fileID: 2100000, guid: ed7853c94fedc0c4590dc377c8241cbc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IcBoya
+    second: {fileID: 2100000, guid: 5bde02b1d2bd25246ab7b1c0ebdbec88, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IcGri
+    second: {fileID: 2100000, guid: 0c97754f1fae1d34cb6c5e9b4cdbef1e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IcKrem
+    second: {fileID: 2100000, guid: 171337d49832c704bac2826654f79ee4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IcLila
+    second: {fileID: 2100000, guid: 0cec50d49ef6376429b219e7a8b53c3d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IcMavi
+    second: {fileID: 2100000, guid: b47264b7796026140af8bda8f5652e03, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IcNane
+    second: {fileID: 2100000, guid: 1fa886e516f7cf740a3f8c8bc28ec003, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IcSari
+    second: {fileID: 2100000, guid: cf01aa0f29b884a4fa97fa9f786728d9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IcTavan
+    second: {fileID: 2100000, guid: e4ca4f97e779adf44acf7a17a92a72ac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IcZemin
+    second: {fileID: 2100000, guid: 9f169bb44f75fd04d92c638b2de2c7d3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Isik0
     second: {fileID: 2100000, guid: 18f6e213a92d37c428ff44ae4adba161, type: 2}
   - first:
@@ -452,6 +502,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: RenkTemiz
+    second: {fileID: 2100000, guid: b66b2d20d9919a54db510171695e4b67, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: SahaKirmizi
     second: {fileID: 2100000, guid: e66ebca7afaa5eb4aac8e920d6a81044, type: 2}
   - first:
@@ -649,6 +704,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: TrafikSari
     second: {fileID: 2100000, guid: 29c8163becd5df448ba99c92b6e685ab, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trapez
+    second: {fileID: 2100000, guid: 1c9512f4737c8c748bd375e4dd2ed1db, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

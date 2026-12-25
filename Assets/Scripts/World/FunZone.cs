@@ -498,6 +498,7 @@ namespace ViceCity
                 {
                     if (me)
                     {
+                        if (p != null && draw > 0.4f) { p.RidePrompt = "[E]  Trenden in   ·   [V]  Kamera"; if (GInput.GetKeyDown(KeyCode.E)) { Off(false); return; } }
                         // the captain is drawn by lot
                         float b4 = draw; draw += dt; int k = (int)(draw * 14f * Mathf.Clamp(1.25f - draw * 0.22f, 0.35f, 1f)); if (draw < 4f) { if (k != (int)(b4 * 14f * Mathf.Clamp(1.25f - b4 * 0.22f, 0.35f, 1f))) { captain = dice.Next(4) == 0 ? "SEN" : Names[dice.Next(Names.Length)]; AudioManager.I.PlaySfx2D(Sfx.Hover, 0.5f); } n.Banner("KAPTAN ÇEKİLİŞİ", captain, 0.2f); }
                         else if (captain.Length > 0 && b4 < 4f) { boss = Qa ? QaBoss : dice.NextDouble() < 0.5; if (boss) captain = "SEN"; else captain = Names[dice.Next(Names.Length)]; n.Banner(boss ? "KAPTAN SENSİN!" : "KAPTAN: " + captain.ToUpper(new System.Globalization.CultureInfo("tr-TR")), boss ? "Yol ayrımlarında rayı sen seçeceksin" : "Rayları bu turda " + captain + " seçecek", 3f); AudioManager.I.PlaySfx2D(boss ? Sfx.Success : Sfx.Pickup); }
@@ -509,6 +510,7 @@ namespace ViceCity
                 }
                 if (!me) { Reset(); return; }
                 if (p == null || p.FunSeat == null) { me = false; CameraRig.Ride(null, null, 0f, 0f); if (p != null) p.FunTilt = false; Reset(); return; }
+                if (!ReplyPrompt.Open) { p.RidePrompt = "[E]  Trenden in   ·   [V]  Kamera"; if (tour > 1f && GInput.GetKeyDown(KeyCode.E)) { Off(true); return; } }
                 tour += dt; float left = dt; while (left > 0f) { float q = Mathf.Min(left, 0.02f); left -= q; Move(q); }
                 Place(); Choose(); Vector3 c; Quaternion cr; char f; At(s, out c, out cr, out f); bool tun = f == 'T'; CameraRig.RideDist = tun ? 6f : 11f; CameraRig.RideUp = tun ? 1.2f : 3.4f;
                 float vol = GameSettings.SfxVolume; if (!wind.isPlaying) { wind.Play(); chain.Play(); } wind.volume = Mathf.Clamp01((v - 6f) / 34f) * 0.75f * vol; wind.pitch = 0.7f + v * 0.02f; chain.volume = Mathf.Lerp(chain.volume, f == 'C' ? 0.5f * vol : 0f, dt * 5f);
@@ -517,6 +519,8 @@ namespace ViceCity
                 int st = 0; for (int i = 0; i < from.Count; i++) if (S[from[i]] <= s) st = i; n.Line("SİS EJDERİ   ·   " + Mathf.RoundToInt(Kmh) + " km/s   ·   Kaptan: " + captain + "   ·   " + (st == 0 ? "İlk tepe" : name[st]));
                 if (end > 0f && s >= end - 0.25f) { wind.Stop(); chain.Stop(); me = false; Vector3 at = n.transform.TransformPoint(new Vector3(-240f, 4.9f, -1146.6f)); Leave(at, 0f); g.Notify("Tur bitti: " + (int)(tour / 60f) + " dk " + (int)(tour % 60f) + " sn. Bir daha farklı raylardan git!", UITheme.Cyan); g.AddXp(60); Reset(); }
             }
+            /// <summary>Whoever has had enough gets out: back on the platform, the train returns empty.</summary>
+            void Off(bool riding) { ReplyPrompt.Close(n); wind.Stop(); chain.Stop(); me = false; Leave(n.transform.TransformPoint(new Vector3(-240f, 4.9f, -1146.6f)), 0f); if (!riding) GameManager.I.AddMoney(25f); GameManager.I.Notify(riding ? "Trenden indin" : "Trenden indin, paran geri verildi", UITheme.Cyan); Reset(); }
             void Move(float dt)
             {
                 Vector3 p; Quaternion r; char f; At(s - 6.6f, out p, out r, out f); char head; Vector3 q; At(s, out q, out r, out head); float sl = Slope;
@@ -583,9 +587,9 @@ namespace ViceCity
         {
             Vector3 l = transform.InverseTransformPoint(eye); float x = -l.x, y = -l.z; int h = -1; for (int i = 0; i < Houses.GetLength(0); i++) if (x > Houses[i, 0] && x < Houses[i, 2] && y > Houses[i, 1] && y < Houses[i, 3] && l.y < Houses[i, 4] * Houses[i, 5] + 1f) h = i;
             if (h < 0) { foreach (Light q in glow) q.enabled = false; return; }
-            while (glow.Count < 12) { GameObject g = new GameObject("IcIsik"); g.transform.SetParent(transform, false); Light q = g.AddComponent<Light>(); q.type = LightType.Point; q.range = 19f; q.shadows = LightShadows.None; q.color = new Color(1f, 0.93f, 0.82f); glow.Add(q); }
-            float fh = Houses[h, 4], y0 = Mathf.Floor(Mathf.Max(0f, l.y) / fh) * fh + fh - 0.9f, step = 12f; int gx = Mathf.FloorToInt(x / step - 1f), gy = Mathf.FloorToInt(y / step - 0.5f), n = 0; float power = Mathf.Lerp(16f, 46f, NomiCity.I != null ? NomiCity.I.Night : 0f);
-            for (int i = 0; i < 4; i++) for (int j = 0; j < 3; j++) { float px = (gx + i + 0.5f) * step, py = (gy + j) * step + 6f; bool on = px > Houses[h, 0] && px < Houses[h, 2] && py > Houses[h, 1] && py < Houses[h, 3]; Light q = glow[n++]; q.enabled = on; if (on) { q.transform.localPosition = new Vector3(-px, y0, -py); q.intensity = power; } }
+            while (glow.Count < 12) { GameObject g = new GameObject("IcIsik"); g.transform.SetParent(transform, false); Light q = g.AddComponent<Light>(); q.type = LightType.Point; q.range = 30f; q.shadows = LightShadows.None; q.color = new Color(1f, 0.93f, 0.82f); glow.Add(q); }
+            float fh = Houses[h, 4], y0 = Mathf.Floor(Mathf.Max(0f, l.y) / fh) * fh + fh * 0.55f, step = 15f; int gx = Mathf.FloorToInt(x / step - 1f), gy = Mathf.FloorToInt(y / step - 0.5f), n = 0; float power = Mathf.Lerp(13f, 26f, NomiCity.I != null ? NomiCity.I.Night : 0f);
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 3; j++) { float px = (gx + i + 0.5f) * step, py = (gy + j + 0.5f) * step; bool on = px > Houses[h, 0] && px < Houses[h, 2] && py > Houses[h, 1] && py < Houses[h, 3]; Light q = glow[n++]; q.enabled = on; if (on) { q.transform.localPosition = new Vector3(-px, y0, -py); q.intensity = power; } }
         }
 
         void Update()

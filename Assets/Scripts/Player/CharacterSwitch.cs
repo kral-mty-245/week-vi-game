@@ -114,6 +114,14 @@ namespace ViceCity
             if (GameManager.I.Player != I.bound || I.twin == null) I.Bind(GameManager.I.Player);
             if (I.active != who) I.SwapBodies(false);
         }
+        /// <summary>Online city change: NOMI in NOMI City, Kaan elsewhere; the bodies change place where the player stands.</summary>
+        public static void ForCity(bool nomi)
+        {
+            if (I == null || GameManager.I == null || GameManager.I.Player == null) return; Transform p = GameManager.I.Player.transform;
+            if (GameManager.I.Player != I.bound || I.twin == null) I.Bind(GameManager.I.Player);
+            if (I.active != (nomi ? 1 : 0)) { I.twinCar = null; I.twin.transform.SetParent(null, true); I.twin.transform.SetPositionAndRotation(p.position, p.rotation); I.SwapBodies(false); }
+            if (!nomi) { Vector3 pos = PickStartSpot(p.position); I.twin.SetActive(false); I.twin.transform.position = WorldGuard.SafeSpot(pos); I.twin.SetActive(true); }
+        }
         /// <summary>The other one waits in front of the house.</summary>
         public static void StoryRest()
         {

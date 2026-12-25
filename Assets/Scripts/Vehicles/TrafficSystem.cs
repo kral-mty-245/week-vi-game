@@ -374,6 +374,7 @@ namespace ViceCity
         public void TickPolice(int wanted)
         {
             if (GameManager.I == null || GameManager.I.Player == null) return;
+            if (wanted > 0 && Ferry.Stolen) return;   // out at sea: the police come in boats
             Vector3 pp = ShopPortals.StreetPlayerPos;
             if (wanted <= 0)
             {
@@ -411,7 +412,8 @@ namespace ViceCity
                 policeSpawnTimer = 2.4f;
                 bool tank = cars >= carsWanted && tanks < tanksWanted;
                 Vector3 pos; float yaw; Vector3 target;
-                GenerateRoadRun(pp, out pos, out yaw, out target);
+                if (NomiCity.On) { if (!NomiCity.RoadRun(pp, 60f, 170f, out pos, out yaw)) return; }
+                else GenerateRoadRun(pp, out pos, out yaw, out target);
                 Vehicle v = VehicleFactory.Spawn(tank ? "tank" : "police", pos, yaw, false, true);
                 if (v != null) v.netId = NetSession.NewNetId();
                 if (v != null)

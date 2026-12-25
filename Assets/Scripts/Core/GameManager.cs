@@ -377,6 +377,8 @@ namespace ViceCity
             }
         }
 
+        /// <summary>The hunt goes on: the stars do not fade now.</summary>
+        public void KeepWanted() { wantedDecayTimer = 0f; }
         public void ClearWanted()
         {
             heat = 0f;

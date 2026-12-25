@@ -42,10 +42,12 @@ namespace ViceCity
 
         void Awake() { I = this; DontDestroyOnLoad(gameObject); }
 
+        /// <summary>A course over the open sea: a straight line instead of streets.</summary>
+        public static bool Straight;
         public static void Set(Vector3 world)
         {
             Waypoint w = Ensure();
-            w.has = true;
+            w.has = true; Straight = false;
             Debug.Log("[Waypoint] set " + world);
             w.target = world;
             w.replan = 0f;
@@ -186,6 +188,7 @@ namespace ViceCity
         void Plan(Vector3 from)
         {
             route.Clear();
+            if (Straight) { route.Add(from); route.Add(target); return; }
             if (NomiCity.On) { if (!NomiCity.FindRoute(from, target, route)) { route.Clear(); route.Add(from); route.Add(target); } return; }
             if (OrtakoyMap.PlayerInside && OrtakoyMap.I != null && OrtakoyMap.I.FindRoute(from, target, route)) return;
             if (!OrtakoyMap.PlayerInside && RoadGraph.Route(from, target, route)) return;

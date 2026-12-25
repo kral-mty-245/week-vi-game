@@ -49,7 +49,7 @@ namespace ViceCity
                 for (int b = 0; b < burst; b++) SpawnAmbient();
             }
 
-            if (GameManager.I.PoliceDispatched && policeTimer <= 0f)
+            if (GameManager.I.PoliceDispatched && !Ferry.Stolen && policeTimer <= 0f)
             {
                 int lvl = PoliceLevels.Clamp(GameManager.I.Wanted);
                 policeTimer = lvl >= 4 ? 0.9f : 1.8f;

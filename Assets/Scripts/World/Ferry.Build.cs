@@ -428,7 +428,7 @@ namespace ViceCity
             if (p.cube != null) { p.cube.BaseOverride = loop; p.cube.BaseOverrideRate = 0.85f + 0.3f * (float)r.NextDouble(); }
             if ((loop == "sit_phone" || loop == "phone_text") && p.rig.handR != null) MeshFactory.Box(p.rig.handR, "Phone", new Vector3(0f, -0.12f, 0.06f), new Vector3(0.075f, 0.15f, 0.014f), MaterialLibrary.DarkGlass);
             if (!sit && !p.walks) { CapsuleCollider c = g.AddComponent<CapsuleCollider>(); c.center = Vector3.up * 0.92f; c.height = 1.8f; c.radius = 0.24f; }
-            if (k == 1) captain = p.cube;
+            if (k == 1) { captain = p.cube; g.AddComponent<FerryCaptain>().ferry = this; }
             people.Add(p);
         }
     }

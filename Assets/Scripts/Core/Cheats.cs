@@ -12,13 +12,14 @@ namespace ViceCity
         static int carTest = -1;
         public static bool Unlocked { get { return PlayerPrefs.GetInt("vcDirector", 0) == 1; } set { PlayerPrefs.SetInt("vcDirector", value ? 1 : 0); PlayerPrefs.Save(); } }
 
-        /// <summary>Our new vehicle models instead of the old ones (every vehicle but the ferry). Never online.</summary>
+        /// <summary>Our new vehicle models instead of the old ones (every vehicle but the ferry). Always on online.</summary>
         public static bool CarTest
         {
             get
             {
+                if (GameManager.I != null && GameManager.I.OnlineMode) return true;   // everybody online sees the same, new cars
                 if (carTest < 0) carTest = PlayerPrefs.GetInt("vcCarTest", 1) == 1 || Environment.CommandLine.Contains("-vcCarTest") ? 1 : 0;
-                return carTest == 1 && !(GameManager.I != null && GameManager.I.OnlineMode);
+                return carTest == 1;
             }
             set { carTest = value ? 1 : 0; PlayerPrefs.SetInt("vcCarTest", carTest); PlayerPrefs.Save(); SwapAll(); }
         }

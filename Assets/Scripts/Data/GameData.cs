@@ -266,7 +266,7 @@ namespace ViceCity
 
         public static VehicleDef Vehicle(string id)
         {
-            return NomiAir.Liner(id) ? NomiAir.Def(id) : Vehicles.Find(v => v.id == id);
+            return NomiCity.BusId(id) ? NomiCity.BusDef(id) : NomiAir.Liner(id) ? NomiAir.Def(id) : Vehicles.Find(v => v.id == id);
         }
 
         public static CareerDef Career(string id)

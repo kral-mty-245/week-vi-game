@@ -23,7 +23,7 @@ namespace ViceCity
 
         public Vector3 Pier { get { return pier; } }
 
-        enum State { Docked, Boarding, Sailing, Arrived }
+        enum State { Docked, Boarding, Sailing, Arrived, Stolen }
         State state = State.Docked;
         bool toLa;                 // this ship goes to Los Angeles
         Vector3 home, fwd, pier;   // berth, heading, and the spot in front of the gangway
@@ -127,7 +127,8 @@ namespace ViceCity
                     if (!aboard && lp.x > 9f) Dock();   // walked ashore: the gangway closes
                     break;
             }
-            Wake(speed / MaxSpeed);
+            if (state == State.Stolen) Pirate(g, pl, lp, aboard, dt);
+            Wake(Mathf.Clamp01(speed / MaxSpeed));
             Prompts(g, pl, lp, aboard);
         }
 
@@ -149,7 +150,11 @@ namespace ViceCity
             string p = null; bool e = GInput.GetKeyDown(KeyCode.E);
             if (g.Phase == GamePhase.Playing && g.CanControl && !g.InVehicle && !busy && !(InteriorManager.I != null && InteriorManager.I.Inside))
             {
-                if (aboard && (lp - Helm).sqrMagnitude < 4f)
+                if (aboard && captainDead && pl.FunSeat == null && (lp - Helm).sqrMagnitude < 7f && !g.OnlineMode)
+                {
+                    p = "[E]  Dümene geç" + (state == State.Stolen ? "" : "  ·  vapuru kaçır"); if (e) TakeHelm(pl);
+                }
+                else if (aboard && !captainDead && (lp - Helm).sqrMagnitude < 4f)
                 {
                     p = "[E]  Kaptanla konuş";
                     if (e && Time.time > talkAt) { talkAt = Time.time + 2f; Subtitles.Say("Kaptan", CaptainLines[Random.Range(0, CaptainLines.Length)], UITheme.Cyan); if (captain != null) { captain.Play("wave"); captain.LookAt(pl.transform.position + Vector3.up * 1.6f, 4f); } }
@@ -261,13 +266,13 @@ namespace ViceCity
         /// <summary>Back at the pier, barrier closed.</summary>
         void Dock()
         {
-            transform.position = home; speed = 0f; t = 0f; state = State.Docked;
+            Restore(); transform.position = home; speed = 0f; turn = 0f; t = 0f; state = State.Docked;
             if (riding == this) riding = null;
             Open(false);
             if (toLa && OrtakoyMap.I != null) OrtakoyMap.I.OpenSea(false);
         }
 
-        void OnDisable() { if (riding == this) riding = null; busy = false; }
+        void OnDisable() { if (state == State.Stolen) Restore(); if (riding == this) riding = null; busy = false; }
 
         static readonly string[] CaptainLines =
         {

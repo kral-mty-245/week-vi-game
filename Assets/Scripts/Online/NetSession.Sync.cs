@@ -97,6 +97,8 @@ namespace ViceCity
             }
         }
 
+        /// <summary>NOMI City lies 9 km away, more than the short numbers of a snapshot can hold: places are told from its middle.</summary>
+        static float MapZ { get { return NomiCity.On ? NomiCity.Offset.z : 0f; } }
         static short Q(float v, float scale) { return (short)Mathf.Clamp(Mathf.RoundToInt(v * scale), short.MinValue, short.MaxValue); }
 
         readonly List<Pedestrian> pedBuf = new List<Pedestrian>();
@@ -128,7 +130,7 @@ namespace ViceCity
                         if (p.Ragdolled) flags |= 2;
                         float sp = p.NetSpeed;
                         w.WriteValueSafe(p.netId); w.WriteValueSafe(p.styleSeed);
-                        w.WriteValueSafe(Q(pos.x, 20f)); w.WriteValueSafe(Q(pos.y, 100f)); w.WriteValueSafe(Q(pos.z, 20f));
+                        w.WriteValueSafe(Q(pos.x, 20f)); w.WriteValueSafe(Q(pos.y, 100f)); w.WriteValueSafe(Q(pos.z - MapZ, 20f));
                         w.WriteValueSafe((byte)Mathf.RoundToInt(Mathf.Repeat(p.transform.eulerAngles.y, 360f) / 360f * 255f));
                         w.WriteValueSafe((byte)Mathf.Clamp(Mathf.RoundToInt(sp * 20f), 0, 255));
                         w.WriteValueSafe(flags);
@@ -171,7 +173,7 @@ namespace ViceCity
                         if (ts.police.Contains(v) || (v.def != null && v.def.siren)) flags |= 2;
                         Vector3 e = v.transform.eulerAngles;
                         w.WriteValueSafe(v.netId); w.WriteValueSafe((byte)Mathf.Clamp(di, 0, 255));
-                        w.WriteValueSafe(Q(pos.x, 20f)); w.WriteValueSafe(Q(pos.y, 100f)); w.WriteValueSafe(Q(pos.z, 20f));
+                        w.WriteValueSafe(Q(pos.x, 20f)); w.WriteValueSafe(Q(pos.y, 100f)); w.WriteValueSafe(Q(pos.z - MapZ, 20f));
                         w.WriteValueSafe((ushort)Mathf.RoundToInt(Mathf.Repeat(e.y, 360f) / 360f * 65535f));
                         w.WriteValueSafe((sbyte)Mathf.Clamp(Mathf.RoundToInt(Mathf.DeltaAngle(0f, e.x)), -127, 127));
                         w.WriteValueSafe((sbyte)Mathf.Clamp(Mathf.RoundToInt(Mathf.DeltaAngle(0f, e.z)), -127, 127));
@@ -208,10 +210,10 @@ namespace ViceCity
                 PedProxy p;
                 if (!pedProxies.TryGetValue(id, out p) || p == null)
                 {
-                    p = PedProxy.Create(id, seed, new Vector3(x / 20f, y / 100f, z / 20f));
+                    p = PedProxy.Create(id, seed, new Vector3(x / 20f, y / 100f, z / 20f + MapZ));
                     pedProxies[id] = p;
                 }
-                p.Push(new Vector3(x / 20f, y / 100f, z / 20f), yaw / 255f * 360f, sp / 20f, flags);
+                p.Push(new Vector3(x / 20f, y / 100f, z / 20f + MapZ), yaw / 255f * 360f, sp / 20f, flags);
             }
         }
 
@@ -229,7 +231,7 @@ namespace ViceCity
                 r.ReadValueSafe(out short fwd); r.ReadValueSafe(out byte flags);
                 ushort key = (ushort)(id ^ 0x8000);   // cars and people share the freshness table
                 if (!Fresh(key, tick)) continue;
-                Vector3 pos = new Vector3(x / 20f, y / 100f, z / 20f);
+                Vector3 pos = new Vector3(x / 20f, y / 100f, z / 20f + MapZ);
                 Quaternion rot = Quaternion.Euler(pitch, yaw / 65535f * 360f, roll);
                 CarProxy c;
                 if (!carProxies.TryGetValue(id, out c) || c == null)

@@ -231,6 +231,7 @@ namespace ViceCity
                 case "carrain": { string[] land = { "sedan", "sport", "super", "suv", "taxi", "minivan", "pickup" }; Vehicle v = Cheats.SpawnVehicle(land[UnityEngine.Random.Range(0, land.Length)], false); if (v != null && pl != null) { v.transform.position = pl.transform.position + Vector3.up * 18f + pl.transform.forward * 4f; if (v.rb != null) v.rb.linearVelocity = Vector3.down * 5f; } label = "Gökten araba düştü!"; } break;
                 case "weather": { WeatherType w; if (System.Enum.TryParse(arg, out w) && g.Weather != null) g.Weather.SetWeather(w); label = "Hava: " + arg; } break;
                 case "time": { int h; if (int.TryParse(arg, out h) && g.DayNight != null) g.DayNight.SetTime(h); label = "Saat " + arg + ":00"; } break;
+                case "map": if (ViceCityBootstrap.I == null || !ViceCityBootstrap.I.SwitchOnline(arg == "nomi")) return; label = arg == "nomi" ? "NOMI City'ye geçiliyor" : "Los Angeles'a dönülüyor"; break;
                 case "winter": WeatherSystem.Winter = !WeatherSystem.Winter; label = WeatherSystem.Winter ? "Kar yağıyor" : "Kar bitti"; break;
                 case "jump": Cheats.JumpMul = Cheats.JumpMul > 1.5f ? 1f : 3f; label = "Süper zıplama " + (Cheats.JumpMul > 1.5f ? "açık" : "kapalı"); break;
                 case "fast": Cheats.SpeedMul = Cheats.SpeedMul > 1.5f ? 1f : 2.5f; label = "Hızlı koşu " + (Cheats.SpeedMul > 1.5f ? "açık" : "kapalı"); break;
@@ -416,6 +417,10 @@ namespace ViceCity
             A("★★★ 3 yıldız", "wanted:3", UITheme.Amber);
             A("★★★★★ 5 yıldız", "wanted:5", UITheme.Bad);
             A("Aranmayı sil", "wanted:0", UITheme.Good);
+
+            Head("ŞEHİR");
+            A("NOMI CITY'ye götür", "map:nomi", UITheme.Violet);
+            A("LOS ANGELES'a döndür", "map:la", UITheme.Cyan);
 
             Head("HAVA & SAAT");
             A("☀ Açık hava", "weather:Clear", UITheme.Cyan);

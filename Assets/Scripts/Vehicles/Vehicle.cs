@@ -609,6 +609,13 @@ namespace ViceCity
                 && !Physics.Linecast(c + Vector3.up * 0.9f, pp + Vector3.up * 0.9f, solid, QueryTriggerInteraction.Ignore))
                 return pp;
 
+            if (NomiCity.On)
+            {
+                if (chaseRoute == null) chaseRoute = new System.Collections.Generic.List<Vector3>();
+                if (Time.time > chaseRouteAt || chaseRoute.Count == 0) { chaseRouteAt = Time.time + 1.2f + UnityEngine.Random.value * 0.5f; chaseRoute.Clear(); if (!NomiCity.FindRoute(c, pp, chaseRoute)) chaseRoute.Clear(); }
+                while (chaseRoute.Count > 1 && new Vector2(chaseRoute[0].x - c.x, chaseRoute[0].z - c.z).sqrMagnitude < 100f) chaseRoute.RemoveAt(0);
+                return chaseRoute.Count > 0 ? new Vector3(chaseRoute[0].x, c.y, chaseRoute[0].z) : pp;
+            }
             if (CityGenerator.UsingNew)
             {
                 // 4.15: curved streets: follow the GPS street graph, re-planned about once a second
@@ -1510,6 +1517,7 @@ namespace ViceCity
 
         public static void BuildVisual(Transform root, VehicleDef def)
         {
+            if (NomiCity.BusId(def.id)) { NomiCity.BusLook(root, def.id); return; }
             if (Mods.BuildCar(root, def)) return;
             if (CarBody.TryBuild(root, def) != null) return;   // our own model
             float w = def.width, h = def.height, l = def.length;

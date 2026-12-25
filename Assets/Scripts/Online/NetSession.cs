@@ -552,7 +552,7 @@ namespace ViceCity
         {
             using (var w = new FastBufferWriter(8, Allocator.Temp))
             {
-                w.WriteValueSafe((byte)1);
+                w.WriteValueSafe((byte)(NomiCity.On ? 3 : 1));   // 7.6: the city the game is in
                 nm.CustomMessagingManager.SendNamedMessage(MsgGo, to, w, NetworkDelivery.Reliable);
             }
         }
@@ -560,6 +560,7 @@ namespace ViceCity
         void OnGo(ulong sender, FastBufferReader r)
         {
             if (GameStarted) return;
+            byte city = 1; if (r.TryBeginRead(1)) r.ReadValueSafe(out city); ViceCityBootstrap.NomiNext = city == 3;
             GameStarted = true;
             Changed?.Invoke();
             OnGameStart?.Invoke();
