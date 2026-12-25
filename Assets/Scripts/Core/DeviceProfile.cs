@@ -212,6 +212,8 @@ namespace ViceCity
         static Tier Effective(int q, bool mobile)
         {
             Tier t = Settings(q, mobile);
+            bool ultra = mobile && NomiCity.Ultra;   // NOMI City with the PC materials on a phone
+            if (ultra) { t.shadowDistance = Mathf.Max(t.shadowDistance, 80f); t.shadowRes = Mathf.Max(t.shadowRes, 2048); t.peds = Mathf.Min(t.peds, 45); t.cars = Mathf.Min(t.cars, 35); }
             if (GraphicsOptions.Has(GraphicsOptions.Shadows))
             {
                 int s = GraphicsOptions.Int(GraphicsOptions.Shadows);
@@ -237,6 +239,7 @@ namespace ViceCity
                 t.aa = a == 1 ? AntialiasingMode.FastApproximateAntialiasing : a >= 2 && a <= 4 ? AntialiasingMode.SubpixelMorphologicalAntiAliasing : AntialiasingMode.None;
                 t.aaQuality = a == 2 ? AntialiasingQuality.Low : a == 3 ? AntialiasingQuality.Medium : AntialiasingQuality.High;
             }
+            if (ultra) { t.hdr = true; t.cascades = Mathf.Max(2, t.cascades); }   // its materials need both
             return t;
         }
 
@@ -315,8 +318,9 @@ namespace ViceCity
                 data.antialiasing = t.aa;
                 data.antialiasingQuality = t.aaQuality;
                 data.renderShadows = t.shadowDistance > 0;
+                if (GInput.Mobile && originalAsset != null && originalAsset.rendererDataList.Length > 1) { data.SetRenderer(NomiCity.Ultra ? 1 : 0); data.requiresDepthTexture = NomiCity.Ultra; }
                 if (Dlss.On) data.antialiasing = AntialiasingMode.TemporalAntiAliasing;   // DLSS needs the temporal path (motion vectors, jitter)
-                data.renderPostProcessing = Dlss.On ? true : GraphicsOptions.Has(GraphicsOptions.Post) ? GraphicsOptions.Int(GraphicsOptions.Post) == 1
+                data.renderPostProcessing = Dlss.On || GInput.Mobile && NomiCity.Ultra ? true : GraphicsOptions.Has(GraphicsOptions.Post) ? GraphicsOptions.Int(GraphicsOptions.Post) == 1
                     : !(GInput.Light && (current < 0 ? GameSettings.Quality : current) == 0);   // no bloom/grading on the lowest tier
             }
             cam.allowHDR = t.hdr;

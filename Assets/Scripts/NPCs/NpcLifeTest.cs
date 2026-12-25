@@ -541,6 +541,7 @@ namespace ViceCity
                     case "kis": if (WinterFun.I != null) yield return WinterFun.I.Qa(q, man); break;   // kis top | agac | goster | kir | adam
                     case "faz": yield return Faz(N(q[1]), q.Length > 2 ? q[2] : ""); break;
                     case "teslim": if (man != null) man.QaGiveUp(q.Length > 1 && q[1] == "1"); break;
+                    case "grafik": GraphicsMenu.Show(); yield return new WaitForSecondsRealtime(0.4f); foreach (UnityEngine.UI.ScrollRect sr in FindObjectsByType<UnityEngine.UI.ScrollRect>()) sr.verticalNormalizedPosition = N(q[1]); yield return null; break;
                     case "patlat": VFX.Explosion(me + fo * N(q[1]) + Vector3.up * 0.8f, 8f, 10f, false); break;
                     case "komut": yield return SenaryoEk(q); break;
                     default: Debug.Log("[Senaryo] bilinmeyen " + q[0]); break;
@@ -569,6 +570,7 @@ namespace ViceCity
         {
             GameManager g = GameManager.I;
             if (q[1] == "la") { OrtakoyMap.ToLosAngeles(); float t = 0f; while (t < 60f && (!g.City.Built || OrtakoyMap.PlayerInside)) { yield return new WaitForSecondsRealtime(0.5f); t += 0.5f; } yield return new WaitForSecondsRealtime(3f); }
+            if (q[1] == "tekrar") { GraphicsOptions.NomiLook.Index = (int)N(q[2]); ViceCityBootstrap.I.ReturnToMenu(); yield return new WaitForSecondsRealtime(2f); ViceCityBootstrap.I.SendMessage("OnMenuStart", false); float t = 0f; while (t < 60f && (g.Player == null || g.Phase != GamePhase.Playing)) { yield return new WaitForSecondsRealtime(0.5f); t += 0.5f; } yield return new WaitForSecondsRealtime(2f); }
             if (q[1] == "modekran") { ModMenu.Qa((int)N(q[2])); yield return new WaitForSecondsRealtime(0.6f); }
             if (q[1] == "modkur") { foreach (ModInfo m in Mods.All.ToArray()) if (m.id == q[2]) { Debug.Log("[Senaryo] modkur " + m.id + " " + (m.Installed ? "zaten" : Mods.Install(m) ?? "tamam")); break; } foreach (ModInfo m in Mods.All) if (m.id == q[2]) m.On = true; Mods.Refresh(); yield return new WaitForSecondsRealtime(4f); foreach (ModInfo m in Mods.All) if (m.id == q[2]) Debug.Log("[Senaryo] mod " + m.name + " acik=" + m.On + " araba=" + m.cars.Count + " hata=" + m.error.Replace("\n", " / ")); }
             if (q[1] == "modkapa") { foreach (ModInfo m in Mods.All) m.On = false; Mods.Refresh(); yield return new WaitForSecondsRealtime(1.5f); }

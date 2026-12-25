@@ -204,7 +204,7 @@ namespace ViceCity
 
         public static bool Apply(CharacterRig rig)
         {
-            if (!NomiCity.On || GInput.Light || rig == null || rig.style == null || rig.name == "Bake" || rig.name.StartsWith("NOMI") || !Load()) return false; Transform all = Templates(); if (all == null) return false;
+            if (!NomiCity.On || NomiCity.Lite || rig == null || rig.style == null || rig.name == "Bake" || rig.name.StartsWith("NOMI") || !Load()) return false; Transform all = Templates(); if (all == null) return false;
             CharacterStyle s = rig.style; System.Random r = new System.Random((int)(s.skin.r * 9973f) ^ (int)(s.shirt.g * 7919f) * 31 ^ (int)(s.hair.r * 104729f) ^ (int)(s.height * 100003f)); float tone = s.skin.maxColorComponent; bool police = s.hatOn && s.hat.b < 0.2f && s.shirt.b < 0.4f && s.shirt.r < 0.15f && !s.stripe, me = rig.name == "Leo";
             string id = me ? "e1" : police ? (s.female ? "p2" : Cops[r.Next(Cops.Length)]) : Pick(s.female ? (tone < 0.55f ? WomenDark : Women) : (tone < 0.55f ? MenDark : Men), r); Transform src = all.Find(id); if (src == null) return false;
             GameObject g = Instantiate(src.gameObject, rig.transform, false); g.name = "Insan"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.rig = rig; h.Bind();
@@ -332,7 +332,7 @@ namespace ViceCity
         static readonly string[] Beach = { "e1", "k1", "e4", "k4", "e5", "k5", "e6", "k6", "e8", "k8", "e3", "k2", "e9", "k9", "e10", "k11", "e11", "k13", "e14", "k14", "e15", "k15", "e16", "k16", "e17", "k18" }; string guest, id2; float seat, sur, kne;
         public static NomiInsan Guest(Transform at, string what, int seed, string who = null)
         {
-            if (GInput.Light || !Load()) return null; Transform all = Templates(); if (all == null) return null; System.Random r = new System.Random(seed * 7919 + 13); string id = who ?? Beach[r.Next(Beach.Length)]; Transform src = all.Find(id); if (src == null) return null;
+            if (NomiCity.Lite || !Load()) return null; Transform all = Templates(); if (all == null) return null; System.Random r = new System.Random(seed * 7919 + 13); string id = who ?? Beach[r.Next(Beach.Length)]; Transform src = all.Find(id); if (src == null) return null;
             GameObject g = Instantiate(src.gameObject, at, false); g.name = "Misafir"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = what == "yat" || Still(what) ? Quaternion.identity : Quaternion.Euler(0f, what == "bag" || what == "bin" || what == "yuru" ? 0f : (float)r.NextDouble() * 24f - 12f, 0f); g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.Bind(); h.guest = what; h.id2 = id[0] == 'k' && seed % 2 == 0 ? "walk2" : "walk";
             float tall = h.P(5).y + 0.17f, want = id[0] == 'k' ? Mathf.Lerp(1.60f, 1.74f, (float)r.NextDouble()) : Mathf.Lerp(1.70f, 1.87f, (float)r.NextDouble()); h.k = want / tall; g.transform.localScale = Vector3.one * h.k; h.mat = new Material(h.sk[0].sharedMaterial); foreach (SkinnedMeshRenderer q in h.sk) { q.sharedMaterial = h.mat; if (what == "su") q.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
             h.Tint("_Ust", Color.HSVToRGB((float)r.NextDouble(), 0.15f + 0.5f * (float)r.NextDouble(), 0.35f + 0.45f * (float)r.NextDouble())); if (r.NextDouble() < 0.6) h.Tint("_Alt", Color.HSVToRGB((float)r.NextDouble(), 0.12f + 0.25f * (float)r.NextDouble(), 0.25f + 0.45f * (float)r.NextDouble()));

@@ -24,6 +24,8 @@ namespace ViceCity
 
         public static readonly Opt DlssMode = O("dlss", "NVIDIA DLSS", "Yapay zekâ ile daha akıcı ve net görüntü. GeForce RTX ekran kartı ister. DLAA = en net, PERFORMANS = en akıcı.",
             new[] { "KAPALI", "DLAA", "KALİTE", "DENGELİ", "PERFORMANS", "ULTRA PERFORMANS" }, new[] { 0f, 1f, 2f, 3f, 4f, 5f });
+        public static readonly Opt NomiLook = O("nomilook", "NOMI City görüntüsü", "ULTRA = bilgisayardaki görüntü: gölgeler, cam yansımaları, sis, gerçek insanlar. Güçlü telefon ister, ısıtır. Şehre yeniden girince değişir.",
+            new[] { "HAFİF", "ULTRA" }, new[] { 0f, 1f });
         public static readonly Opt RenderScale = O("scale", "Çözünürlük ölçeği", "Oyunun çizildiği çözünürlük. Düşük = çok daha akıcı ama bulanık.",
             new[] { "OTO", "%40", "%50", "%60", "%70", "%80", "%90", "%100", "%125" }, new[] { 0, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1f, 1.25f });
         public static readonly Opt Fps = O("fps", "FPS sınırı", "Saniyedeki kare sınırı. Telefonda düşük değer pili ve ısınmayı azaltır.",
@@ -105,7 +107,7 @@ namespace ViceCity
             for (int i = 0; i < pn.Length; i++)
             {
                 int q = i - 1;
-                UIFactory.Button(presets, "P", "HAZIR: " + pn[i], () => { GameSettings.QualityChoice = q; GraphicsOptions.ResetAll(); GameSettings.Apply(); Fill(); }, UITheme.Violet, 18);
+                UIFactory.Button(presets, "P", "HAZIR: " + pn[i], () => { GameSettings.QualityChoice = q; int nl = GraphicsOptions.NomiLook.Index; GraphicsOptions.ResetAll(); GraphicsOptions.NomiLook.Index = nl; GameSettings.Apply(); Fill(); }, UITheme.Violet, 18);
             }
             RectTransform listRt = UIFactory.Rect(r, "List", Vector2.zero, Vector2.one, new Vector2(48, 120), new Vector2(-48, -176));
             ScrollRect sr; content = UIFactory.ScrollList(listRt, "L", out sr);
@@ -123,6 +125,7 @@ namespace ViceCity
             foreach (GraphicsOptions.Opt o in GraphicsOptions.All)
             {
                 if (o == GraphicsOptions.VSync && GInput.Mobile) continue;
+                if (o == GraphicsOptions.NomiLook && !NomiCity.CanUltra) continue;   // phones that can draw it
                 if (o == GraphicsOptions.DlssMode && !Dlss.Supported) continue;   // no RTX card: nothing to choose
                 if (Dlss.On && (o == GraphicsOptions.RenderScale || o == GraphicsOptions.Aa)) continue;   // DLSS decides both
                 GraphicsOptions.Opt oo = o;

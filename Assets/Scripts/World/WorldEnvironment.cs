@@ -525,7 +525,34 @@ namespace ViceCity
         const string SceneName = "NOMI City";
         public static bool On; public static readonly Vector3 Offset = new Vector3(0f, 0f, 9000f);
         /// <summary>Phones and Linux (smart boards): simple light, no mirror pictures, no volumetric fog, no particle storms.</summary>
-        public static bool Lite { get { return GInput.Light; } }
+        public static bool Lite { get { return GInput.Light && !Ultra; } }
+        /// <summary>7.5.1: strong phones may draw the city with the materials of the PC (GRAFİK AYARLARI, "NOMI City görüntüsü"). Decided when the city opens.</summary>
+        public static bool Ultra;
+        /// <summary>The APK carries a second renderer (forward+, fog) for it; without Vulkan the big materials do not exist.</summary>
+        public static bool CanUltra
+        {
+            get
+            {
+                UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset a = UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+                return GInput.Mobile && !GInput.Linux && a != null && a.rendererDataList.Length > 1 && SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Vulkan && SystemInfo.graphicsShaderLevel >= 45 && SystemInfo.systemMemorySize > 5300;
+            }
+        }
+        const string TryKey = "wk_nomi_ultra_try";
+        static readonly System.Collections.Generic.Dictionary<Material, Shader> heavy = new System.Collections.Generic.Dictionary<Material, Shader>();
+        static void ChooseLook()
+        {
+            Ultra = CanUltra && (GraphicsOptions.NomiLook.Index == 1 || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcNomiUltra") >= 0);
+            if (Ultra && PlayerPrefs.GetInt(TryKey, 0) == 1) { Ultra = false; GraphicsOptions.NomiLook.Index = 0; PlayerPrefs.DeleteKey(TryKey); PlayerPrefs.Save(); Debug.LogWarning("[Nomi] ultra gecen sefer yarida kaldi, hafif"); fell = true; }   // it died there last time
+            if (!Ultra) return; PlayerPrefs.SetInt(TryKey, 1); PlayerPrefs.Save(); Near3 = 60f;
+            foreach (System.Collections.Generic.KeyValuePair<Material, Shader> e in heavy) if (e.Key != null) { bool inst = e.Key.enableInstancing; e.Key.shader = e.Value; e.Key.renderQueue = -1; e.Key.enableInstancing = inst; } heavy.Clear();
+            UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset a = UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            foreach (UnityEngine.Rendering.Universal.ScriptableRendererData d in a.rendererDataList) if (d != null) foreach (UnityEngine.Rendering.Universal.ScriptableRendererFeature f in d.rendererFeatures) if (f != null && f.name.Contains("Occlusion")) f.SetActive(false);
+            Debug.Log("[Nomi] ultra (telefon): " + SystemInfo.graphicsDeviceName);
+        }
+        static bool fell;
+        System.Collections.IEnumerator UltraHeld() { yield return new WaitForSecondsRealtime(25f); PlayerPrefs.DeleteKey(TryKey); PlayerPrefs.Save(); }
+        void OnApplicationQuit() { if (Ultra) { PlayerPrefs.DeleteKey(TryKey); PlayerPrefs.Save(); } }   // closed in the normal way: no crash
+        void OnApplicationPause(bool p) { if (p && Ultra) { PlayerPrefs.DeleteKey(TryKey); PlayerPrefs.Save(); } }   // sent to the background: closing it there is no crash
         public static bool Available { get { return (!Application.isMobilePlatform || SystemInfo.systemMemorySize > 3300) && Application.CanStreamedLevelBeLoaded(SceneName); } }
         public static Vector3 Spawn { get { return Offset + new Vector3(14.8f, 0.35f, 31f); } }
         public const float SpawnYaw = 180f;
@@ -540,7 +567,7 @@ namespace ViceCity
         {
             System.Collections.Generic.Dictionary<string, Shader> map = new System.Collections.Generic.Dictionary<string, Shader>(); int n = 0; Near3 = 50f;
             foreach (string k in new[] { "Yuzey", "Yaprak", "Leke", "Cam", "CamSeffaf", "Deniz", "Gok" }) map["NOMI/" + k] = Resources.Load<Shader>("Fx/NomiHafif" + k); map["NOMI/Arac"] = Resources.Load<Shader>("CarBody");
-            foreach (Material m in Resources.FindObjectsOfTypeAll<Material>()) { Shader s; if (m.shader == null || !map.TryGetValue(m.shader.name, out s)) continue; if (s == null || !s.isSupported) { Debug.LogWarning("[Nomi] hafif shader yok: " + m.shader.name); continue; } bool inst = m.enableInstancing; m.shader = s; m.renderQueue = -1; m.enableInstancing = inst; n++; }
+            foreach (Material m in Resources.FindObjectsOfTypeAll<Material>()) { Shader s; if (m.shader == null || !map.TryGetValue(m.shader.name, out s)) continue; if (s == null || !s.isSupported) { Debug.LogWarning("[Nomi] hafif shader yok: " + m.shader.name); continue; } bool inst = m.enableInstancing; if (!GInput.Linux) heavy[m] = m.shader; m.shader = s; m.renderQueue = -1; m.enableInstancing = inst; n++; }
             Debug.Log("[Nomi] hafif: " + n + " malzeme");
         }
 
@@ -548,11 +575,11 @@ namespace ViceCity
         {
             On = true; UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName);
             if (!s.isLoaded) { AsyncOperation op = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneName, UnityEngine.SceneManagement.LoadSceneMode.Additive); while (!op.isDone) yield return null; s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); }
-            if (Lite) Lighten(); if (SmartBoard.On) { SmartBoard.Lighten(); DeviceProfile.Apply(GameSettings.Quality); } NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); CarModels.Relook();
+            ChooseLook(); if (Lite) Lighten(); if (SmartBoard.On) SmartBoard.Lighten(); if (GInput.Light) DeviceProfile.Apply(GameSettings.Quality); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); CarModels.Relook();
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
         }
-        public void Ready() { NomiInsan.UpgradeAll(); GameManager g = GameManager.I; if (g != null && g.City != null) g.City.RenderMapFor(new Vector2(Offset.x, Offset.z - 330f), 1660f); foreach (string a in System.Environment.GetCommandLineArgs()) if (a.StartsWith("-vcNomiTur=")) StartCoroutine(Tour(a.Substring(11))); }
+        public void Ready() { if (Ultra) StartCoroutine(UltraHeld()); if (fell) { fell = false; if (GameManager.I != null && GameManager.I.Hud != null) GameManager.I.Hud.Notify("Ultra bu telefona ağır geldi, NOMI City HAFİF görüntüyle açıldı.", Color.white); } NomiInsan.UpgradeAll(); GameManager g = GameManager.I; if (g != null && g.City != null) g.City.RenderMapFor(new Vector2(Offset.x, Offset.z - 330f), 1660f); foreach (string a in System.Environment.GetCommandLineArgs()) if (a.StartsWith("-vcNomiTur=")) StartCoroutine(Tour(a.Substring(11))); }
         bool hold;
         /// <summary>Test: the same camera places every time (name|hour|cloud|rain|fog|x y z|yaw pitch|fov, map metres), a picture and the frame rate of each.</summary>
         /// <summary>Test: what does each part of the game cost? The same picture is measured again with one part switched off.</summary>
@@ -642,7 +669,7 @@ namespace ViceCity
         }
         public static void Exit()
         {
-            if (!On) return; On = false; CarModels.Relook(); GameManager g = GameManager.I; if (g != null && g.City != null) g.City.RenderMapFor(CityGenerator.MapCenter, CityGenerator.MapHalfExtent);
+            if (!On) return; On = false; if (Ultra) { PlayerPrefs.DeleteKey(TryKey); PlayerPrefs.Save(); } Ultra = false; if (GInput.Light) DeviceProfile.Apply(GameSettings.Quality); CarModels.Relook(); GameManager g = GameManager.I; if (g != null && g.City != null) g.City.RenderMapFor(CityGenerator.MapCenter, CityGenerator.MapHalfExtent);
             if (g != null && g.DayNight != null) { RenderSettings.skybox = g.DayNight.Sky; RenderSettings.fog = true; g.DayNight.Apply(); } if (WeatherSystem.I != null) WeatherSystem.I.Again();
             UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); if (s.isLoaded) UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(s);
         }
@@ -981,9 +1008,9 @@ namespace ViceCity
             if (!On) return; if (Time.timeScale > 0f) { MoveCars(Time.deltaTime); if (transit != null) transit.Tick(Time.deltaTime); if (GameManager.I != null && GameManager.I.Player != null) SwapParked(GameManager.I.Player.transform.position); }
             Camera c = Camera.main; if (c == null) return; if (Lite) { Decor(c, false); Lamps(c.transform.position, GameSettings.Quality >= 2 ? 8 : 0); return; } if (c.farClipPlane < 6000f) c.farClipPlane = 6000f;   // the sea reaches the horizon
             cubeTimer -= Time.unscaledDeltaTime;
-            if (cityCube == null) Reflect(Eye(c), 63); else if (cubeTimer <= 0f) { Reflect(Eye(c), 1 << face); face = (face + 1) % 6; cubeTimer = 0.2f; }
+            if (cityCube == null) Reflect(Eye(c), 63); else if (cubeTimer <= 0f) { Reflect(Eye(c), 1 << face); face = (face + 1) % 6; cubeTimer = Ultra ? 0.5f : 0.2f; }
             Measure(false); eye = Mathf.Lerp(eye, seen, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 1.6f));
-            Decor(c, false); Lamps(c.transform.position); HeightMap(c.transform.position, Time.unscaledDeltaTime);
+            Decor(c, false); Lamps(c.transform.position, Ultra ? 14 : 44); HeightMap(c.transform.position, Time.unscaledDeltaTime);
         }
         public static Vector3 Eye(Camera c) { Vector3 p = c.transform.position; p.y = Mathf.Max(p.y, 0f) + 7f; return p; }
 
