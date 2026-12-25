@@ -189,6 +189,16 @@ namespace ViceCity
             return false;
         }
 
+        // phones: a new finger anywhere. Not only "Began": while the city loads a frame can last seconds and that phase is lost
+        bool fingerFree;
+        bool NewFinger()
+        {
+            bool down = Input.touchCount > 0; UnityEngine.InputSystem.Touchscreen ts = UnityEngine.InputSystem.Touchscreen.current;
+            if (ts != null && ts.primaryTouch.press.isPressed) down = true;
+            if (!down) { fingerFree = true; return false; }
+            bool hit = fingerFree; if (introTime > 0.6f) fingerFree = false; return hit;
+        }
+
         static bool TapBegan()
         {
             for (int i = 0; i < Input.touchCount; i++) if (Input.GetTouch(i).phase == TouchPhase.Began) return true;
@@ -254,7 +264,7 @@ namespace ViceCity
             if (LastFailed) { yield return StartBackground(then); yield break; }
             audioSource.ignoreListenerPause = true;
             hint.gameObject.SetActive(false);
-            after = then; skipAsked = worldReady = false; introTime = 0f; intro = backgroundActive = true;
+            fingerFree = false; after = then; skipAsked = worldReady = false; introTime = 0f; intro = backgroundActive = true;
             skipText.text = "ATLA"; skipBox.rectTransform.sizeDelta = new Vector2(170f, 56f); skipBox.gameObject.SetActive(true);
         }
 
@@ -270,7 +280,7 @@ namespace ViceCity
             AudioListener.pause = false;
         }
 
-        bool IntroOver { get { return ended || introTime > (float)player.length + 6f || (!player.isPlaying && player.frame > 0 && player.frame >= (long)player.frameCount - 2); } }
+        bool IntroOver { get { return ended || introTime > (float)player.length + 6f || GInput.Mobile && introTime > 75f || (!player.isPlaying && player.frame > 0 && player.frame >= (long)player.frameCount - 2); } }
         void EndIntro() { intro = false; if (skipBox != null) skipBox.gameObject.SetActive(false); if (player != null) player.Pause(); }
 
         void Update()
@@ -281,15 +291,24 @@ namespace ViceCity
             bool over = RectTransformUtility.RectangleContainsScreenPoint(skipBox.rectTransform, Input.mousePosition, null);
             skipBox.color = over ? SkipOver : SkipIdle;
             UnityEngine.InputSystem.Gamepad pad = UnityEngine.InputSystem.Gamepad.current;
-            if (!skipAsked && introTime > 0.6f && ((over && Input.GetMouseButtonDown(0)) || TapOn(skipBox.rectTransform) || GInput.GetKeyDown(KeyCode.Escape) || GInput.GetKeyDown(KeyCode.Space) || GInput.GetKeyDown(KeyCode.Return)
+            if (!skipAsked && introTime > 0.6f && ((over && Input.GetMouseButtonDown(0)) || TapOn(skipBox.rectTransform) || GInput.Mobile && NewFinger() || GInput.GetKeyDown(KeyCode.Escape) || GInput.GetKeyDown(KeyCode.Space) || GInput.GetKeyDown(KeyCode.Return)
                 || (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) || (QaSkip > 0f && introTime > QaSkip)))
             {
-                skipAsked = true;
+                skipAsked = true; Debug.Log("[Video] ATLA, hazir=" + worldReady);
+                if (GInput.Mobile && !worldReady) { ShowProgress(); return; }
                 skipText.text = "Oyun yüklenince atlanacak"; skipBox.rectTransform.sizeDelta = new Vector2(380f, 56f);
             }
             if (QaShot != null && introTime > qaNext) { ScreenCapture.CaptureScreenshot(QaShot + "/intro_" + Mathf.RoundToInt(introTime) + ".png"); qaNext += 12f; }
             // the video is over but the city is not ready: the old loading clip goes on
+            if (IntroOver && !worldReady && GInput.Mobile) { ShowProgress(); return; }
             if (IntroOver && !worldReady) { EndIntro(); StartCoroutine(StartBackground(after)); }
+        }
+        /// <summary>Phones: the video goes at once and the bar with the percent is seen until the city is ready (one 7.5.0 player saw only ATLA and thought it hung).</summary>
+        void ShowProgress()
+        {
+            EndIntro(); backgroundActive = false; Cursor.visible = true;
+            if (GameManager.I != null && GameManager.I.UI != null && GameManager.I.UI.Loading != null) GameManager.I.UI.Loading.ShowBar();
+            if (player != null) player.Stop(); HideNow();
         }
         public static float QaSkip = 0f; public static string QaShot = null; float qaNext = 3f;   // QA: -vcIntroAtla=seconds, -vcIntroShot=folder
 

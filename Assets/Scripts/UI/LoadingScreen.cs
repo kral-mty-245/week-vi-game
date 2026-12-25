@@ -24,6 +24,19 @@ namespace ViceCity
         /// <summary>Only the video is on screen: no title, no bar, no percent.</summary>
         public void SetBare(bool on) { bare = on; if (visible && group != null) group.alpha = on ? 0f : 1f; }
 
+        /// <summary>The video was skipped while the city still loads: cover art, bar and percent.</summary>
+        public void ShowBar()
+        {
+            if (!visible) return;
+            bare = false; simpleMode = true; group.alpha = 1f; backdrop.color = new Color(0.005f, 0.008f, 0.015f, 0.94f); spinner.gameObject.SetActive(true); if (art != null) art.gameObject.SetActive(true);
+        }
+
+        // when loading breaks off, the reason must be on the screen: a picture of it is all a player can send
+        string error, label; float movedAt; bool listening;
+        void OnLog(string text, string stack, LogType type) { if (type == LogType.Exception && error == null) { string[] at = (stack ?? "").Split('\n'); error = text + (at.Length > 0 ? "\n" + at[0] : ""); } }
+        void Listen(bool on) { if (on == listening) return; listening = on; if (on) { error = null; Application.logMessageReceived += OnLog; } else Application.logMessageReceived -= OnLog; }
+        void OnDisable() { Listen(false); }
+
         public void Build(Transform canvas)
         {
             RectTransform root = UIFactory.Full(canvas, "LoadingScreen");
@@ -85,6 +98,7 @@ namespace ViceCity
             group.alpha = 1;
             group.interactable = false;
             group.blocksRaycasts = false;
+            Listen(true); error = null;
             title.text = titleText;
             sub.text = subtitle;
             progress = 0f;
@@ -97,14 +111,14 @@ namespace ViceCity
 
         public void SetProgress(float p, string subtitle = null)
         {
-            progress = Mathf.Clamp01(p);
+            progress = Mathf.Clamp01(p); movedAt = Time.realtimeSinceStartup;
             if (fillRect != null)
             {
                 fillRect.anchorMax = new Vector2(progress, 1);
                 fillRect.offsetMax = Vector2.zero;
             }
             if (percent != null) percent.text = Mathf.RoundToInt(progress * 100f) + "%";
-            if (!string.IsNullOrEmpty(subtitle) && sub != null) sub.text = subtitle;
+            if (!string.IsNullOrEmpty(subtitle) && sub != null) { sub.text = subtitle; label = subtitle; }
         }
 
         public void Hide()
@@ -142,6 +156,12 @@ namespace ViceCity
                 float s = Time.unscaledTime;
                 art.rectTransform.localScale = Vector3.one * (1.06f + Mathf.Sin(s * 0.11f) * 0.04f);
                 art.rectTransform.localRotation = Quaternion.Euler(Mathf.Sin(s * 0.23f) * 2.5f, Mathf.Sin(s * 0.17f) * 3.5f, 0f);
+            }
+            float still = Time.realtimeSinceStartup - movedAt;
+            if (still > 15f && sub != null && GInput.Mobile)
+            {
+                if (error != null) { if (bare) { GameManager g = GameManager.I; if (g != null && g.UI != null && g.UI.Video != null) g.UI.Video.StopBackground(); ShowBar(); } sub.text = "Yükleme durdu. Bu ekranın fotoğrafını çekip bize gönder:\n" + label + " · " + error; }
+                else sub.text = label + "  (" + Mathf.RoundToInt(still) + " sn)";
             }
             if (spinner != null && spinner.gameObject.activeSelf)
                 spinner.rectTransform.Rotate(0, 0, -220f * Time.unscaledDeltaTime);

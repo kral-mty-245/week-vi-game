@@ -1220,6 +1220,7 @@ namespace ViceCity
 
             yield return StartCoroutine(BuildWorldRoutine((p, label) => UI.Loading.SetProgress(p, label), !(nomi || ortakoy && !story)));
 
+            if (HasFlag("-vcYukleHata")) throw new System.InvalidOperationException("deneme hatasi");   // QA: loading breaks off
             // keep the clip on screen long enough to be seen even when the machine loads quickly
             float minimum = SkipVideos ? 0f : 5f;
             while (Time.realtimeSinceStartup - loadStart < minimum) yield return null;
