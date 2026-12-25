@@ -188,8 +188,8 @@ namespace ViceCity
                     GUI.Label(new Rect(x, y + 22, w, 46), "GÜNCELLEME VAR!", title);
                     GUI.Label(new Rect(x + 30, y + 80, w - 60, 90), "WeeK VII <b>" + newVersion + "</b> çıktı (sende " + GameData.Version + ").\n" +
                         (android ? "Yeni APK iner, telefon kurmak ister misin diye sorar." : "İndirip kendisi kurar, oyun kapanıp yeni sürümle açılır" + (sizeBytes > 0 ? "  (" + (sizeBytes / 1048576) + " MB)" : "") + "."), body);
-                    if (GUI.Button(new Rect(x + 90, y + 200, 300, 64), "GÜNCELLE", btn)) Accept();
-                    if (GUI.Button(new Rect(x + w - 390, y + 200, 300, 64), "SONRA", btn)) stage = Stage.Idle;
+                    if (ReplyPrompt.TapButton(new Rect(x + 90, y + 200, 300, 64), new GUIContent("GÜNCELLE"), btn)) Accept();
+                    if (ReplyPrompt.TapButton(new Rect(x + w - 390, y + 200, 300, 64), new GUIContent("SONRA"), btn)) stage = Stage.Idle;
                     break;
                 case Stage.Downloading:
                     GUI.Label(new Rect(x, y + 22, w, 46), "GÜNCELLEME İNİYOR", title);
@@ -204,7 +204,7 @@ namespace ViceCity
                 case Stage.Failed:
                     GUI.Label(new Rect(x, y + 22, w, 46), "GÜNCELLENEMEDİ", title);
                     GUI.Label(new Rect(x + 30, y + 80, w - 60, 100), error ?? "", body);
-                    if (GUI.Button(new Rect(x + (w - 300) * 0.5f, y + 200, 300, 64), "TAMAM", btn)) stage = Stage.Idle;
+                    if (ReplyPrompt.TapButton(new Rect(x + (w - 300) * 0.5f, y + 200, 300, 64), new GUIContent("TAMAM"), btn)) stage = Stage.Idle;
                     break;
             }
             GUI.matrix = m;

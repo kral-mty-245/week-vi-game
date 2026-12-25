@@ -15,7 +15,7 @@ namespace ViceCity
     public class FlatTv : MonoBehaviour
     {
         public static readonly string[] ChannelNames = { "Verity TV", "APOYA BASAYIM TV", "ÇOK HABER" };
-        static readonly string[] ChannelFiles = { "tv_verity.mp4", "tv_apoya.mp4", "tv_cokhaber.mp4" };
+        static string[] ChannelFiles { get { return MediaPack.TvFiles; } }
 
         public int Flat;
         public Renderer Screen;

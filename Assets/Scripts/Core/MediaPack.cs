@@ -18,7 +18,8 @@ namespace ViceCity
         public enum Pack { Radio, Tv }
         public const string BaseUrl = "https://github.com/kral-mty-245/week-vi/releases/download/media-1/";
         static readonly string[] RadioFiles = { "verity.mp3", "manifest.mp3", "basayim.mp3" };
-        static readonly string[] TvFiles = { "tv_verity.mp4", "tv_apoya.mp4", "tv_cokhaber.mp4" };
+        /// <summary>The TV channels. Linux can only decode WebM (VP8), everything else gets the MP4 clips.</summary>
+        public static readonly string[] TvFiles = GInput.Linux ? new[] { "tv_verity.webm", "tv_apoya.webm", "tv_cokhaber.webm" } : new[] { "tv_verity.mp4", "tv_apoya.mp4", "tv_cokhaber.mp4" };
         static readonly string[] SizeText = { "≈ 63 MB", "≈ 32 MB" };
 
         static MediaPack inst;

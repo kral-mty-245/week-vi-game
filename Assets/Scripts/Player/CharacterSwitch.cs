@@ -539,7 +539,7 @@ namespace ViceCity
                     if (TouchKeyboard.Needed)
                     {
                         int k = i;
-                        if (GUI.Button(nameR, nn, field)) TouchKeyboard.OpenText(nn, 16, t => { names[k] = t; PlayerPrefs.SetString("vcSwName" + k, t); PlayerPrefs.Save(); });
+                        if (ReplyPrompt.TapButton(nameR, new GUIContent(nn), field)) TouchKeyboard.OpenText(nn, 16, t => { names[k] = t; PlayerPrefs.SetString("vcSwName" + k, t); PlayerPrefs.Save(); });
                     }
                     else nn = GUI.TextField(nameR, nn, 16, field);
                     if (nn != names[i]) { names[i] = nn; PlayerPrefs.SetString("vcSwName" + i, nn); PlayerPrefs.Save(); }
@@ -553,7 +553,7 @@ namespace ViceCity
                 if (sticky || touch)
                 {
                     Rect top = new Rect(r.x, r.y, w, h * 0.4f), bottom = new Rect(r.x, r.y + h * 0.7f, w, h * 0.3f);
-                    if (GUI.Button(top, GUIContent.none, GUIStyle.none) || GUI.Button(bottom, GUIContent.none, GUIStyle.none)) { GUI.color = old; Choose(i); return; }
+                    if (ReplyPrompt.TapButton(top, GUIContent.none, GUIStyle.none) || ReplyPrompt.TapButton(bottom, GUIContent.none, GUIStyle.none)) { GUI.color = old; Choose(i); return; }
                 }
             }
             small.normal.textColor = new Color(0.8f, 0.85f, 0.95f, 0.8f);

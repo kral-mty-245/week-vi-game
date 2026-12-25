@@ -102,6 +102,9 @@ namespace ViceCity
             // inside the APK there is no real file system path: use the H.264 clips directly
             return Path.Combine(dir, file);
 #else
+            // Linux can only decode WebM (VP8): the MP4 clips never played on the smart boards
+            string web = Path.Combine(dir, Path.GetFileNameWithoutExtension(file) + ".webm");
+            if (GInput.Linux && File.Exists(web)) return web;
             return File.Exists(alt) ? alt : Path.Combine(dir, file);
 #endif
         }
@@ -177,6 +180,13 @@ namespace ViceCity
             audioSource.volume = Mathf.Clamp01(GameSettings.MasterVolume * 0.95f);
             player.Play();
             Debug.Log("[Video] Playing " + file + " (" + player.width + "x" + player.height + ", " + player.length.ToString("0.0") + "s)");
+        }
+
+        /// <summary>A finger that came down on this box in this frame (boards send touches without a mouse).</summary>
+        static bool TapOn(RectTransform r)
+        {
+            for (int i = 0; i < Input.touchCount; i++) { Touch t = Input.GetTouch(i); if (t.phase == TouchPhase.Began && RectTransformUtility.RectangleContainsScreenPoint(r, t.position, null)) return true; }
+            return false;
         }
 
         static bool TapBegan()
@@ -271,7 +281,7 @@ namespace ViceCity
             bool over = RectTransformUtility.RectangleContainsScreenPoint(skipBox.rectTransform, Input.mousePosition, null);
             skipBox.color = over ? SkipOver : SkipIdle;
             UnityEngine.InputSystem.Gamepad pad = UnityEngine.InputSystem.Gamepad.current;
-            if (!skipAsked && introTime > 0.6f && ((over && Input.GetMouseButtonDown(0)) || GInput.GetKeyDown(KeyCode.Escape) || GInput.GetKeyDown(KeyCode.Space) || GInput.GetKeyDown(KeyCode.Return)
+            if (!skipAsked && introTime > 0.6f && ((over && Input.GetMouseButtonDown(0)) || TapOn(skipBox.rectTransform) || GInput.GetKeyDown(KeyCode.Escape) || GInput.GetKeyDown(KeyCode.Space) || GInput.GetKeyDown(KeyCode.Return)
                 || (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) || (QaSkip > 0f && introTime > QaSkip)))
             {
                 skipAsked = true;

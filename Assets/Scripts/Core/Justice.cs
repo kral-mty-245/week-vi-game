@@ -524,7 +524,7 @@ namespace ViceCity
                 paper.normal.textColor = new Color(0.1f, 0.1f, 0.12f);
                 GUI.Label(new Rect(r.x + fs * 0.7f, r.y + fs * 0.6f, w - fs * 1.4f, h - fs * 3f), paperBody, paper);
                 string pad = (GInput.PadConnected || WheelSupport.On) && !GInput.Mobile ? "  (" + ReplyPrompt.PadGlyph(0) + ")" : GInput.Mobile ? "" : "  [E]";
-                if (GUI.Button(new Rect(r.x + w * 0.25f, r.yMax - fs * 1.8f, w * 0.5f, fs * 1.3f), "İMZALA" + pad, btn)) paperOpen = false;
+                if (ReplyPrompt.TapButton(new Rect(r.x + w * 0.25f, r.yMax - fs * 1.8f, w * 0.5f, fs * 1.3f), new GUIContent("İMZALA" + pad), btn)) paperOpen = false;
             }
             GUI.color = old;
         }

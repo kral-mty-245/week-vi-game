@@ -511,6 +511,7 @@ namespace ViceCity
                     case "imzala": Justice.I.QaSign(); break;
                     case "ulasim": NomiCity.QaBus(q[1], q[2]); break;
                     case "hava2": NomiAir.Qa(q); break;
+                    case "sor": ReplyPrompt.Offer(pl, "Bir", "İki", q.Length > 1 ? null : "Üç", i => Debug.Log("[Senaryo] cevap " + i), 12f); break;
                     case "secenek": ReplyPrompt.QaPick(int.Parse(q[1])); break;
                     case "oyuncak": NomiNorth.QaChoice = q.Length > 2 ? int.Parse(q[2]) : 0; NomiNorth.QaBoss = q.Length < 4; NomiNorth.I.QaRide(q[1]); break;
                     case "in": pl.ForceExitVehicle(); yield return new WaitForSecondsRealtime(1.6f); break;

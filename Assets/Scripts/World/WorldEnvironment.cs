@@ -524,9 +524,9 @@ namespace ViceCity
         // ---------------------------------------------------------------- in the game
         const string SceneName = "NOMI City";
         public static bool On; public static readonly Vector3 Offset = new Vector3(0f, 0f, 9000f);
-        /// <summary>Phones: simple light, no mirror pictures, no volumetric fog, no particle storms.</summary>
-        public static bool Lite { get { return GInput.Mobile; } }
-        public static bool Available { get { return !GInput.Linux && (!Application.isMobilePlatform || SystemInfo.systemMemorySize > 3300) && Application.CanStreamedLevelBeLoaded(SceneName); } }
+        /// <summary>Phones and Linux (smart boards): simple light, no mirror pictures, no volumetric fog, no particle storms.</summary>
+        public static bool Lite { get { return GInput.Light; } }
+        public static bool Available { get { return (!Application.isMobilePlatform || SystemInfo.systemMemorySize > 3300) && Application.CanStreamedLevelBeLoaded(SceneName); } }
         public static Vector3 Spawn { get { return Offset + new Vector3(14.8f, 0.35f, 31f); } }
         public const float SpawnYaw = 180f;
         public static string Zone(Vector3 p)
@@ -548,7 +548,7 @@ namespace ViceCity
         {
             On = true; UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName);
             if (!s.isLoaded) { AsyncOperation op = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneName, UnityEngine.SceneManagement.LoadSceneMode.Additive); while (!op.isDone) yield return null; s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); }
-            if (Lite) Lighten(); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); CarModels.Relook();
+            if (Lite) Lighten(); if (SmartBoard.On) { SmartBoard.Lighten(); DeviceProfile.Apply(GameSettings.Quality); } NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); CarModels.Relook();
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
         }

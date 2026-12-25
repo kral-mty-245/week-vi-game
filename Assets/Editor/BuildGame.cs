@@ -247,7 +247,7 @@ namespace ViceCity.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.week.vi");
             BuildPlayerOptions options = new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/Scenes/SampleScene.unity" },
+                scenes = new[] { "Assets/Scenes/SampleScene.unity", "Assets/NOMI City/NOMI City.unity" },
                 locationPathName = bin,
                 target = BuildTarget.StandaloneLinux64,
                 targetGroup = BuildTargetGroup.Standalone,

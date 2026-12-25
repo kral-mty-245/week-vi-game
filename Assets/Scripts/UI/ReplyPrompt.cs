@@ -78,6 +78,24 @@ namespace ViceCity
             I.SlowDown();
         }
 
+        // ------------------------------------------------------------------ taps (7.5.1)
+        // Drawn buttons (GUI.Button) wait for mouse events. A smart board on Linux sends real touches and no mouse, so nothing
+        // happened there. This reads every finger itself: also the second one while the first holds the stick.
+        static int tapFrame = -1;
+        /// <summary>A drawn button that also answers to a finger.</summary>
+        public static bool TapButton(Rect r, GUIContent c, GUIStyle s) { bool hit = GUI.Button(r, c, s); return Tapped(r) || hit; }
+        public static bool Tapped(Rect r)
+        {
+            if (Event.current.type != EventType.Repaint || tapFrame == Time.frameCount) return false;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch t = Input.GetTouch(i); if (t.phase != TouchPhase.Began) continue;
+                Vector2 p = GUI.matrix.inverse.MultiplyPoint3x4(new Vector3(t.position.x, Screen.height - t.position.y, 0f));
+                if (r.Contains(p)) { tapFrame = Time.frameCount; Debug.Log("[Dokunma] " + t.position + " -> " + p + " kutu " + r); return true; }
+            }
+            return false;
+        }
+
         /// <summary>QA: picks an answer as if the player pressed its key.</summary>
         public static void QaPick(int i) { if (Open) I.Pick(i); }
 
@@ -90,7 +108,7 @@ namespace ViceCity
 
         void Pick(int i)
         {
-            Action<int> cb = onPick;
+            Action<int> cb = onPick; Debug.Log("[Cevap] " + i + " " + (labels != null && i < labels.Length ? labels[i] : ""));
             labels = null; onPick = null;
             Restore();
             if (cb != null) cb(i);
@@ -137,7 +155,7 @@ namespace ViceCity
                 Rect r = new Rect(x0 + i * (w + gap), y, w, h);
                 GUI.color = new Color(1f, 1f, 1f, a);
                 string text = (touch ? "" : pad ? "         " : "      ") + labels[i];
-                if (GUI.Button(r, touch ? "  " + labels[i] : text, box)) { GUI.color = old; Pick(i); return; }
+                if (TapButton(r, new GUIContent(touch ? "  " + labels[i] : text), box)) { GUI.color = old; Pick(i); return; }
                 if (!touch)
                 {
                     Color t = pad ? PadColor(i) : Tints[i]; t.a = a;

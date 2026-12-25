@@ -295,7 +295,7 @@ namespace ViceCity
             else if (mobile) Application.targetFrameRate = t.fps;
             else Application.targetFrameRate = 120;
             if (!mobile) QualitySettings.vSyncCount = GraphicsOptions.Has(GraphicsOptions.VSync) ? GraphicsOptions.Int(GraphicsOptions.VSync) : 1;
-            QualitySettings.globalTextureMipmapLimit = GraphicsOptions.Has(GraphicsOptions.Textures) ? GraphicsOptions.Int(GraphicsOptions.Textures) : (mobile && q == 0 ? (SmartBoard.On ? 2 : 1) : 0);
+            QualitySettings.globalTextureMipmapLimit = GraphicsOptions.Has(GraphicsOptions.Textures) ? GraphicsOptions.Int(GraphicsOptions.Textures) : (mobile && q == 0 ? (SmartBoard.On && !NomiCity.On ? 2 : 1) : 0);
             CameraRig.FovOffset = GraphicsOptions.Has(GraphicsOptions.Fov) ? GraphicsOptions.Fov.Value - 62f : 0f;
             ApplyCamera(Camera.main);
             ApplyDensity();
