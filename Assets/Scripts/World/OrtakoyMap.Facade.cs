@@ -103,7 +103,7 @@ namespace ViceCity
                     {
                         // outdoor unit under the sill, on two brackets, with its pipe going into the wall
                         float s = Mathf.Min(m + 0.2f, len - 0.6f), y = fy + 0.2f;
-                        Bx("white", s - 0.42f, s + 0.42f, y, y + 0.56f, -0.42f, -0.12f); Bx("iron", s - 0.3f, s + 0.12f, y + 0.07f, y + 0.49f, -0.432f, -0.42f);
+                        Bx("white", s - 0.42f, s + 0.42f, y, y + 0.56f, -0.42f, -0.12f); if (Slim) continue; Bx("iron", s - 0.3f, s + 0.12f, y + 0.07f, y + 0.49f, -0.432f, -0.42f);
                         Bx("steel", s - 0.22f, s + 0.04f, y + 0.15f, y + 0.41f, -0.437f, -0.43f); Bx("white", s + 0.47f, s + 0.52f, y + 0.1f, y + 1.2f, -0.06f, 0f);
                         for (int q = -1; q <= 1; q += 2) Bx("iron", s + q * 0.3f - 0.02f, s + q * 0.3f + 0.02f, y - 0.05f, y, -0.44f, 0f);
                     }
@@ -153,6 +153,14 @@ namespace ViceCity
         void Terrace(House h, System.Action<string, float, float, float, float, float, float> Bx, System.Func<float, float, float, Vector3> At, Vector3 c, Vector3 on, Vector2 a, Vector2 d, Vector2 o, float m, float y, System.Random r, int f, int id)
         {
             const float Z = 1.25f, W = 1.2f;
+            if (Slim)   // a slab, a rail and a few flat bars
+            {
+                Bx("stone", m - W, m + W, y - 0.14f, y + 0.04f, -Z, 0f); Part ir = M("iron", c, false); System.Action<Vector3, Vector3, float, Vector3> flat = (p, q, w, n) => Quad(ir, p, q, q + Vector3.up * w, p + Vector3.up * w, Vector2.zero, Vector2.one, n);
+                flat(At(m - W, y + 0.92f, -Z), At(m + W, y + 0.92f, -Z), 0.07f, on); for (int s = -1; s <= 1; s += 2) flat(At(m + s * W, y + 0.92f, 0f), At(m + s * W, y + 0.92f, -Z), 0.07f, V(d * s, 0f));
+                for (int q = 0; q <= 6; q++) { float s = m - W + W * 2f * q / 6f; flat(At(s - 0.02f, y, -Z), At(s + 0.02f, y, -Z), 0.95f, on); }
+            }
+            else
+            {
             Bx("stone", m - W, m + W, y - 0.1f, y + 0.04f, -Z, 0f); Bx("white", m - W - 0.03f, m + W + 0.03f, y - 0.16f, y - 0.1f, -Z - 0.03f, 0f);
             Bx("iron", m - W, m + W, y + 0.94f, y + 0.99f, -Z, -Z + 0.05f); Bx("iron", m - W, m + W, y + 0.14f, y + 0.17f, -Z + 0.01f, -Z + 0.04f);
             for (int s = -1; s <= 1; s += 2)
@@ -163,6 +171,7 @@ namespace ViceCity
             }
             for (int q = 0; q <= 14; q++) { float s = m - W + W * 2f * q / 14f; Bx("iron", s - 0.01f, s + 0.01f, y, y + 0.95f, -Z + 0.015f, -Z + 0.035f); }
             for (int q = 0; q < 3; q++) if (r.Next(3) > 0) { float s = m - 0.85f + q * 0.85f; Bx("tile", s - 0.17f, s + 0.17f, y + 0.72f, y + 0.9f, -Z - 0.2f, -Z - 0.02f); Bx(r.Next(2) == 0 ? "flower" : "red", s - 0.18f, s + 0.18f, y + 0.9f, y + 1.06f, -Z - 0.22f, -Z); }
+            }
             if (f > 2 || h.kind != 0) return;
             Vector2 g = a + d * m + o * (Z + 0.9f); float gy = Land(g.x, g.y);
             if (y - gy < 2.2f || y - gy > 7.5f || InHouse(g)) return;

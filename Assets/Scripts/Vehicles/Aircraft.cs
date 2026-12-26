@@ -502,7 +502,7 @@ namespace ViceCity
         static int[] Kinds(int cls) { return cls == 0 ? new[] { 0, 1 } : cls == 1 ? new[] { 2 } : new[] { 3 }; }
         public static bool Buy(Flight f, int cls, bool friend)
         {
-            if (I == null || G == null) return false; if (I.state >= 5) { G.Notify("Zaten uçaktasın kanka.", UITheme.Amber); return false; } if (I.state > 0) { G.Notify("Önce elindeki bileti iptal et.", UITheme.Amber); return false; } if (f.c == null || f.c.goneAt >= 0f) { G.Notify("Bu uçak şu an yok (biri çaldı galiba). Biraz sonra dene.", UITheme.Amber); return false; }
+            if (I == null || G == null) return false; if (NetSession.Playing && f.kind != 0) { G.Notify("Başka şehre uçuş yalnızca tek kişilik oyunda. Online'da turlar var.", UITheme.Amber); return false; } if (I.state >= 5) { G.Notify("Zaten uçaktasın kanka.", UITheme.Amber); return false; } if (I.state > 0) { G.Notify("Önce elindeki bileti iptal et.", UITheme.Amber); return false; } if (f.c == null || f.c.goneAt >= 0f) { G.Notify("Bu uçak şu an yok (biri çaldı galiba). Biraz sonra dene.", UITheme.Amber); return false; }
             float cost = f.price[cls] * (friend ? 2f : 1f); if (!G.SpendMoney(cost)) { G.Notify("Bilet için paran yetmiyor: $" + cost.ToString("0"), UITheme.Bad); return false; } I.flight = f; I.cls = cls; I.palOn = friend; I.palName = Friends[I.r.Next(Friends.Length)]; I.state = 1; if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.6f); Waypoint.Set(V(40f, 1350f, 0.2f)); G.Notify("Biletin hazır: " + f.no + " " + f.to + ". Havalimanında check-in yap.", UITheme.Good); return true;
         }
         public static void Cancel() { if (I == null || I.state == 0 || I.state >= 5) return; G.AddMoney(I.flight.price[I.cls] * (I.palOn ? 2f : 1f) * 0.8f); G.Notify("Bilet iptal edildi, paranın %80'i geri geldi.", UITheme.Amber); I.Clear(); }
@@ -541,7 +541,7 @@ namespace ViceCity
         int Choose(int wish)
         {
             Plane p = flight.c.p; int[] k = Kinds(cls); List<int> all = new List<int>(); for (int i = 0; i < p.Seats; i++) if (System.Array.IndexOf(k, p.Class(i)) >= 0) all.Add(i); if (all.Count == 0) for (int i = 0; i < p.Seats; i++) if (p.Class(i) != 4) all.Add(i); int best = -1; float q = -1e9f;
-            foreach (int i in all) { float x = Mathf.Abs(p.SeatAt(i).x), v = (float)r.NextDouble() * 1.2f + (wish == 0 ? x * 2f : wish == 1 ? -Aisle(p, p.SeatAt(i)) * 2f : 0f); if (palOn && Next(p, i) < 0) v -= 50f; if (v > q) { q = v; best = i; } } pal = palOn && best >= 0 ? Next(p, best) : -1; return best;
+            string nk = "uck:" + flight.gate; foreach (int i in all) { if (OnlineFun.Taken(nk, p.SeatAt(i), 0.6f)) continue; float x = Mathf.Abs(p.SeatAt(i).x), v = (float)r.NextDouble() * 1.2f + (wish == 0 ? x * 2f : wish == 1 ? -Aisle(p, p.SeatAt(i)) * 2f : 0f); if (palOn && Next(p, i) < 0) v -= 50f; if (v > q) { q = v; best = i; } } pal = palOn && best >= 0 ? Next(p, best) : -1; return best;
         }
         static float Aisle(Plane p, Vector3 s) { float b = 99f; for (int i = 0; i + 3 < p.koridor.Length; i += 4) if (Mathf.Abs(p.koridor[i + 3] - s.y) < 1f) b = Mathf.Min(b, Mathf.Abs(-p.koridor[i] - s.x)); return b; }
         static int Next(Plane p, int i) { Vector3 a = p.SeatAt(i); int best = -1; float b = 1.5f; for (int j = 0; j < p.Seats; j++) if (j != i && Mathf.Abs(p.SeatAt(j).z - a.z) < 0.25f && Mathf.Abs(p.SeatAt(j).y - a.y) < 0.5f) { float d = Mathf.Abs(p.SeatAt(j).x - a.x); if (d < b) { b = d; best = j; } } return best; }
@@ -559,6 +559,35 @@ namespace ViceCity
             if (left > 2 && !cut && Time.time > askT) { cut = true; ReplyPrompt.Offer(this, "Sıramı beklerim", "Pardon, uçağım kalkıyor!", "Öne kaynak yap", i => { if (i == 0) return; if (i == 1 && r.NextDouble() < 0.6) { Subtitles.Say("Yolcu", "E hepimizin uçağı aynı… Hadi geç bakalım."); inFront = 0; Skip(); } else if (i == 1) Subtitles.Say("Yolcu", "Bizimki de aynı uçak kardeşim! Bekle."); else { Subtitles.Say("Yolcular", Pick("Hoop! Sıra var burada!", "Kaynak yapma birader! Ayıp ya!", "Oha, gözümüzün içine baka baka!")); shame++; if (CameraRig.Main != null) CameraRig.Main.Shake(0.04f); Skip(); } }, 7f); }
             if (left == 0 && GInput.GetKeyDown(KeyCode.E)) { state = 4; queued = false; Play("bip", 0.8f); Subtitles.Say("Görevli", "Teşekkürler " + CharacterSwitch.ActiveName + ". Körükten dümdüz, uçak sizi bekliyor."); Craft c = flight.c; Waypoint.Set(c.root.TransformPoint(c.p.Door + Vector3.left)); Cabin(c.cabin, c.p, true); }
         }
+        // ---- the same flight for friends online
+        float waitSaid; readonly Dictionary<Flight, float> far = new Dictionary<Flight, float>();
+        static Flight Gate(string key) { foreach (Flight f in flights) if (key == "uck:" + f.gate) return f; return null; }
+        public static string NetPlaneKey(Transform seat, out Transform root) { root = null; if (I == null || I.anchor == null || seat != I.anchor || I.air == null) return null; root = I.air.root; return "uck:" + I.flight.gate; }
+        public static Transform NetPlane(string key) { Flight f = Gate(key); return I != null && f != null && f.c != null && f.c.goneAt < 0f ? f.c.root : null; }
+        public static string NetState(string key) { Flight f = Gate(key); if (I == null || f == null || I.flight != f || I.state < 5 || f.c == null) return null; Route w = f.c.route; return (w != null ? "1|" + OnlineFun.F(w.s) + "|" + OnlineFun.F(w.now) : "0|0|0") + "|" + OnlineFun.F(I.phase); }
+        public static void NetApply(string key, string[] q)
+        {
+            Flight f = Gate(key); if (I == null || f == null || f.c == null || f.c.goneAt >= 0f || q.Length < 6) return; bool on = I.state >= 5 && I.flight == f; float s = OnlineFun.N0(q[3]), v = OnlineFun.N0(q[4]); if (!on) I.far[f] = Time.time;
+            if (q[2] != "1") { if (on && f.c.route == null) I.phase = OnlineFun.N0(q[5]); return; }
+            if (f.c.route == null) { if (on) I.Go(f.c); else { f.c.route = Trip(f.c.home, f.big); if (I.bird != null) I.bird.root.gameObject.SetActive(false); } f.c.route.s = s; f.c.route.now = v; return; }
+            Route w = f.c.route; float e = s + v * 0.1f - w.s; if (Mathf.Abs(e) > 80f) w.s = Mathf.Clamp(s, 0f, w.len); else w.s = Mathf.Clamp(w.s + e * 0.25f, 0f, w.len); w.now = Mathf.Lerp(w.now, v, 0.5f);
+        }
+        void Far(float dt, Vector3 eye)
+        {
+            if (far.Count == 0) return; foreach (Flight f in new List<Flight>(far.Keys))
+            {
+                Craft c = f.c; bool on = state >= 5 && flight == f; if (on) { far.Remove(f); continue; } if (Time.time - far[f] < 4f) { if (c.route != null) { Move(c, dt); Hear(c, c.route.Air ? 0.9f : c.route.now > 20f ? 1f : 0.3f, false, eye); } continue; }
+                far.Remove(f); c.route = null; c.root.position = c.home; c.root.rotation = Quaternion.Euler(0f, c.yaw, 0f); c.gearK = 0f; Gear(c.gear, ref c.gearK, c.p.z, false, 0f); if (c.snd != null) c.snd.Stop(); if (bird != null && far.Count == 0 && state < 5) bird.root.gameObject.SetActive(true);
+            }
+        }
+        /// <summary>Straight into the seat next to a friend, while the aircraft still stands at its gate.</summary>
+        public static void JoinFriend()
+        {
+            string gate, name; Vector3 at; if (I == null || P == null || !OnlineFun.FriendFlight(out gate, out name, out at)) { G.Notify("Uçakta arkadaşın yok.", UITheme.Amber); return; } if (I.state >= 5) return; Flight f = Gate("uck:" + gate); if (f == null || f.c == null || f.c.goneAt >= 0f) return;
+            if (f.c.route != null) { G.Notify("Uçak kalktı kanka, dönünce binersin.", UITheme.Amber); return; } if (!G.SpendMoney(f.price[0])) { G.Notify("Bilet için paran yetmiyor.", UITheme.Bad); return; }
+            I.Clear(); I.flight = f; I.cls = 0; I.palOn = false; int best = -1; float bd = 1e9f; for (int i = 0; i < f.c.p.Seats; i++) { Vector3 s = f.c.p.SeatAt(i); float d = (s - at).sqrMagnitude; if (f.c.p.Class(i) == 4 || OnlineFun.Taken("uck:" + gate, s, 0.6f) || d >= bd) continue; bd = d; best = i; } if (best < 0) { I.Clear(); G.Notify("Uçak dolu.", UITheme.Amber); return; }
+            P.ForceExitVehicle(); I.seat = best; I.state = 4; I.Board(); G.Notify(name + " ile aynı uçaktasın! Koltuk " + I.No(best), UITheme.Good);
+        }
         void Skip() { foreach (Per p in line) if (p.wait <= 0f) p.wait = 1f; }
 
         // ------------------------------------------------------------------ on board
@@ -570,7 +599,7 @@ namespace ViceCity
         bool wasFp = true; void Eyes(bool first) { CameraRig m = CameraRig.Main; if (m == null || m.FirstPerson == first) return; m.FirstPerson = first; if (P != null && P.Avatar != null) P.Avatar.SetFirstPerson(first); }   // the cabin is always seen through our own eyes
         void Board()
         {
-            PlayerController pl = P; Craft c = air; Plane p = c.p; if (CameraRig.Main != null) { wasFp = CameraRig.Main.FirstPerson; Eyes(true); } Waypoint.Clear(); state = 5; noise = said = evtNo = 0; shame = 0; cuffed = asleep = clapped = belt = wrong = false; sitIn = -1; phase = 0f; evt = 22f; steps.Clear(); later = then = null; foreach (Per q in line) Kill(q); line.Clear(); foreach (Per q in who.Values) Kill(q); who.Clear(); empty.Clear(); for (int i = 0; i < p.Seats; i++) if (r.NextDouble() < (p.Class(i) == 4 ? 0.5 : 0.12)) empty.Add(i); empty.Remove(seat); if (pal >= 0) empty.Remove(pal);
+            waitSaid = 0f; PlayerController pl = P; Craft c = air; Plane p = c.p; if (CameraRig.Main != null) { wasFp = CameraRig.Main.FirstPerson; Eyes(true); } Waypoint.Clear(); state = 5; noise = said = evtNo = 0; shame = 0; cuffed = asleep = clapped = belt = wrong = false; sitIn = -1; phase = 0f; evt = 22f; steps.Clear(); later = then = null; foreach (Per q in line) Kill(q); line.Clear(); foreach (Per q in who.Values) Kill(q); who.Clear(); empty.Clear(); for (int i = 0; i < p.Seats; i++) if (r.NextDouble() < (p.Class(i) == 4 ? 0.5 : 0.12)) empty.Add(i); empty.Remove(seat); if (pal >= 0) empty.Remove(pal);
             if (anchor != null) Destroy(anchor.gameObject); anchor = new GameObject("NOMI yeri").transform; anchor.SetParent(c.root, false); Vector3 d = p.Door; anchor.localPosition = new Vector3(d.x + 0.75f, d.y, d.z); anchor.localRotation = Quaternion.Euler(0f, 90f, 0f); Cabin(c.cabin, p, true); if (lamps == null) { lamps = new Light[3]; for (int i = 0; i < 3; i++) { GameObject g = new GameObject("KabinIsik"); Light q = g.AddComponent<Light>(); q.type = LightType.Point; q.range = p.D > 5f ? 9f : 7f; q.shadows = LightShadows.None; q.color = new Color(1f, 0.95f, 0.88f); q.intensity = 7f; lamps[i] = q; } } for (int i = 0; i < 3; i++) lamps[i].transform.SetParent(c.root, false); Layer(c, 2); foreach (Per q in crew) Kill(q); crew.Clear();
             crew.Add(Body(c.root, new Vector3(p.D * 0.5f - 0.85f, d.y, d.z + 0.15f), -90f, "bekle", 91, "k2")); for (int i = 0; i < 2; i++) crew.Add(Body(c.root, new Vector3(-p.koridor[0], d.y, -(p.koridor[1] + (p.son - p.bas) * (0.35f + 0.4f * i))), 180f, "bekle", 95 + i, i == 0 ? "k3" : "k6")); foreach (Per q in crew) if (q.h != null) { q.h.Tint("_Ust", new Color(0.08f, 0.16f, 0.36f)); q.h.Tint("_Alt", new Color(0.06f, 0.08f, 0.14f)); }
             pl.FunWalk = 0f; CameraRig.RideEye = 1.58f; pl.RidePrompt = ""; pl.FunSeat = anchor; pl.FunTilt = false; View(false); Subtitles.Say("Hostes", "Hoş geldiniz! Koltuğunuz " + No(seat) + ": " + Where(p, seat) + ". İyi uçuşlar dileriz."); owner = No(seat);
@@ -595,7 +624,7 @@ namespace ViceCity
                 else Walk(pl, c, dt, l);
             }
             else Seated(pl, c, dt);
-            if (state < 5) return; People(c, dt); if (c.route != null) Fly(c, dt); else { phase += dt; if (state == 6 && phase > 7f && later == null) Go(c); else if (state == 5 && phase > 75f && steps.Count == 0) { phase = 40f; Subtitles.Say("Hostes", "Sizi bekliyoruz efendim, lütfen yerinize oturun. Koltuk " + No(seat) + "."); } }
+            if (state < 5) return; People(c, dt); if (c.route != null) Fly(c, dt); else { phase += dt; if (NetSession.Playing) { if ((state == 6 && phase > 30f || phase > 65f) && later == null && OnlineFun.Leading("uck:" + flight.gate)) Go(c); else if (state == 6 && phase > waitSaid) { waitSaid = phase + 10f; G.Notify("Uçak " + Mathf.Max(1, Mathf.CeilToInt(30f - phase)) + " sn sonra kalkıyor. Arkadaşın telefondan yanına binebilir.", UITheme.Cyan); } } else if (state == 6 && phase > 7f && later == null) Go(c); else if (state == 5 && phase > 75f && steps.Count == 0) { phase = 40f; Subtitles.Say("Hostes", "Sizi bekliyoruz efendim, lütfen yerinize oturun. Koltuk " + No(seat) + "."); } }
         }
         void Walk(PlayerController pl, Craft c, float dt, Vector3 l)
         {
@@ -652,7 +681,7 @@ namespace ViceCity
         float fast = 1f;
         void Fly(Craft c, float dt)
         {
-            Route w = c.route; fast = Mathf.MoveTowards(fast, asleep ? 7f : 1f, dt * 4f); int n = Mathf.CeilToInt(fast); for (int i = 0; i < n; i++) Move(c, dt * fast / n); if (w.Air && w.Alt > 120f && !cuffed) { float b = Mathf.PerlinNoise(Time.time * 0.7f, 3f); if (b > 0.72f) Shake((b - 0.72f) * 0.10f); }
+            Route w = c.route; fast = Mathf.MoveTowards(fast, asleep && !NetSession.Playing ? 7f : 1f, dt * 4f); int n = Mathf.CeilToInt(fast); for (int i = 0; i < n; i++) Move(c, dt * fast / n); if (w.Air && w.Alt > 120f && !cuffed) { float b = Mathf.PerlinNoise(Time.time * 0.7f, 3f); if (b > 0.72f) Shake((b - 0.72f) * 0.10f); }
             if (w.s > w.liftAt - 620f && w.s < w.liftAt && w.now > 25f) Shake(0.018f); if (said == 0 && w.s > w.liftAt - 900f) { said = 1; Subtitles.Say("Kaptan", "Kabin ekibi, kalkışa hazır olun.", new Color(0.6f, 0.9f, 1f)); Play("kemer", 0.7f); } else if (said == 1 && w.s > w.liftAt + 1500f) { said = 2; belt = false; Play("kemer", 0.7f); Subtitles.Say("Kaptan", flight.kind == 0 ? "Kemer ikaz ışıkları söndü. Sağınızda NOMI City'nin merkezi, solunuzda dağlar. İyi seyirler!" : "Kemer ikaz ışıkları söndü. " + flight.to + " yolundayız, ikramımız birazdan geliyor.", new Color(0.6f, 0.9f, 1f)); }
             else if (said == 2 && flight.kind != 0 && w.landAt - w.s < 3800f && later == null) { said = 9; StartCoroutine(Away(flight.kind)); return; } else if (said == 2 && w.landAt - w.s < 2300f) { said = 3; belt = true; asleep = false; Play("kemer", 0.8f); Subtitles.Say("Hostes", "İnişe geçiyoruz. Koltuklar dik, masalar kapalı, kemerler bağlı lütfen."); if (state == 5) G.Notify("İniş başladı: koltuğuna otur.", UITheme.Amber); }
             else if (said == 3 && w.s > w.landAt) { said = 4; Shake(0.16f); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Land, 0.8f); Calls(3f, () => { Play("alkis", 0.6f); Subtitles.Say("Yolcular", Pick("Bravo kaptan! Eline sağlık!", "Alkış! Pamuk gibi indik.", "Oh be, çok şükür!")); }); } else if (said == 4 && w.End) { said = 5; belt = false; asleep = false; Play("kemer", 0.8f); if (cuffed) { Jail(); return; } Subtitles.Say("Hostes", "NOMI City'ye hoş geldiniz. Ön kapıdan inebilirsiniz, iyi günler!"); }
@@ -701,8 +730,9 @@ namespace ViceCity
         int made;
         void People(Craft c, float dt)
         {
-            Plane p = c.p; Vector3 l = anchor.localPosition; made = 0; bool show = !outside; for (int i = 0; i < 3; i++) { lamps[i].enabled = show; float b = 9f, x = 0f; for (int j = 0; j + 3 < p.koridor.Length; j += 4) if (Mathf.Abs(p.koridor[j + 3] - l.y) < 0.9f && Mathf.Abs(-p.koridor[j] - l.x) < b) { b = Mathf.Abs(-p.koridor[j] - l.x); x = -p.koridor[j]; } lamps[i].transform.localPosition = new Vector3(x, FloorAt(l) + 1.75f, l.z + (i - 1) * 4.6f + 1.5f); } for (int i = 0; i < p.Seats; i++)
+            Plane p = c.p; Vector3 l = anchor.localPosition; made = 0; bool show = !outside; for (int i = 0; i < 3; i++) { lamps[i].enabled = show; float b = 9f, x = 0f; for (int j = 0; j + 3 < p.koridor.Length; j += 4) if (Mathf.Abs(p.koridor[j + 3] - l.y) < 0.9f && Mathf.Abs(-p.koridor[j] - l.x) < b) { b = Mathf.Abs(-p.koridor[j] - l.x); x = -p.koridor[j]; } lamps[i].transform.localPosition = new Vector3(x, FloorAt(l) + 1.75f, l.z + (i - 1) * 4.6f + 1.5f); } bool net = NetSession.Playing; string nk = net ? "uck:" + flight.gate : ""; for (int i = 0; i < p.Seats; i++)
             {
+                if (net && OnlineFun.Taken(nk, p.SeatAt(i), 0.6f)) { Per f; if (who.TryGetValue(i, out f)) { Kill(f); who.Remove(i); } continue; }
                 if (i == sitIn || i == seat && !wrong || empty.Contains(i)) continue; Vector3 s = p.SeatAt(i); float d = Mathf.Abs(s.z - l.z) + Mathf.Abs(s.y - l.y) * 4f; Per o; who.TryGetValue(i, out o); bool on = show && d < (p.D > 5f ? 6.5f : 9f); if (!on && d > 11f && o != null && o.t != null && i != seat) { Kill(o); continue; } if (!on) { if (o != null && o.t != null && o.t.gameObject.activeSelf != show) o.t.gameObject.SetActive(show); continue; }
                 if (o == null) { o = new Per { seed = 5000 + i * 17 + p.Seats, pose = i % 7 == 3 ? "telefon2" : i % 9 == 4 ? "konus" : "otur" }; if (o.pose == "konus") o.pose = "otur"; who[i] = o; } if (o.t == null) { if (made >= 2) continue; made++; Per q = Body(c.root, s, p.SeatYaw(i), o.pose, o.seed); o.t = q.t; o.h = q.h; } if (!o.t.gameObject.activeSelf) o.t.gameObject.SetActive(true); if (o.h != null) o.h.Live(dt, false);
             }
@@ -737,7 +767,7 @@ namespace ViceCity
         void Update()
         {
             if (!NomiCity.On || G == null || data == null) return; PlayerController pl = P; float dt = Time.deltaTime; if (pl == null || dt <= 0f) return; Camera cam = Camera.main; Vector3 eye = cam != null ? cam.transform.position : pl.transform.position; Masts(eye);
-            if (state >= 5) Aboard(pl, dt, eye); else if (pl.transform.position.z < NomiCity.Offset.z - 1300f) { Doors(pl); Terminal(pl, dt); }
+            Far(dt, eye); if (state >= 5) Aboard(pl, dt, eye); else if (pl.transform.position.z < NomiCity.Offset.z - 1300f) { Doors(pl); Terminal(pl, dt); }
             if (bird != null && bird.root.gameObject.activeSelf) { Move(bird, dt); Hear(bird, bird.route.Air ? 0.9f : bird.route.now > 20f ? 1f : 0.3f, false, eye); } Craft a = air; if (a != null && a.route != null) Hear(a, a.route.Air ? 0.8f : a.route.now > 20f ? 1f : 0.3f, !outside, eye);
             foreach (Craft c in fleet) if (c.goneAt >= 0f && Time.time - c.goneAt > 90f && (c.home - eye).sqrMagnitude > 250f * 250f) { c.goneAt = -1f; c.root.gameObject.SetActive(true); }
         }

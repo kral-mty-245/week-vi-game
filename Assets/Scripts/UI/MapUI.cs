@@ -568,7 +568,7 @@ namespace ViceCity
             {
                 foreach (RemotePlayer rp in NetSession.I.Remotes)
                 {
-                    if (rp == null || !rp.HasState) continue;
+                    if (rp == null || !rp.HasState || OnlineFun.Hidden(rp.Id)) continue;
                     while (friendNames.Count <= used)
                     {
                         Text t = UIFactory.Label(overlay, "FriendName", "", 16, new Color(0.45f, 1f, 0.55f), TextAnchor.MiddleLeft, UITheme.Display);

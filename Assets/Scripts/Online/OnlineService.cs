@@ -340,6 +340,23 @@ namespace ViceCity
             catch (Exception e) { Debug.LogWarning("[Online] game voice: " + e.Message); gameVoice = null; }
         }
 
+        /// <summary>7.7: only the players nearby are heard, or everybody; in cars everybody hears everybody, like a radio.</summary>
+        public static bool NearVoice { get { return PlayerPrefs.GetInt("vc_yakin_ses", 0) == 1; } set { PlayerPrefs.SetInt("vc_yakin_ses", value ? 1 : 0); PlayerPrefs.Save(); } }
+        float hearAt; void Hear()
+        {
+            if (Time.unscaledTime < hearAt || string.IsNullOrEmpty(gameVoice) || NetSession.I == null) return; hearAt = Time.unscaledTime + 0.3f;
+            try
+            {
+                System.Collections.ObjectModel.ReadOnlyCollection<VivoxParticipant> all; if (VivoxService.Instance == null || !VivoxService.Instance.ActiveChannels.TryGetValue(gameVoice, out all)) return; GameManager g = GameManager.I;
+                foreach (VivoxParticipant p in all)
+                {
+                    if (p == null || p.IsSelf) continue; int vol = 0; if (NearVoice && NetSession.Playing && g.Player != null) foreach (RemotePlayer r in NetSession.I.Remotes) if (r != null && r.HasState && (p.DisplayName ?? "").StartsWith(r.DisplayName)) { bool radio = g.InVehicle && r.InCar; float d = Vector3.Distance(r.transform.position, g.Player.transform.position); vol = radio ? 0 : -Mathf.RoundToInt(Mathf.InverseLerp(10f, 60f, d) * 50f); break; }
+                    if (Mathf.Abs(p.LocalVolume - vol) > 1) p.SetLocalVolume(vol);
+                }
+            }
+            catch (Exception e) { hearAt = Time.unscaledTime + 5f; Debug.LogWarning("[Online] yakin ses: " + e.Message); }
+        }
+
         public async void LeaveGameVoice()
         {
             if (string.IsNullOrEmpty(gameVoice)) return;

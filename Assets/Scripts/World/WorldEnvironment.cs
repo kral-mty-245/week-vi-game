@@ -1342,6 +1342,14 @@ namespace ViceCity
             at = p; yaw = 0f; if (I == null || I.lanes.Count == 0) return false; Vector3 q = p - Offset; float best = 1e9f; foreach (Lane l in I.lanes) { if (l.alley) continue; for (int i = 0; i + 1 < l.p.Length; i++) { Vector3 a = l.p[i], d = l.p[i + 1] - a; float x = q.x - a.x, z = q.z - a.z; if (x * x + z * z > 6400f) continue; float k = Mathf.Clamp01((x * d.x + z * d.z) / Mathf.Max(0.001f, d.x * d.x + d.z * d.z)); x -= d.x * k; z -= d.z * k; float m = x * x + z * z; if (m >= best) continue; best = m; at = Offset + a + d * k; yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; } } return best < 1e8f;
         }
         static float Flat2(Vector3 a, Vector3 b) { a.y = b.y = 0f; return (a - b).magnitude; }
+        // ---- the same bus for friends online
+        public static Transform NetBus(string key) { Bus b = I != null && I.transit != null ? I.transit.NetOf(key) : null; return b != null && b.gone <= 0f ? b.root : null; }
+        public static string NetBusKey(Transform seat, out Transform root) { root = null; return I != null && I.transit != null ? I.transit.NetKey(seat, out root) : null; }
+        public static System.Collections.Generic.List<string> NetBuses() { return I != null && I.transit != null ? I.transit.NetAll() : new System.Collections.Generic.List<string>(); }
+        public static string NetBusState(string key) { Bus b = I != null && I.transit != null ? I.transit.NetOf(key) : null; return b != null ? I.transit.NetState(b) : null; }
+        public static void NetBusApply(string key, string[] q) { Bus b = I != null && I.transit != null ? I.transit.NetOf(key) : null; if (b != null && q.Length > 7) I.transit.NetApply(b, q); }
+        /// <summary>The player asked the driver to stop right here.</summary>
+        public static bool NetPull(string key, bool set) { Bus b = I != null && I.transit != null ? I.transit.NetOf(key) : null; if (b == null) return false; if (set) b.pull = true; return b.pull; }
         public static void QaBus(string line, string what) { if (I != null && I.transit != null) I.transit.Qa(line, what); }
 
         class Stop { public bool big; public string ad; public Lane lane; public float s, off; public Vector3 pole, right, fwd; public readonly System.Collections.Generic.List<Line> lines = new System.Collections.Generic.List<Line>(); public readonly System.Collections.Generic.List<Per> wait = new System.Collections.Generic.List<Per>(); public Transform root; public int crowd; }
@@ -1353,7 +1361,7 @@ namespace ViceCity
         class Bus
         {
             public Line l; public Plan p; public Mover m; public Transform root; public int at, next; public bool open; public float door, dwell; public readonly System.Collections.Generic.List<Transform> leaf = new System.Collections.Generic.List<Transform>(); public readonly System.Collections.Generic.List<Vector3> leafAt = new System.Collections.Generic.List<Vector3>();
-            public readonly System.Collections.Generic.List<Vector3> place = new System.Collections.Generic.List<Vector3>(); public readonly System.Collections.Generic.List<float> yaw = new System.Collections.Generic.List<float>(); public int seats; public Per[] who; public Per driver; public AudioSource engine; public bool asked, pull, pulled; public float gone; public Vehicle car; public TextMesh inside;
+            public readonly System.Collections.Generic.List<Vector3> place = new System.Collections.Generic.List<Vector3>(); public readonly System.Collections.Generic.List<float> yaw = new System.Collections.Generic.List<float>(); public int seats; public Per[] who; public Per driver; public AudioSource engine; public bool asked, pull, pulled; public float gone, fix; public string key = ""; public Vehicle car; public TextMesh inside;
             public readonly System.Collections.Generic.List<Per> walkers = new System.Collections.Generic.List<Per>();
             public Stop Goal { get { return l.stops[next]; } }
             /// <summary>The next lane of the line.</summary>
@@ -1438,7 +1446,7 @@ c.Clear(p, f, s.right, kerb); return s;
                 for (int i = 0; i + 3 < p.koltuk.Length; i += 4) { b.place.Add(new Vector3(-p.koltuk[i], p.koltuk[i + 2] + 0.02f, -p.koltuk[i + 1] + 0.02f)); b.yaw.Add(-p.koltuk[i + 3]); } b.seats = b.place.Count; for (int i = 0; i + 3 < p.ayakta.Length; i += 4) { b.place.Add(new Vector3(-p.ayakta[i], p.ayakta[i + 2] + 0.01f, -p.ayakta[i + 1])); b.yaw.Add(-p.ayakta[i + 3] * Mathf.Rad2Deg); }
                 b.who = new Per[b.place.Count]; for (int i = 0; i < b.who.Length; i++) if (r.NextDouble() < (i < b.seats ? 0.86 : 0.5)) b.who[i] = New(i, b); b.driver = New(-1, b); b.driver.pose = "sofor";
                 b.engine = b.root.gameObject.AddComponent<AudioSource>(); b.engine.clip = Sound("motor"); b.engine.loop = true; b.engine.spatialBlend = 1f; b.engine.minDistance = 5f; b.engine.maxDistance = 60f; b.engine.rolloffMode = AudioRolloffMode.Linear; b.engine.dopplerLevel = 0f; b.engine.playOnAwake = false; b.engine.outputAudioMixerGroup = null;
-                b.next = n * l.stops.Count / 2; b.at = (l.at[b.next] + l.way.Count - 1) % l.way.Count; for (int k = 0; k < l.way.Count; k++) { if (Put(b, l.way[b.at].len * 0.35f)) break; b.at = (b.at + l.way.Count - 1) % l.way.Count; } c.flow.Add(m); c.movers.Add(m); buses.Add(b);
+                b.next = n * l.stops.Count / 2; b.at = (l.at[b.next] + l.way.Count - 1) % l.way.Count; for (int k = 0; k < l.way.Count; k++) { if (Put(b, l.way[b.at].len * 0.35f)) break; b.at = (b.at + l.way.Count - 1) % l.way.Count; } c.flow.Add(m); c.movers.Add(m); b.key = "otb:" + buses.Count; buses.Add(b);
             }
             Per New(int place, Bus b) { return new Per { seed = seed++, place = place, pose = place >= b.seats ? r.Next(3) == 0 ? "telefon" : "tut" : r.Next(6) == 0 ? "telefon2" : "otur" }; }
             /// <summary>Puts the bus on the lane l.way[at] at a free place.</summary>
@@ -1455,8 +1463,22 @@ c.Clear(p, f, s.right, kerb); return s;
             }
             /// <summary>Called after the city itself, so that the line at the bottom of the screen stays.</summary>
             public void Late() { PlayerController pl = GameManager.I != null ? GameManager.I.Player : null; if (pl != null && my == null && buses.Count > 0 && Time.deltaTime > 0f) AtStop(pl, Time.deltaTime); }
+            public Bus NetOf(string key) { foreach (Bus b in buses) if (b.key == key) return b; return null; }
+            public string NetKey(Transform seat, out Transform root) { root = null; if (my == null || seat != anchor) return null; root = my.root; return my.key; }
+            public System.Collections.Generic.List<string> NetAll() { System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>(); foreach (Bus b in buses) if (b.gone <= 0f) l.Add(b.key); return l; }
+            public string NetState(Bus b) { Mover m = b.m; if (b.gone > 0f || m.lane == null) return null; return b.at + "|" + OnlineFun.F(m.s) + "|" + OnlineFun.F(m.v) + "|" + b.next + "|" + ((b.open ? 1 : 0) + (b.pull ? 2 : 0) + (m.lane.turn != null ? 8 : 0)) + "|" + OnlineFun.F(b.dwell); }
+            public void NetApply(Bus b, string[] q)
+            {
+                Mover m = b.m; int n = b.l.way.Count, at = (int)OnlineFun.N0(q[2]), nx = (int)OnlineFun.N0(q[5]), fl = (int)OnlineFun.N0(q[6]); float s = OnlineFun.N0(q[3]), sp = OnlineFun.N0(q[4]), dw = OnlineFun.N0(q[7]); if (b.gone > 0f || m.lane == null || at < 0 || at >= n || nx < 0 || nx >= b.l.stops.Count) return;
+                if ((fl & 2) != 0) b.pull = true; if (b.open) { if ((fl & 1) != 0) b.dwell = dw; else if (sp > 1f && b.dwell > 0.6f) b.dwell = 0.4f; } if ((fl & 8) != 0 || m.lane.turn != null) return;
+                float e; if (at == b.at) e = s + sp * 0.12f - m.s; else { e = 1e9f; float d = m.lane.len - m.s; int i = b.at; for (int k = 0; k < 4; k++) { i = (i + 1) % n; d += 14f; if (i == at) { e = d + s; break; } d += b.l.way[i].len; } d = m.s; i = b.at; for (int k = 0; k < 4 && e > 1e8f; k++) { i = (i + n - 1) % n; Lane w = b.l.way[i]; d += 14f; if (i == at) { e = -(d + w.len - s); break; } d += w.len; } }
+                if (Mathf.Abs(e) > 45f) { if (b.open) return; int a0 = b.at, n0 = b.next; b.at = at; b.next = nx; if (!Put(b, Mathf.Clamp(s, 0f, b.l.way[at].len - 1f))) { b.at = a0; b.next = n0; } else { m.v = sp; b.fix = 0f; } return; }
+                if (at != b.at) return; b.fix = Mathf.Abs(e) < 0.4f ? 0f : e; if (!b.open && b.door <= 0.02f && b.dwell <= 0f) b.next = nx;
+            }
             void Run(Bus b, float dt, Vector3 eye, Vector3 me)
             {
+                if (b.fix != 0f && b.m.lane != null && !b.open) { float k = b.fix * Mathf.Min(1f, dt * 2.5f); b.m.s = Mathf.Clamp(b.m.s + k, 0f, b.m.lane.len - 0.3f); b.fix -= k; }
+                if (NetSession.Playing && OnlineFun.With(b.key).Count > 0) for (int i = 0; i < b.who.Length; i++) { Per p = b.who[i]; if (p != null && p != mark && OnlineFun.Taken(b.key, b.place[i])) { b.walkers.Remove(p); Kill(p); b.who[i] = null; } }
                 if (b.gone > 0f) { if (Time.time - b.gone > 20f && (b.car == null || (b.car.transform.position - me).magnitude > 260f)) Again(b); return; }
                 if (b.pull && b.m.v < 0.25f && !b.open && b.door <= 0.02f && b.m.lane != null && b.m.lane.turn == null) { b.open = b.pulled = true; b.dwell = 7f; Play(b, "hava", 0.7f); }
                 if (b == my || b == called) { Mover q = b.m; if (q.lane != null && q.lane.turn == null && q.lane.len - q.s < 75f && !(b.HereStop && q.s < b.Goal.s - 1f)) { Cross x = c.crosses[q.lane.to]; if (x.kind == 1 && (x.prio == q.lane.gate || Time.time > x.prioTill)) { x.prio = q.lane.gate; x.prioTill = Time.time + 0.6f; } } }
@@ -1523,7 +1545,7 @@ c.Clear(p, f, s.right, kerb); return s;
                 {
                     boardAt = Time.time + 1f; board = "DURAK  " + s.ad; foreach (Line l in s.lines) { float best = 1e9f; foreach (Bus b in buses) if (b.l == l) best = Mathf.Min(best, Far(b, s)); float sec = best / 7.5f; board += "   ·   " + l.no + "  " + (sec < 25f ? "geliyor" : Mathf.Max(1, Mathf.CeilToInt(sec / 60f)) + " dk"); }
                     // nobody has to wait long: a bus that nobody sees turns up a few streets before the stop
-                    bool soon = false; foreach (Bus b in buses) if (s.lines.Contains(b.l) && Far(b, s) < 260f) { soon = true; if (called == null || Far(called, s) > 260f) called = b; } if (!soon && hold > 3f) { Line l = s.lines[r.Next(s.lines.Count)]; foreach (Bus b in buses) if (b.l == l && Bring(b, s, me)) { called = b; break; } }
+                    bool soon = false; foreach (Bus b in buses) if (s.lines.Contains(b.l) && Far(b, s) < 260f) { soon = true; if (called == null || Far(called, s) > 260f) called = b; } if (!soon && hold > 3f) { Line l = s.lines[r.Next(s.lines.Count)]; foreach (Bus b in buses) if (b.l == l && (!NetSession.Playing || OnlineFun.With(b.key).Count == 0) && Bring(b, s, me)) { called = b; OnlineFun.Claim(b.key); break; } }
                 }
                 GameManager.I.Hud.SetPrompt(board);
             }
@@ -1557,13 +1579,20 @@ c.Clear(p, f, s.right, kerb); return s;
             static string Pick(params string[] a) { return a[UnityEngine.Random.Range(0, a.Length)]; }
             System.Action later; float laterAt; void Calls(float sec, System.Action a) { later = a; laterAt = Time.time + sec; }
 
+            /// <summary>Online: nobody stands inside a friend, the next free bit of the aisle is taken.</summary>
+            void Aside()
+            {
+                if (!NetSession.Playing || !OnlineFun.Taken(my.key, anchor.localPosition, 0.6f)) return; float q = 1e9f; Vector3 to = Vector3.zero;
+                for (int i = 0; i < my.seats; i++) { Vector3 p = new Vector3(0f, my.Floor, my.place[i].z); float d = Mathf.Abs(p.z - anchor.localPosition.z); if (d < 0.6f || d >= q || OnlineFun.Taken(my.key, p, 0.6f)) continue; q = d; to = p; }
+                if (q < 1e8f) GoTo(to, () => { });
+            }
             void Place(bool quiet)
             {
-                Stand(); if (!quiet && my.Free(true) == 0) Subtitles.Say("Şoför", Pick("Arkaya doğru ilerleyelim beyler, arkalar boş!", "İlerleyelim, kapıda durmayalım!"));   // stands and walks about freely; [R] takes a seat
+                Stand(); Aside(); if (!quiet && my.Free(true) == 0) Subtitles.Say("Şoför", Pick("Arkaya doğru ilerleyelim beyler, arkalar boş!", "İlerleyelim, kapıda durmayalım!"));   // stands and walks about freely; [R] takes a seat
             }
             void Seat(bool back)
             {
-                int best = -1; float q = 1e9f; for (int i = 0; i < my.seats; i++) if (my.who[i] == null) { float d = back ? my.place[i].z : Mathf.Abs(my.place[i].z - anchor.localPosition.z) + (Mathf.Abs(my.place[i].x) > 0.7f ? 0f : 0.3f); if (d < q) { q = d; best = i; } } if (best < 0) { Stand(); return; }
+                int best = -1; float q = 1e9f; for (int i = 0; i < my.seats; i++) if (my.who[i] == null && !OnlineFun.Taken(my.key, my.place[i])) { float d = back ? my.place[i].z : Mathf.Abs(my.place[i].z - anchor.localPosition.z) + (Mathf.Abs(my.place[i].x) > 0.7f ? 0f : 0.3f); if (d < q) { q = d; best = i; } } if (best < 0) { Stand(); return; }
                 later = null; Free(); up = false; mySeat = best; myStand = -1; my.who[best] = mark = new Per(); int s = best; GoTo(my.place[best], () => { anchor.localRotation = Quaternion.Euler(0f, my.yaw[s], 0f); anchor.localPosition = my.place[s] + Vector3.up * 0.06f; GameManager.I.Player.FunWalk = -1f; CameraRig.RideEye = 1.22f; if (my.l.mini && !paid) Fare(); });
             }
             void Free() { if (mySeat >= 0 && my.who[mySeat] == mark) my.who[mySeat] = null; if (myStand >= 0 && my.who[myStand] == mark) my.who[myStand] = null; mark = null; }

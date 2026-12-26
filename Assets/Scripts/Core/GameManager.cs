@@ -358,7 +358,7 @@ namespace ViceCity
         public void SetWanted(int stars, bool report = true)
         {
             int old = Wanted;
-            if (Cheats.NeverWanted) stars = 0;   // robberies, missions and the police themselves all come through here
+            if (Cheats.NeverWanted || OnlineFun.NoHarm) stars = 0;   // robberies, missions and the police themselves all come through here
             Wanted = Mathf.Clamp(stars, 0, 5);
             wantedDecayTimer = 0f;
             if (Wanted <= 0) heat = 0f;
@@ -549,7 +549,7 @@ namespace ViceCity
 
         public void ReportCrime(int stars, string reason = null)
         {
-            if (Phase != GamePhase.Playing || Cheats.NeverWanted) return;
+            if (Phase != GamePhase.Playing || Cheats.NeverWanted || OnlineFun.NoHarm) return;   // 7.7: a game between friends has no police
             TraceLog("[Crime] stars=" + stars + " reason=" + reason + " wanted=" + Wanted);
             Justice.AddProfile(stars >= 2 ? -4f : -1.5f, null);
             if (stars >= 2 && UnityEngine.Random.value < 0.5f) SocialFeed.AboutPlayer("Şu an sokakta olay var! " + (string.IsNullOrEmpty(reason) ? "Biri ortalığı karıştırdı" : reason) + " #vicecity");
@@ -559,7 +559,7 @@ namespace ViceCity
 
         public void DamagePlayer(float amount, string source = null)
         {
-            if (GodMode || Phase != GamePhase.Playing) return;
+            if (GodMode || OnlineFun.NoHarm || Phase != GamePhase.Playing) return;
             TraceLog("[Damage] " + amount + " src=" + source + " hp=" + Health);
             PadSupport.Rumble(Mathf.Clamp01(amount / 40f) + 0.2f, 0.3f, 0.18f);
             LastDamageSource = source;

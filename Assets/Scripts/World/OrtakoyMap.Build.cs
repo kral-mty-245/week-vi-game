@@ -29,12 +29,19 @@ namespace ViceCity
             Vector3 n = Vector3.Cross(b - a, c - a);
             if (Vector3.Dot(n, outward) < 0f) { Vector3 s = b; b = c; c = s; Vector2 q = ub; ub = uc; uc = q; n = -n; }
             n.Normalize();
-            int i = m.v.Count;
+            int i = m.v.Count; made += 3;
             m.v.Add(a); m.v.Add(b); m.v.Add(c); m.n.Add(n); m.n.Add(n); m.n.Add(n); m.uv.Add(ua); m.uv.Add(ub); m.uv.Add(uc);
             m.t.Add(i); m.t.Add(i + 1); m.t.Add(i + 2);
         }
         static void Quad(Part m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 u0, Vector2 u1, Vector3 outward)
         {
+            Vector3 n = Vector3.Cross(b - a, c - a), k = Vector3.Cross(c - a, d - a);
+            if (Vector3.Dot(n, k) > 0.9995f * n.magnitude * k.magnitude && n.sqrMagnitude > 1e-12f && k.sqrMagnitude > 1e-12f)   // flat: four corners do instead of six
+            {
+                bool turn = Vector3.Dot(n, outward) < 0f; if (turn) n = -n; n.Normalize(); int i = m.v.Count; made += 4;
+                m.v.Add(a); m.v.Add(b); m.v.Add(c); m.v.Add(d); m.n.Add(n); m.n.Add(n); m.n.Add(n); m.n.Add(n); m.uv.Add(u0); m.uv.Add(new Vector2(u1.x, u0.y)); m.uv.Add(u1); m.uv.Add(new Vector2(u0.x, u1.y));
+                m.t.Add(i); m.t.Add(turn ? i + 2 : i + 1); m.t.Add(turn ? i + 1 : i + 2); m.t.Add(i); m.t.Add(turn ? i + 3 : i + 2); m.t.Add(turn ? i + 2 : i + 3); return;
+            }
             Tri(m, a, b, c, u0, new Vector2(u1.x, u0.y), u1, outward);
             Tri(m, a, c, d, u0, u1, new Vector2(u0.x, u1.y), outward);
         }
@@ -104,6 +111,10 @@ namespace ViceCity
             }
             I.building = null;
         }
+        /// <summary>Corners waiting in the lists. The whole district at once took 2 GB on the way: phones and boards turn every piece into its mesh as soon as it is big enough.</summary>
+        static long made; bool Full { get { return GInput.Light && made > 900000; } }
+        /// <summary>7.7: phones and boards get simple balconies, plain ledges and fewer, simpler trees (37 million corners were 1 GB of graphics memory).</summary>
+        static bool Slim { get { return GInput.Light; } }
         IEnumerator building; int stepAt; string stepName = ""; float sliceAt, stepStart;
         /// <summary>True when the current slice has used its time.</summary>
         bool Rest { get { if (Time.realtimeSinceStartup - sliceAt < 0.03f) return false; sliceAt = Time.realtimeSinceStartup; return true; } }
@@ -121,33 +132,38 @@ namespace ViceCity
             Step("boyalar"); yield return null; Materials(); yield return null; AirportMaterials(); WinterMaterials();
             root = new GameObject("Ortakoy").transform;
             root.position = Offset;
-            Step("zemin"); yield return null; e = Terrain(); while (e.MoveNext()) yield return null;
-            Step("yollar"); yield return null; e = Roads(); while (e.MoveNext()) yield return null; Quay();
+            made = 0; corners = solids = 0; weight.Clear(); Step("zemin"); yield return null; e = Terrain(); while (e.MoveNext()) yield return null;
+            Step("yollar"); yield return null; e = Roads(); while (e.MoveNext()) yield return null; Quay(); if (Full) { e = Flush(); while (e.MoveNext()) yield return null; }
             Step("evler"); yield return null; e = Houses(); while (e.MoveNext()) yield return null;
+            if (Full) { e = Flush(); while (e.MoveNext()) yield return null; }
             Step("okullar"); yield return null; Schools(); Step("cami"); yield return null; Mosque(); Step("köprü"); yield return null; Bridge();
             Step("ağaçlar"); yield return null; e = Greenery(); while (e.MoveNext()) yield return null;
+            if (Full) { e = Flush(); while (e.MoveNext()) yield return null; }
             Step("meydan"); yield return null; Square(); Step("parklar"); yield return null; Parks(); yield return null; Tesrifatci(); Step("çevre yolu"); yield return null; Decks(); yield return null; FarLand();
             Step("havalimanı"); yield return null; Airport();
             Step("parçalar birleşiyor"); yield return null; e = Flush(); while (e.MoveNext()) yield return null;
             Step("tekneler"); yield return null; Boats(); StreetPlates(); yield return null; Edges(); Roadworks(); yield return null; ParkProps(); RoadSigns(); yield return null; AirportStart();
+            e = Flush(); while (e.MoveNext()) yield return null;   // the frames of the motorway signs
             Physics.SyncTransforms(); Step("dükkanlar"); yield return null;
             foreach (Spot s in spots) { AddSpot(s); if (Rest) yield return null; }
             Step("son"); yield return null;
             foreach (Transform t in root.GetComponentsInChildren<Transform>()) if (t.gameObject.layer == 0 && t.name != "Mesh" && t.GetComponent<Renderer>() != null) t.gameObject.layer = CityGenerator.SmallPropLayer;
             built = true;
-            Debug.Log("[Ortakoy] built in " + (Time.realtimeSinceStartup - t0).ToString("0.0") + "s houses=" + houses.Count + " roads=" + roads.Count + " nodes=" + nodes.Count + " shops=" + spots.Count + " trees=" + trees.Length + " meshes=" + parts.Count);
-            parts.Clear(); Step("");
+            Debug.Log("[Ortakoy] built in " + (Time.realtimeSinceStartup - t0).ToString("0.0") + "s houses=" + houses.Count + " roads=" + roads.Count + " nodes=" + nodes.Count + " shops=" + spots.Count + " trees=" + trees.Length + " meshes=" + culls.Count);
+            Weigh(); Step("");
         }
 
         static readonly string[] Floors = { "grass", "pave", "road", "cobble", "walk", "sand", "rubber", "rubber2", "soil", "apFloor", "apron" };
+        long corners, solids; readonly Dictionary<string, long> weight = new Dictionary<string, long>();
+        void Weigh() { List<KeyValuePair<string, long>> l = new List<KeyValuePair<string, long>>(weight); l.Sort((a, b) => b.Value.CompareTo(a.Value)); string s = ""; for (int i = 0; i < 9 && i < l.Count; i++) s += " " + l[i].Key + "=" + l[i].Value / 1000 + "k"; Debug.Log("[Ortakoy] kose " + corners + " carpisma ucgeni " + solids + " :" + s); }
         IEnumerator Flush()
         {
-            int done = 0; long verts = 0, solid = 0;
+            int done = 0;
             foreach (KeyValuePair<string, Part> kv in parts)
             {
                 if (kv.Value.t.Count == 0) continue;
                 if (Rest) yield return null;
-                verts += kv.Value.v.Count; if (kv.Key.Contains("|1|")) solid += kv.Value.t.Count / 3;
+                corners += kv.Value.v.Count; if (kv.Key.Contains("|1|")) solids += kv.Value.t.Count / 3; string mk = kv.Key.Substring(0, kv.Key.IndexOf('|')); long mw; weight.TryGetValue(mk, out mw); weight[mk] = mw + kv.Value.v.Count;
                 string[] k = kv.Key.Split('|');
                 Mesh mesh = new Mesh { name = "Ortakoy_" + k[0], indexFormat = kv.Value.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.SetVertices(kv.Value.v); mesh.SetNormals(kv.Value.n); mesh.SetUVs(0, kv.Value.uv); mesh.SetTriangles(kv.Value.t, 0);
@@ -164,7 +180,7 @@ namespace ViceCity
                 kv.Value.Free(); if (GInput.Mobile && !SmartBoard.On && k[1] != "1") mesh.UploadMeshData(true);
                 if (GInput.Light && ++done % 600 == 0) System.GC.Collect();
             }
-            Debug.Log("[Ortakoy] kose " + verts + " carpisma ucgeni " + solid);
+            parts.Clear(); made = 0; if (GInput.Light) System.GC.Collect();
         }
 
         // ---------------------------------------------------------------- materials
@@ -423,9 +439,10 @@ namespace ViceCity
         IEnumerator Houses()
         {
             int id = 0;
-            foreach (House h in houses)
+            List<House> all = houses; if (GInput.Light) { all = new List<House>(houses); all.Sort((a, b) => { int k = Mathf.FloorToInt(a.p[0].x / Chunk).CompareTo(Mathf.FloorToInt(b.p[0].x / Chunk)); if (k == 0) k = Mathf.FloorToInt(a.p[0].y / Chunk).CompareTo(Mathf.FloorToInt(b.p[0].y / Chunk)); if (k == 0) k = a.p[0].x.CompareTo(b.p[0].x); return k != 0 ? k : a.p[0].y.CompareTo(b.p[0].y); }); }
+            foreach (House h in all)
             {
-                id++; if (Rest) yield return null;
+                id++; if (Rest) yield return null; if (Full) { IEnumerator e = Flush(); while (e.MoveNext()) yield return null; }
                 if (h.kind == 1 || h.name == TesrifatciName || IsSchool(h)) continue;
                 if (h.kind == 4) { Kosk(h); continue; }
                 int n = h.p.Length; float lo = 1e9f, hi = -1e9f, sum = 0f; Vector2 cen = Vector2.zero;
@@ -449,7 +466,8 @@ namespace ViceCity
                     if (lo - 0.8f < bas) Quad(pl, V(a, lo - 1f), V(b, lo - 1f), V(b, bas), V(a, bas), Vector2.zero, Vector2.one, on);
                     if ((h.mask & (1 << Mathf.Min(i, 30))) == 0 || len < 4f || h.kind == 2) continue;
                     // cornice, and iron balconies on some fronts
-                    OBox(M("white", c, false), V((a + b) * 0.5f + o * 0.12f, top - 0.1f), V(d * (len * 0.5f + 0.1f), 0f), Vector3.up * 0.13f, on * 0.16f);
+                    if (Slim) Quad(M("white", c, false), V(a + o * 0.1f, top - 0.24f), V(b + o * 0.1f, top - 0.24f), V(b + o * 0.1f, top + 0.03f), V(a + o * 0.1f, top + 0.03f), Vector2.zero, Vector2.one, on);
+                    else OBox(M("white", c, false), V((a + b) * 0.5f + o * 0.12f, top - 0.1f), V(d * (len * 0.5f + 0.1f), 0f), Vector3.up * 0.13f, on * 0.16f);
                     // street door
                     if (len > 5f && i % 2 == id % 2 && AlleyWall(h.p) == null)
                     {
@@ -580,9 +598,9 @@ namespace ViceCity
         }
         IEnumerator Greenery()
         {
-            foreach (Vector2 t in trees)
+            int nth = 0; foreach (Vector2 t in trees)
             {
-                if (Rest) yield return null;
+                if (Rest) yield return null; if (Full) { IEnumerator e = Flush(); while (e.MoveNext()) yield return null; } if (Slim && nth++ % 5 > 2) continue;
                 if (Occupied(t, 0.9f)) continue;
                 Vector3 g = On(t, 0f); float s = R(0.8f, 1.3f); int k = rnd.Next(10);
                 if (k == 0)   // cypress
@@ -592,7 +610,7 @@ namespace ViceCity
                     Lathe(M("leaf2", g, false), g, new[] { new Vector2(0.2f, 0.7f), new Vector2(1.1f * s, 2.4f * s), new Vector2(0.8f * s, 6f * s), new Vector2(0f, 10f * s) }, 7); continue;
                 }
                 Box(M("trunk", g, true), g + Vector3.up * 1.6f * s, new Vector3(0.36f * s, 3.6f * s, 0.36f * s), R(0f, 90f));
-                string l = k < 5 ? "leaf0" : "leaf1";
+                string l = k < 5 ? "leaf0" : "leaf1"; if (Slim) { Blob(l, g, g + Vector3.up * 5f * s, 2.7f * s); continue; }
                 Blob(l, g, g + Vector3.up * 4.9f * s, 2.3f * s); Blob(l, g, g + new Vector3(R(-1.4f, 1.4f), 4.1f * s, R(-1.4f, 1.4f)), 1.6f * s); Blob(l, g, g + new Vector3(R(-1.2f, 1.2f), 6.1f * s, R(-1.2f, 1.2f)), 1.5f * s);
             }
         }

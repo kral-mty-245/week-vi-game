@@ -92,7 +92,7 @@ namespace ViceCity
         SessionOptions Options(bool priv = false)
         {
             string me = OnlineService.I != null && !string.IsNullOrEmpty(OnlineService.I.MyName) ? OnlineService.I.MyName : "Oyuncu";
-            return new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = priv, Name = me.Split('#')[0] + " şehri" }.WithRelayNetwork();
+            return new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = priv, SessionProperties = Card(), Name = me.Split('#')[0] + " şehri" }.WithRelayNetwork();
         }
 
         public void QuickPlay() { Run("Oyun aranıyor...", async () => await MultiplayerService.Instance.MatchmakeSessionAsync(new QuickJoinOptions { CreateSession = true, Timeout = TimeSpan.FromSeconds(6) }, Options())); }
@@ -136,6 +136,7 @@ namespace ViceCity
 
         public async void Leave()
         {
+            moveNo++; if (moving) { moving = false; SetStatus(State.None, "Oyundan ayrıldın"); }
             if (session == null && Status != State.InSession) return;
             ISession s = session;
             session = null;
@@ -150,8 +151,8 @@ namespace ViceCity
 
         void Hook(ISession s)
         {
-            s.RemovedFromSession += () => Ended("Oyundan çıkarıldın");
-            s.Deleted += () => Ended("Oyun kapandı (kurucu ayrıldı)");
+            s.RemovedFromSession += () => { if (nm != null && nm.IsConnectedClient) Ended("Oyundan çıkarıldın"); else Lost("Bağlantı koptu"); };
+            s.Deleted += () => Lost("Oyun kapandı (kurucu ayrıldı)");
             s.PlayerJoined += _ => Changed?.Invoke();
             s.PlayerHasLeft += _ => Changed?.Invoke();
         }
@@ -167,7 +168,7 @@ namespace ViceCity
             if (GameManager.I != null) GameManager.I.Notify("ONLINE  " + why, UITheme.Amber);
         }
 
-        void OnApplicationQuit() { if (session != null) { try { session.LeaveAsync(); } catch (Exception) { } } }
+        void OnApplicationQuit() { quitting = true; if (session != null) { try { session.LeaveAsync(); } catch (Exception) { } } }
 
         // ------------------------------------------------------------------ netcode plumbing
 
@@ -212,7 +213,7 @@ namespace ViceCity
             cm.RegisterNamedMessageHandler(MsgPlayFwd, OnPlayFwd);
             cm.RegisterNamedMessageHandler(MsgWorld, OnWorld);
             cm.RegisterNamedMessageHandler(MsgWorldFwd, OnWorldFwd);
-            RegisterSync(cm);
+            RegisterSync(cm); cm.RegisterNamedMessageHandler(MsgFun, OnFun); cm.RegisterNamedMessageHandler(MsgFunFwd, OnFunFwd);
             // the radio stations play on the shared clock: driver and passengers hear the same moment
             AudioManager.RadioClock = () => Now;
             nm.OnClientConnectedCallback += OnClientConnected;
@@ -229,7 +230,7 @@ namespace ViceCity
                     var cm = nm.CustomMessagingManager;
                     if (cm != null)
                     {
-                        foreach (string n in new[] { MsgState, MsgStateFwd, MsgHello, MsgRoster, MsgBye, MsgHit, MsgHitFwd, MsgTod, MsgGo, MsgTv, MsgTvFwd, MsgAdm, MsgAdmFwd, MsgWorld, MsgWorldFwd, MsgPlay, MsgPlayFwd })
+                        foreach (string n in new[] { MsgState, MsgStateFwd, MsgHello, MsgRoster, MsgBye, MsgHit, MsgHitFwd, MsgTod, MsgGo, MsgTv, MsgTvFwd, MsgAdm, MsgAdmFwd, MsgWorld, MsgWorldFwd, MsgPlay, MsgPlayFwd, MsgFun, MsgFunFwd })
                             cm.UnregisterNamedMessageHandler(n);
                         foreach (string n in SyncMsgs) cm.UnregisterNamedMessageHandler(n);
                     }
@@ -265,7 +266,7 @@ namespace ViceCity
         {
             if (nm != null && !nm.IsServer && (id == Me || id == NetworkManager.ServerClientId))
             {
-                Ended("Bağlantı koptu");
+                Lost("Bağlantı koptu");
                 return;
             }
             RemoveRemote(id);
@@ -286,7 +287,7 @@ namespace ViceCity
             Hello h = new Hello { name = OnlineService.I != null ? OnlineService.I.MyName : "Oyuncu", shirt = MyShirt(), ver = GameData.Version, look = lookSent = Outfit.Mine };
             if (nm.IsServer)
             {
-                if (!flatOf.ContainsKey(Me)) flatOf[Me] = FreeFlat();
+                if (!flatOf.ContainsKey(Me)) flatOf[Me] = keepFlat >= 0 ? keepFlat : FreeFlat(); keepFlat = -1;
                 h.flat = flatOf[Me]; MyFlat = h.flat;
                 hellos[Me] = h;
                 foreach (ulong c in nm.ConnectedClientsIds) if (c != Me) SendRoster(Me, h, c);
@@ -310,7 +311,7 @@ namespace ViceCity
             if (!nm.IsServer) return;
             r.ReadValueSafe(out string name);
             r.ReadValueSafe(out uint shirt); string ver = ReadVer(r), look = ReadVer(r); bool again = hellos.ContainsKey(sender);
-            if (!flatOf.ContainsKey(sender)) flatOf[sender] = FreeFlat();
+            if (!flatOf.ContainsKey(sender)) flatOf[sender] = FlatFor(Trim(name));
             Hello h = new Hello { name = Trim(name), shirt = Unpack(shirt), flat = flatOf[sender], ver = ver, look = look };
             hellos[sender] = h;
             Remote(sender).SetIdentity(h.name, h.shirt); Remote(sender).Dress(look);
@@ -434,14 +435,14 @@ namespace ViceCity
             if (Status == State.InSession && nm != null && !nm.IsListening && session != null)
             {
                 // the netcode side died under us (host quit, network lost)
-                Ended("Bağlantı koptu");
+                Lost("Bağlantı koptu");
                 return;
             }
             if (!Live) return;
             TickSync(); WatchLook();
             if (nm.IsServer)
             {
-                todTimer -= Time.unscaledDeltaTime;
+                TickCard(); todTimer -= Time.unscaledDeltaTime;
                 if (todTimer <= 0f) { todTimer = 3f; foreach (ulong c in nm.ConnectedClientsIds) if (c != Me) SendTodTo(c); }
             }
             sendTimer -= Time.unscaledDeltaTime;
@@ -593,7 +594,7 @@ namespace ViceCity
         {
             if (!Live || GameStarted) return;
             if (!nm.IsServer) { SetStatus(Status, "Oyunu kurucu başlatır"); return; }
-            GameStarted = true;
+            GameStarted = true; OnlineFun.LobbyReset();
             foreach (ulong c in nm.ConnectedClientsIds) if (c != Me) SendGoTo(c);
             Changed?.Invoke();
             OnGameStart?.Invoke();
@@ -832,7 +833,7 @@ namespace ViceCity
                         break;
                     case WorldEv.HeistLoot:
                         g.Notify(who + " soygunu bitirdi: +" + UIFactory.Money(Mathf.RoundToInt(val)) + "  (" + text + ")", UITheme.Good);
-                        if (g.Player != null && (g.Player.transform.position - pos).sqrMagnitude < 80f * 80f)
+                        if (OnlineFun.MyRole == 0 && g.Player != null && (g.Player.transform.position - pos).sqrMagnitude < 80f * 80f)
                         {
                             int share = Mathf.RoundToInt(Mathf.Clamp(val, 0f, 60000f) * 0.5f);
                             g.AddMoney(share, true);
@@ -890,7 +891,7 @@ namespace ViceCity
         {
             GameManager g = GameManager.I;
             if (g == null || g.Phase != GamePhase.Playing) return;
-            string who = remotes.ContainsKey(from) ? remotes[from].DisplayName : "bir oyuncu";
+            if (OnlineFun.NoHarm) return; string who = remotes.ContainsKey(from) ? remotes[from].DisplayName : "bir oyuncu";
             g.DamagePlayer(amount, who);
         }
 

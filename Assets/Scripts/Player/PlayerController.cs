@@ -630,7 +630,7 @@ namespace ViceCity
             if (GameManager.I != null) GameManager.I.Notify(driver.DisplayName + " ile yolculuk · inmek için [E]", UITheme.Cyan);
         }
 
-        void StopRide()
+        public void StopRide()
         {
             RemotePlayer d = RideWith;
             RideWith = null;

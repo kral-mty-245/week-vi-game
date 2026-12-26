@@ -190,6 +190,7 @@ namespace ViceCity
 
             // passenger: sits in a seat of the driver's car (the local player's own car when we are the driver)
             if (last.Has(NetSession.FRide) && UpdateRide()) { UpdateFire(dt); UpdateTag(); return; }
+            if (UpdateFun(dt)) { UpdateTag(); return; }
 
             // a player who stopped sending (pause menu, app in background) just stands still
             // dead reckoning: the sender's own velocity carries the body forward between packets (30 a second), so
@@ -225,6 +226,16 @@ namespace ViceCity
             UpdateFire(dt);
             UpdateTag();
         }
+
+        Transform funRoot; Vector3 funAt; float funYaw;
+        /// <summary>7.7: sits or stands in the same train, bus or aircraft as on that player's own device.</summary>
+        bool UpdateFun(float dt)
+        {
+            Transform root; Vector3 at; float yaw, walk; if (last.Has(NetSession.FCar) || !OnlineFun.Seat(Id, out root, out at, out yaw, out walk)) { funRoot = null; return false; }
+            if (root != funRoot || (at - funAt).sqrMagnitude > 16f) { funRoot = root; funAt = at; funYaw = yaw; } float k = 1f - Mathf.Exp(-9f * dt); funAt = Vector3.Lerp(funAt, at, k); funYaw = Mathf.LerpAngle(funYaw, yaw, k); LateUpdate();
+            body.enabled = false; SetVisible(true); if (rig != null && rig.anim != null) { rig.transform.localPosition = Vector3.zero; rig.transform.localRotation = Quaternion.identity; rig.anim.SetSeated(walk < 0f); rig.anim.SetMove(Mathf.Max(0f, walk), true); rig.anim.SetAiming(false); rig.anim.SetDead(last.Has(NetSession.FDead)); } return true;
+        }
+        void LateUpdate() { if (funRoot == null) return; renderPos = funRoot.TransformPoint(funAt); renderRot = funRoot.rotation * Quaternion.Euler(0f, funYaw, 0f); transform.SetPositionAndRotation(renderPos, renderRot); }
 
         bool UpdateRide()
         {
@@ -303,7 +314,7 @@ namespace ViceCity
             if (cam == null || nameTag == null) return;
             Vector3 to = nameTag.transform.position - cam.transform.position;
             float d = to.magnitude;
-            bool show = d < 160f;
+            bool show = d < 160f && !OnlineFun.Hidden(Id);
             if (tagRenderer.enabled != show) tagRenderer.enabled = show;
             if (!show) return;
             nameTag.transform.position = transform.position + Vector3.up * (InCar ? 2.9f : 2.25f);
@@ -320,7 +331,7 @@ namespace ViceCity
             GameManager g = GameManager.I;
             if (g == null || g.Player == null || source == null) return;
             if (source != g.Player.gameObject && !source.transform.IsChildOf(g.Player.transform)) return;
-            if (NetSession.I == null || IsDead) return;
+            if (NetSession.I == null || IsDead || OnlineFun.NoHarm) return;
             float dmg = amount * (InCar ? 0.35f : 1f);
             NetSession.I.SendHit(Id, dmg);
             VFX.Blood(point, normal);

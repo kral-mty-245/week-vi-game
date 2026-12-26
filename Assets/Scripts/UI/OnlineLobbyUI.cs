@@ -16,7 +16,7 @@ namespace ViceCity
         Text status, players, codeText, inviteText;
         Button linkBtn;
         InputField codeInput;
-        Button startBtn, inviteJoinBtn;
+        Button startBtn, inviteJoinBtn, modeBtn;
         RectTransform friendsList;
         GameObject friendsPanel;
         string inviteCode;
@@ -40,18 +40,20 @@ namespace ViceCity
 
             // left column: actions
             float y = -250;
-            Btn("HIZLI OYUN  ·  açık oyuna katıl, yoksa kur", () => NetSession.Ensure().QuickPlay(), UITheme.Good, y); y -= 76;
-            Btn("YENİ OYUN KUR  ·  arkadaşlarına kod ver", () => NetSession.Ensure().Host(), UITheme.Cyan, y); y -= 76;
-            RectTransform inBox = UIFactory.Rect(root.transform, "CodeBox", new Vector2(0, 1), new Vector2(0, 1), new Vector2(80, y - 62), new Vector2(380, y));
+            Btn("HIZLI OYUN  ·  açık oyuna katıl, yoksa kur", () => NetSession.Ensure().QuickPlay(), UITheme.Good, y); y -= 67;
+            Btn("YENİ OYUN KUR  ·  arkadaşlarına kod ver", () => NetSession.Ensure().Host(), UITheme.Cyan, y); y -= 67;
+            RectTransform inBox = UIFactory.Rect(root.transform, "CodeBox", new Vector2(0, 1), new Vector2(0, 1), new Vector2(80, y - 60), new Vector2(380, y));
             codeInput = UIFactory.Input(inBox, "CodeInput", "KOD", "", 8);
             codeInput.characterValidation = InputField.CharacterValidation.Alphanumeric;
-            RectTransform joinBox = UIFactory.Rect(root.transform, "JoinBox", new Vector2(0, 1), new Vector2(0, 1), new Vector2(392, y - 62), new Vector2(700, y));
+            RectTransform joinBox = UIFactory.Rect(root.transform, "JoinBox", new Vector2(0, 1), new Vector2(0, 1), new Vector2(392, y - 60), new Vector2(700, y));
             UIFactory.Button(joinBox, "Join", "KODLA KATIL", () => NetSession.Ensure().JoinCode(codeInput.text), UITheme.Amber, 22);
-            y -= 76;
-            linkBtn = Btn("DAVET LİNKİ  ·  kopyala / paylaş", () => { NetSession n = NetSession.Ensure(); if (n.Status == NetSession.State.InSession) InviteLinks.Share(n.Code); }, UITheme.Pink, y); y -= 76;
-            Btn("ARKADAŞINI DAVET ET", ToggleFriends, UITheme.Pink, y); y -= 76;
-            startBtn = Btn("BAŞLAT", () => NetSession.Ensure().BeginGame(), UITheme.Good, y); y -= 76;
-            Btn("OYUNDAN AYRIL", () => NetSession.Ensure().Leave(), UITheme.Bad, y); y -= 76;
+            y -= 67;
+            Btn("AÇIK OYUNLAR  ·  kodsuz katıl", ShowGames, UITheme.Good, y); y -= 67;
+            linkBtn = Btn("DAVET LİNKİ  ·  kopyala / paylaş", () => { NetSession n = NetSession.Ensure(); if (n.Status == NetSession.State.InSession) InviteLinks.Share(n.Code); }, UITheme.Pink, y); y -= 67;
+            Btn("ARKADAŞINI DAVET ET", ToggleFriends, UITheme.Pink, y); y -= 67;
+            modeBtn = Btn("OYUN TÜRÜ: SERBEST", () => { OnlineFun.LobbyPick = (OnlineFun.LobbyPick + 1) % OnlineFun.LobbyNames.Length; refresh = 0f; }, UITheme.Violet, y); y -= 67;
+            startBtn = Btn("BAŞLAT", () => NetSession.Ensure().BeginGame(), UITheme.Good, y); y -= 67;
+            Btn("OYUNDAN AYRIL", () => NetSession.Ensure().Leave(), UITheme.Bad, y); y -= 67;
             Btn("GERİ", Close, UITheme.Muted, y);
 
             inviteText = UIFactory.Label(root.transform, "Invite", "", 22, UITheme.Pink, TextAnchor.MiddleLeft, UITheme.Display);
@@ -78,7 +80,7 @@ namespace ViceCity
 
         Button Btn(string label, Action a, Color c, float y)
         {
-            RectTransform box = UIFactory.Rect(root.transform, "Btn", new Vector2(0, 1), new Vector2(0, 1), new Vector2(80, y - 62), new Vector2(700, y));
+            RectTransform box = UIFactory.Rect(root.transform, "Btn", new Vector2(0, 1), new Vector2(0, 1), new Vector2(80, y - 60), new Vector2(700, y));
             return UIFactory.Button(box, "B", label, a, c, 22);
         }
 
@@ -100,6 +102,17 @@ namespace ViceCity
         {
             friendsPanel.SetActive(false);
             root.SetActive(false);
+        }
+
+        /// <summary>7.7: every open game with the people in it; a tap joins without a code.</summary>
+        void ShowGames()
+        {
+            if (friendsPanel.activeSelf) { friendsPanel.SetActive(false); return; } friendsPanel.SetActive(true); UIFactory.Clear(friendsList); Row("Açık oyunlar aranıyor…", null);
+            NetSession.Ensure().FindGames((l, why) =>
+            {
+                if (friendsPanel == null || !friendsPanel.activeSelf) return; UIFactory.Clear(friendsList); if (l == null) { Row(why, null); return; } if (l.Count == 0) { Row("Şu an açık oyun yok. YENİ OYUN KUR'a bas, arkadaşların burada görür.", null); return; }
+                Row("Katılmak için birine dokun:", null); foreach (NetSession.OpenGame g in l) { NetSession.OpenGame o = g; string v = NetSession.CompareVersion(o.ver) == 0 ? "" : "  <color=#FFB020>sürüm " + (o.ver.Length > 0 ? o.ver : "eski") + "</color>"; Row("►  " + o.name + "   " + o.count + "/" + o.max + (o.city.Length > 0 ? "   " + o.city : "") + v + (o.who.Length > 0 ? "\n<color=#8FA0B8>" + o.who + "</color>" : ""), () => { friendsPanel.SetActive(false); NetSession.Ensure().JoinId(o.id, o.name); }); }
+            });
         }
 
         void ToggleFriends()
@@ -153,7 +166,7 @@ namespace ViceCity
             bool inGame = net.Status == NetSession.State.InSession;
             status.text = online ? (inGame ? net.StatusText : "Bağlı · " + svc.MyName + "  ·  bir oyun kur ya da katıl") : svc.StatusText;
             codeText.text = inGame ? "OYUN KODU:  " + net.Code + (net.IsHost ? "   (kurucu sensin)" : "") : "";
-            startBtn.interactable = inGame && net.IsHost;
+            startBtn.interactable = inGame && net.IsHost; modeBtn.interactable = !inGame || net.IsHost; UIFactory.ButtonText(modeBtn).text = "OYUN TÜRÜ:  " + OnlineFun.LobbyNames[OnlineFun.LobbyPick];
             if (linkBtn != null) linkBtn.interactable = inGame;
             UIFactory.ButtonText(startBtn).text = !inGame ? "BAŞLAT" : net.IsHost ? "BAŞLAT  ·  herkes evde başlar" : "BAŞLAT  ·  kurucu başlatacak";
 

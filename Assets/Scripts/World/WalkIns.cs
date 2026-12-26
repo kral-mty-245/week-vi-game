@@ -129,7 +129,7 @@ namespace ViceCity
             Vector3 pb; float pw;
             if (room == null || current != shop || alarm) Prepare(shop, out pb, out pw);
             entered = true;
-            ResetJob(shop); int plan = HeistPlan.Enter(shop);
+            ResetJob(shop); if (security >= 2) OnlineFun.AtJob(shop.name, shop.entrance); int plan = HeistPlan.Enter(shop);
             InteriorManager.I.BeginExternal(shop.entrance, Interact);
             if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(room.b + new Vector3(0f, 0.1f, 2.2f), 0f);
             if (plan == 2) { if (guards.Count > 0 && guards[0] != null) guards[0].KnockOut(); if (room.target != Vector3.zero) GameManager.I.Player.Teleport(room.b + room.target + new Vector3(0f, 0.1f, -1.6f), 180f); } else if (plan == 3) UseFuse();
@@ -287,7 +287,7 @@ namespace ViceCity
             if (alarm || room == null) return;
             alarm = true;
             alarmAt = Time.time;
-            float response = 18f + (5 - security) * 7f;
+            float response = 18f + (5 - security) * 7f + OnlineFun.PoliceDelay;
             policeAt = Time.time + response;
             if (current != null) NetSession.World(NetSession.WorldEv.Heist, current.entrance, Vector3.zero, security, current.name);
             GameManager.I.Notify("ALARM!  " + why + "  ·  Polis ~" + Mathf.RoundToInt(response) + " sn içinde burada", UITheme.Bad);
@@ -321,7 +321,7 @@ namespace ViceCity
 
         bool CamsWatching()
         {
-            if (camsOff) return false;
+            if (camsOff || OnlineFun.CamsOff) return false;
             for (int i = 0; i < cams.Count; i++) if (cams[i] != null && cams[i].Alive) return true;
             return false;
         }
@@ -398,7 +398,7 @@ namespace ViceCity
 
         void StartDrill()
         {
-            drillNeed = (alarm ? security * 2.5f : security * 4f) * HeistPlan.Drill(current);
+            drillNeed = (alarm ? security * 2.5f : security * 4f) * HeistPlan.Drill(current) * OnlineFun.Drill;
             drilling = true;
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.MetalPing, 0.6f);
             GameManager.I.Notify(room.type == VType.Bank ? "Kasa dairesinin kapısını deliyorsun…" : "Kasayı deliyorsun…", UITheme.Amber);
@@ -422,7 +422,7 @@ namespace ViceCity
             int loot = UnityEngine.Random.Range(lo, hi);
             string extra = "";
             if (!alarm) { bool big = security >= 4; loot = Mathf.RoundToInt(loot * (big ? 1.5f : 1.25f)); extra = "  ·  sessiz iş bonusu +%" + (big ? 50 : 25); }
-            GameManager.I.AddMoney(loot, true);
+            if (current != null) loot = OnlineFun.Share(loot, current.entrance); GameManager.I.AddMoney(loot, true);
             if (current != null) HeistPlan.Looted(current);
             if (current != null) NetSession.World(NetSession.WorldEv.HeistLoot, current.entrance, Vector3.zero, loot, current.name);
             GameManager.I.Notify("ÇANTA DOLU: +" + UIFactory.Money(loot) + extra + (alarm ? "  ·  Kaç!" : "  ·  Sakince çık"), UITheme.Good);

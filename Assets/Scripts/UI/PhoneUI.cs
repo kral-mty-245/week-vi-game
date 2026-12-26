@@ -567,7 +567,7 @@ namespace ViceCity
         /// <summary>Flights: the tours and the way to the other cities.</summary>
         void BuildTickets()
         {
-            GameManager g = GameManager.I; if (g == null) return; if (g.OnlineMode || StoryMode.On) { AddInfo("Uçak bileti şimdilik yalnızca tek kişilik serbest oyunda alınır."); return; }
+            GameManager g = GameManager.I; if (g == null) return; if (g.OnlineMode && !NomiCity.On || StoryMode.On) { AddInfo("Uçak bileti burada yalnızca tek kişilik serbest oyunda alınır."); return; }
             if (!NomiCity.On)
             {
                 AddInfo("<size=24><b><color=#FFB347>BAŞKA ŞEHRE UÇ</color></b></size>\nServis seni havalimanına götürür, oyunun orada devam eder."); System.Action<string, int, float> go = (name, map, cost) => AddAction(name.ToUpper(new System.Globalization.CultureInfo("tr-TR")) + "  ·  $" + cost.ToString("0"), () => { if (g.Wanted > 0) { g.Notify("Aranırken uçağa binemezsin!", UITheme.Bad); return; } if (!g.SpendMoney(cost)) { g.Notify("Bilet için paran yetmiyor.", UITheme.Bad); return; } Close(); NomiAir.Travel(map, name); }, UITheme.Cyan);
@@ -575,7 +575,7 @@ namespace ViceCity
             }
             if (NomiAir.I == null) { AddInfo("Havalimanı kapalı."); return; } if (NomiAir.Status != "") { AddInfo(NomiAir.Status); if (!NomiAir.OnBoard) AddAction("BİLETİ İPTAL ET", () => { NomiAir.Cancel(); Rebuild(); }, UITheme.Bad); return; }
             AddInfo("<size=24><b><color=#FFB347>NOMI CITY HAVALİMANI</color></b></size>\nBiletini al, check-in yap, güvenlikten geç, kapıda sıraya gir."); AddAction(withFriend ? "ARKADAŞINLA: EVET (iki bilet)" : "ARKADAŞINLA: HAYIR", () => { withFriend = !withFriend; Rebuild(); }, UITheme.Violet);
-            foreach (NomiAir.Flight f in NomiAir.flights) { AddInfo("<b>" + f.no + "   " + f.to + "</b>   KAPI " + f.gate + "\n<color=#8FA0B8>" + f.about + "</color>"); for (int i = 0; i < 3; i++) { if (f.price[i] <= 0f) continue; int k = i; NomiAir.Flight h = f; AddAction(NomiAir.Classes[i] + "  ·  $" + (f.price[i] * (withFriend ? 2f : 1f)).ToString("0"), () => { if (NomiAir.Buy(h, k, withFriend)) Rebuild(); }, i == 0 ? UITheme.Cyan : i == 1 ? UITheme.Good : UITheme.Amber); } }
+            if (g.OnlineMode) FriendFlight(); foreach (NomiAir.Flight f in NomiAir.flights) { if (g.OnlineMode && f.kind != 0) continue; AddInfo("<b>" + f.no + "   " + f.to + "</b>   KAPI " + f.gate + "\n<color=#8FA0B8>" + f.about + "</color>"); for (int i = 0; i < 3; i++) { if (f.price[i] <= 0f) continue; int k = i; NomiAir.Flight h = f; AddAction(NomiAir.Classes[i] + "  ·  $" + (f.price[i] * (withFriend ? 2f : 1f)).ToString("0"), () => { if (NomiAir.Buy(h, k, withFriend)) Rebuild(); }, i == 0 ? UITheme.Cyan : i == 1 ? UITheme.Good : UITheme.Amber); } }
         }
 
         /// <summary>The card for the buses of NOMI City: balance, top up, lines, the way to the next stop.</summary>
@@ -789,9 +789,23 @@ namespace ViceCity
         }
         OwnedCar sellAsk;
 
+        void FriendFlight() { string gate, who; Vector3 at; if (NomiCity.On && !NomiAir.OnBoard && OnlineFun.FriendFlight(out gate, out who, out at)) AddAction(who.ToUpper(new System.Globalization.CultureInfo("tr-TR")) + " UÇAKTA (KAPI " + gate + ")  ·  yanına bin", () => { Close(); NomiAir.JoinFriend(); }, UITheme.Good); }
+        /// <summary>7.7: what can be played together in an online game.</summary>
+        void BuildOnline()
+        {
+            if (!NetSession.Playing) { AddInfo(NetSession.Moving ? "Kurucu çıktı, oyun taşınıyor…" : "Bağlantı yok."); return; }
+            if (OnlineFun.Busy) { AddInfo("Şu an bir oyun oynanıyor."); AddAction("OYUNDAN ÇIK", () => { OnlineFun.Quit(); Close(); }, UITheme.Bad); return; }
+            AddInfo("<color=#FFFFFF>Birlikte oynayın.</color>\nBiri başlatınca herkes katılır, 9 saniye sonra başlar."); FriendFlight();
+            AddAction("SAKLAMBAÇ", () => { Close(); OnlineFun.Begin(OnlineFun.Mode.Hide); }, UITheme.Violet); AddAction("HIRSIZ POLİS", () => { Close(); OnlineFun.Begin(OnlineFun.Mode.Cops); }, UITheme.Violet);
+            foreach (StreetRaceDef r in OnlineFun.RaceList()) { string id = r.id; AddAction("YARIŞ  ·  " + r.name, () => { Close(); OnlineFun.Begin(OnlineFun.Mode.Race, id); }, UITheme.Cyan); }
+            AddInfo("<color=#FFFFFF>Soygun ekibi</color>\n" + OnlineFun.Crew()); AddAction("ŞOFÖR OL  ·  polis 15 sn geç gelir", () => { OnlineFun.Role(1); Rebuild(); }, UITheme.Amber); AddAction("KAMERACI OL  ·  dışarıdan kameraları kapat", () => { OnlineFun.Role(2); Rebuild(); }, UITheme.Amber); AddAction("KASACI OL  ·  kasa daha çabuk açılır", () => { OnlineFun.Role(3); Rebuild(); }, UITheme.Amber);
+            if (OnlineFun.MyRole == 2) AddAction("KAMERALARI KAPAT  ·  90 sn", () => { Close(); OnlineFun.Cut(); }, UITheme.Good); if (OnlineFun.MyRole > 0) AddAction("EKİPTEN ÇIK", () => { OnlineFun.Role(0); Rebuild(); }, UITheme.Muted);
+            AddAction("SESLİ SOHBET: " + (OnlineService.NearVoice ? "YAKINDAKİLER" : "HERKES"), () => { OnlineService.NearVoice = !OnlineService.NearVoice; Rebuild(); }, UITheme.Pink);
+        }
+
         void BuildFriends()
         {
-            GameManager g = GameManager.I; if (g == null || g.Player == null) return; if (g.OnlineMode || StoryMode.On) { AddInfo("Arkadaşlarını tek kişilik serbest oyunda çağırabilirsin."); return; }
+            GameManager g = GameManager.I; if (g == null || g.Player == null) return; if (g.OnlineMode) { BuildOnline(); return; } if (StoryMode.On) { AddInfo("Arkadaşlarını serbest oyunda çağırabilirsin."); return; }
             AddInfo("<color=#FFFFFF>Birini ara, yanına gelsin.</color>\nBirlikte yemek ye, sinemaya git, yarış. Arabana da biner."); string now = Companions.FriendState;
             foreach (string f in Companions.Friends) { string n = f; if (n == now) AddAction(n.ToUpperInvariant() + "  ·  YANINDA  ·  gönder", () => { Companions.Bye(); Rebuild(); }, UITheme.Muted); else AddAction("ARA  ·  " + n, () => { Companions.Call(n); Close(); }, UITheme.Cyan); }
             if (Companions.HasPet) { AddInfo("Evcil hayvanın: <color=#FFFFFF>" + Companions.PetName + "</color>"); AddAction("YENİ YUVA BUL  ·  " + Companions.PetName, () => { Companions.Release(); Rebuild(); }, UITheme.Bad); } else AddInfo("Evcil hayvanın yok. Sokakta bir kedi ya da köpeğin yanına yavaşça git, sahiplen.");

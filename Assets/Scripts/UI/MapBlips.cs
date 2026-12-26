@@ -64,7 +64,10 @@ namespace ViceCity
             if (g.OnlineMode && NetSession.I != null && NetSession.I.Status == NetSession.State.InSession)
             {
                 foreach (RemotePlayer rp in NetSession.I.Remotes)
-                    if (rp != null && rp.HasState) list.Add(new Blip { pos = MapPos(rp.transform.position), kind = BlipKind.Friend });
+                {
+                    if (rp == null || !rp.HasState) continue; Vector3 seen = rp.transform.position; if (OnlineFun.Hidden(rp.Id) && !OnlineFun.Ping(rp.Id, out seen)) continue;
+                    list.Add(new Blip { pos = MapPos(seen), kind = BlipKind.Friend });
+                }
             }
             // 6.0: the story goal (blinking target) and the side missions
             Vector3 sm;
