@@ -138,6 +138,7 @@ namespace ViceCity
                 if (rig.anim.enabled != animate) rig.anim.enabled = animate;
             }
 
+            if (Staying(playerPos, dt)) return;
             if (!hostile && !isPolice && crime == Crime.None && CivilianReactions(playerPos, dist, dt)) return;
 
             if (hostile || isPolice)

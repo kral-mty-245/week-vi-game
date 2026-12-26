@@ -201,8 +201,15 @@ namespace ViceCity.EditorTools
             BuildReport report = BuildPipeline.BuildPlayer(options);
             // The radio tracks live in ExternalAssets/Radio (a change inside Assets/StreamingAssets forces the whole player
             // build graph to be regenerated); they are copied next to the game after the build.
-            if (report.summary.result == BuildResult.Succeeded) CopyRadio(Path.Combine(outDir, ProductName + "_Data"));
+            if (report.summary.result == BuildResult.Succeeded) { CopyRadio(Path.Combine(outDir, ProductName + "_Data")); DropUseless(Path.Combine(outDir, ProductName + "_Data")); }
             Finish(report, quit);
+        }
+
+        /// <summary>7.7: nobody needs the voice files for ARM processors on a 64-bit PC, nor two old test pictures.</summary>
+        static void DropUseless(string data)
+        {
+            foreach (string f in new[] { "dummy.png", "qa.png", "Plugins/ARM64/VivoxNative.dll", "Plugins/ARM64/vivoxsdk.dll" }) { string p = Path.Combine(data, f); if (File.Exists(p)) { File.Delete(p); Debug.Log("[Build] atildi " + f); } }
+            string d = Path.Combine(data, "Plugins/ARM64"); if (Directory.Exists(d) && Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d);
         }
 
         /// <summary>Linux: the shipped fonts take the letters and symbols they lack from each other, then from the system.</summary>

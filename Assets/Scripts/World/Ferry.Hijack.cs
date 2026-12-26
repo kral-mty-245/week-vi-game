@@ -135,11 +135,15 @@ namespace ViceCity
         void Launch()
         {
             int slot = 0; for (; slot < 4; slot++) if (!cops.Exists(c => c.slot == slot)) break; Vector3 at = Vector3.zero; bool ok = false; for (int k = 0; k < 14 && !ok; k++) { at = transform.position + Quaternion.Euler(0f, (slot == 2 ? 0f : 180f) + Random.Range(-60f, 60f), 0f) * transform.forward * Random.Range(95f, 150f); at.y = 0.3f; ok = !LandAt(at) && !LandAt(at + Vector3.right * 6f) && !LandAt(at - Vector3.right * 6f); } if (!ok) { bootAt = Time.time + 2f; return; }
-            GameObject o = new GameObject("DenizPolisi"); o.transform.SetPositionAndRotation(at, transform.rotation); VehicleDef def = GameData.Vehicle("boat"); VehicleFactory.BuildVisual(o.transform, def); ModelLibrary.DressVehicle(o.transform, def); foreach (Collider q in o.GetComponentsInChildren<Collider>()) Destroy(q);
-            BoxCollider b = o.AddComponent<BoxCollider>(); b.center = Vector3.up * 0.8f; b.size = new Vector3(def.width, 1.7f, def.length); Rigidbody rb = o.AddComponent<Rigidbody>(); rb.isKinematic = true; SeaCop c = o.AddComponent<SeaCop>(); c.slot = slot; c.yaw = transform.eulerAngles.y; c.shot = Time.time + 3f;
+            cops.Add(Boat(at, transform.rotation, slot));
+        }
+        public static SeaCop Boat(Vector3 at, Quaternion rot, int slot)
+        {
+            GameObject o = new GameObject("DenizPolisi"); o.transform.SetPositionAndRotation(at, rot); VehicleDef def = GameData.Vehicle("boat"); VehicleFactory.BuildVisual(o.transform, def); ModelLibrary.DressVehicle(o.transform, def); foreach (Collider q in o.GetComponentsInChildren<Collider>()) Destroy(q);
+            BoxCollider b = o.AddComponent<BoxCollider>(); b.center = Vector3.up * 0.8f; b.size = new Vector3(def.width, 1.7f, def.length); Rigidbody rb = o.AddComponent<Rigidbody>(); rb.isKinematic = true; SeaCop c = o.AddComponent<SeaCop>(); c.slot = slot; c.yaw = rot.eulerAngles.y; c.shot = Time.time + 3f;
             MeshFactory.Box(o.transform, "BarR", new Vector3(-0.4f, 2.2f, 0f), new Vector3(0.6f, 0.22f, 0.3f), MaterialLibrary.Neon(new Color(1f, 0.1f, 0.1f), "barR"), false, false); MeshFactory.Box(o.transform, "BarB", new Vector3(0.4f, 2.2f, 0f), new Vector3(0.6f, 0.22f, 0.3f), MaterialLibrary.Neon(new Color(0.15f, 0.35f, 1f), "barB"), false, false); MeshFactory.Box(o.transform, "BarP", new Vector3(0f, 1.6f, 0f), new Vector3(0.08f, 1.2f, 0.08f), MaterialLibrary.Metal, false, false);
             for (int i = 0; i < 2; i++) { GameObject m = new GameObject("Polis"); m.transform.SetParent(o.transform, false); m.transform.localPosition = new Vector3(i == 0 ? -0.5f : 0.5f, 0.55f, i == 0 ? 0.4f : -1.2f); CharacterRig r = CharacterBuilder.Build(m.transform, new CharacterStyle { shirt = new Color(0.08f, 0.13f, 0.3f), pants = new Color(0.05f, 0.06f, 0.12f), hatOn = true, hat = new Color(0.05f, 0.08f, 0.2f), mouth = 1 }, false, "Rig"); if (r != null && r.anim != null) r.anim.SetMove(0f, true); }
-            cops.Add(c);
+            return c;
         }
         /// <summary>Officers climb over the rail of the upper deck and open fire.</summary>
         IEnumerator Board(GameManager g)

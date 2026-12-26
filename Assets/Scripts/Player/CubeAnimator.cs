@@ -131,7 +131,7 @@ namespace ViceCity
         public float LookWeight { get { return lookW; } }
         public void Rest() { if (rig != null && rig.hips != null) hipsRest = rig.hips.localPosition; }
 
-        void LateUpdate() { Step(); if (rig == null) return; if (rig.human != null) rig.human.Pose(this); else if (rig.doll != null) rig.doll.Pose(); }
+        void LateUpdate() { Step(); if (rig == null) return; SmallRides.Pose(rig); if (rig.human != null) rig.human.Pose(this); else if (rig.doll != null) rig.doll.Pose(); }
 
         void Step()
         {

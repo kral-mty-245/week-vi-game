@@ -506,6 +506,13 @@ namespace ViceCity
             return true;
         }
 
+        /// <summary>The driver gets out by himself (road rage). Returns who it was, -1 = nobody could.</summary>
+        public int StepOut()
+        {
+            if (!HasDriver || men[0].dead) return -1; Man m = men[0]; men.RemoveAt(0); if (m.r != null) Destroy(m.r.gameObject); return m.look;
+        }
+        public void StepIn(int look) { if (!HasDriver && v != null && v.driver == null) { Add(0, look); Man m = men[men.Count - 1]; men.RemoveAt(men.Count - 1); men.Insert(0, m); } }
+
         /// <summary>The officers got out: only the driver stays.</summary>
         public void OfficersOut()
         {

@@ -32,6 +32,7 @@ namespace ViceCity
             new AppDef("social", "♥", "Vibe", "Vibe", new Color(1f, 0.3f, 0.6f)),
             new AppDef("bank", "$", "Banka", "Bank of L.A.", new Color(0.2f, 0.7f, 0.6f)),
             new AppDef("stocks", "%", "Borsa", "L.A. Borsa", new Color(0.3f, 0.5f, 1f)),
+            new AppDef("garage", "ARÇ", "Garajım", "Garajım", new Color(0.95f, 0.45f, 0.25f)),
             new AppDef("careers", "KRY", "Kariyer", "Kariyer Merkezi", new Color(1f, 0.6f, 0.2f)),
             new AppDef("missions", "GRV", "Görevler", "Görevler", new Color(1f, 0.35f, 0.3f)),
             new AppDef("weather", "HVA", "Hava Durumu", "Hava Durumu", new Color(0.35f, 0.65f, 1f)),
@@ -39,6 +40,7 @@ namespace ViceCity
             new AppDef("cheats", "★", "Hileler", "Hileler", new Color(0.7f, 0.4f, 1f)),
             new AppDef("kart", "KRT", "NomiKart", "NomiKart · Ulaşım", new Color(0.15f, 0.75f, 0.85f)),
             new AppDef("bilet", "UÇK", "Uçak Bileti", "Uçak Bileti", new Color(1f, 0.62f, 0.15f)),
+            new AppDef("bag", "ÇNT", "Çantam", "Çantam", new Color(0.45f, 0.75f, 0.35f)),
             new AppDef("settings", "AYR", "Ayarlar", "Ayarlar", new Color(0.62f, 0.64f, 0.7f)),
         };
 
@@ -123,7 +125,7 @@ namespace ViceCity
             Button back = RoundKey(appRoot, "back", new Color(1, 1, 1, 0.14f), Back); Pin(back.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(40, -86), new Vector2(46, 46));
             titleText = UIFactory.Label(appRoot, "Title", "", 25, UITheme.White, TextAnchor.MiddleLeft, UITheme.Display); SetRect(titleText.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(76, -108), new Vector2(-14, -64));
             moneyLabel = UIFactory.Label(appRoot, "Money", "", 14, UITheme.Good, TextAnchor.MiddleLeft, UITheme.Display); SetRect(moneyLabel.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(22, -142), new Vector2(-14, -114));
-            content = UIFactory.ScrollList(appRoot, "Content", out scroll);
+            content = UIFactory.ScrollList(appRoot, "Content", out scroll); if (scroll.viewport != null) { RectMask2D cut = scroll.viewport.GetComponent<RectMask2D>(); if (cut != null) cut.padding = new Vector4(-90f, 0f, -90f, 0f); }   // the phone lies askew in a car
             scrollRoot = scroll.gameObject;
             SetRect(scrollRoot.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, new Vector2(6, 40), new Vector2(-6, -148));
 
@@ -275,6 +277,7 @@ namespace ViceCity
         {
             if (GameManager.I != null && GameManager.I.DayNight != null && clock != null) statusClock.text = clock.text = UIFactory.Clock(GameManager.I.DayNight.TimeOfDay);
             if (holder == null) return;
+            if (slideOpen && app == "careers" && shiftCareer != null) { int sec = Mathf.CeilToInt(nextCustomer - Time.time); if (sec != shiftSec && sec >= 0) { shiftSec = sec; Rebuild(); } }
             if (slideOpen) carHold = GameManager.I != null && GameManager.I.InVehicle;
             slide = Mathf.MoveTowards(slide, slideOpen ? 1f : 0f, Time.unscaledDeltaTime * (carHold ? 3.2f : 2.7f));
             float e = 1f - Mathf.Pow(1f - slide, 3f), w = ((RectTransform)transform).rect.width, h = ((RectTransform)transform).rect.height, now = Time.unscaledTime;
@@ -377,11 +380,13 @@ namespace ViceCity
             else if (app == "stocks") BuildStocks();
             else if (app == "bank") BuildBank();
             else if (app == "careers") BuildCareers();
+            else if (app == "garage") BuildGarage();
             else if (app == "camera") BuildCamera();
             else if (app == "social") BuildSocial();
             else if (app == "weather") BuildWeather();
             else if (app == "kart") BuildCard();
             else if (app == "bilet") BuildTickets();
+            else if (app == "bag") BuildBag();
             else BuildSettings();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         }
@@ -391,7 +396,7 @@ namespace ViceCity
         void BuildSocial()
         {
             Color pc = Justice.ProfileColor;
-            AddInfo("<b>" + CharacterSwitch.ActiveName + "</b>   <color=#" + ColorUtility.ToHtmlStringRGB(pc) + ">" + Justice.ProfileName + "</color>\n<color=#8A97AB>" + SocialFeed.Followers.ToString("N0") + " takipçi</color>");
+            AddInfo("<b>" + CharacterSwitch.ActiveName + "</b>   <color=#" + ColorUtility.ToHtmlStringRGB(pc) + ">" + Justice.ProfileName + "</color>\n<color=#8A97AB>" + SocialFeed.Followers.ToString("N0") + " takipçi</color>"); AddInfo(Skills.Text());
             AddAction("↺ KİŞİLİĞİ SIFIRLA (NORMAL'e dön)", () => { Justice.ResetProfile(CharacterSwitch.ActiveIndex); if (GameManager.I != null) GameManager.I.Notify(CharacterSwitch.ActiveName + " profili sıfırlandı: " + Justice.ProfileName, Justice.ProfileColor); Rebuild(); }, UITheme.Amber);
             if (SocialFeed.Posts.Count == 0) { AddInfo("Akış henüz boş. Şehirde biraz dolaş."); return; }
             for (int i = 0; i < SocialFeed.Posts.Count; i++)
@@ -584,12 +589,48 @@ namespace ViceCity
         {
             if (GameManager.I == null || GameManager.I.Economy == null) { AddInfo("Banka şu anda kapalı."); return; }
             EconomySystem e = GameManager.I.Economy;
-            AddInfo("<color=#00E5FF>HESAP</color>   " + UIFactory.Money(e.BankBalance) + "\n<color=#FF4A5C>BORÇ</color>   " + UIFactory.Money(e.Debt) + "\n\nFaiz: %4 / gün · Kredi limiti: $50.000");
+            AddInfo("<color=#00E5FF>HESAP</color>   " + UIFactory.Money(e.BankBalance) + "\n<color=#FF4A5C>BORÇ</color>   " + UIFactory.Money(e.Debt) + "\n\nFaiz: günde %0,5  ·  borç günde %2 büyür\nKredi limiti: 300.000$  ·  bir gün 15 dakika");
             AddAction("500$ YATIR", () => { if (e.Deposit(500f)) Rebuild(); }, UITheme.Good);
+            if (GameManager.I.Money >= 1f) AddAction("HEPSİNİ YATIR", () => { if (e.Deposit(Mathf.Floor(GameManager.I.Money))) Rebuild(); }, UITheme.Good);
             AddAction("500$ ÇEK", () => { if (e.Withdraw(500f)) Rebuild(); }, UITheme.Cyan);
+            if (e.BankBalance >= 1f) AddAction("HEPSİNİ ÇEK", () => { if (e.Withdraw(Mathf.Floor(e.BankBalance))) Rebuild(); }, UITheme.Cyan);
             AddAction("1.000$ KREDİ AL", () => { if (e.TakeLoan(1000f)) Rebuild(); }, UITheme.Amber);
             AddAction("500$ BORÇ ÖDE", () => { if (e.Repay(500f)) Rebuild(); }, UITheme.Violet);
+            if (e.Debt > 500f) AddAction("BORCUN TAMAMINI ÖDE", () => { if (e.Repay(e.Debt)) Rebuild(); else GameManager.I.Notify("Paran yetmiyor.", UITheme.Bad); }, UITheme.Violet);
+            if (!GameManager.I.OnlineMode)
+            {
+                AddInfo("<color=#FFFFFF>AVUKAT</color>   " + (Justice.Lawyer > 0 ? "hazır, sıradaki tutuklanmanda gelir" : "yok") + "\nCezanı yarıya indirir, geceyi hapiste geçirmezsin.");
+                if (Justice.Lawyer == 0) AddAction("AVUKAT TUT  ·  " + UIFactory.Money(Justice.LawyerPrice), () => { if (GameManager.I.SpendMoney(Justice.LawyerPrice)) { Justice.Lawyer = 1; Rebuild(); } else GameManager.I.Notify("Paran yetmiyor.", UITheme.Bad); }, UITheme.Good);
+            }
+            else BuildSend();
         }
+
+        ulong sendTo = ulong.MaxValue; int sendAmount = 1000;
+        /// <summary>Online: money for a friend.</summary>
+        void BuildSend()
+        {
+            NetSession net = NetSession.I; if (net == null) return; int n = 0; RemotePlayer to = null; foreach (RemotePlayer r in net.Remotes) if (r != null) { n++; if (to == null || r.Id == sendTo) to = r; }
+            if (n == 0) { AddInfo("<color=#FFFFFF>PARA GÖNDER</color>\nŞu an oyunda başka oyuncu yok."); return; } sendTo = to.Id; string who = to.DisplayName.Split('#')[0];
+            AddInfo("<color=#FFFFFF>PARA GÖNDER</color>\nBir seferde en fazla " + UIFactory.Money(NetSession.MoneyMax) + ", bu oyunda toplam " + UIFactory.Money(NetSession.MoneyDay) + ".");
+            AddAction("KİME:  " + who, () => { bool take = false; ulong first = ulong.MaxValue; foreach (RemotePlayer r in net.Remotes) if (r != null) { if (first == ulong.MaxValue) first = r.Id; if (take) { first = r.Id; break; } if (r.Id == sendTo) take = true; } sendTo = first; Rebuild(); }, UITheme.Cyan);
+            int[] steps = { 100, 500, 1000, 5000, 10000, 50000 }; AddAction("NE KADAR:  " + UIFactory.Money(sendAmount), () => { sendAmount = steps[(Array.IndexOf(steps, sendAmount) + 1) % steps.Length]; Rebuild(); }, UITheme.Cyan);
+            RemotePlayer k = to; AddAction("GÖNDER", () => { string no = NetSession.SendMoney(k, sendAmount); if (no != null) GameManager.I.Notify(no, UITheme.Bad); Rebuild(); }, UITheme.Good);
+        }
+
+        /// <summary>What is in the pockets: for phones, and for whoever does not know the keys.</summary>
+        void BuildBag()
+        {
+            string k = GInput.Mobile ? "" : "\nKısa yol: L fener, N dürbün, X (basılı tut) hareketler, araçta Y hız sabitleyici"; AddInfo("<color=#FFFFFF>Cebindekiler</color>\nYayayken kullanılır." + k); if (FieldKit.I == null) return;
+            AddAction("EL FENERİ: " + (FieldKit.Torch ? "AÇIK" : "KAPALI"), () => { Close(); StartCoroutineSafe(() => FieldKit.I.ToggleTorch()); }, UITheme.Amber);
+            AddAction("DÜRBÜN", () => { Close(); StartCoroutineSafe(() => FieldKit.I.ToggleBinoculars()); }, UITheme.Cyan);
+            Vehicle near = Vehicle.LastPlayerCar; if (GameManager.I.InVehicle) { AddAction("HIZ SABİTLEYİCİ: " + (RoadCare.Cruise > 0f ? "AÇIK" : "KAPALI"), () => { Close(); RoadCare.Toggle(); }, UITheme.Cyan); if (!GameManager.I.OnlineMode) AddAction("DRİFT YARIŞI  ·  90 SN", () => { Close(); DriftEvent.Begin(); }, UITheme.Pink); }
+            else { AddAction("SCOOTER KİRALA  ·  $15", () => { Close(); SmallRides.Rent("escooter", 15f); }, UITheme.Good); AddAction("BİSİKLET KİRALA  ·  $10", () => { Close(); SmallRides.Rent("bicycle", 10f); }, UITheme.Good); AddAction("KAYKAY", () => { Close(); SmallRides.Rent("skate", 0f); }, UITheme.Violet); if (near != null && near.FlatTyres > 0) AddAction("YEDEK LASTİK TAK", () => { Close(); RoadCare.Ask = true; }, UITheme.Amber); }
+            AddAction("YOL YARDIM  ·  $250", () => { Close(); RoadCare.Service(); }, UITheme.Amber); if (Parachute.Owned && !GameManager.I.InVehicle) AddInfo("Paraşütün sırtında: yüksekten atlarken " + (GInput.Mobile ? "ZIPLA" : "SPACE") + " ile aç.");
+            AddAction("EL HAREKETLERİ", () => { Close(); StartCoroutineSafe(() => FieldKit.I.OpenWheel(true)); }, UITheme.Pink);
+        }
+        /// <summary>A moment later, when the phone is down and the player can act again.</summary>
+        void StartCoroutineSafe(Action a) { FieldKit.I.StartCoroutine(Later(a)); }
+        static System.Collections.IEnumerator Later(Action a) { yield return new WaitForSecondsRealtime(0.45f); a(); }
 
         // what the customer says at the till, per cashier action (index-aligned with the career actions)
         static readonly string[] CashierLines =
@@ -633,11 +674,14 @@ namespace ViceCity
         void BuildShift()
         {
             bool cashier = shiftCareer.id == "cashier";
-            string customer = cashier ? "\n<color=#FFFFFF>Müşteri:</color> " + CashierLines[Mathf.Clamp(customerNeeds, 0, CashierLines.Length - 1)] : "\nMüşteriye doğru hizmeti seç.";
+            float wait = nextCustomer - Time.time;
+            if (wait > 0f) { AddInfo("<color=#00E5FF>" + shiftCareer.name.ToUpperInvariant() + "</color>   kalan müşteri: " + shiftActionsLeft + "\n\nSıradaki müşteri geliyor…  " + Mathf.CeilToInt(wait) + " sn"); return; }
+            string customer = cashier ? "\n<color=#FFFFFF>Müşteri:</color> " + CashierLines[Mathf.Clamp(customerNeeds, 0, CashierLines.Length - 1)] : "\n<color=#FFFFFF>İstenen:</color> " + shiftCareer.actions[Mathf.Clamp(customerNeeds, 0, shiftCareer.actions.Count - 1)].name;
             float left = GameManager.I != null && GameManager.I.Careers != null ? GameManager.I.Careers.ShiftTime : 0f;
             AddInfo("<color=#00E5FF>" + shiftCareer.name.ToUpperInvariant() + "</color>   kalan müşteri: " + shiftActionsLeft + "   süre: " + Mathf.CeilToInt(left) + " sn" + customer);
-            for (int i = 0; i < shiftCareer.actions.Count; i++)
+            for (int k = 0; k < shiftCareer.actions.Count; k++)
             {
+                int i = (k + shuffle) % shiftCareer.actions.Count;   // the buttons change places: it has to be read
                 CareerAction a = shiftCareer.actions[i];
                 int idx = i;
                 AddAction(a.name + "   <color=#54657A>$" + a.money + " · " + a.xp + " XP</color>", () => Serve(idx), UITheme.Cyan);
@@ -649,24 +693,33 @@ namespace ViceCity
             if (career == null || GameManager.I == null || GameManager.I.Careers == null) return;
             if (!GameManager.I.Careers.StartShift(career.id)) return;
             shiftCareer = career;
-            shiftActionsLeft = 5;
-            customerNeeds = UnityEngine.Random.Range(0, CashierLines.Length);
+            shiftActionsLeft = 5; NextCustomer(3f);
             ActiveCareerId = career.id;
             Rebuild();
+        }
+
+        float nextCustomer; int shuffle, shiftSec = -1;
+        /// <summary>7.7: five quick taps were 1.400$; now every customer has to arrive first and wants one certain thing.</summary>
+        void NextCustomer(float after)
+        {
+            nextCustomer = Time.time + after; int n = Mathf.Max(1, shiftCareer != null && shiftCareer.id != "cashier" ? shiftCareer.actions.Count : CashierLines.Length);
+            customerNeeds = UnityEngine.Random.Range(0, n); shuffle = UnityEngine.Random.Range(0, n);
         }
 
         void Serve(int index)
         {
             if (shiftCareer == null || shiftActionsLeft <= 0) return;
             if (GameManager.I == null || GameManager.I.Careers == null || !GameManager.I.Careers.ShiftActive) { shiftCareer = null; Rebuild(); return; }
-            if (shiftCareer.id == "cashier" && index != customerNeeds)
+            if (Time.time < nextCustomer) return;
+            if (index != customerNeeds)
             {
-                // wrong service for what the customer asked: nothing is counted
+                // wrong service for what the customer asked: nothing is counted, and the next one takes a while
+                NextCustomer(5f); Rebuild();
                 GameManager.I.Notify("Müşteri istediği bu değildi!", UITheme.Bad);
                 if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Fail, 0.6f);
                 return;
             }
-            customerNeeds = UnityEngine.Random.Range(0, CashierLines.Length);
+            NextCustomer(UnityEngine.Random.Range(6f, 11f));
             GameManager.I.Careers.Serve(index);
             shiftActionsLeft--;
             if (shiftActionsLeft <= 0)
@@ -681,20 +734,60 @@ namespace ViceCity
 
         void BuildCamera()
         {
-            AddInfo("Los Angeles'ı yakala. Fotoğraflar Belgeler\\ViceCity klasörüne kaydedilir.");
+            AddInfo((NomiCity.On ? "NOMI City'yi" : OrtakoyMap.GameMode ? "İstanbul'u" : "Los Angeles'ı") + " yakala.\n" + (PhotoDir.StartsWith(Application.persistentDataPath) ? "Fotoğraflar oyunun klasöründe saklanır." : "Fotoğraflar Resimler\\WeeK VII klasörüne kaydedilir."));
             RectTransform view = UIFactory.Panel(content, "View", new Color(0.02f, 0.05f, 0.07f, 1f), 14f);
             LayoutElement le = view.gameObject.AddComponent<LayoutElement>();
             le.preferredHeight = 240; le.minHeight = 240;
-            Text v = UIFactory.Label(view, "ViewText", "◉\n\nLOS ANGELES\n\n1/125  ·  f/2.8  ·  ISO 100", 18, UITheme.Cyan, TextAnchor.MiddleCenter);
+            Text v = UIFactory.Label(view, "ViewText", "◉\n\n" + (NomiCity.On ? "NOMI CITY" : OrtakoyMap.GameMode ? "İSTANBUL" : "LOS ANGELES") + "\n\n1/125  ·  f/2.8  ·  ISO 100", 18, UITheme.Cyan, TextAnchor.MiddleCenter);
             SetRect(v.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             AddAction("FOTOĞRAF ÇEK", TakePhoto, UITheme.Pink);
         }
 
+        /// <summary>On a computer the pictures go where the player finds them; on a phone into the game's own folder.</summary>
+        public static string PhotoDir
+        {
+            get
+            {
+                string p = Application.isMobilePlatform ? "" : Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+                return string.IsNullOrEmpty(p) ? System.IO.Path.Combine(Application.persistentDataPath, "Photos") : System.IO.Path.Combine(p, "WeeK VII");
+            }
+        }
+
+        // ------------------------------------------------------------------ 7.7: the player's own cars
+
+        void BuildGarage()
+        {
+            GameManager g = GameManager.I; if (g == null || g.Player == null) return;
+            if (g.OnlineMode) { AddInfo("Garaj şimdilik yalnızca tek kişilik oyunda."); return; }
+            if (StoryMode.On) { AddInfo("Garaj serbest oyunda. Hikâyede arabaları bölümler verir."); return; }
+            Vehicle now = g.Player.CurrentVehicle;
+            if (now != null)
+            {
+                string no = Garage.WhyNot(now);
+                if (no == null) AddAction("BU ARABAYI GARAJA AL  ·  " + UIFactory.Money(Garage.RegisterFee(now)), () => { Garage.Register(now); Rebuild(); }, UITheme.Good);
+                else if (Garage.Of(now) == null) AddInfo(no);
+            }
+            if (Garage.Cars.Count == 0) { AddInfo("Garajın boş.\nGaleriden araba al ya da bindiğin bir arabayı buradan garaja kat."); return; }
+            AddInfo("<color=#FFFFFF>" + Garage.Cars.Count + " / " + Garage.Max + " araba</color>\nVale ücreti: " + (Garage.CallPrice > 0f ? UIFactory.Money(Garage.CallPrice) : "bedava (Telefon Pro)"));
+            foreach (OwnedCar c in Garage.Cars)
+            {
+                OwnedCar k = c; VehicleDef d = c.Def; if (d == null) continue;
+                RectTransform row = UIFactory.Panel(content, "Car", new Color(0.06f, 0.08f, 0.115f, 0.95f), 12f); LayoutElement le = row.gameObject.AddComponent<LayoutElement>(); le.preferredHeight = 118; le.minHeight = 118;
+                Color pc; if (!ColorUtility.TryParseHtmlString("#" + c.paint, out pc)) pc = d.color;
+                Image dot = UIFactory.Img(row, "Paint", UIFactory.Circle, pc); Pin(dot.rectTransform, new Vector2(0, 1), new Vector2(26, -26), new Vector2(24, 24));
+                Text name = UIFactory.Label(row, "Name", d.name, 16, UITheme.White, TextAnchor.UpperLeft, UITheme.Display); SetRect(name.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(48, -38), new Vector2(-10, -12));
+                bool mine = now != null && c.live == now; string st = c.wrecked ? "<color=#FF4A5C>hurda</color>" : mine ? "<color=#4EE38E>içindesin</color>" : c.live != null ? "sokakta, " + Mathf.RoundToInt((c.live.transform.position - g.Player.transform.position).magnitude) + " m" : "garajda";
+                Text desc = UIFactory.Label(row, "Desc", st + "   ·   motor +%" + Mathf.RoundToInt((c.tune - 1f) * 100f) + (c.neon.Length > 0 ? "   ·   neon" : ""), 12, UITheme.Muted, TextAnchor.UpperLeft); SetRect(desc.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(48, -60), new Vector2(-10, -40));
+                Button a = UIFactory.Button(row, "Call", c.wrecked ? "YENİLE  " + UIFactory.Money(Garage.FixPrice(c)) : "ÇAĞIR", () => { if (k.wrecked) { Garage.Fix(k); Rebuild(); } else if (Garage.Call(k)) Close(); else Rebuild(); }, c.wrecked ? UITheme.Amber : UITheme.Cyan, 14); SetRect(a.GetComponent<RectTransform>(), new Vector2(0.04f, 0.08f), new Vector2(0.56f, 0.44f), Vector2.zero, Vector2.zero);
+                bool sure = sellAsk == k; Button b = UIFactory.Button(row, "Sell", sure ? "EMİN MİSİN?" : "SAT  " + UIFactory.Money(Garage.SellPrice(c)), () => { if (sellAsk != k) sellAsk = k; else { sellAsk = null; Garage.Sell(k); } Rebuild(); }, sure ? UITheme.Bad : UITheme.Violet, 14); SetRect(b.GetComponent<RectTransform>(), new Vector2(0.58f, 0.08f), new Vector2(0.96f, 0.44f), Vector2.zero, Vector2.zero);
+            }
+        }
+        OwnedCar sellAsk;
+
         void TakePhoto()
         {
-            string file = "vice_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png";
-            string dir = System.IO.Path.Combine(Application.persistentDataPath, "Photos");
-            System.IO.Directory.CreateDirectory(dir);
+            string file = "WeeK VII " + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png";
+            string dir = PhotoDir; try { System.IO.Directory.CreateDirectory(dir); } catch (Exception) { dir = System.IO.Path.Combine(Application.persistentDataPath, "Photos"); System.IO.Directory.CreateDirectory(dir); }
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, file));
             if (GameManager.I != null) GameManager.I.Notify("Fotoğraf kaydedildi: " + file, UITheme.Cyan);
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Click, 0.8f);
@@ -704,6 +797,13 @@ namespace ViceCity
         {
             AddInfo(GameData.GameTitle + "  ·  v" + GameData.Version + "\n\n" + GInput.HelpText() + "\n\n" + WeaponModels.Credit);
             AddAction("MÜZİK: " + (GameSettings.MusicVolume > 0.4f ? "AÇIK" : "KISIK"), () => { GameSettings.MusicVolume = GameSettings.MusicVolume > 0.4f ? 0.15f : 0.7f; if (AudioManager.I != null) AudioManager.I.SetVolumes(); Rebuild(); }, UITheme.Violet);
+            AddAction("YAZI BOYUTU: " + GraphicsOptions.TextSize.names[GraphicsOptions.TextSize.Index], () => { GraphicsOptions.TextSize.Index = (GraphicsOptions.TextSize.Index + 1) % 4; PlayerPrefs.Save(); Rebuild(); if (GameManager.I != null) GameManager.I.Notify("Yazılar artık bu boyda.", UITheme.Cyan); }, UITheme.Cyan);
+            AddAction("RENK KÖRÜ MODU: " + (Comfort.ColorBlind ? "AÇIK" : "KAPALI"), () => { GraphicsOptions.ColorBlind.Index = 1 - GraphicsOptions.ColorBlind.Index; PlayerPrefs.Save(); Rebuild(); }, UITheme.Cyan);
+            if (GInput.Mobile)
+            {
+                AddAction("EĞEREK SÜRÜŞ: " + GraphicsOptions.Tilt.names[GraphicsOptions.Tilt.Index], () => { GraphicsOptions.Tilt.Index = (GraphicsOptions.Tilt.Index + 1) % 4; PlayerPrefs.Save(); Rebuild(); }, UITheme.Cyan);
+                AddAction("PİL TASARRUFU: " + (Comfort.Saver ? "AÇIK" : "KAPALI"), () => { GraphicsOptions.Battery.Index = 1 - GraphicsOptions.Battery.Index; PlayerPrefs.Save(); GameSettings.Apply(); Rebuild(); }, UITheme.Cyan);
+            }
             AddAction("ALTYAZI: " + (GameSettings.Subtitles ? "AÇIK" : "KAPALI"), () => { GameSettings.Subtitles = !GameSettings.Subtitles; Rebuild(); }, UITheme.Cyan);
         }
 
@@ -744,6 +844,7 @@ namespace ViceCity
             return copy;
         }
 
+        public void Fresh() { seedMessages(); }
         public void RestoreMessages(List<MessageEntry> list)
         {
             if (list != null && list.Count > 0) messages = new List<MessageEntry>(list);

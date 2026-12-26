@@ -32,6 +32,7 @@ namespace ViceCity
         public enum State { None, Busy, InSession }
         public State Status { get; private set; }
         public string StatusText { get; private set; } = "Oturumda değilsin";
+        public string SessionId { get { return session != null ? session.Id : ""; } }
         public string Code { get { return session != null ? session.Code : ""; } }
         public bool IsHost { get { return session != null && session.IsHost; } }
         public int PlayerCount { get { return remotes.Count + (Status == State.InSession ? 1 : 0); } }
@@ -48,7 +49,7 @@ namespace ViceCity
         Vector3 lastPos; float lastSpeed;
         bool handlersOn;
 
-        struct Hello { public string name; public Color32 shirt; public int flat; }
+        struct Hello { public string name; public Color32 shirt; public int flat; public string ver, look; }
 
         /// <summary>True once the lobby's BAŞLAT was pressed (late joiners start straight away).</summary>
         public bool GameStarted { get; private set; }
@@ -282,7 +283,7 @@ namespace ViceCity
         void SendHello()
         {
             if (nm == null || !nm.IsListening) return;
-            Hello h = new Hello { name = OnlineService.I != null ? OnlineService.I.MyName : "Oyuncu", shirt = MyShirt() };
+            Hello h = new Hello { name = OnlineService.I != null ? OnlineService.I.MyName : "Oyuncu", shirt = MyShirt(), ver = GameData.Version, look = lookSent = Outfit.Mine };
             if (nm.IsServer)
             {
                 if (!flatOf.ContainsKey(Me)) flatOf[Me] = FreeFlat();
@@ -295,25 +296,30 @@ namespace ViceCity
             using (var w = new FastBufferWriter(128, Allocator.Temp))
             {
                 w.WriteValueSafe(h.name ?? "");
-                w.WriteValueSafe(Pack(h.shirt));
+                w.WriteValueSafe(Pack(h.shirt)); w.WriteValueSafe(new FixedString32Bytes(GameData.Version)); w.WriteValueSafe(new FixedString32Bytes(h.look));   // 7.7
                 nm.CustomMessagingManager.SendNamedMessage(MsgHello, NetworkManager.ServerClientId, w, NetworkDelivery.Reliable);
             }
         }
+
+        string lookSent = ""; float lookAt;
+        /// <summary>7.7: changed clothes are told to the others.</summary>
+        void WatchLook() { if (Time.unscaledTime < lookAt) return; lookAt = Time.unscaledTime + 2.5f; if (nm != null && nm.IsListening && lookSent != null && Outfit.Mine != lookSent) SendHello(); }
 
         void OnHello(ulong sender, FastBufferReader r)
         {
             if (!nm.IsServer) return;
             r.ReadValueSafe(out string name);
-            r.ReadValueSafe(out uint shirt);
+            r.ReadValueSafe(out uint shirt); string ver = ReadVer(r), look = ReadVer(r); bool again = hellos.ContainsKey(sender);
             if (!flatOf.ContainsKey(sender)) flatOf[sender] = FreeFlat();
-            Hello h = new Hello { name = Trim(name), shirt = Unpack(shirt), flat = flatOf[sender] };
+            Hello h = new Hello { name = Trim(name), shirt = Unpack(shirt), flat = flatOf[sender], ver = ver, look = look };
             hellos[sender] = h;
-            Remote(sender).SetIdentity(h.name, h.shirt);
+            Remote(sender).SetIdentity(h.name, h.shirt); Remote(sender).Dress(look);
             foreach (ulong c in nm.ConnectedClientsIds) if (c != Me && c != sender) SendRoster(sender, h, c);
+            if (again) return;   // only changed clothes
             // and the sender learns about everyone already here, and its own flat
             foreach (var kv in hellos) SendRoster(kv.Key, kv.Value, sender);
             if (GameStarted) SendGoTo(sender);
-            Announce(h.name);
+            Announce(h.name); CheckVersion(sender, h.name, ver);
         }
 
         void SendRoster(ulong who, Hello h, ulong to)
@@ -325,6 +331,7 @@ namespace ViceCity
                 w.WriteValueSafe(Pack(h.shirt));
                 w.WriteValueSafe((byte)Mathf.Clamp(h.flat, 0, 7));
                 w.WriteValueSafe((byte)(CityLayoutNew() ? 2 : 1));   // 4.15: which city the host plays in
+                w.WriteValueSafe(new FixedString32Bytes(h.ver ?? "")); w.WriteValueSafe(new FixedString32Bytes(h.look ?? ""));   // 7.7
                 nm.CustomMessagingManager.SendNamedMessage(MsgRoster, to, w, NetworkDelivery.Reliable);
             }
         }
@@ -338,12 +345,56 @@ namespace ViceCity
             if (r.TryBeginRead(1)) r.ReadValueSafe(out flat);
             byte city = 0;
             if (r.TryBeginRead(1)) r.ReadValueSafe(out city);
+            string ver = ReadVer(r), look = ReadVer(r);
             if (city != 0 && sender == NetworkManager.ServerClientId) MatchHostCity(city == 2);
             flatOf[who] = flat;
             if (who == Me) { MyFlat = flat; Changed?.Invoke(); return; }
             bool isNew = !remotes.ContainsKey(who);
-            Remote(who).SetIdentity(Trim(name), Unpack(shirt));
-            if (isNew) Announce(Trim(name));
+            Remote(who).SetIdentity(Trim(name), Unpack(shirt)); Remote(who).Dress(look);
+            if (isNew) { Announce(Trim(name)); CheckVersion(who, Trim(name), ver); }
+        }
+
+        /// <summary>7.7: the version stands at the end; games before it send none.</summary>
+        static string ReadVer(FastBufferReader r)
+        {
+            try { if (r.TryBeginRead(2)) { r.ReadValueSafe(out FixedString32Bytes v); return v.ToString(); } } catch (System.Exception) { }
+            return "";
+        }
+        readonly Dictionary<ulong, string> versions = new Dictionary<ulong, string>();
+        public string VersionOf(ulong id) { string v; return versions.TryGetValue(id, out v) ? v : ""; }
+        /// <summary>Older game = -1, newer = 1, same = 0.</summary>
+        public static int CompareVersion(string v)
+        {
+            if (string.IsNullOrEmpty(v)) return -1; System.Version a, b; return System.Version.TryParse(v, out a) && System.Version.TryParse(GameData.Version, out b) ? a.CompareTo(b) : 0;
+        }
+        void CheckVersion(ulong who, string name, string ver)
+        {
+            versions[who] = ver; int c = CompareVersion(ver); if (c == 0) return; name = name.Split('#')[0]; Debug.Log("[Net] surum " + name + " '" + ver + "'");
+            string t = c < 0 ? name + " eski sürümde (" + (ver.Length > 0 ? ver : "7.6 ya da daha eski") + "), sende " + GameData.Version + " var. Güncellesin, yoksa bazı şeyler onda görünmez." : name + " yeni sürümde (" + ver + "), sende " + GameData.Version + " var. Oyunu kapatıp açınca güncellenir.";
+            VersionWarning = t; if (GameManager.I != null && GameManager.I.Phase == GamePhase.Playing) GameManager.I.Notify(t, UITheme.Amber); Changed?.Invoke();
+        }
+        public static string VersionWarning = "";
+        /// <summary>In a running online game.</summary>
+        public static bool Playing { get { return I != null && I.Live && GameManager.I != null && GameManager.I.OnlineMode; } }
+
+        // ---- 7.7: money for a friend
+        public const int MoneyMax = 50000, MoneyDay = 100000;
+        static float moneyAt = -99f, moneySum;
+        public static string SendMoney(RemotePlayer to, int amount)
+        {
+            GameManager g = GameManager.I; if (!Playing || to == null) return "Oyuncu burada değil.";
+            if (CompareVersion(I.VersionOf(to.Id)) < 0 && string.IsNullOrEmpty(I.VersionOf(to.Id))) return "Onun oyunu eski, para alamaz. Önce güncellesin.";
+            if (amount < 1 || amount > MoneyMax) return "Bir seferde en fazla " + UIFactory.Money(MoneyMax) + ".";
+            if (moneySum + amount > MoneyDay) return "Bu oyunda gönderme sınırın doldu (" + UIFactory.Money(MoneyDay) + ").";
+            if (Time.unscaledTime - moneyAt < 3f) return "Biraz bekle."; if (!g.SpendMoney(amount)) return "Paran yetmiyor.";
+            moneyAt = Time.unscaledTime; moneySum += amount; World(WorldEv.Money, Vector3.zero, Vector3.zero, amount, to.Id.ToString()); g.Notify(to.DisplayName.Split('#')[0] + " adlı oyuncuya " + UIFactory.Money(amount) + " gönderildi.", UITheme.Good); Debug.Log("[Net] para gitti " + amount); return null;
+        }
+        readonly Dictionary<ulong, float> gotFrom = new Dictionary<ulong, float>();
+        void GotMoney(ulong from, string who, float val, string target)
+        {
+            ulong t; if (!ulong.TryParse(target, out t) || t != Me || !(val >= 1f && val <= MoneyMax)) return; float sum; gotFrom.TryGetValue(from, out sum); if (sum + val > MoneyDay) return;
+            gotFrom[from] = sum + val; int m = Mathf.FloorToInt(val); GameManager.I.AddMoney(m, true); who = who.Split('#')[0]; GameManager.I.Notify(who + " sana " + UIFactory.Money(m) + " gönderdi!", UITheme.Good);
+            if (GameManager.I.Phone != null) GameManager.I.Phone.AddMessage(who, "Sana " + UIFactory.Money(m) + " gönderdim."); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.8f); Debug.Log("[Net] para geldi " + m);
         }
 
         static bool CityLayoutNew() { return CityGenerator.I != null && CityGenerator.I.Built ? CityGenerator.UsingNew : GameSettings.NewCity; }
@@ -387,7 +438,7 @@ namespace ViceCity
                 return;
             }
             if (!Live) return;
-            TickSync();
+            TickSync(); WatchLook();
             if (nm.IsServer)
             {
                 todTimer -= Time.unscaledDeltaTime;
@@ -624,7 +675,7 @@ namespace ViceCity
         {
             if (!Live) return;
             text = text ?? "";
-            if (text.Length > 900) text = text.Substring(0, 900);
+            if (text.Length > (kind >= 3 ? 6000 : 900)) text = text.Substring(0, kind >= 3 ? 6000 : 900);
             if (nm.IsServer) { RouteAdmin(Me, to, kind, text); return; }
             using (var w = new FastBufferWriter(64 + text.Length * 4, Allocator.Temp))
             {
@@ -643,7 +694,7 @@ namespace ViceCity
         void RouteAdmin(ulong from, ulong to, byte kind, string text)
         {
             // panel commands are relayed only from the owner's devices (4.14: not "the host", the owner's account)
-            if (kind == 3 && !AdminAccess.IsTrusted(from) && !(from == Me && AdminAccess.IsMe)) { Debug.LogWarning("[Admin] dropped a command from non-owner " + from); return; }
+            if (kind == 3 && AdminAccess.Open(SessionId, from, to, text, false) == null) { Debug.LogWarning("[Admin] dropped a command from non-owner " + from); return; }
             if (to == Everyone || to == Me) { try { AdminReceived?.Invoke(from, to, kind, text); } catch (Exception e) { Debug.LogWarning("[Admin] " + e.Message); } }
             foreach (ulong c in nm.ConnectedClientsIds)
             {
@@ -660,7 +711,7 @@ namespace ViceCity
         void OnAdmFwd(ulong sender, FastBufferReader r)
         {
             r.ReadValueSafe(out ulong from); r.ReadValueSafe(out ulong to); r.ReadValueSafe(out byte kind); r.ReadValueSafe(out string text, true);
-            if (kind == 3 && (sender != NetworkManager.ServerClientId || !AdminAccess.IsTrusted(from))) return;   // commands only from the owner's devices
+            if (kind == 3 && sender != NetworkManager.ServerClientId) return;   // 7.7: the signature is checked where the command is carried out (AdminPanel)
             try { AdminReceived?.Invoke(from, to, kind, text); } catch (Exception e) { Debug.LogWarning("[Admin] " + e.Message); }
         }
 
@@ -710,7 +761,7 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ shared world events
 
-        public enum WorldEv : byte { Prop = 1, Blast = 2, Heist = 3, HeistLoot = 4 }
+        public enum WorldEv : byte { Prop = 1, Blast = 2, Heist = 3, HeistLoot = 4, Money = 5, Marker = 6, Emote = 7 }
         /// <summary>True while applying an event that came from the network (so it is not sent back out).</summary>
         public static bool ApplyingRemote;
 
@@ -772,6 +823,9 @@ namespace ViceCity
                 {
                     case WorldEv.Prop: BreakableProp.RemoteTopple(pos, dir, val); break;
                     case WorldEv.Blast: VFX.Explosion(pos, Mathf.Clamp(val, 1f, 12f), 60f, true); break;
+                    case WorldEv.Money: GotMoney(from, who, val, text); break;
+                    case WorldEv.Marker: MyPlaces.Received(pos, Mathf.RoundToInt(dir.x), text, who); break;
+                    case WorldEv.Emote: if (remotes.ContainsKey(from)) remotes[from].Emote(text); break;
                     case WorldEv.Heist:
                         g.Notify(who + " soygun yapıyor: " + text + "  ·  kırmızı ışığa git, yardım et", UITheme.Bad);
                         HeistPing.Show(pos, who);

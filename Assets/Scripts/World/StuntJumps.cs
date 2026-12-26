@@ -22,6 +22,7 @@ namespace ViceCity
         {
             Transform t = inst.MakeRamp(pos, yaw); inst.ramps.RemoveAll(r => r.t == null); inst.ramps.Add(new Ramp { t = t, index = 90, done = true }); return t;
         }
+        int seen = -1;
         float airTime, maxHeight;
         Vector3 takeoff;
         Ramp current;
@@ -40,8 +41,9 @@ namespace ViceCity
                 Vector3 p = spots[i];
                 RaycastHit hit;
                 if (Physics.Raycast(p + Vector3.up * 50f, Vector3.down, out hit, 80f, ~(1 << 2), QueryTriggerInteraction.Ignore)) p.y = hit.point.y;
-                ramps.Add(new Ramp { t = MakeRamp(p, yaws[i]), index = i, done = PlayerPrefs.GetInt("vc_stunt_" + i, 0) == 1 });
+                ramps.Add(new Ramp { t = MakeRamp(p, yaws[i]), index = i, done = SlotPrefs.GetInt("vc_stunt_" + i, 0) == 1 });
             }
+            seen = SlotPrefs.Version;
         }
 
         Transform MakeRamp(Vector3 pos, float yaw)
@@ -86,6 +88,7 @@ namespace ViceCity
 
         void Update()
         {
+            if (seen != SlotPrefs.Version) { seen = SlotPrefs.Version; foreach (Ramp r in ramps) if (r.index < 90) r.done = SlotPrefs.GetInt("vc_stunt_" + r.index, 0) == 1; }
             GameManager g = GameManager.I;
             Vehicle v = g != null && g.Player != null ? g.Player.CurrentVehicle : null;
             if (v == null || v.def == null || v.def.boat)
@@ -131,7 +134,7 @@ namespace ViceCity
             if (landed && metres > 15)
             {
                 int reward = current.done ? 150 : 750;
-                if (!current.done) { current.done = true; PlayerPrefs.SetInt("vc_stunt_" + current.index, 1); }
+                if (!current.done) { current.done = true; SlotPrefs.SetInt("vc_stunt_" + current.index, 1); }
                 GameManager.I.AddMoney(reward, true);
                 GameManager.I.Notify("STUNT JUMP  ·  " + metres + " m  ·  +" + UIFactory.Money(reward), UITheme.Pink);
                 if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.6f);

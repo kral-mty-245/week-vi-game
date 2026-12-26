@@ -1319,7 +1319,7 @@ namespace ViceCity
     public partial class NomiCity
     {
         Transit transit; public static void StopTick() { if (I != null && I.transit != null) I.transit.Late(); } public static bool OnBus { get { return I != null && I.transit != null && I.transit.my != null; } }
-        const string CardKey = "nomikart_bakiye"; public static float Card { get { return PlayerPrefs.GetFloat(CardKey, 4f); } set { PlayerPrefs.SetFloat(CardKey, Mathf.Max(0f, value)); } }
+        const string CardKey = "nomikart_bakiye"; public static float Card { get { return SlotPrefs.GetFloat(CardKey, 4f); } set { SlotPrefs.SetFloat(CardKey, Mathf.Max(0f, value)); } }
         public static string TransitLines() { return I == null || I.transit == null ? "" : I.transit.Describe(); }
         public static bool NearestStop(out string name, out Vector3 at) { name = ""; at = Vector3.zero; return I != null && I.transit != null && I.transit.Nearest(out name, out at); }
         // a stolen bus is an ordinary vehicle with the figures of a bus; it exists only where its model does
@@ -1335,6 +1335,11 @@ namespace ViceCity
         public static bool RoadRun(Vector3 near, float min, float max, out Vector3 pos, out float yaw)
         {
             pos = near; yaw = 0f; if (I == null || I.lanes.Count == 0) return false; Vector3 q = near - Offset; for (int k = 0; k < 400; k++) { Lane l = I.lanes[I.dice.Next(I.lanes.Count)]; if (l.alley || l.len < 24f) continue; int i = I.dice.Next(l.p.Length - 1); Vector3 a = l.p[i], d = l.p[i + 1] - a; float m = Flat2(a, q); if (m < min || m > max || d.sqrMagnitude < 0.01f) continue; Vector3 w = Offset + a + Vector3.up * 0.2f; if (Physics.CheckSphere(w + Vector3.up * 1.4f, 1.1f, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue; pos = w; yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; return true; } return false;
+        }
+        /// <summary>7.7: the nearest point of any driving lane and which way it goes.</summary>
+        public static bool LaneNear(Vector3 p, out Vector3 at, out float yaw)
+        {
+            at = p; yaw = 0f; if (I == null || I.lanes.Count == 0) return false; Vector3 q = p - Offset; float best = 1e9f; foreach (Lane l in I.lanes) { if (l.alley) continue; for (int i = 0; i + 1 < l.p.Length; i++) { Vector3 a = l.p[i], d = l.p[i + 1] - a; float x = q.x - a.x, z = q.z - a.z; if (x * x + z * z > 6400f) continue; float k = Mathf.Clamp01((x * d.x + z * d.z) / Mathf.Max(0.001f, d.x * d.x + d.z * d.z)); x -= d.x * k; z -= d.z * k; float m = x * x + z * z; if (m >= best) continue; best = m; at = Offset + a + d * k; yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; } } return best < 1e8f;
         }
         static float Flat2(Vector3 a, Vector3 b) { a.y = b.y = 0f; return (a - b).magnitude; }
         public static void QaBus(string line, string what) { if (I != null && I.transit != null) I.transit.Qa(line, what); }

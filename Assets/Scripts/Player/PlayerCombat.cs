@@ -234,7 +234,7 @@ namespace ViceCity
             int pellets = Mathf.Max(1, def.pellets);
             for (int p = 0; p < pellets; p++)
             {
-                float spread = def.spread * (aiming ? 0.45f : 1f) + SpreadBloom * 0.012f;
+                float spread = def.spread * (aiming ? 0.45f : 1f) + SpreadBloom * 0.012f; spread *= Skills.Spread;
                 Vector3 dir = Quaternion.Euler(
                     UnityEngine.Random.Range(-spread, spread) * Mathf.Rad2Deg,
                     UnityEngine.Random.Range(-spread, spread) * Mathf.Rad2Deg,
@@ -333,7 +333,7 @@ namespace ViceCity
         void Melee(WeaponDef def)
         {
             nextFire = Time.time + 1f / Mathf.Max(0.1f, def.fireRate);
-            FpView.Swing();
+            FpView.Swing(); if (Brawl.Attack(player, def.damage)) return;
             if (AudioManager.I != null) AudioManager.I.PlayGun(WeaponClass.Melee);
             if (player.Avatar != null)
             {
@@ -346,7 +346,7 @@ namespace ViceCity
             if (Physics.SphereCast(origin, 0.6f, dir, out hit, def.range, ~(1 << 2), QueryTriggerInteraction.Ignore))
             {
                 IDamageable dmg = hit.collider.GetComponentInParent<IDamageable>();
-                if (dmg != null) dmg.TakeDamage(def.damage, hit.point, hit.normal, false, gameObject);
+                if (dmg != null) { dmg.TakeDamage(def.damage * Skills.Punch, hit.point, hit.normal, false, gameObject); Skills.Add(3, 0.5f); }
                 VFX.Impact(hit.point, hit.normal, new Color(1f, 0.8f, 0.4f));
             }
         }

@@ -402,14 +402,14 @@ namespace ViceCity
             switch (security)
             {
                 case 1: lo = 400; hi = 900; break;
-                case 2: lo = 1000; hi = 2500; break;
-                case 3: lo = 3000; hi = 7000; break;
-                case 4: lo = 9000; hi = 18000; break;
-                default: lo = 20000; hi = 45000; break;
+                case 2: lo = 1500; hi = 3500; break;
+                case 3: lo = 6000; hi = 14000; break;
+                case 4: lo = 30000; hi = 60000; break;
+                default: lo = 150000; hi = 400000; break;   // 7.7: the central bank is the hardest job and pays like it
             }
             int loot = UnityEngine.Random.Range(lo, hi);
             string extra = "";
-            if (!alarm) { loot = Mathf.RoundToInt(loot * 1.25f); extra = "  ·  sessiz iş bonusu +%25"; }
+            if (!alarm) { bool big = security >= 4; loot = Mathf.RoundToInt(loot * (big ? 1.5f : 1.25f)); extra = "  ·  sessiz iş bonusu +%" + (big ? 50 : 25); }
             GameManager.I.AddMoney(loot, true);
             if (current != null) NetSession.World(NetSession.WorldEv.HeistLoot, current.entrance, Vector3.zero, loot, current.name);
             GameManager.I.Notify("ÇANTA DOLU: +" + UIFactory.Money(loot) + extra + (alarm ? "  ·  Kaç!" : "  ·  Sakince çık"), UITheme.Good);
@@ -600,6 +600,7 @@ namespace ViceCity
             InteriorManager.I.CloseChoice();
             VehicleDef d = GameData.Vehicle(id);
             if (d == null) return;
+            if (!GameManager.I.OnlineMode && Garage.Full) { GameManager.I.Notify("Garajın dolu (" + Garage.Max + " araba). Önce telefondan birini sat.", UITheme.Bad); return; }
             if (!GameManager.I.SpendMoney(d.price)) { GameManager.I.Notify("Paran yetmiyor.", UITheme.Bad); return; }
             Vector3 e = current.entrance;
             Vector3 c = current.center; c.y = e.y;
@@ -611,7 +612,8 @@ namespace ViceCity
             if (Physics.Raycast(p + Vector3.up * 20f, Vector3.down, out gh, 60f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)) p.y = gh.point.y + 0.4f; else p.y = e.y + 0.6f;
             Vehicle v = VehicleFactory.Spawn(id, p, Quaternion.LookRotation(Vector3.Cross(Vector3.up, outDir)).eulerAngles.y, true, false);
             if (v != null) v.claimed = true;
-            GameManager.I.Notify(d.name + " senin! Kapının önünde seni bekliyor.", UITheme.Good);
+            if (!GameManager.I.OnlineMode) Garage.Add(v, d.price);
+            GameManager.I.Notify(d.name + " senin! Kapının önünde seni bekliyor. Telefonundaki GARAJIM'dan da çağırabilirsin.", UITheme.Good);
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.8f);
         }
 
@@ -949,7 +951,7 @@ namespace ViceCity
                 case VType.Police:
                     r.W = 22f; r.D = 16f;
                     Shell(r, new Color(0.75f, 0.8f, 0.88f), new Color(0.4f, 0.42f, 0.46f), new Color(0.15f, 0.25f, 0.6f));
-                    Sign(r, "VCPD KARAKOL", new Color(0.35f, 0.55f, 1f));
+                    Sign(r, "WLPD KARAKOL", new Color(0.35f, 0.55f, 1f));
                     CounterAt(r, 0f, 7f, 6f, new Color(0.2f, 0.25f, 0.4f));
                     for (int k = 0; k < 4; k++) { B(r, "Desk", new Vector3(-8f + k * 2.6f, 0.4f, 11.5f), new Vector3(1.8f, 0.8f, 0.9f), MaterialLibrary.Wood); B(r, "PC", new Vector3(-8f + k * 2.6f, 1.05f, 11.7f), new Vector3(0.5f, 0.4f, 0.05f), N(new Color(0.4f, 0.7f, 1f)), false); r.seats.Add(new Vector3(-8f + k * 2.6f, 0f, 12.4f)); r.seatFace.Add(Vector3.back); }
                     for (int k = 0; k < 3; k++) { B(r, "Cell", new Vector3(6f + k * 2.2f, 1.5f, r.D - 1f), new Vector3(2f, 3f, 0.08f), MaterialLibrary.Metal, false); for (int bar = 0; bar < 6; bar++) B(r, "Bar", new Vector3(5.2f + k * 2.2f + bar * 0.3f, 1.5f, r.D - 2f), new Vector3(0.05f, 3f, 0.05f), MaterialLibrary.Metal); }

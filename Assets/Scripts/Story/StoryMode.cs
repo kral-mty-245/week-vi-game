@@ -170,6 +170,7 @@ namespace ViceCity
         }
 
         public int Percent { get { return PercentFrom(done); } }
+        public static int PercentNow { get { return On && I != null ? I.Percent : 0; } }
         public static int PercentOf(GameSave s) { return s.storyIds == null ? 0 : PercentFrom(new HashSet<string>(s.storyIds)); }
         static int PercentFrom(HashSet<string> d)
         {

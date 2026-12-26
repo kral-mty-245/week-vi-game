@@ -13,7 +13,7 @@ namespace ViceCity
     {
         public class Opt
         {
-            public string key, label, help; public string[] names; public float[] values; public bool pcOnly, mobileOnly;
+            public string key, label, help; public string[] names; public float[] values; public bool pcOnly, mobileOnly, kept;
             public int Index { get { return Mathf.Clamp(PlayerPrefs.GetInt("gfx." + key, 0), 0, names.Length - 1); } set { PlayerPrefs.SetInt("gfx." + key, Mathf.Clamp(value, 0, names.Length - 1)); } }
             /// <summary>NaN when on OTO.</summary>
             public float Value { get { int i = Index; return i == 0 ? float.NaN : values[i]; } }
@@ -63,7 +63,16 @@ namespace ViceCity
         public static readonly Opt ShowFps = O("showfps", "FPS göstergesi", "Sol üstte anlık FPS ve çözünürlük.",
             new[] { "KAPALI", "AÇIK" }, new[] { 0f, 1f });
 
-        public static void ResetAll() { foreach (Opt o in All) PlayerPrefs.DeleteKey("gfx." + o.key); PlayerPrefs.Save(); }
+        // 7.7: reading, holding and starting. No preset and no "all automatic" touches these.
+        static Opt K(string key, string label, string help, params string[] names) { Opt o = O(key, label, help, names, new float[names.Length]); o.kept = true; return o; }
+        public static readonly Opt TextSize = K("yazi", "Yazı boyutu", "Altyazıların ve bildirimlerin boyutu.", "NORMAL", "KÜÇÜK", "BÜYÜK", "ÇOK BÜYÜK");
+        public static readonly Opt ColorBlind = K("renk", "Renk körü modu", "Haritadaki işaretler renkten başka şekille de ayrılır: polis üçgen, çete çarpı gibi.", "KAPALI", "AÇIK");
+        public static readonly Opt Tilt = K("egim", "Telefonu eğerek sürüş", "Araçta telefonu direksiyon gibi yana eğ. Sayı büyüdükçe daha az eğmek yeter.", "KAPALI", "SAKİN", "NORMAL", "KESKİN");
+        public static readonly Opt Battery = K("pil", "Pil tasarrufu", "30 FPS, düşük çözünürlük. Telefon ısınırsa görüntü kendiliğinden hafifler.", "KAPALI", "AÇIK");
+        public static readonly Opt Fuel = K("yakit", "Benzin", "AÇIK iken benzin azalır ve biter: benzinliklerde dur, depoyu doldur.", "KAPALI", "AÇIK");
+        public static readonly Opt Quick = K("hizli", "Hızlı başlat", "Açılış videosu oynamaz, menü hemen gelir.", "KAPALI", "AÇIK");
+
+        public static void ResetAll() { foreach (Opt o in All) if (!o.kept) PlayerPrefs.DeleteKey("gfx." + o.key); PlayerPrefs.Save(); }
         public static bool Has(Opt o) { return o.Index != 0; }
         public static int Int(Opt o) { return Mathf.RoundToInt(o.values[o.Index]); }
     }
@@ -125,6 +134,7 @@ namespace ViceCity
             foreach (GraphicsOptions.Opt o in GraphicsOptions.All)
             {
                 if (o == GraphicsOptions.VSync && GInput.Mobile) continue;
+                if ((o == GraphicsOptions.Tilt || o == GraphicsOptions.Battery) && !GInput.Mobile) continue;
                 if (o == GraphicsOptions.NomiLook && !NomiCity.CanUltra) continue;   // phones that can draw it
                 if (o == GraphicsOptions.DlssMode && !Dlss.Supported) continue;   // no RTX card: nothing to choose
                 if (Dlss.On && (o == GraphicsOptions.RenderScale || o == GraphicsOptions.Aa)) continue;   // DLSS decides both

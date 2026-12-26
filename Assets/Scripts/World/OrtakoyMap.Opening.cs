@@ -514,7 +514,7 @@ namespace ViceCity
                 }
                 Vector3 p = y.Start(), e = p - w; float dist = e.magnitude; if (dist < 55f || dist > top || dist < 130f && Vector3.Dot(e.normalized, eye) > 0.5f && CamSees(p)) continue;
                 bool near = false; foreach (Vehicle o in Vehicle.All) if (o != null && (o.transform.position - p).sqrMagnitude < 150f) { near = true; break; } if (near) continue;
-                Vehicle v = VehicleFactory.Spawn(CarIds[carRng.Next(CarIds.Length)], p + Vector3.up * 0.1f, y.StartYaw, false, true); if (v == null) return;
+                Vehicle v = VehicleFactory.Spawn(CarIds[carRng.Next(CarIds.Length)], p + Vector3.up * 0.1f, y.StartYaw, false, true); if (v == null) return; TrafficLook.Dress(v);
                 v.cruise = true; v.aiSpeed = 11f; TrafficRail rail = v.gameObject.AddComponent<TrafficRail>(); rail.Cruise = 10.5f + (float)carRng.NextDouble() * 5f; v.Rail = rail;
                 rail.InitRoute(v, y, new List<Vector3> { p }, carRng.Next()); cars.Add(v); return;
             }

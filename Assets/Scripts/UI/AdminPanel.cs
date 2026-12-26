@@ -107,7 +107,7 @@ namespace ViceCity
                 { "surum", GameData.Version }, { "fps", Mathf.RoundToInt(1f / Mathf.Max(0.001f, Time.smoothDeltaTime)).ToString() },
                 { "bilgisayar", WeeKOS.IsOpen ? "1" : "0" }, { "donmus", Frozen ? "1" : "0" },
                 { "hile", myCheats.Count.ToString() }, { "durum", g.Phase.ToString() },
-                { "pid", OnlineService.I != null ? OnlineService.I.MyId ?? "" : "" }, { "key", AdminAccess.MyKey }, { "yetki", AdminAccess.IsMe ? "1" : "0" },
+                { "yetki", AdminAccess.IsMe ? "1" : "0" },
                 { "silah", g.Player.Combat != null ? g.Player.Combat.Owned.Count.ToString() : "0" },
             };
             List<string> parts = new List<string>();
@@ -123,7 +123,6 @@ namespace ViceCity
             if (!infos.TryGetValue(id, out inf)) { inf = new Info(); infos[id] = inf; }
             foreach (string part in text.Split('|')) { int e = part.IndexOf('='); if (e > 0) inf.f[part.Substring(0, e)] = part.Substring(e + 1); }
             string n; if (inf.f.TryGetValue("ad", out n)) inf.name = n;
-            if (id != Me) { string pid, key; inf.f.TryGetValue("pid", out pid); inf.f.TryGetValue("key", out key); AdminAccess.Report(id, pid, key); }
             inf.seen = Time.unscaledTime;
         }
 
@@ -162,7 +161,14 @@ namespace ViceCity
                     }
                     break;
                 case 2: Store(from, text); break;
-                case 3: if (AdminAccess.IsTrusted(from)) RunCommand(text, NameOf(from)); break;   // only the owner's devices
+                case 3:   // only the owner's devices: the signature decides
+                    {
+                        string cmd = AdminAccess.Open(NetSession.I.SessionId, from, to, text, true); if (cmd == null) { Debug.LogWarning("[Admin] imzasız komut atıldı: " + from); break; }
+                        if (cmd == "owner") AdminAccess.MakeDeviceKey(pub => { if (NetSession.I != null) NetSession.I.SendAdmin(from, 4, pub); }); else RunCommand(cmd, NameOf(from));
+                    }
+                    break;
+                case 4: { string cert = AdminAccess.Certify(from, text); if (cert != null) NetSession.I.SendAdmin(from, 5, cert); } break;
+                case 5: if (AdminAccess.TakeCertificate(text)) GameManager.I.Notify("Bu cihaza PANEL yetkisi verildi.", UITheme.Good); break;
             }
         }
 
@@ -171,7 +177,8 @@ namespace ViceCity
         {
             if (!OnlineLive || !AdminAccess.IsMe) return;
             if (target == Me) { RunCommand(cmd, MyName()); return; }
-            NetSession.I.SendAdmin(target, 3, cmd);
+            if (cmd == "owner") { if (!AdminAccess.IsMain) { GameManager.I.Notify("Yetkiyi yalnız ana bilgisayar verebilir.", UITheme.Muted); return; } if (target == NetSession.Everyone) { GameManager.I.Notify("Yetki tek bir oyuncuya verilir.", UITheme.Muted); return; } AdminAccess.Invite(target); }
+            NetSession.I.SendAdmin(target, 3, AdminAccess.Seal(NetSession.I.SessionId, Me, target, cmd));
             if (target == NetSession.Everyone) RunCommand(cmd, MyName());
             string label = cmd.StartsWith("c:") ? CheatName(cmd) : cmd;
             AddLog(MyName() + " → " + (target == NetSession.Everyone ? "HERKES" : NameOf(target)) + ": " + label, ulong.MaxValue, null);
@@ -240,7 +247,7 @@ namespace ViceCity
                 case "reset": Cheats.SpeedMul = Cheats.JumpMul = Cheats.Gravity = Cheats.CarSpeed = 1f; g.GodMode = false; Frozen = false; label = "Her şey normale döndü"; break;
                 case "xp": { int x; if (int.TryParse(arg, out x)) g.AddXp(x); label = "+" + arg + " XP"; } break;
                 case "spin": if (pl != null) pl.transform.rotation = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360), 0); label = "Döndürüldün"; break;
-                case "owner": AdminAccess.GrantThisDevice(); label = "Bu cihaza PANEL yetkisi verildi"; break;
+                case "owner": label = "Bu cihazın yetkisi zaten var"; break;
                 case "unowner": AdminAccess.RevokeThisDevice(); label = "Panel yetkin kaldırıldı"; break;
                 default: return;
             }

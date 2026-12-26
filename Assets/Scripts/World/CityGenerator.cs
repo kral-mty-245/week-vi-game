@@ -801,7 +801,7 @@ namespace ViceCity
                 case ShopKind.Music: names = new[] { "VINYL L.A.", "SALSA RECORDS", "THE AMP" }; break;
                 case ShopKind.Casino: names = new[] { "GOLDEN PALM", "LUCKY 7", "THE HIGH ROLLER" }; break;
                 case ShopKind.Jeweler: names = new[] { "DIAMOND COAST", "GOLD & GLOW", "PEARL BAY JEWELS" }; break;
-                case ShopKind.Police: names = new[] { "VCPD MERKEZ", "VCPD SAHİL KARAKOLU" }; break;
+                case ShopKind.Police: names = new[] { "WLPD MERKEZ", "WLPD SAHİL KARAKOLU" }; break;
                 case ShopKind.Office: names = new[] { "ATLAS TOWER", "BAYFRONT PLAZA", "NEON CORP" }; break;
                 case ShopKind.Apartment: names = new[] { "PALM RESIDENCE", "CORAL APARTMANI", "SUNRISE KONUTLARI", "MAVİ APARTMAN" }; break;
                 case ShopKind.Arcade: names = new[] { "PIXEL PALACE", "8-BIT BEACH", "NEON ARCADE" }; break;

@@ -275,7 +275,7 @@ namespace ViceCity
             UI.Loading.HideImmediate();
 
             // 1) the game opens with 1.mp4, played in full
-            yield return StartCoroutine(PlayClip(IntroVideoFile));
+            if (!Comfort.QuickStart) yield return StartCoroutine(PlayClip(IntroVideoFile));
 
             // The world itself is built later, behind the 3.mp4 loading video (see StartGameRoutine).
             ready = true;
@@ -1187,7 +1187,7 @@ namespace ViceCity
             if (online) loadFromSave = false;
             if (UI.Menu != null) UI.Menu.Close();
             GameSave save = loadFromSave ? SaveSystem.Load() : null;
-            bool load = save != null;
+            bool load = save != null; SlotPrefs.Begin(save);   // before the city is built: found packages, simits and ramps are read there
             if (online) ortakoy = false;
             else if (load && save.map == 2) ortakoy = true;   // 1 = the first Ortaköy, removed in 4.x: those saves play in Los Angeles
             if (!online && load && save.map == 3 && NomiCity.Available) { nomi = true; ortakoy = false; }
@@ -1208,7 +1208,7 @@ namespace ViceCity
             // 3) 3.mp4 plays behind the loading screen for as long as the world is loading
             UI.Loading.Show("WeeK VII", load ? "Kayıt yükleniyor..." : "" + (nomi ? "NOMI City'ye" : ortakoy ? "İstanbul'a" : "Los Angeles'a") + " giriliyor...", true);
             UI.Loading.SetProgress(0.02f, "Hazırlanıyor");
-            if (!SkipVideos)
+            if (!SkipVideos && !load && !Comfort.QuickStart)   // 7.7: a saved game opens without the film
             {
                 float qs; if (float.TryParse(Arg("-vcIntroAtla"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out qs)) VideoScreen.QaSkip = qs;
                 VideoScreen.QaShot = string.IsNullOrEmpty(Arg("-vcIntroShot")) ? null : Arg("-vcIntroShot");
@@ -1222,7 +1222,7 @@ namespace ViceCity
 
             if (HasFlag("-vcYukleHata")) throw new System.InvalidOperationException("deneme hatasi");   // QA: loading breaks off
             // keep the clip on screen long enough to be seen even when the machine loads quickly
-            float minimum = SkipVideos ? 0f : 5f;
+            float minimum = SkipVideos || load || Comfort.QuickStart ? 0f : 5f;
             while (Time.realtimeSinceStartup - loadStart < minimum) yield return null;
 
             if (Backdrop != null) { Destroy(Backdrop.gameObject); Backdrop = null; }
@@ -1248,6 +1248,7 @@ namespace ViceCity
             SeparateSpawnFromMarker();
             if (nomi) { if (!load && Game.Player != null) { Game.Player.Teleport(NomiCity.Spawn, NomiCity.SpawnYaw); Game.LastSafePosition = NomiCity.Spawn; } NomiCity.I.Ready(); if (Npcs != null) Npcs.PopulateInitial(); }
             else PopulateCity();
+            if (load) Garage.PutOut();
 
             if (CameraRig.Instance != null && Game.Player != null)
             {

@@ -18,7 +18,8 @@ namespace ViceCity
         private readonly Dictionary<string, float> prices = new Dictionary<string, float>();
         private float priceTimer;
         private float incomeTimer;
-        private System.Random rng = new System.Random(88123);
+        private System.Random rng = new System.Random();   // 7.7: a fixed seed gave the same prices at every start
+        public const float Day = 900f;   // one day in the game lasts 15 minutes
 
         void Awake() { I = this; }
 
@@ -53,7 +54,7 @@ namespace ViceCity
                 TickPrices();
             }
             incomeTimer += Time.deltaTime;
-            if (incomeTimer > 140f)
+            if (incomeTimer > Day)
             {
                 incomeTimer = 0;
                 float income = 0;
@@ -66,16 +67,20 @@ namespace ViceCity
                 if (income > 0)
                 {
                     BankBalance += income;
-                    GameManager.I.Notify("Mülk geliri: " + UIFactory.Money(income) + " banka hesabına eklendi.", UITheme.Good);
+                    GameManager.I.Notify("Günlük mülk geliri: " + UIFactory.Money(income) + " banka hesabına eklendi.", UITheme.Good);
                 }
                 if (BankBalance > 0)
                 {
-                    float interest = BankBalance * 0.0025f;
+                    float interest = BankBalance * 0.005f;
                     BankBalance += interest;
                 }
-                if (Debt > 0) Debt *= 1.0035f;
+                if (Debt > 0) Debt *= 1.02f;
+                Collectors.NewDay(this);
             }
         }
+
+        /// <summary>7.7: the prices go into the save, so closing the game does not reset the market.</summary>
+        public void KeepPrices() { foreach (KeyValuePair<string, float> p in prices) SlotPrefs.SetFloat("borsa." + p.Key, p.Value); SlotPrefs.SetFloat("gelir.sayac", incomeTimer); }
 
         void TickPrices()
         {
@@ -189,6 +194,13 @@ namespace ViceCity
             return true;
         }
 
+        // 7.7: what the bailiffs do
+        public void Seize(float a) { a = Mathf.Min(a, Mathf.Min(BankBalance, Debt)); BankBalance -= a; Debt -= a; }
+        public void Cut(float a) { Debt = Mathf.Max(0f, Debt - a); }
+        public void PayIn(float a) { BankBalance += a; }
+        /// <summary>QA: a day passes.</summary>
+        public void QaDay() { incomeTimer = Day + 1f; }
+
         public bool Repay(float amount)
         {
             if (Debt <= 0) return false;
@@ -196,7 +208,7 @@ namespace ViceCity
             if (BankBalance >= amount) BankBalance -= amount;
             else if (GameManager.I.Money >= amount) GameManager.I.Money -= amount;
             else return false;
-            Debt -= amount;
+            Collectors.Paid(amount, Debt); Debt -= amount;
             GameManager.I.AddMoney(0, false);
             GameManager.I.Notify("Borç ödendi: " + UIFactory.Money(amount), UITheme.Good);
             return true;
@@ -270,6 +282,8 @@ namespace ViceCity
             }
             holdings.Clear();
             if (stockHoldings != null) holdings.AddRange(stockHoldings);
+            foreach (StockDef s in GameData.Stocks) prices[s.id] = SlotPrefs.GetFloat("borsa." + s.id, s.basePrice * (0.9f + (float)rng.NextDouble() * 0.2f));
+            incomeTimer = SlotPrefs.GetFloat("gelir.sayac", 0f);
             RecalcPortfolio();
         }
 
@@ -304,6 +318,7 @@ namespace ViceCity
                     list.Add(new ShopItemDef("ammo_pistol", "Tabanca Mermisi x50", 120, "ammo", 50, "pistol"));
                     list.Add(new ShopItemDef("ammo_rifle", "Tüfek Mermisi x90", 280, "ammo", 90, "rifle"));
                     list.Add(new ShopItemDef("armor", "Ağır Zırh", 800, "armor", 100));
+                    list.Add(new ShopItemDef("parasut", Parachute.Owned ? "Paraşüt (sırtında var)" : "Paraşüt (yüksekten atlarken SPACE)", Parachute.Owned ? 0 : 500, "parachute", 1));
                     break;
                 case ShopKind.Restaurant:
                     list.Add(new ShopItemDef("burger", "Hamburger (+35 HP)", 60, "heal", 35));
@@ -342,6 +357,8 @@ namespace ViceCity
                     list.Add(new ShopItemDef("shirt_cyan", "Neon Cyan Gömlek", 500, "shirt", 3));
                     list.Add(new ShopItemDef("pants_black", "Siyah Pantolon", 300, "pants", 0));
                     list.Add(new ShopItemDef("pants_white", "Beyaz Pantolon", 350, "pants", 1));
+                    foreach (ShopItemDef d in list) d.cat = d.kind == "pants" ? "PANTOLON" : "GÖMLEK";
+                    for (int i = 0; i < Outfit.All.Count; i++) { Outfit.Item o = Outfit.All[i]; bool has = Outfit.Owned(o), worn = Outfit.Worn(CharacterSwitch.ActiveIndex, o.slot) == o.value; list.Add(new ShopItemDef(o.id, o.name, has ? 0 : o.price, "outfit", i) { cat = o.cat, button = worn ? "ÇIKAR" : has ? "GİY" : null, description = worn ? "Üstünde" : has ? "Dolabında" : "" }); }
                     break;
                 case ShopKind.Mechanic:
                     list.Add(new ShopItemDef("repair", "Araç Tamiri", 300, "repair", 100));
@@ -360,6 +377,12 @@ namespace ViceCity
                     list.Add(new ShopItemDef("neon_cyan", "Alt Neon · Turkuaz", 1500, "neon", 1));
                     list.Add(new ShopItemDef("neon_green", "Alt Neon · Yeşil", 1500, "neon", 2));
                     list.Add(new ShopItemDef("neon_off", "Alt Neonu Sök", 100, "neon", -1));
+                    for (int i = 1; i < 5; i++) list.Add(new ShopItemDef("rim" + i, "Jant · " + CarExtras.RimNames[i], 900 + i * 350, "rim", i)); list.Add(new ShopItemDef("rim0", "Jant · Orijinal", 100, "rim", 0));
+                    for (int i = 1; i < 4; i++) list.Add(new ShopItemDef("film" + i, "Cam filmi · " + CarExtras.FilmNames[i], 250 + i * 150, "film", i)); list.Add(new ShopItemDef("film0", "Cam filmini sök", 50, "film", 0));
+                    for (int i = 1; i < 4; i++) list.Add(new ShopItemDef("wing" + i, "Kanat · " + CarExtras.WingNames[i], 500 + i * 600, "wing", i)); list.Add(new ShopItemDef("wing0", "Kanadı sök", 50, "wing", 0));
+                    for (int i = 1; i < 4; i++) list.Add(new ShopItemDef("pipe" + i, "Egzoz · " + CarExtras.PipeNames[i], 600 + i * 500, "pipe", i)); list.Add(new ShopItemDef("pipe0", "Egzoz · Orijinal", 100, "pipe", 0));
+                    list.Add(new ShopItemDef("plate", "Özel plaka (yazıyı sen seç)", 750, "plate", 0)); list.Add(new ShopItemDef("spare", "Yedek lastik", 180, "spare", 1)); list.Add(new ShopItemDef("drift1", "Drift ayarı tak", 2200, "drift", 1)); list.Add(new ShopItemDef("drift0", "Drift ayarını sök", 100, "drift", 0));
+                    foreach (ShopItemDef d in list) d.cat = d.kind == "repair" ? "TAMİR" : d.kind == "paint" ? "BOYA" : d.kind == "tune" ? "MOTOR" : d.kind == "neon" ? "NEON" : d.kind == "rim" ? "JANT" : d.kind == "film" ? "CAM" : d.kind == "wing" ? "KANAT" : d.kind == "pipe" ? "EGZOZ" : "DİĞER";
                     break;
                 case ShopKind.Gym:
                     list.Add(new ShopItemDef("gym", "Antrenman (+40 HP, +stamina)", 80, "heal", 40));
@@ -378,7 +401,8 @@ namespace ViceCity
                     list.Add(new ShopItemDef("yacht_rent", "Yat Kirala · Lüks Yat", 5000, "boat", 0, "yacht"));
                     break;
                 case ShopKind.Tech:
-                    list.Add(new ShopItemDef("phone", "Telefon Yükseltmesi", 1000, "none", 0));
+                    if (SlotPrefs.GetInt("phone.pro") == 1) list.Add(new ShopItemDef("phonecase", "Telefonun zaten Pro", 0, "phonepro", 1));
+                    else list.Add(new ShopItemDef("phone", "WeeK Telefon Pro (vale bedava, meslek maaşı +%10)", 1000, "phonepro", 0));
                     break;
                 default:
                     list.Add(new ShopItemDef("snack", "Atıştırmalık (+10 HP)", 20, "heal", 10));
@@ -430,8 +454,12 @@ namespace ViceCity
                         GameManager.I.HealPlayer(0);
                         Color pants = item.value < 0.5f ? new Color(0.08f, 0.08f, 0.1f) : new Color(0.85f, 0.85f, 0.82f);
                         CharacterRig rig = GameManager.I.Player.Avatar;
-                        if (rig != null) rig.SetPants(pants);
+                        if (rig != null) { rig.SetPants(pants); Wardrobe.Keep(Color.clear, pants); }
                     }
+                    break;
+                case "phonepro":
+                    if (item.value > 0.5f) GameManager.I.Notify("Telefonun zaten Pro.", UITheme.Muted);
+                    else { SlotPrefs.SetInt("phone.pro", 1); GameManager.I.Notify("WeeK Telefon Pro: vale artık bedava, meslek maaşların %10 fazla.", UITheme.Good); }
                     break;
                 case "gamble":
                     if (UnityEngine.Random.value < 0.45f)
@@ -463,6 +491,17 @@ namespace ViceCity
                         }
                         else { cv.tune = Mathf.Max(cv.tune, item.value / 100f); GameManager.I.Notify("Motor tuning yapıldı: +%" + Mathf.RoundToInt((cv.tune - 1f) * 100f) + " güç", UITheme.Good); }
                         break;
+                    }
+                case "parachute": SlotPrefs.SetInt("parasut", 1); break;
+                case "outfit": { Outfit.Item o = Outfit.All[(int)item.value]; Outfit.Put(o.slot, Outfit.Worn(CharacterSwitch.ActiveIndex, o.slot) == o.value ? 0 : o.value); break; }
+                case "rim": case "film": case "wing": case "pipe": case "plate": case "drift": case "spare":
+                    {
+                        Vehicle cv = GameManager.I.Player != null ? GameManager.I.Player.CurrentVehicle : null; bool needs = item.kind != "pipe" && item.kind != "drift" && item.kind != "spare";
+                        if (cv == null || cv.def.boat || cv.air != null || SmallRides.Is(cv.def.id) || needs && !CarExtras.Tunable(cv)) { GameManager.I.Money += item.price; GameManager.I.Notify(cv == null ? "Modifiye için aracınla garaja gel." : "Bu araca takılamıyor.", UITheme.Bad); break; }
+                        CarExtras x = CarExtras.Of(cv); int k = (int)item.value;
+                        if (item.kind == "rim") x.rim = k; else if (item.kind == "film") x.film = k; else if (item.kind == "wing") x.wing = k; else if (item.kind == "pipe") x.pipe = k; else if (item.kind == "drift") x.drift = k == 1; else if (item.kind == "spare") x.spare = 1;
+                        else { PlaceBox.Ask("PLAKA YAZISI", x.plate, s => { string t = CarExtras.CleanPlate(s); x.plate = t; x.Dress(); GameManager.I.Notify(t.Length > 0 ? "Yeni plakan: " + t : "Özel plaka söküldü.", UITheme.Good); }); break; }
+                        x.Dress(); GameManager.I.Notify("Takıldı: " + item.name, UITheme.Good); break;
                     }
                 case "boat":
                     if (CityGenerator.I != null && CityGenerator.I.SpawnRental(string.IsNullOrEmpty(item.weaponId) ? "boat" : item.weaponId))

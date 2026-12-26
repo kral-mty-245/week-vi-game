@@ -47,15 +47,16 @@ namespace ViceCity
 
         void Awake() { I = this; Load(); BuildAchievements(); }
 
-        bool built;
+        bool built; int seen = -1;
 
         System.Collections.IEnumerator Start()
         {
             // the city (and its materials/colliders) exists only once a game has started
             while (G == null || G.Phase != GamePhase.Playing || G.Player == null) yield return null;
             yield return new WaitForSeconds(1f);
+            built = true; DailyBonus();
+            while (G.City == null || !G.City.Built) yield return new WaitForSeconds(1f);   // a game that began in NOMI City: the things of Los Angeles come when the city does
             Build();
-            built = true;
         }
 
         void Build()
@@ -72,7 +73,6 @@ namespace ViceCity
                 {
                     Vector3 p;
                     if (!FindStreetSpot(out p)) continue;
-                    if (kinds[k] == "simit" && PlayerPrefs.GetInt("life.simit." + i, 0) == 1) continue;
                     MakePickup(kinds[k], p, i);
                 }
             for (int i = 0; i < 6; i++) { Vector3 p; if (FindStreetSpot(out p)) speedCams.Add(p); }
@@ -94,7 +94,6 @@ namespace ViceCity
             }
             UnityEngine.Random.state = old;
             // BuildSky(): the plain-sphere blimp and balloons read as glitches floating in the sky, so they are no longer built
-            DailyBonus();
         }
 
         bool FindStreetSpot(out Vector3 p)
@@ -192,6 +191,11 @@ namespace ViceCity
             }
             else { lastVehicle = null; EndDrift(); }
 
+            if (seen != SlotPrefs.Version && pickups.Count > 0)
+            {
+                seen = SlotPrefs.Version; Simits = SlotPrefs.GetInt("life.simits", 0);   // 7.7: the golden simits belong to the save
+                foreach (Pickup s in pickups) if (s.kind == "simit" && s.go != null) s.go.SetActive(SlotPrefs.GetInt("life.simit." + (-(int)s.respawn - 1), 0) == 0);
+            }
             // pickups
             for (int i = 0; i < pickups.Count; i++)
             {
@@ -207,7 +211,7 @@ namespace ViceCity
             if (v != null && washPos != Vector3.zero && (washPos - pos).sqrMagnitude < 9f && v.SpeedKmh < 25f && Time.time > washCooldown)
             {
                 washCooldown = Time.time + 20f;
-                if (g.SpendMoney(50)) { v.Repair(9999f); Washes++; g.Notify("ARABA YIKAMA  ·  araç tertemiz ve onarıldı  ·  -50$", UITheme.Cyan); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Splash, 0.6f); }
+                if (g.SpendMoney(50)) { v.Repair(9999f); CarExtras.Of(v).Wash(); Washes++; g.Notify("ARABA YIKAMA  ·  araç tertemiz ve onarıldı  ·  -50$", UITheme.Cyan); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Splash, 0.6f); }
                 else g.Notify("Araba yıkama 50$. Paran yetmedi.", UITheme.Muted);
             }
 
@@ -264,11 +268,10 @@ namespace ViceCity
                     return;
                 case "simit":
                     Simits++;
-                    int si = -(int)p.respawn - 1; PlayerPrefs.SetInt("life.simit." + si, 1);
+                    int si = -(int)p.respawn - 1; SlotPrefs.SetInt("life.simit." + si, 1); SlotPrefs.SetInt("life.simits", Simits);
                     g.AddMoney(1000, true); g.AddXp(100);
                     g.Notify("ALTIN SİMİT  ·  " + Simits + " / 10  ·  +1.000$", UITheme.Amber);
                     if (Simits >= 10) { g.AddMoney(25000, true); g.Notify("Tüm altın simitleri buldun! +25.000$", UITheme.Amber); }
-                    p.respawn = 0;
                     break;
             }
             Pickups++;
@@ -285,7 +288,7 @@ namespace ViceCity
             float angle = Vector3.Angle(v.transform.forward, vel);
             if (angle > 18f && angle < 100f)
             {
-                driftTime += dt;
+                driftTime += dt; DriftEvent.Add(angle * v.SpeedKmh * dt * 0.05f); Skills.Add(1, dt * 0.05f);
                 driftScore += angle * v.SpeedKmh * dt * 0.05f;
             }
             else if (driftTime > 0) EndDrift();
@@ -500,7 +503,7 @@ namespace ViceCity
         {
             DriveKm = PlayerPrefs.GetFloat("life.drive", 0); WalkKm = PlayerPrefs.GetFloat("life.walk", 0); TopSpeed = PlayerPrefs.GetFloat("life.top", 0);
             PlayMinutes = PlayerPrefs.GetFloat("life.play", 0); BestDrift = PlayerPrefs.GetFloat("life.bestdrift", 0);
-            Pickups = PlayerPrefs.GetInt("life.pickups", 0); Simits = PlayerPrefs.GetInt("life.simits", 0); Washes = PlayerPrefs.GetInt("life.washes", 0);
+            Pickups = PlayerPrefs.GetInt("life.pickups", 0); Washes = PlayerPrefs.GetInt("life.washes", 0);
             Drifts = PlayerPrefs.GetInt("life.drifts", 0); Fireworks = PlayerPrefs.GetInt("life.fireworks", 0); CarsEntered = PlayerPrefs.GetInt("life.cars", 0);
         }
 
@@ -508,7 +511,7 @@ namespace ViceCity
         {
             PlayerPrefs.SetFloat("life.drive", DriveKm); PlayerPrefs.SetFloat("life.walk", WalkKm); PlayerPrefs.SetFloat("life.top", TopSpeed);
             PlayerPrefs.SetFloat("life.play", PlayMinutes); PlayerPrefs.SetFloat("life.bestdrift", BestDrift);
-            PlayerPrefs.SetInt("life.pickups", Pickups); PlayerPrefs.SetInt("life.simits", Simits); PlayerPrefs.SetInt("life.washes", Washes);
+            PlayerPrefs.SetInt("life.pickups", Pickups); PlayerPrefs.SetInt("life.washes", Washes);
             PlayerPrefs.SetInt("life.drifts", Drifts); PlayerPrefs.SetInt("life.fireworks", Fireworks); PlayerPrefs.SetInt("life.cars", CarsEntered);
             PlayerPrefs.Save();
         }

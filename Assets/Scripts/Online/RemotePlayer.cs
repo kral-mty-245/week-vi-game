@@ -124,6 +124,13 @@ namespace ViceCity
             if (rig != null) rig.SetShirt(shirt);
         }
 
+        string worn = "";
+        /// <summary>7.7: hat, coat, bag ... and whether that player is NOMI.</summary>
+        public void Dress(string look)
+        {
+            if (rig == null || look == worn) return; worn = look ?? ""; if (worn.EndsWith(",1") && worn.Split(',').Length == 7 && !NomiSkin.Is(rig)) NomiSkin.Apply(rig); if (!NomiSkin.Is(rig) && rig.human != null) return; Outfit.Dress(rig, worn);
+        }
+
         public void Push(NetSession.PlayerState s)
         {
             float now = Time.unscaledTime;
@@ -165,8 +172,17 @@ namespace ViceCity
             if (rig != null && rig.gameObject.activeSelf != v) rig.gameObject.SetActive(v);
         }
 
+        string danceClip; float danceTill;
+        /// <summary>7.7: a gesture from the wheel.</summary>
+        public void Emote(string clip)
+        {
+            if (rig == null || InCar || !FieldKit.Known(clip)) return; CubeAnimator a = rig.GetComponent<CubeAnimator>(); if (a == null) return; Debug.Log("[Net] hareket " + clip);
+            if (clip.StartsWith("dance")) { danceClip = clip; danceTill = Time.time + 20f; a.BaseOverride = clip; } else { danceClip = null; a.BaseOverride = null; a.Play(clip); }
+        }
+
         void Update()
         {
+            if (danceClip != null && (Time.time > danceTill || last.speed > 0.4f || InCar)) { danceClip = null; CubeAnimator da = rig != null ? rig.GetComponent<CubeAnimator>() : null; if (da != null) da.BaseOverride = null; }
             if (!has) return;
             IgnoreLocalPlayer();
             float dt = Time.deltaTime;

@@ -7,6 +7,9 @@ Shader "ViceCity/CarBody"
         _BaseColor ("Paint", Color) = (0.7,0.02,0.03,1)
         _Glow ("Lamp strength", Float) = 1
         _Burnt ("Burnt", Range(0,1)) = 0
+        _Dirt ("Dirt", Range(0,1)) = 0
+        _Snow ("Snow", Range(0,1)) = 0
+        _Scratch ("Scratches", Range(0,1)) = 0
     }
     SubShader
     {
@@ -16,8 +19,18 @@ Shader "ViceCity/CarBody"
         CBUFFER_START(UnityPerMaterial)
         half4 _BaseColor;
         half _Glow;
-        half _Burnt;
+        half _Burnt; half _Dirt; half _Snow; half _Scratch;
         CBUFFER_END
+    float WearHash(float3 p) { p = frac(p * 0.3183099 + 0.1); p *= 17.0; return frac(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float WearNoise(float3 x) { float3 i = floor(x), f = frac(x); f = f * f * (3 - 2 * f); return lerp(lerp(lerp(WearHash(i), WearHash(i + float3(1,0,0)), f.x), lerp(WearHash(i + float3(0,1,0)), WearHash(i + float3(1,1,0)), f.x), f.y), lerp(lerp(WearHash(i + float3(0,0,1)), WearHash(i + float3(1,0,1)), f.x), lerp(WearHash(i + float3(0,1,1)), WearHash(i + float3(1,1,1)), f.x), f.y), f.z); }
+    // 7.7: dirt from below, scratches on the paint, snow on what looks up; returns how much of the paint is covered
+    half CarWear(float3 ws, half3 n, half paint, inout half3 alb, inout half metal, inout half smooth)
+    {
+        if (_Dirt + _Snow + _Scratch < 0.01) return 0; float3 p = TransformWorldToObject(ws); half a = WearNoise(p * 5), b = WearNoise(p * 21);
+        half sc = _Scratch * paint * step(abs(WearNoise(p * float3(5, 34, 3)) - 0.5), 0.014) * smoothstep(0.74 - _Scratch * 0.3, 0.8, WearNoise(p * 2.3 + 7)); alb = lerp(alb, half3(0.42, 0.42, 0.44), sc); smooth = lerp(smooth, 0.35, sc);
+        half d = saturate(_Dirt * (1.5 - saturate(p.y * 0.75)) * (0.35 + 0.9 * a * (0.6 + 0.6 * b))) * 0.92; alb = lerp(alb, half3(0.075, 0.056, 0.038), d); smooth = lerp(smooth, 0.08, d); metal *= 1 - d;
+        half s = smoothstep(0.35, 0.7, n.y + (a - 0.5) * 0.4) * saturate(_Snow * 1.6 - b * 0.5); alb = lerp(alb, half3(0.86, 0.89, 0.93), s); smooth = lerp(smooth, 0.25, s); metal *= 1 - s; return saturate(sc + d + s);
+    }
         ENDHLSL
         Pass
         {
@@ -71,6 +84,7 @@ Shader "ViceCity/CarBody"
                 half keep = 1 - _Burnt;
                 s.albedo = lerp(i.c.rgb, half3(0.018, 0.016, 0.015), _Burnt * 0.96); s.alpha = 1;
                 s.metallic = max(i.m.x, i.c.a * 0.35) * keep; s.smoothness = lerp(i.m.y, 0.12, _Burnt); s.occlusion = i.m.w;
+                half cover = CarWear(i.ws, d.normalWS, i.c.a, s.albedo, s.metallic, s.smoothness); keep *= 1 - cover;
                 s.emission = i.c.rgb * (i.m.z * 5.0 * _Glow * keep); s.normalTS = half3(0, 0, 1);
                 half4 col = UniversalFragmentPBR(d, s);
                 #if !defined(SHADER_API_GLES3) && !defined(SHADER_API_VULKAN_MOBILE)

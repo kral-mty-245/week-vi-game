@@ -137,7 +137,7 @@ namespace ViceCity
         bool hasStop { get { return stops.Count > 0; } }
         Stop CurStop { get { return stops[0]; } }
         float blockedTimer, ghostTimer, scanTimer, resumeTimer, honkTimer;
-        bool blockerIsRail;
+        bool blockerIsRail; int honks; Vehicle self;
         float pedGap = 999f;
         System.Random rng;
         static readonly Collider[] buf = new Collider[16];
@@ -396,10 +396,11 @@ namespace ViceCity
                     honkTimer = 3f + (float)rng.NextDouble() * 5f;
                     GameManager g = GameManager.I;
                     if (AudioManager.I != null && g != null && g.Player != null && (pos - g.Player.transform.position).sqrMagnitude < 60f * 60f)
-                        AudioManager.I.PlaySfx(Sfx.Horn, pos, 0.5f, 0.85f + (float)rng.NextDouble() * 0.4f);
+                    { AudioManager.I.PlaySfx(Sfx.Horn, pos, 0.5f, 0.85f + (float)rng.NextDouble() * 0.4f); RoadRage.Honked(GetComponent<Vehicle>(), blocker, ++honks); }
                 }
             }
-            else honkTimer = 3f;   // only honk after a few seconds of being stuck
+            else { honkTimer = 3f; if (!waiting) honks = 0; }   // only honk after a few seconds of being stuck
+            if (self == null) self = GetComponent<Vehicle>(); if (self != null && self.hold) return 0f;   // its driver is out in the road
             return Mathf.Max(0f, target);
         }
 

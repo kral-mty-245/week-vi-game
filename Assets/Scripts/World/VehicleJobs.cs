@@ -28,6 +28,8 @@ namespace ViceCity
 
         static Vector3 RoadPoint(Vector3 from, float minD, float maxD)
         {
+            Vector3 at; float yw; for (int i = 0; i < 6; i++) if (StreetSpot.Find(from, minD, maxD, false, out at, out yw)) return at;   // 7.7: a real street in all three cities
+            if (NomiCity.On || OrtakoyMap.PlayerInside) for (float r = maxD; r > 20f; r *= 0.7f) if (StreetSpot.Find(from, 15f, r, false, out at, out yw)) return at;
             for (int tries = 0; tries < 20; tries++)
             {
                 float a = Random.Range(0f, Mathf.PI * 2f), d = Random.Range(minD, maxD);
@@ -47,6 +49,7 @@ namespace ViceCity
         Vector3 NearestHospital(Vector3 from)
         {
             Vector3 best = Vector3.zero; float bd = float.MaxValue;
+            if (NomiCity.On) foreach (ShopInstance s in NomiCity.MapPlaces) if (s.kind == ShopKind.Hospital) { Vector3 k; float ky; for (float r = 40f; r < 170f; r += 40f) if (StreetSpot.Find(s.entrance, 0f, r, false, out k, out ky)) return k; return s.entrance; }
             if (GameManager.I.City != null)
                 foreach (ShopInstance s in GameManager.I.City.Shops)
                 {

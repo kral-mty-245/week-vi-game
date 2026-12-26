@@ -162,7 +162,7 @@ namespace ViceCity
             {
                 list += "●  " + svc.MyName + "  <color=#535F73>(sen" + (net.MyFlat >= 0 ? " · daire " + (net.MyFlat + 1) : "") + ")</color>\n";
                 foreach (RemotePlayer rp in net.Remotes)
-                    if (rp != null) { int fl = net.FlatOf(rp.Id); list += "●  " + rp.DisplayName + (fl >= 0 ? "  <color=#535F73>daire " + (fl + 1) + "</color>" : "") + "\n"; }
+                    if (rp != null) { int fl = net.FlatOf(rp.Id); list += "●  " + rp.DisplayName + (NetSession.CompareVersion(net.VersionOf(rp.Id)) < 0 ? "  <color=#FFB020>sürümü eski" + (net.VersionOf(rp.Id).Length > 0 ? " (" + net.VersionOf(rp.Id) + ")" : "") + ", güncellesin</color>" : "") + (fl >= 0 ? "  <color=#535F73>daire " + (fl + 1) + "</color>" : "") + "\n"; }
                 list += "\n<color=#535F73>Biri katılınca lobide kalırsınız. Kurucu BAŞLAT'a basınca herkes kendi dairesinde aynı para ve canla, yıldızsız başlar.</color>";
             }
             else list += "<color=#535F73>Henüz bir oyunda değilsin.</color>";

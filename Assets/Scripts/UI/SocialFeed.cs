@@ -28,12 +28,12 @@ namespace ViceCity
         {
             get
             {
-                int n = PlayerPrefs.GetInt("vcVibeF" + CharacterSwitch.ActiveIndex, 120);
+                int n = SlotPrefs.GetInt("vcVibeF" + CharacterSwitch.ActiveIndex, 120);
                 return n;
             }
         }
 
-        static void Grow(int n) { PlayerPrefs.SetInt("vcVibeF" + CharacterSwitch.ActiveIndex, Mathf.Max(0, Followers + n)); }
+        static void Grow(int n) { SlotPrefs.SetInt("vcVibeF" + CharacterSwitch.ActiveIndex, Mathf.Max(0, Followers + n)); }
 
         public static void Add(string author, string text, bool aboutYou)
         {

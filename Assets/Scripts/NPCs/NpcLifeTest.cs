@@ -572,10 +572,66 @@ namespace ViceCity
         IEnumerator SenaryoEk(string[] q)
         {
             GameManager g = GameManager.I;
+            // 7.7 stage 3
+            if (q[1] == "ekstra") { Vehicle v = g.Player.CurrentVehicle; CarExtras x = CarExtras.Of(v); x.rim = (int)N(q[2]); x.film = (int)N(q[3]); x.wing = (int)N(q[4]); x.pipe = (int)N(q[5]); x.plate = q[6].Replace('_', ' '); x.dirt = N(q[7]); x.snow = N(q[8]); x.scratch = N(q[9]); x.Dress(); Debug.Log("[Senaryo] ekstra " + CarExtras.Tunable(v)); }
+            if (q[1] == "kiyafet") { string[] w = q[2].Split(','); for (int i = 0; i < 6; i++) Outfit.Put(i, int.Parse(w[i])); Debug.Log("[Senaryo] kiyafet " + Outfit.Mine + " parca=" + g.Player.Avatar.GetComponentsInChildren<OutfitPart>().Length); }
+            if (q[1] == "kirala") { SmallRides.Rent(q[2], 0f); yield return new WaitForSecondsRealtime(0.8f); Vehicle v = Vehicle.Nearest(g.Player.transform.position, 5f); Debug.Log("[Senaryo] kirala " + (v != null ? v.def.id : "yok")); if (v != null) g.Player.EnterVehicle(v); }
+            if (q[1] == "sur") { Vehicle v = g.Player.CurrentVehicle; Vehicle.QaThrottle = N(q[2]); Vehicle.QaSteer = q.Length > 4 ? N(q[4]) : 0f; Vector3 a = v.transform.position; yield return new WaitForSecondsRealtime(N(q[3])); Debug.Log("[Senaryo] sur " + v.def.id + " hiz=" + v.SpeedKmh.ToString("0") + " yol=" + (v.transform.position - a).magnitude.ToString("0.0") + " lastik=" + v.FlatTyres); Vehicle.QaThrottle = Vehicle.QaSteer = 0f; }
+            if (q[1] == "atla") { Parachute.Lent = true; g.Player.Teleport(g.Player.transform.position + Vector3.up * N(q[2]), g.Player.transform.eulerAngles.y); }
+            if (q[1] == "parasut") { Parachute.QaOpen = true; yield return null; yield return null; Debug.Log("[Senaryo] parasut acik=" + Parachute.Open + " dusus=" + Parachute.Falling + " y=" + g.Player.transform.position.y.ToString("0.0")); }
+            if (q[1] == "indi") Debug.Log("[Senaryo] indi acik=" + Parachute.Open + " y=" + g.Player.transform.position.y.ToString("0.0") + " can=" + g.Health);
+            if (q[1] == "barikat") { RoadBlock.QaNow(); yield return new WaitForSecondsRealtime(0.6f); }
+            if (q[1] == "yola") { Vehicle v = g.Player.CurrentVehicle; Vector3 at; float yw; bool ok = StreetSpot.Lane(v.transform.position, out at, out yw); v.rb.position = at + Vector3.up * 0.3f; v.rb.rotation = Quaternion.Euler(0f, yw, 0f); v.transform.SetPositionAndRotation(at + Vector3.up * 0.3f, Quaternion.Euler(0f, yw, 0f)); v.rb.linearVelocity = Vector3.zero; Debug.Log("[Senaryo] yola " + ok + " " + at); yield return new WaitForSecondsRealtime(0.5f); }
+            if (q[1] == "don") { CameraRig.Instance.Yaw = g.Player.transform.eulerAngles.y + N(q[2]); CameraRig.Instance.Pitch = 8f; yield return new WaitForSecondsRealtime(0.5f); }
+            if (q[1] == "karavan") { Caravan.I.QaEnter(); yield return new WaitForSecondsRealtime(0.6f); Debug.Log("[Senaryo] karavan icerde=" + InteriorManager.I.Inside); }
+            if (q[1] == "tirman") { Transform t = g.Player.transform; GameObject w = GameObject.CreatePrimitive(PrimitiveType.Cube); w.transform.localScale = new Vector3(4f, N(q[2]), 3f); w.transform.SetPositionAndRotation(t.position + t.forward * 2.2f + Vector3.up * N(q[2]) * 0.5f, t.rotation); Physics.SyncTransforms(); float y = t.position.y; bool ok = g.Player.QaClimb(); yield return new WaitForSecondsRealtime(0.5f); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "tirman.png")); yield return new WaitForSecondsRealtime(1.2f); Debug.Log("[Senaryo] tirman " + ok + " cikti=" + (t.position.y - y).ToString("0.0")); Destroy(w); }
+            if (q[1] == "alisveris") { ShopInstance s = null; foreach (ShopInstance k in g.City.Shops) if (k.kind.ToString() == q[2]) { s = k; break; } if (s != null) { ViceCityBootstrap.I.UI.Shop.Open(s); if (q.Length > 3) ViceCityBootstrap.I.UI.Shop.QaTab(q[3]); } Debug.Log("[Senaryo] alisveris " + (s != null ? g.Economy.GetShopItems(s).Count : -1)); yield return new WaitForSecondsRealtime(0.6f); }
+            if (q[1] == "alisveriskapat") ViceCityBootstrap.I.UI.Shop.Close();
+            if (q[1] == "patlat") { Vehicle v = Vehicle.LastPlayerCar != null ? Vehicle.LastPlayerCar : g.Player.CurrentVehicle; v.BurstTyre(0); g.Player.Teleport(v.WheelPos(0) - v.transform.right * 1.1f + Vector3.up * 0.1f, v.transform.eulerAngles.y + 90f); yield return new WaitForSecondsRealtime(0.4f); RoadCare.Ask = true; }
+            if (q[1] == "lastik") Debug.Log("[Senaryo] lastik patlak=" + (Vehicle.LastPlayerCar != null ? Vehicle.LastPlayerCar.FlatTyres : -1));
+            // 7.7 stage 2
+            if (q[1] == "ayar") { foreach (GraphicsOptions.Opt o in GraphicsOptions.All) if (o.key == q[2]) o.Index = (int)N(q[3]); GameSettings.Apply(); }
+            if (q[1] == "borc") { g.Economy.TakeLoan(N(q[2])); if (q.Length > 3) g.Economy.BankBalance = N(q[3]); }
+            if (q[1] == "gun") { g.Economy.QaDay(); yield return null; yield return null; Debug.Log("[Senaryo] gun borc=" + g.Economy.Debt + " banka=" + g.Economy.BankBalance + " araba=" + Garage.Cars.Count); }
+            if (q[1] == "fener") FieldKit.I.ToggleTorch();
+            if (q[1] == "durbun") { FieldKit.I.ToggleBinoculars(); yield return new WaitForSecondsRealtime(1.2f); Debug.Log("[Senaryo] durbun " + FieldKit.Looking); }
+            if (q[1] == "cember") FieldKit.I.OpenWheel(true);
+            if (q[1] == "hareket") FieldKit.Do((int)N(q[2]));
+            if (q[1] == "avukat") Justice.Lawyer = 1;
+            if (q[1] == "pazarlik") Justice.I.QaHaggle();
+            if (q[1] == "isaret") { MyPlaces.Place mp = MyPlaces.Add(g.Player.transform.position + new Vector3(N(q[2]), 0f, N(q[3])), q[4]); if (NetSession.Playing) MyPlaces.Share(mp); }
+            if (q[1] == "isaretkutu") ViceCityBootstrap.I.UI.Map.MarkPlace();
+            if (q[1] == "para") { foreach (RemotePlayer rp in NetSession.I.Remotes) if (rp != null) { Debug.Log("[Senaryo] para " + (NetSession.SendMoney(rp, (int)N(q[2])) ?? "tamam") + " kalan=" + g.Money); break; } }
+            if (q[1] == "yuzde") { string t = "%" + Progress.Percent(null); foreach (Progress.Part p in Progress.Parts(null)) t += "  " + p.name + " " + p.have + "/" + p.all; Debug.Log("[Senaryo] ilerleme " + t); }
+            if (q[1] == "kilitli") { Transform pt = g.Player.transform; Vehicle v = VehicleFactory.Spawn(q[2], pt.position + pt.forward * 3f + Vector3.up * 0.3f, pt.eulerAngles.y + 90f, true, false); yield return new WaitForSecondsRealtime(0.8f); Debug.Log("[Senaryo] kilitli=" + CarLock.Locked(v)); g.Player.BeginEnterVehicle(v); yield return new WaitForSecondsRealtime(0.4f); }
+            if (q[1] == "renkler") { Dictionary<string, int> n = new Dictionary<string, int>(); int all = 0; foreach (Vehicle v in g.Traffic.traffic) if (v != null && v.def != null) { all++; string k = v.def.id + "/" + ColorUtility.ToHtmlStringRGB(v.CurrentPaint); int c; n.TryGetValue(k, out c); n[k] = c + 1; } int top = 0; foreach (int c in n.Values) top = Mathf.Max(top, c); Debug.Log("[Senaryo] trafik " + all + " cesit " + n.Count + " en cok ayni " + top); }
+            if (q[1] == "ofke") { foreach (Vehicle v in g.Traffic.traffic) if (v != null && v.OnRail && v.crew != null && v.crew.HasDriver && !v.def.siren && v.def.cls != VehicleClass.Bike) { Vector3 at = v.transform.position + v.transform.forward * 9f; float yaw = v.transform.eulerAngles.y; if (g.InVehicle) g.Player.CurrentVehicle.transform.SetPositionAndRotation(at + Vector3.up * 0.3f, Quaternion.Euler(0f, yaw, 0f)); v.gameObject.AddComponent<RoadRage>().StartCoroutine("GetOut", v); Debug.Log("[Senaryo] ofke " + v.name); break; } }
             if (q[1] == "la") { OrtakoyMap.ToLosAngeles(); float t = 0f; while (t < 60f && (!g.City.Built || OrtakoyMap.PlayerInside)) { yield return new WaitForSecondsRealtime(0.5f); t += 0.5f; } yield return new WaitForSecondsRealtime(3f); }
             if (q[1] == "tekrar") { GraphicsOptions.NomiLook.Index = (int)N(q[2]); ViceCityBootstrap.I.ReturnToMenu(); yield return new WaitForSecondsRealtime(2f); ViceCityBootstrap.I.SendMessage("OnMenuStart", false); float t = 0f; while (t < 60f && (g.Player == null || g.Phase != GamePhase.Playing)) { yield return new WaitForSecondsRealtime(0.5f); t += 0.5f; } yield return new WaitForSecondsRealtime(2f); }
             if (q[1] == "modekran") { ModMenu.Qa((int)N(q[2])); yield return new WaitForSecondsRealtime(0.6f); }
             if (q[1] == "modkur") { foreach (ModInfo m in Mods.All.ToArray()) if (m.id == q[2]) { Debug.Log("[Senaryo] modkur " + m.id + " " + (m.Installed ? "zaten" : Mods.Install(m) ?? "tamam")); break; } foreach (ModInfo m in Mods.All) if (m.id == q[2]) m.On = true; Mods.Refresh(); yield return new WaitForSecondsRealtime(4f); foreach (ModInfo m in Mods.All) if (m.id == q[2]) Debug.Log("[Senaryo] mod " + m.name + " acik=" + m.On + " araba=" + m.cars.Count + " hata=" + m.error.Replace("\n", " / ")); }
+            // 7.7: saves, garage and money
+            if (q[1] == "durum")
+            {
+                Vehicle v = g.Player.CurrentVehicle; string c = ""; foreach (OwnedCar o in Garage.Cars) c += " [" + o.id + " boya=" + o.paint + " neon=" + o.neon + " tune=" + o.tune + " hurda=" + o.wrecked + " canli=" + (o.live != null ? o.live.transform.position.ToString("0") : "-") + "]";
+                Debug.Log("[Senaryo] durum para=" + g.Money + " kim=" + CharacterSwitch.ActiveIndex + " banka=" + g.Economy.BankBalance + " hisse=" + g.Economy.StockPrice(GameData.Stocks[0].id).ToString("0.00") + " paket=" + (CollectibleSystem.I != null ? CollectibleSystem.I.Collected + "/" + CollectibleSystem.I.Total : "-") + " simit=" + (CityLife.I != null ? CityLife.I.Simits : -1) + " dukkan=" + Business.Count + " kart=" + NomiCity.Card + " ust=" + SlotPrefs.GetString("kiyafet" + CharacterSwitch.ActiveIndex + ".ust") + " slot=" + SaveSystem.Slot + " arabalar=" + Garage.Cars.Count + c);
+            }
+            if (q[1] == "para") g.AddMoney(N(q[2]), false);
+            if (q[1] == "kaydet") g.SaveGame(true);
+            if (q[1] == "f9") { g.LoadGame(); yield return new WaitForSecondsRealtime(1.5f); }
+            if (q[1] == "yeni") { ViceCityBootstrap.I.ReturnToMenu(); yield return new WaitForSecondsRealtime(2f); ViceCityBootstrap.I.SendMessage("OnMenuStart", false); yield return new WaitForSecondsRealtime(4f); }
+            if (q[1] == "slot") { ViceCityBootstrap.I.LoadSlot((int)N(q[2])); yield return new WaitForSecondsRealtime(4f); }
+            if (q[1] == "sahiplen") { Vehicle v = g.Player.CurrentVehicle; Debug.Log("[Senaryo] sahiplen " + (Garage.WhyNot(v) ?? "olur " + Garage.RegisterFee(v))); if (Garage.WhyNot(v) == null) Garage.Register(v); }
+            if (q[1] == "modifiye") { Vehicle v = g.Player.CurrentVehicle; v.Repaint(new Color(0.3f, 0.1f, 0.5f)); v.SetNeon(new Color(0.1f, 0.95f, 1f)); v.tune = 1.25f; }
+            if ((q[1] == "cagir" || q[1] == "havayaucur" || q[1] == "yenile") && (int)N(q[2]) >= Garage.Cars.Count) { Debug.Log("[Senaryo] garajda yok " + q[2]); yield break; }
+            if (q[1] == "cagir") { bool ok = Garage.Call(Garage.Cars[(int)N(q[2])]); yield return new WaitForSecondsRealtime(1f); Vehicle v = Garage.Cars[(int)N(q[2])].live; Debug.Log("[Senaryo] cagir " + ok + " yer=" + (v != null ? v.transform.position + " uzak=" + (v.transform.position - g.Player.transform.position).magnitude.ToString("0") + " egim=" + v.transform.up.y.ToString("0.00") : "-")); if (v != null && q.Length > 3) { CameraRig cr = CameraRig.Instance; g.Player.Teleport(v.transform.position + v.transform.right * 4f, v.transform.eulerAngles.y - 90f); cr.Yaw = v.transform.eulerAngles.y - 60f; cr.Pitch = 14f; } }
+            if (q[1] == "havayaucur") { Vehicle v = Garage.Cars[(int)N(q[2])].live; if (v != null) v.TakeDamage(99999f, v.transform.position, Vector3.up, false, null); }
+            if (q[1] == "yenile") Garage.Fix(Garage.Cars[(int)N(q[2])]);
+            if (q[1] == "giy") g.Player.SetOutfit(new Color(0.1f, 0.85f, 0.95f), new Color(0.85f, 0.85f, 0.82f));
+            if (q[1] == "paket") { CollectibleSystem s = CollectibleSystem.I; for (int i = 0; i < s.transform.childCount; i++) { Transform p = s.transform.GetChild(i); if (p.name == "HiddenPackage" && p.gameObject.activeSelf) { g.Player.Teleport(p.position, 0f); break; } } yield return new WaitForSecondsRealtime(0.6f); }
+            if (q[1] == "degis") { CharacterSwitch.QaSwap(); yield return new WaitForSecondsRealtime(0.5f); }
+            if (q[1] == "dukkan") { foreach (ShopInstance s in g.City.Shops) if (!Business.Owns(s)) { Business.Buy(s); break; } }
+            if (q[1] == "yer") { int ok = 0; float far = 0f; Vector3 me = g.Player.transform.position, at; float yw; for (int i = 0; i < 40; i++) if (StreetSpot.Find(me, 120f, 320f, false, out at, out yw)) { ok++; far = Mathf.Max(far, (at - me).magnitude); } Debug.Log("[Senaryo] yer 40 denemede " + ok + " en uzak " + far.ToString("0")); }
             if (q[1] == "modkapa") { foreach (ModInfo m in Mods.All) m.On = false; Mods.Refresh(); yield return new WaitForSecondsRealtime(1.5f); }
             if (q[1] == "modaraba") foreach (ModInfo m in Mods.All) foreach (string id in m.cars) Mods.Call(id);
             if (q[1] == "modgit") foreach (ModInfo m in Mods.All) if (m.place != null) { Mods.Go(m); break; }

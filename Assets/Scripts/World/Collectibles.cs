@@ -20,7 +20,14 @@ namespace ViceCity
         {
             public GameObject go;
             public Transform spin;
-            public Vector3 pos;
+            public Vector3 pos; public int id;
+        }
+
+        int seen = -1; string found = "";   // 7.7: ",3,17," the numbers this save already has
+        void Recall()
+        {
+            seen = SlotPrefs.Version; found = SlotPrefs.GetString("paket", ","); Collected = 0;
+            foreach (Package p in packages) { bool has = found.Contains("," + p.id + ","); if (has) Collected++; if (p.go != null) p.go.SetActive(!has); }
         }
 
         private readonly List<Package> packages = new List<Package>();
@@ -62,10 +69,10 @@ namespace ViceCity
                 MeshFactory.Box(go.transform, "Band", Vector3.zero, new Vector3(0.66f, 0.18f, 0.66f), MaterialLibrary.Metal);
 
                 // (the big glowing sphere around it read as a floating ball: removed)
-                packages.Add(new Package { go = go, spin = go.transform, pos = pos });
+                packages.Add(new Package { go = go, spin = go.transform, pos = pos, id = i });
             }
             Total = packages.Count;
-            Collected = 0;
+            Recall();
             Debug.Log("[Collectibles] " + Total + " paket yerleştirildi.");
         }
 
@@ -82,12 +89,13 @@ namespace ViceCity
             GameManager g = GameManager.I;
             if (g == null || g.Player == null || g.Phase != GamePhase.Playing) return;
             Vector3 p = g.Player.transform.position;
-            float dt = Time.deltaTime;
+            float dt = Time.deltaTime; if (seen != SlotPrefs.Version) Recall(); if (g.OnlineMode) return;
 
             for (int i = packages.Count - 1; i >= 0; i--)
             {
                 Package pk = packages[i];
                 if (pk.go == null) { packages.RemoveAt(i); continue; }
+                if (!pk.go.activeSelf) continue;
                 pk.spin.Rotate(0f, 90f * dt, 0f, Space.World);
                 float bob = Mathf.Sin(Time.time * 2.2f + pk.pos.x) * 0.14f;
                 pk.go.transform.position = new Vector3(pk.pos.x, pk.pos.y + bob, pk.pos.z);
@@ -102,9 +110,8 @@ namespace ViceCity
         void Collect(Package pk, int index)
         {
             GameManager g = GameManager.I;
-            packages.RemoveAt(index);
-            if (pk.go != null) Destroy(pk.go);
-            Collected++;
+            if (pk.go != null) pk.go.SetActive(false);
+            Collected++; found += pk.id + ","; SlotPrefs.SetString("paket", found);
             if (g != null)
             {
                 g.AddMoney(Reward);

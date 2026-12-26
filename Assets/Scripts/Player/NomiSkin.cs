@@ -105,6 +105,28 @@ namespace ViceCity
             }
         }
 
+        /// <summary>7.7: something that hangs on one of NOMI's parts and is drawn in the space of the standing body (feet at the origin); b = the part there.</summary>
+        public static Transform Frame(CharacterRig rig, string part, out Bounds b)
+        {
+            b = new Bounds(); Transform on = FindDeep(rig.transform, part), src = source != null ? FindDeep(source.transform, part) : null; if (on == null || src == null) return null;
+            Transform f = on.Find("Kiyafet"); Matrix4x4 m = Matrix4x4.TRS(src.localPosition, src.localRotation, src.localScale); bool any = false;
+            foreach (MeshFilter q in src.GetComponentsInChildren<MeshFilter>(true)) { if (q.sharedMesh == null) continue; Matrix4x4 w = m * src.worldToLocalMatrix * q.transform.localToWorldMatrix; Bounds k = q.sharedMesh.bounds; for (int i = 0; i < 8; i++) { Vector3 p = w.MultiplyPoint3x4(k.center + Vector3.Scale(k.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1))); if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p); } }
+            if (part == "NOMI_Head") Eyes(src, m);
+            if (f != null) return f; f = new GameObject("Kiyafet").transform; f.SetParent(on, false); Matrix4x4 inv = m.inverse; f.localPosition = inv.MultiplyPoint3x4(Vector3.zero); f.localRotation = Quaternion.Inverse(src.localRotation); Vector3 s = src.localScale; f.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z); return f;
+        }
+        public static float EyeY = 1.4f, EyeZ = 0.3f, EyeW = 0.12f; static bool eyesDone;
+        /// <summary>Where the eyes are: the middle, the front and half their distance.</summary>
+        static void Eyes(Transform src, Matrix4x4 m)
+        {
+            if (eyesDone) return; eyesDone = true; Vector3 lo = Vector3.one * 9f, hi = -lo; int n = 0; float sx = 0f, sy = 0f;
+            foreach (MeshRenderer r in src.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                Mesh me = r.GetComponent<MeshFilter>().sharedMesh; if (me == null || !me.isReadable) continue; Vector3[] v = me.vertices; Material[] ms = r.sharedMaterials; Matrix4x4 w = m * src.worldToLocalMatrix * r.transform.localToWorldMatrix;
+                for (int s = 0; s < me.subMeshCount && s < ms.Length; s++) { if (ms[s] == null || !ms[s].name.Contains("Goz")) continue; foreach (int i in me.GetTriangles(s)) { Vector3 p = w.MultiplyPoint3x4(v[i]); lo = Vector3.Min(lo, p); hi = Vector3.Max(hi, p); sx += Mathf.Abs(p.x); sy += p.y; n++; } }
+            }
+            if (n > 0) { EyeY = sy / n; EyeZ = hi.z; EyeW = sx / n; } Debug.Log("[NOMI] goz y=" + EyeY.ToString("0.00") + " z=" + EyeZ.ToString("0.00") + " x=" + EyeW.ToString("0.00") + " n=" + n);
+        }
+
         static Transform FindDeep(Transform t, string name)
         {
             if (t.name == name) return t;

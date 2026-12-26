@@ -14,6 +14,8 @@ namespace ViceCity
         public float Pitch = 12f;
         public float Distance = 4.6f;
         public bool FirstPerson;
+        /// <summary>Binoculars: the field of view while the player looks through them, 0 = not in use.</summary>
+        public static float Glass;
         /// <summary>The phone is out: the camera goes to the eyes and looks down a little at the hand.</summary>
         public static bool PhoneView;
         bool phoneHeadHidden;
@@ -53,7 +55,7 @@ namespace ViceCity
             {
                 mouseX = GInput.GetAxis("Mouse X");
                 mouseY = GInput.GetAxis("Mouse Y");
-                float sens = GameSettings.Sensitivity * 2.2f * (FpView.Scoped ? 0.22f : 1f);
+                float sens = GameSettings.Sensitivity * 2.2f * (FpView.Scoped ? 0.22f : Glass > 0f ? Mathf.Clamp(Glass / 60f, 0.08f, 1f) : 1f);
                 Yaw += mouseX * sens;
                 float pitchDelta = -mouseY * sens;
                 if (GameSettings.InvertY) pitchDelta = -pitchDelta;
@@ -140,11 +142,11 @@ namespace ViceCity
             }
 
             bool scope = FpView.Scoped, sights = fp && Aiming && !PhoneView && GameManager.I.Player != null && GameManager.I.Player.Combat != null && GameManager.I.Player.Combat.HasGunInHand;
-            float fov = fp ? scope ? 13f : sights ? 50f : 68f : (Aiming ? 49f : BaseFov);
+            float fov = fp ? Glass > 0f ? Glass : scope ? 13f : sights ? 50f : 68f : (Aiming ? 49f : BaseFov);
             if (fp && !eyesOut) { eyesOut = true; footNear = Cam.nearClipPlane; Cam.nearClipPlane = GInput.Light ? 0.02f : 0.012f; } else if (!fp) EyesBack();
             if (GameManager.I.InVehicle) fov = 70f;
             currentFov = Mathf.Lerp(currentFov, fov, Mathf.Min(1f, Time.unscaledDeltaTime * (fp || Aiming ? 11f : 5f)));
-            Cam.fieldOfView = currentFov + (scope ? 0f : FovOffset);
+            Cam.fieldOfView = currentFov + (scope || Glass > 0f ? 0f : FovOffset);
 
             if (!initialized)
             {
@@ -668,7 +670,7 @@ namespace ViceCity
             if (v.ManualRev >= 0f) want = 0.4f + v.ManualRev * 6.4f;
             rev = Mathf.Lerp(rev, want, 1f - Mathf.Exp(-9f * dt)); spd = Mathf.Lerp(spd, kmh, 1f - Mathf.Exp(-12f * dt));
             nSpeed.localRotation = Quaternion.Euler(0f, 0f, 135f - 270f * Mathf.Clamp01(spd / 320f)); nRev.localRotation = Quaternion.Euler(0f, 0f, 135f - 270f * Mathf.Clamp01((rev + Mathf.Sin(Time.time * 31f) * 0.03f) / 8f));
-            nFuel.localRotation = Quaternion.Euler(0f, 0f, -32f); nHeat.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Lerp(126f, 204f, hp));   // a damaged engine runs hot
+            nFuel.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(54f, -66f, v.extras != null ? v.extras.Gauge : 0.72f)); nHeat.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Lerp(126f, 204f, hp));   // a damaged engine runs hot
         }
 
         /// <summary>Handlebars: the middle of the right grip, seen from the steering head, and the direction the grip points.</summary>

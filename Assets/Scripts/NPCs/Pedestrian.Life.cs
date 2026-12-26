@@ -380,6 +380,19 @@ namespace ViceCity
         // fighting back
         // =====================================================================================================
 
+        // ---- 7.7: orders for people with a role (bailiffs, an angry driver)
+        float stayFor; Vector3 stayAt;
+        /// <summary>Go to that place and wait there; 0 seconds ends it.</summary>
+        public void Stay(float seconds, Vector3 at) { if (dead) return; if (brawlTimer > 0f) EndBrawl(false); if (activity != Act.None) EndActivity(true); stayFor = seconds; stayAt = at; stateTimer = 0f; }
+        public void Shout(string line) { if (!dead) { Anim("angry_shout"); Say(line, UITheme.Bad, 30f, true); } }
+        public void Attack(string line) { if (!dead) { stayFor = 0f; StartBrawl(line); } }
+        bool Staying(Vector3 playerPos, float dt)
+        {
+            if (stayFor <= 0f) return false; stayFor -= dt; Vector3 d = stayAt - transform.position; d.y = 0f; rig.anim.SetAiming(false);
+            if (d.magnitude > 1.7f) { Move(d.normalized, 2.6f, dt); rig.anim.SetMove(2.6f, true); } else { rig.anim.SetMove(0f, true); Face(playerPos); }
+            return true;
+        }
+
         void StartBrawl(string line)
         {
             if (activity != Act.None) EndActivity(true);
@@ -452,7 +465,7 @@ namespace ViceCity
             {
                 pendingHit = 0f;
                 float reach = pendingKind == "tekme" ? 2.0f : 1.65f;
-                if (dist < reach && Vector3.Dot(transform.forward, f.normalized) > 0.55f)
+                if (dist < reach && Vector3.Dot(transform.forward, f.normalized) > 0.55f && !Brawl.Blocks(this, pendingDmg))
                 {
                     GameManager.I.DamagePlayer(pendingDmg, pendingKind);
                     if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Hit, playerPos + Vector3.up * 1.3f, 0.7f, UnityEngine.Random.Range(0.85f, 1.1f));

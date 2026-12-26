@@ -580,12 +580,12 @@ namespace ViceCity
             }
 
             string key = "vc_race_best_" + current.id;
-            float best = PlayerPrefs.GetFloat(key, 0f);
+            float best = SlotPrefs.GetFloat(key, PlayerPrefs.GetFloat(key, 0f));   // times from before 7.7 were shared by every save
+            if (place == 1) { string won = SlotPrefs.GetString("yaris"); if (System.Array.IndexOf(won.Split(','), current.id) < 0) SlotPrefs.SetString("yaris", won.Length > 0 ? won + "," + current.id : current.id); }
             bool record = best <= 0f || raceTime < best;
             if (record)
             {
-                PlayerPrefs.SetFloat(key, raceTime);
-                PlayerPrefs.Save();
+                SlotPrefs.SetFloat(key, raceTime);
             }
             if (resultText != null)
             {

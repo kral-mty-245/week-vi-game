@@ -12,7 +12,7 @@ namespace ViceCity
         private Text subtitle;
         private Text money;
         private Text footer;
-        private RectTransform list;
+        private RectTransform list, tabs, frame; string cat = "";
 
         public void Build(Transform canvas)
         {
@@ -40,7 +40,7 @@ namespace ViceCity
             SetRect(line.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -156), new Vector2(-40, -154));
 
             RectTransform scrollRoot = UIFactory.Rect(panel, "List", new Vector2(0, 0.08f), new Vector2(1, 1), new Vector2(40, 0), new Vector2(-40, -172));
-            ScrollRect scroll;
+            ScrollRect scroll; frame = scrollRoot; tabs = UIFactory.Rect(panel, "Tabs", new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -208), new Vector2(-40, -166));
             list = UIFactory.ScrollList(scrollRoot, "Scroll", out scroll);
 
             footer = UIFactory.Label(panel, "Footer", "", 14, UITheme.Dim, TextAnchor.MiddleLeft);
@@ -50,7 +50,7 @@ namespace ViceCity
 
         public void Open(ShopInstance s)
         {
-            shop = s;
+            shop = s; cat = "";
             if (GameManager.I != null) GameManager.I.OpenModal("shop");
             gameObject.SetActive(true);
             group.alpha = 1f;
@@ -68,15 +68,18 @@ namespace ViceCity
             gameObject.SetActive(false);
         }
 
+        public void QaTab(string c) { cat = c; Refresh(); }
         void Refresh()
         {
             UIFactory.Clear(list);
             if (GameManager.I != null) money.text = UIFactory.Money(GameManager.I.Money);
             if (shop == null || GameManager.I == null || GameManager.I.Economy == null) return;
             List<ShopItemDef> items = GameManager.I.Economy.GetShopItems(shop);
+            List<string> cats = new List<string>(); foreach (ShopItemDef d in items) if (d.cat.Length > 0 && !cats.Contains(d.cat)) cats.Add(d.cat); UIFactory.Clear(tabs); if (cats.Count > 0 && !cats.Contains(cat)) cat = cats[0]; frame.offsetMax = new Vector2(-40, cats.Count > 1 ? -220 : -172);
+            for (int i = 0; cats.Count > 1 && i < cats.Count; i++) { string c = cats[i]; Button b = UIFactory.Button(tabs, "Tab", c, () => { cat = c; Refresh(); }, c == cat ? UITheme.Pink : UITheme.Muted, 12); SetRect(b.GetComponent<RectTransform>(), new Vector2(i / (float)cats.Count, 0), new Vector2((i + 1f) / cats.Count, 1), new Vector2(2, 0), new Vector2(-2, 0)); }
             for (int i = 0; i < items.Count; i++)
             {
-                ShopItemDef item = items[i];
+                ShopItemDef item = items[i]; if (cats.Count > 1 && item.cat != cat) continue;
                 RectTransform row = UIFactory.Panel(list, "Item", new Color(0.05f, 0.07f, 0.1f, 0.95f), 12f);
                 LayoutElement le = row.gameObject.AddComponent<LayoutElement>();
                 le.preferredHeight = 78; le.minHeight = 78;
@@ -87,7 +90,7 @@ namespace ViceCity
                 Text price = UIFactory.Label(row, "Price", UIFactory.Money(item.price), 18, UITheme.Amber, TextAnchor.MiddleRight, UITheme.Display);
                 SetRect(price.rectTransform, new Vector2(0.62f, 0), new Vector2(0.8f, 1), new Vector2(0, 0), new Vector2(-8, 0));
                 ShopItemDef it = item;
-                Button buy = UIFactory.Button(row, "Buy", "SATIN AL", () =>
+                Button buy = UIFactory.Button(row, "Buy", item.button ?? "SATIN AL", () =>
                 {
                     if (GameManager.I == null || GameManager.I.Economy == null) return;
                     if (GameManager.I.Economy.BuyShopItem(shop, it))

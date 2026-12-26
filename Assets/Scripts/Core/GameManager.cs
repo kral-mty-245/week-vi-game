@@ -203,6 +203,7 @@ namespace ViceCity
                 Photos.Toggle();
                 return;
             }
+            if (PlaceBox.Open) return;   // a name is being typed
             if (GInput.GetKeyDown(KeyCode.F8)) { DirectorPanel.TryToggle(); return; }
             bool ctrl = GInput.GetKey(KeyCode.LeftControl) || GInput.GetKey(KeyCode.RightControl);
             if (((ctrl && GInput.GetKeyDown(KeyCode.O) && !(GInput.GetKey(KeyCode.A) && GInput.GetKey(KeyCode.Q))) || GInput.PhoneDown() || !ChatOpen && !GInput.Mobile && GInput.GetMouseButtonDown(2)) && Phase == GamePhase.Playing && !AdminOpen)
@@ -231,7 +232,7 @@ namespace ViceCity
                 Phone.OpenCheats();
                 return;
             }
-            if (GInput.GetKeyDown(KeyCode.M) && !ctrlHeld && Phase == GamePhase.Playing)
+            if (GInput.GetKeyDown(KeyCode.M) && !ctrlHeld && Phase == GamePhase.Playing && !PlaceBox.Open)
             {
                 if (MapOpen) MapScreen.Close();
                 else if (!IsModalOpen) MapScreen.Open();
@@ -417,6 +418,9 @@ namespace ViceCity
         public bool PoliceCanSeeNow() { return PoliceCanSeePlayer(); }
         public float SearchProgress { get { return PoliceSearching ? Mathf.Clamp01(wantedDecayTimer / SearchTime) : 0f; } }
         float SearchTime { get { return 9f + Wanted * 4f; } }
+        float disguisedTill;
+        /// <summary>7.7: other clothes put on while nobody saw it: most of the search is over and they must come closer to know the player.</summary>
+        public void Disguised() { if (Wanted <= 0) return; disguisedTill = Time.time + 45f; wantedDecayTimer = Mathf.Max(wantedDecayTimer, SearchTime * 0.6f); }
         private float seenCheckTimer;
         private bool policeSeesPlayer;
 
@@ -457,7 +461,7 @@ namespace ViceCity
         {
             if (Player == null) return false;
             Vector3 eye = Player.transform.position + Vector3.up * 1.4f;
-            float range = 55f + Wanted * 22f;
+            float range = 55f + Wanted * 22f; if (Time.time < disguisedTill) range *= 0.4f;
             int mask = ~((1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer));
             List<Blip> blips = MapBlips.Gather();
             for (int i = 0; i < blips.Count; i++)
@@ -714,6 +718,7 @@ namespace ViceCity
             Money = 5000f;
             Xp = 0; Level = 1; Health = 100; Armor = 0; Wanted = 0;
             TotalKills = 0; TotalMissions = 0; PlayTime = 0;
+            if (Economy != null) Economy.Restore(0f, 0f, null, null); if (Careers != null) Careers.Restore(null); if (Phone != null) Phone.Fresh(); Garage.Read(null);   // 7.7: nothing of the game before stays
             Justice.ResetProfile();   // 4.15: a new game starts NORMAL, the old game's personality no longer carries over
             if (ServiceShops.I != null) { ServiceShops.I.HairStyle = 0; ServiceShops.I.HairColor = 0; }
             PlayerPrefs.SetString("vc_profile", ProfileName);
@@ -842,6 +847,7 @@ namespace ViceCity
             s.introSeen = true;
             s.playTime = PlayTime;
             StoryMode.WriteSave(s);
+            if (Economy != null) Economy.KeepPrices(); SlotPrefs.Write(s); Garage.Write(s);
             if (ServiceShops.I != null) { s.hairStyle = ServiceShops.I.HairStyle; s.hairColor = ServiceShops.I.HairColor; }
             return s;
         }
@@ -849,13 +855,15 @@ namespace ViceCity
         public void ApplySave(GameSave s)
         {
             if (s == null) return;
+            if (InVehicle) Player.ForceExitVehicle();
+            SlotPrefs.Begin(s); Garage.Read(s);
             ProfileName = s.profileName;
             Money = s.money; Xp = s.xp; Level = s.level;
             Health = s.health; Armor = s.armor; Wanted = s.wanted;
             LastSafePosition = new Vector3(s.playerX, s.playerY, s.playerZ);
             TotalKills = s.totalKills; TotalMissions = s.totalMissions; PlayTime = s.playTime;
             if (DayNight != null) DayNight.SetTime(s.timeOfDay);
-            if (Economy != null) Economy.Restore(s.bankBalance, s.debt, s.properties, s.stocks);
+            if (Economy != null) Economy.Restore(s.bankBalance, s.debt, s.properties, s.stocks); Wardrobe.Wear();
             if (Careers != null) Careers.Restore(s.careers);
             if (Phone != null) Phone.RestoreMessages(s.messages);
             if (Player != null)
@@ -878,6 +886,7 @@ namespace ViceCity
             if (StoryMode.On && SaveSystem.Exists(SaveSystem.Slot)) { ViceCityBootstrap.I.LoadSlot(SaveSystem.Slot); return; }
             GameSave s = SaveSystem.Load();
             if (s == null) { Notify("Kayıt bulunamadı.", UITheme.Bad); return; }
+            if (!NomiCity.On && CharacterSwitch.ActiveIndex != CharacterSwitch.SavedIndex(s)) { ViceCityBootstrap.I.LoadSlot(SaveSystem.Slot); return; }   // the other one was played then: the whole game again
             StartCoroutine(LoadRoutine(s));
         }
 
@@ -890,6 +899,7 @@ namespace ViceCity
             yield return new WaitForSecondsRealtime(0.3f);
             ApplySave(s);
             if (Player == null && City != null) Player = PlayerController.Create(LastSafePosition, s.playerYaw);
+            Garage.PutOut();
             if (UI != null) UI.HideLoadingSimple();
             SetPhase(GamePhase.Playing);
             if (Hud != null) Hud.Show();

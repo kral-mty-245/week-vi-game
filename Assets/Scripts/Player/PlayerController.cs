@@ -160,7 +160,7 @@ namespace ViceCity
             if (Avatar != null && Combat != null)
             {
                 // aiming bare-handed shows the middle finger (a bat or knife is hidden for the gesture)
-                bool rude = IsAiming && !Combat.HasGunInHand;
+                bool rude = IsAiming && !Combat.HasGunInHand && !Brawl.Guard(this, IsAiming); if (!IsAiming) Brawl.Blocking = false;
                 Avatar.anim.SetFlip(rude);
                 Combat.SetFlipHide(rude);
             }
@@ -233,6 +233,9 @@ namespace ViceCity
             Vector3 right = Quaternion.Euler(0, Cam != null ? Cam.Yaw : transform.eulerAngles.y, 0) * Vector3.right;
             Vector3 moveDir = forward * input.z + right * input.x;
 
+            if (climbT >= 0f) { Climb(); return; }
+            if (Parachute.Tick(this, cc, moveDir, input, ref verticalVelocity)) return;
+
             // Q = take cover (toggle): crouched behind whatever is in front, slow movement
             if (GInput.GetKeyDown(KeyCode.Q)) coverMode = !coverMode;
             bool crouchHeld = coverMode || GInput.GetKey(KeyCode.LeftControl) || GInput.GetKey(KeyCode.C);
@@ -245,7 +248,7 @@ namespace ViceCity
 
             if (IsSprinting)
             {
-                if (!Cheats.InfStamina) Stamina -= Time.deltaTime * 13f;
+                if (!Cheats.InfStamina) Stamina -= Time.deltaTime * 13f * Skills.Tire; Skills.Add(0, Time.deltaTime * 0.03f);
                 if (Stamina <= 0) { Stamina = 0; IsSprinting = false; }
             }
             else
@@ -267,6 +270,7 @@ namespace ViceCity
             }
             if (IsSwimming) { SwimMove(moveDir, input); return; }
 
+            if (GInput.GetKeyDown(KeyCode.Space) && TryClimb()) return;
             if (cc.isGrounded && GInput.GetKeyDown(KeyCode.Space))
             {
                 verticalVelocity = 8.2f * Cheats.JumpMul;
@@ -307,6 +311,23 @@ namespace ViceCity
             }
             if (GameManager.I != null) GameManager.I.TotalDistance += new Vector2(cc.velocity.x, cc.velocity.z).magnitude * Time.deltaTime;
             if (cc.isGrounded && input.magnitude < 0.1f) GameManager.I.SafePosition(transform.position);
+        }
+
+        // ---- 7.7: pulling oneself up on walls, containers and low roofs
+        float climbT = -1f, climbFor; Vector3 climbA, climbB;
+        public bool QaClimb() { return TryClimb(); }
+        bool TryClimb()
+        {
+            if (InteriorManager.I != null && InteriorManager.I.Inside || IsCrouching) return false; int mask = ~((1 << 2) | (1 << Pedestrian.VehicleLayer) | (1 << Pedestrian.PedestrianLayer)); Vector3 f = transform.forward, p = transform.position; RaycastHit w, t; bool wall = false; w = new RaycastHit();
+            foreach (float y in new[] { 0.8f, 1.5f, 2.2f }) if (Physics.Raycast(p + Vector3.up * y, f, out w, 1.05f, mask, QueryTriggerInteraction.Ignore) && Mathf.Abs(w.normal.y) < 0.35f) { wall = true; break; } if (!wall) return false;
+            Vector3 over = w.point - new Vector3(w.normal.x, 0f, w.normal.z).normalized * 0.4f; over.y = p.y + 3.2f; if (Physics.CheckSphere(over, 0.2f, mask, QueryTriggerInteraction.Ignore) || !Physics.Raycast(over, Vector3.down, out t, 2.4f, mask, QueryTriggerInteraction.Ignore) || t.normal.y < 0.7f) return false; float h = t.point.y - p.y; if (h < 1f || h > 2.95f) return false;
+            Vector3 to = t.point + Vector3.up * 0.06f; if (Physics.CheckCapsule(to + Vector3.up * 0.4f, to + Vector3.up * 1.5f, 0.27f, mask, QueryTriggerInteraction.Ignore)) return false;
+            climbA = p; climbB = to; climbT = 0f; climbFor = 0.35f + h * 0.22f; verticalVelocity = 0f; transform.rotation = Quaternion.LookRotation(-new Vector3(w.normal.x, 0f, w.normal.z)); if (Avatar != null && Avatar.Cube != null) Avatar.Cube.Play("hands_up", 1.6f); return true;
+        }
+        void Climb()
+        {
+            climbT += Time.deltaTime / climbFor; float k = Mathf.Clamp01(climbT); Vector3 q = climbA; q.y = Mathf.Lerp(climbA.y, climbB.y, Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, k / 0.72f))); float s = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((k - 0.6f) / 0.4f)); q.x = Mathf.Lerp(climbA.x, climbB.x, s); q.z = Mathf.Lerp(climbA.z, climbB.z, s);
+            cc.enabled = false; transform.position = q; cc.enabled = true; verticalVelocity = -1f; lastFallSpeed = 0f; if (Avatar != null) Avatar.anim.SetMove(0f, true); if (k >= 1f) { climbT = -1f; Skills.Add(3, 0.3f); }
         }
 
         // ---- wedged in somewhere: walking into walls on three sides without getting away puts the player back where they last walked freely
@@ -403,7 +424,8 @@ namespace ViceCity
             Avatar.anim.SetFlip(rude && show);
             if (!show) return;
 
-            Avatar.anim.SetSeated(true, bike ? 26f : cab && !aimHeld ? v.body.Astride ? 26f : 8f : 0f);
+            bool stands = SmallRides.Stands(v.def.id); if (stands) Avatar.anim.SetMove(0f, true);
+            Avatar.anim.SetSeated(!stands, bike ? 26f : cab && !aimHeld ? v.body.Astride ? 26f : 8f : 0f);
             Avatar.transform.localScale = Vector3.one * (cab ? v.body.SeatScale : 1f);
             Avatar.anim.SetAiming(VehicleAim);
             Avatar.anim.AimDir = VehicleAim && Cam != null ? AimDirection() : Vector3.zero;
@@ -415,7 +437,7 @@ namespace ViceCity
             if (bike)
             {
                 at.position = v.transform.TransformPoint(v.BikeSeat);
-                at.rotation = aimHeld ? face : v.transform.rotation;
+                at.rotation = aimHeld ? face : v.def.id == "skate" ? v.transform.rotation * Quaternion.Euler(0f, 68f, 0f) : v.transform.rotation;
             }
             else if (cab && !aimHeld)
             {
@@ -692,6 +714,7 @@ namespace ViceCity
         public void BeginEnterVehicle(Vehicle v)
         {
             if (v == null) return;
+            if (CarLock.Locked(v)) { CarLock.Try(this, v); return; }
             if (!CarJack.HasDoor(v) && !CarJack.ClimbsOn(v) || v.driver != null || !v.IsAlive) { EnterVehicle(v); return; }
             if (jack == null) jack = gameObject.AddComponent<CarJack>();
             if (jack.Busy) return;
@@ -732,12 +755,13 @@ namespace ViceCity
                 GameManager.I.Notify("Denizde inemezsin: iskeleye ya da kıyıya yaklaş.", UITheme.Amber);
                 return;
             }
-            if (!force && v.air != null && v.air.Height > 4f)
+            bool jump = v.air != null && v.air.Height > 25f && !GameManager.I.OnlineMode; if (jump) Parachute.Lent = true;
+            if (!force && !jump && v.air != null && v.air.Height > 4f)
             {
-                GameManager.I.Notify("Havada inemezsin: önce yere in.", UITheme.Amber);
+                GameManager.I.Notify("Çok alçaktasın: ya yere in ya da 25 metrenin üstünden atla.", UITheme.Amber);
                 return;
             }
-            Vector3 exit = v.ExitPoint;
+            Vector3 exit = v.ExitPoint; if (jump) { exit = v.transform.position - v.transform.right * (v.def.width * 0.5f + 2.5f) + Vector3.down * 2.5f; verticalVelocity = -14f; }
             CurrentVehicle = null;
             if (v.driver == this) v.Exit();
             if (cc != null) cc.enabled = true;
@@ -761,6 +785,8 @@ namespace ViceCity
             if (jack == null) jack = gameObject.AddComponent<CarJack>();
             jack.BeginExit(this, v);
         }
+
+        public void LookAt(Vector3 p) { p -= transform.position; p.y = 0f; if (p.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(p), Time.deltaTime * 10f); }
 
         /// <summary>Back to normal after climbing in or out was cut short or finished.</summary>
         public void StandUp() { ResetRider(); if (Avatar != null && CurrentVehicle == null) Avatar.gameObject.SetActive(true); if (Combat != null && CurrentVehicle == null) Combat.SetVisible(true); }
@@ -884,6 +910,7 @@ namespace ViceCity
         public void SetOutfit(Color shirt, Color pants)
         {
             if (Avatar != null) { Avatar.SetShirt(shirt); Avatar.SetPants(pants); }
+            Wardrobe.Keep(shirt, pants);
         }
     }
 }

@@ -102,6 +102,10 @@ namespace ViceCity
         public List<string> storyIds = new List<string>();      // finished missions
         public string storyMission; public int storyStep;        // checkpoint inside a running mission
         public int activeChar;                                   // 0 Kaan, 1 NOMI
+        // 7.7: everything that used to leak between the slots (SlotPrefs), and the player's own cars
+        public bool progressOwn;
+        public List<string> progressKeys = new List<string>(), progressValues = new List<string>();
+        public List<OwnedCar> cars = new List<OwnedCar>();
         public float playTime;
     }
 

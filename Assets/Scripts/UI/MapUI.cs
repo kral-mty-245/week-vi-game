@@ -110,7 +110,7 @@ namespace ViceCity
             hb.anchoredPosition = new Vector2(-30, 40); hb.sizeDelta = new Vector2(GInput.Mobile ? 560 : 1000, 44);
             Text ht = UIFactory.Label(hb, "T", GInput.Mobile
                 ? "Yakınlaştır: iki parmak   ·   Kaydır: sürükle   ·   Listeye dokun"
-                : "Yakınlaştır  <b>Tekerlek</b>     Seç  <b>↑ ↓</b>     Değiştir  <b>← →</b>     Rota  <b>Enter</b>     Merkez  <b>C</b>     Kapat  <b>M</b>",
+                : "Yakınlaştır  <b>Tekerlek</b>     Seç  <b>↑ ↓</b>     Değiştir  <b>← →</b>     Rota  <b>Enter</b>     Merkez  <b>C</b>     İşaret kaydet  <b>F</b>     Kapat  <b>M</b>",
                 16, UITheme.White, TextAnchor.MiddleCenter);
             SetRect(ht.rectTransform, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-10, 0));
             if (GInput.Mobile)
@@ -123,6 +123,7 @@ namespace ViceCity
                 PlaceButton(center, new Vector2(-70, 94));
                 Button go = UIFactory.Button(root, "Go", "ROTA", () => RouteToSelection(), UITheme.Pink, 24);
                 PlaceButton(go, new Vector2(-170, 94));
+                PlaceButton(UIFactory.Button(root, "Mark", "İŞARET", MarkPlace, UITheme.Good, 20), new Vector2(-270, 94));
             }
 
             legendRoot = UIFactory.Rect(root, "Legend", new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
@@ -133,7 +134,7 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ legend (places list)
 
-        class Entry { public string label; public string icon; public Color color; public ShopKind kind; public int type; public List<Vector3> pos = new List<Vector3>(); public List<string> names = new List<string>(); public int idx; }
+        class Entry { public string label; public string icon; public Color color; public ShopKind kind; public int type; public List<Vector3> pos = new List<Vector3>(); public List<string> names = new List<string>(); public int idx; public List<MyPlaces.Place> own; }
         class Row { public RectTransform rt; public Image bg; public Text text; public Text pager; public Image icon; public Button prev, next; }
 
         RectTransform legendRoot;
@@ -205,6 +206,12 @@ namespace ViceCity
                 Entry h = new Entry { label = "Evim", icon = "house", color = new Color(0.45f, 1f, 0.55f), type = 1 };
                 h.pos.Add(HomeManager.I.EntrancePos); h.names.Add("Evim");
                 entries.Add(h);
+            }
+            Entry mine = null;
+            foreach (MyPlaces.Place mp in MyPlaces.Here())
+            {
+                if (mine == null) { mine = new Entry { label = "İşaretlerim", icon = "star", color = new Color(1f, 0.85f, 0.25f), type = 4, own = new List<MyPlaces.Place>() }; entries.Add(mine); }
+                mine.pos.Add(mp.pos); mine.names.Add(mp.name + (mp.by.Length > 0 ? " (" + mp.by + ")" : "")); mine.own.Add(mp);
             }
             Vector3 other;
             if (CharacterSwitch.OtherVisible(out other) && OnMap(other))
@@ -305,7 +312,7 @@ namespace ViceCity
                 if (!on) continue;
                 Entry e = entries[ei];
                 bool s = ei == sel;
-                r.text.text = e.label;
+                r.text.text = s && e.own != null ? e.names[Mathf.Clamp(e.idx, 0, e.names.Count - 1)] : e.label;
                 r.text.color = s ? Ink : new Color(0.93f, 0.94f, 0.95f);
                 r.icon.sprite = PixelIcons.Get(e.icon);
                 r.icon.color = s ? Ink : e.color;
@@ -546,6 +553,7 @@ namespace ViceCity
 
         public void Close()
         {
+            PlaceBox.Hide();
             if (GameManager.I != null) GameManager.I.CloseModal();
             gameObject.SetActive(false);
         }
@@ -625,8 +633,17 @@ namespace ViceCity
 
         Vector2 ToView(Vector2 norm) { return (norm - focus) * (ViewSize * zoom); }
 
+        /// <summary>F / the button: the chosen own place is changed, otherwise a new one where the waypoint (or the player) is.</summary>
+        public void MarkPlace()
+        {
+            Entry e = entries.Count > 0 ? entries[sel] : null; MyPlaces.Place p = e != null && e.own != null ? e.own[Mathf.Clamp(e.idx, 0, e.own.Count - 1)] : null;
+            PlaceBox.Show(transform, Waypoint.Has && (p == null || (Waypoint.Target - p.pos).sqrMagnitude > 4f) ? null : p, Waypoint.Has ? Waypoint.Target : MapBlips.MapPos(GameManager.I.Player.transform.position, true));
+        }
+        public void PlacesChanged() { sel = 0; RebuildEntries(); for (int i = 0; i < entries.Count; i++) if (entries[i].own != null) { sel = i; entries[i].idx = entries[i].pos.Count - 1; } }
+
         void HandleInput()
         {
+            if (PlaceBox.Open) return;
             float dt = Time.unscaledDeltaTime;
             if (GInput.GetKey(KeyCode.Equals) || GInput.GetKey(KeyCode.KeypadPlus) || GInput.GetKey(KeyCode.PageUp)) ZoomBy(Mathf.Pow(2.2f, dt));
             if (GInput.GetKey(KeyCode.Minus) || GInput.GetKey(KeyCode.KeypadMinus) || GInput.GetKey(KeyCode.PageDown)) ZoomBy(Mathf.Pow(2.2f, -dt));
@@ -649,6 +666,7 @@ namespace ViceCity
             if (GInput.GetKeyDown(KeyCode.RightArrow)) Step(1);
             if (GInput.GetKeyDown(KeyCode.Return) || GInput.GetKeyDown(KeyCode.KeypadEnter)) RouteToSelection();
             if (GInput.GetKeyDown(KeyCode.C)) CenterOnPlayer();
+            if (GInput.GetKeyDown(KeyCode.F)) MarkPlace();
             if (Input.touchCount == 2)
             {
                 float d = Vector2.Distance(Input.GetTouch(0).position, Input.GetTouch(1).position);

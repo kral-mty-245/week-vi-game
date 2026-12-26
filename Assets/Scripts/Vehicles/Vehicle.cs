@@ -27,8 +27,11 @@ namespace ViceCity
         public PlayerController driver;
         public bool isAI;
         public bool missionTarget;
+        [NonSerialized] public bool unlocked;   // 7.7: the player got the lock open
         public ushort netId;   // online: the id the host streams this car under
         public bool claimed;
+        [NonSerialized] public CarExtras extras;   // 7.7: workshop, dirt, petrol (only cars the player has used)
+        public float Throttle { get { return inputThrottle; } }
         /// <summary>Mod-garage engine tune: multiplies top speed and acceleration (1 = stock).</summary>
         public float tune = 1f;
 
@@ -39,8 +42,10 @@ namespace ViceCity
 
         GameObject neon;
         /// <summary>Underglow: a glowing strip and a soft light under the body (clear removes it).</summary>
+        [System.NonSerialized] public Color NeonColor = Color.clear;
         public void SetNeon(Color c)
         {
+            NeonColor = c;
             if (neon != null) Destroy(neon);
             neon = null;
             if (c.a <= 0f) return;
@@ -228,7 +233,7 @@ namespace ViceCity
         }
 
         /// <summary>Local seat of a motorbike rider (hip position relative to the bike root).</summary>
-        public Vector3 BikeSeat { get { return new Vector3(0f, def.cls == VehicleClass.Bike && def.id == "atv" ? 0.02f : -0.03f, -0.1f); } }
+        public Vector3 BikeSeat { get { return SmallRides.Is(def.id) ? SmallRides.Seat(def.id) : new Vector3(0f, def.cls == VehicleClass.Bike && def.id == "atv" ? 0.02f : -0.03f, -0.1f); } }
 
         public void AddRider()
         {
@@ -380,6 +385,20 @@ namespace ViceCity
             flats = 0; TyresChanged();
         }
 
+        /// <summary>Which burst tyre is within reach of somebody on foot (-1 none).</summary>
+        public int NearFlat(Vector3 p) { int b = -1; float best = 1.9f * 1.9f; for (int i = 0; flat != null && i < flat.Length; i++) if (flat[i] && wheels[i].pivot != null) { Vector3 d = wheels[i].pivot.position - p; d.y = 0f; if (d.sqrMagnitude < best) { best = d.sqrMagnitude; b = i; } } return b; }
+        public Vector3 WheelPos(int i) { return i >= 0 && i < wheels.Count && wheels[i].pivot != null ? wheels[i].pivot.position : transform.position; }
+        public void FixTyre(int i)
+        {
+            if (flat == null || i < 0 || i >= flat.Length || !flat[i]) return; float r = body != null ? body.WheelRadius : 0.34f;
+            wheels[i].pivot.localScale = Vector3.one; wheels[i].pivot.localPosition += Vector3.up * (r * 0.17f); flat[i] = false; flats--; TyresChanged();
+        }
+        /// <summary>On the jack: the corner of wheel i goes up (k 0..1); -1 = down again.</summary>
+        public void Lift(int i, float k)
+        {
+            if (body == null) return; if (i < 0 || k <= 0f) { TyresChanged(); return; } Vector3 l = transform.InverseTransformPoint(WheelPos(i)); body.Lean(l.z > 0f ? -1.6f * k : 1.6f * k, l.x > 0f ? 2.4f * k : -2.4f * k);
+        }
+
         // ---- marks of bullets
         readonly List<GameObject> holes = new List<GameObject>(); float bulletDentAt;
         public void AddHole(GameObject g)
@@ -504,7 +523,9 @@ namespace ViceCity
                 manual = canDrive && air == null && !def.boat && WheelSupport.Manual;
                 if (manual) { float keys = WheelSupport.Keys("Vertical"); inputThrottle = Mathf.Clamp01(WheelSupport.Gas + keys); pedalBrake = Mathf.Clamp01(WheelSupport.Brake - keys); }
                 if (canDrive && QaThrottle != 0f) { inputThrottle = QaThrottle; inputSteer = QaSteer; inputBrake = 0f; }
-                bool nitroAllowed = def.cls != VehicleClass.Service && !def.boat;
+                if (canDrive && air == null && !def.boat) RoadCare.Drive(this, ref inputThrottle, ref inputSteer, inputBrake);
+                if (canDrive) SmallRides.Drive(this, ref inputSteer, ref inputBrake);
+                bool nitroAllowed = !SmallRides.Is(def.id) && (extras == null || !extras.Empty) && def.cls != VehicleClass.Service && !def.boat;
                 NitroActive = canDrive && nitroAllowed && GInput.GetKey(KeyCode.LeftShift)
                               && Mathf.Abs(inputThrottle) > 0.1f && Nitro > 2f && SpeedKmh > 6f && (!manual || WheelSupport.GearNow > 0);
                 if (NitroActive)
@@ -521,6 +542,7 @@ namespace ViceCity
                 SpeedKmh =new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z).magnitude * 3.6f;
                 if (AudioManager.I != null)
                 {
+                    AudioManager.Pipe = SmallRides.Is(def.id) ? -1 : extras != null ? extras.pipe : 0;
                     AudioManager.I.SetEngine(true, Mathf.Clamp01(SpeedKmh / def.maxSpeed), Mathf.Abs(inputThrottle), ManualRev);
                     // tyre squeal when the car slides sideways or the handbrake is on at speed
                     float lateral = Mathf.Abs(Vector3.Dot(rb.linearVelocity, transform.right));
@@ -890,6 +912,7 @@ namespace ViceCity
             if (WeatherSystem.I != null && !def.boat) gripMul *= 1f - WeatherSystem.I.Wet * 0.32f;   // wet roads: the tail steps out
             // winter: packed snow is slippery (traffic AI gets a milder version so it does not pile up at every corner)
             if (WeatherSystem.I != null && !def.boat) gripMul *= 1f - WeatherSystem.I.Icy * (driver != null ? 0.5f : 0.18f);
+            bool sliding = driver != null && extras != null && extras.drift; if (sliding) gripMul *= Mathf.Abs(inputSteer) > 0.2f && inputThrottle > 0.1f ? 0.3f : 0.62f;   // drift set-up from the workshop
             if (flats > 0) gripMul *= Mathf.Max(0.5f, 1f - flats * 0.13f);
             rb.AddForce(-transform.right * lateral * rb.mass * (3.2f * def.handling * gripMul), ForceMode.Force);
 
@@ -900,6 +923,7 @@ namespace ViceCity
             float speedFactor = Mathf.Clamp01(Mathf.Abs(forward) / 7f);
             float steer = (inputSteer + flatPull * Mathf.Clamp01(Mathf.Abs(forward) / 12f)) * def.handling * 72f * speedFactor;
             if (driver != null) steer *= Mathf.Lerp(1f, 0.5f, Mathf.Clamp01(Mathf.Abs(forward) / Mathf.Max(1f, maxMs)));   // calmer at speed
+            if (sliding) steer *= 1.4f; if (driver != null) steer *= Skills.Steer;
             if (forward < -0.5f) steer = -steer;
             steerAngle = Mathf.Lerp(steerAngle, inputSteer * 28f, dt * 8f);
             float turn = Mathf.Abs(steer) > 0.01f ? steer * dt : 0f;
@@ -1337,6 +1361,7 @@ namespace ViceCity
                 PadSupport.Rumble(Mathf.Clamp01(impact / 25f), Mathf.Clamp01(impact / 40f), 0.12f + Mathf.Clamp01(impact / 30f) * 0.3f);
             if (loose && impact > 6f && (c.collider.GetComponentInParent<Vehicle>() == null || impact > 11f)) { if (QaCrash) Debug.Log("[QA crew] CRASHED impact=" + impact.ToString("0.0") + " into " + c.collider.name); EndLoose(true); }
             if (body != null && air == null && impact > 2.5f && !(Cheats.GodCar && driver != null)) for (int i = 0; i < Mathf.Min(4, c.contactCount); i++) if (c.GetContact(i).normal.y < 0.6f) body.HitParts(c.GetContact(i).point, impact, preCollisionVel);
+            if (extras != null && impact > 3f) extras.Bump(impact);
             if (impact < 9f) return;   // parking bumps, curbs, scraping walls under ~32 km/h: no damage at all
 
             if (Time.time - lastCollisionTime < 0.5f) return;
@@ -1429,7 +1454,7 @@ namespace ViceCity
         {
             if (exploded) return;
             exploded = true;
-            health = 0f;
+            health = 0f; Garage.OnWrecked(this);
             burning = false;
             if (smokeFx != null) { Destroy(smokeFx.gameObject); smokeFx = null; }
             if (fireFx != null)
@@ -1471,7 +1496,7 @@ namespace ViceCity
             {
                 ClearDents();   // a full repair also straightens the body
                 FixTyres(); foreach (GameObject g in holes) if (g != null) Destroy(g); holes.Clear();
-                crashWear = 0f; oldGlass = 0; if (body != null) body.Fix();
+                crashWear = 0f; oldGlass = 0; if (body != null) body.Fix(); if (extras != null) extras.Mended();
             }
             if (health > maxHealth * 0.1f && burning)
             {
@@ -1517,6 +1542,7 @@ namespace ViceCity
 
         public static void BuildVisual(Transform root, VehicleDef def)
         {
+            if (SmallRides.Build(root, def) || Caravan.Build(root, def)) return;
             if (NomiCity.BusId(def.id)) { NomiCity.BusLook(root, def.id); return; }
             if (Mods.BuildCar(root, def)) return;
             if (CarBody.TryBuild(root, def) != null) return;   // our own model
@@ -1640,7 +1666,7 @@ namespace ViceCity
             holder.Wheels = wheels;
         }
 
-        static void AddWheel(Transform root, Vector3 pos, float radius, float width, bool front, List<WheelVisual> wheels)
+        public static void AddWheel(Transform root, Vector3 pos, float radius, float width, bool front, List<WheelVisual> wheels)
         {
             GameObject pivot = new GameObject("WheelPivot");
             pivot.transform.SetParent(root, false);

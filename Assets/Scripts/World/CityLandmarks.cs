@@ -198,7 +198,7 @@ namespace ViceCity
             LandmarkPoints.Add(c);
             Material facade = MaterialLibrary.Facade("glass");
             MeshFactory.Building(block, "PoliceBody", new Vector3(c.x, 0.18f, c.z), 30f, 28f, 15f, facade, MaterialLibrary.Roof);
-            MeshFactory.NeonSign(block, "PoliceSign", "VCPD", new Color(0.2f, 0.45f, 1f), new Vector3(c.x, 7.2f, c.z - 14.2f), 8f, 2f);
+            MeshFactory.NeonSign(block, "PoliceSign", "WLPD", new Color(0.2f, 0.45f, 1f), new Vector3(c.x, 7.2f, c.z - 14.2f), 8f, 2f);
             MeshFactory.Box(block, "PoliceLightL", new Vector3(c.x - 4f, 4.6f, c.z - 14f), new Vector3(0.3f, 0.3f, 0.1f), MaterialLibrary.LampRed);
             MeshFactory.Box(block, "PoliceLightR", new Vector3(c.x + 4f, 4.6f, c.z - 14f), new Vector3(0.3f, 0.3f, 0.1f), MaterialLibrary.LampBlue);
             for (int i = 0; i < 3; i++)
@@ -442,8 +442,13 @@ namespace ViceCity
         {
             if (MapCamera == null || MapRT == null) return;
             float snow = MaterialLibrary.Snow; MaterialLibrary.SetSnow(0f);   // a white city on a white map tells nothing
+            // 7.7: always drawn in the same light, high and soft: a low evening sun burnt one side of NOMI City white on the map
+            Quaternion sr = Quaternion.identity; float si = 0f; Color sc = Color.white; bool fog = RenderSettings.fog; LightShadows sh = LightShadows.None;
+            if (Sun != null) { sr = Sun.transform.rotation; si = Sun.intensity; sc = Sun.color; sh = Sun.shadows; Sun.transform.rotation = Quaternion.Euler(68f, 30f, 0f); Sun.intensity = 1.05f; Sun.color = new Color(1f, 0.97f, 0.92f); Sun.shadows = LightShadows.None; } RenderSettings.fog = false;
+            Vector4 nf = Shader.GetGlobalVector("_NomiFogPar"), nd = Shader.GetGlobalVector("_NomiSunDir"); if (NomiCity.On) { Shader.SetGlobalVector("_NomiFogPar", new Vector4(0f, nf.y, nf.z, nf.w)); Vector3 u = new Vector3(nd.x * 0.35f, nd.y < 0f ? -1f : 1f, nd.z * 0.35f).normalized; Shader.SetGlobalVector("_NomiSunDir", new Vector4(u.x, u.y, u.z, nd.w)); }
             SmartBoard.ShowAll(true); MapCamera.enabled = true;
             MapCamera.Render();
+            if (Sun != null) { Sun.transform.rotation = sr; Sun.intensity = si; Sun.color = sc; Sun.shadows = sh; } RenderSettings.fog = fog; if (NomiCity.On) { Shader.SetGlobalVector("_NomiFogPar", nf); Shader.SetGlobalVector("_NomiSunDir", nd); }
             MapCamera.enabled = false; SmartBoard.ShowAll(false); MaterialLibrary.SetSnow(snow);
 
         }

@@ -20,12 +20,12 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ profile
         static int Ch { get { return CharacterSwitch.ActiveIndex; } }
-        public static float ProfileValue { get { return PlayerPrefs.GetFloat("vcProf" + Ch, 0f); } }
+        public static float ProfileValue { get { return SlotPrefs.GetFloat("vcProf" + Ch, 0f); } }
         public static void AddProfile(float delta, string why)
         {
             if (Mathf.Abs(delta) < 0.001f) return;
             int before = ProfileLevel;
-            PlayerPrefs.SetFloat("vcProf" + Ch, Mathf.Clamp(ProfileValue + delta, -100f, 100f));
+            SlotPrefs.SetFloat("vcProf" + Ch, Mathf.Clamp(ProfileValue + delta, -100f, 100f));
             int after = ProfileLevel;
             if (GameManager.I != null)
             {
@@ -39,9 +39,8 @@ namespace ViceCity
             for (int i = 0; i < 2; i++)
             {
                 if (ch >= 0 && i != ch) continue;
-                PlayerPrefs.DeleteKey("vcProf" + i); PlayerPrefs.DeleteKey("vcArrests" + i); PlayerPrefs.DeleteKey("vcProvoke" + i);
+                SlotPrefs.DeleteKey("vcProf" + i); SlotPrefs.DeleteKey("vcArrests" + i); SlotPrefs.DeleteKey("vcProvoke" + i);
             }
-            PlayerPrefs.Save();
         }
 
         /// <summary>0 psychopath, 1 dangerous, 2 normal, 3 respected, 4 model citizen.</summary>
@@ -54,8 +53,8 @@ namespace ViceCity
         {
             get { return new[] { new Color(1f, 0.15f, 0.2f), new Color(1f, 0.55f, 0.15f), new Color(0.85f, 0.88f, 0.95f), new Color(0.55f, 0.95f, 0.5f), new Color(0.3f, 1f, 0.55f) }[ProfileLevel]; }
         }
-        static int Arrests { get { return PlayerPrefs.GetInt("vcArrests" + Ch, 0); } set { PlayerPrefs.SetInt("vcArrests" + Ch, value); } }
-        static int Provocations { get { return PlayerPrefs.GetInt("vcProvoke" + Ch, 0); } set { PlayerPrefs.SetInt("vcProvoke" + Ch, value); } }
+        static int Arrests { get { return SlotPrefs.GetInt("vcArrests" + Ch, 0); } set { SlotPrefs.SetInt("vcArrests" + Ch, value); } }
+        static int Provocations { get { return SlotPrefs.GetInt("vcProvoke" + Ch, 0); } set { SlotPrefs.SetInt("vcProvoke" + Ch, value); } }
 
         // ------------------------------------------------------------------ police memory (per character)
         readonly bool[] memClothes = new bool[2], memCar = new bool[2], memFace = new bool[2];
@@ -92,7 +91,20 @@ namespace ViceCity
         // overlay
         float fade;
         string bigText, smallText;
-        bool paperOpen;
+        bool paperOpen; int haggle; string haggleLine;
+        /// <summary>7.7: a lawyer hired in the bank app: half the fine, half the night.</summary>
+        public static int Lawyer { get { return SlotPrefs.GetInt("avukat"); } set { SlotPrefs.SetInt("avukat", value); } }
+        public const float LawyerPrice = 2500f;
+        void Haggle()
+        {
+            if (haggle > 0) return; haggle = 1; float good = 0.45f + Mathf.Clamp(ProfileValue, -50f, 50f) * 0.006f;
+            if (Random.value < good) { fineAmount = Mathf.RoundToInt(fineAmount * 0.6f / 10f) * 10; haggleLine = "Komiser: \"Tamam, bu seferlik indiriyorum.\""; }
+            else { fineAmount = Mathf.RoundToInt(fineAmount * 1.25f / 10f) * 10; haggleLine = "Komiser: \"Pazar mı burası? Zamlandı!\""; }
+            paperBody = Paper(); if (AudioManager.I != null) AudioManager.I.UiClick(); Debug.Log("[Justice] pazarlik " + fineAmount);
+        }
+        int paperWanted;
+        string Paper() { return "İFADE TUTANAĞI\n\nAd: " + CharacterSwitch.ActiveName + "\nSuç: " + CrimeName(paperWanted) + "\nProfil: " + ProfileName + "\n\nPara cezası: $" + fineAmount + (lawyerHere ? "  (avukatın yarıya indirdi)" : "") + "\n\n" + (haggleLine ?? "Bu tutanağı okudum, imzalıyorum."); }
+        bool lawyerHere;
         string paperBody;
         int fineAmount;
 
@@ -126,11 +138,12 @@ namespace ViceCity
                 if (pl.CurrentVehicle != null) { memCar[ch] = true; memVehicle[ch] = pl.CurrentVehicle; memVehicleColor[ch] = pl.CurrentVehicle.PaintColor; }
             }
             // and becomes useless once it no longer matches
-            if (memClothes[ch] && clothesSig[ch] != OutfitSig(pl) && !g.PoliceSeesPlayer) { memClothes[ch] = false; g.Notify("Kıyafetin değişti: polis seni bu kıyafetle tanımıyor.", UITheme.Good); }
+            if (memClothes[ch] && clothesSig[ch] != OutfitSig(pl) && !g.PoliceSeesPlayer) { memClothes[ch] = false; g.Disguised(); g.Notify("Kıyafetin değişti: polis seni bu kıyafetle tanımıyor.", UITheme.Good); }
             if (memCar[ch] && (memVehicle[ch] == null || !memVehicle[ch].IsAlive || memVehicle[ch].PaintColor != memVehicleColor[ch]) && !g.PoliceSeesPlayer)
             {
                 bool painted = memVehicle[ch] != null && memVehicle[ch].IsAlive;
                 memCar[ch] = false; memVehicle[ch] = null;
+                if (painted) g.Disguised();
                 if (painted) g.Notify("Araba boyandı: polis artık bu arabayı aramıyor.", UITheme.Good);
             }
 
@@ -340,6 +353,7 @@ namespace ViceCity
 
         // ================================================================== arrest
         public void QaSign() { paperOpen = false; }
+        public void QaHaggle() { Haggle(); }
         public bool ShouldJail(int wanted) { return Arrests >= 1 || wanted >= 3 || ProfileLevel == 0; }
 
         int FineFor(int wanted)
@@ -362,7 +376,7 @@ namespace ViceCity
             arresting = true;
             ReplyPrompt.Close();
             int wanted = Mathf.Max(1, g.Wanted);
-            fineAmount = FineFor(wanted);
+            fineAmount = FineFor(wanted); paperWanted = wanted; haggle = 0; haggleLine = null; lawyerHere = Lawyer > 0; if (lawyerHere) { Lawyer = Lawyer - 1; fineAmount = Mathf.RoundToInt(fineAmount * 0.5f / 10f) * 10; }
             PlayerController pl = g.Player;
             if (pl.CurrentVehicle != null) pl.ExitCurrentVehicle(true);
             g.SwitchOpen = true;   // no control, no menus
@@ -396,33 +410,35 @@ namespace ViceCity
                 if (cam != null) { cam.transform.position = camPos; cam.transform.rotation = Quaternion.LookRotation(lookAt - camPos); }
                 for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.8f) { fade = 1f - t; yield return null; }
                 fade = 0f;
-                smallText = "HAPİSTESİN · " + (Arrests + 1) + ". suç kaydı";
+                smallText = "HAPİSTESİN · " + (Arrests + 1) + ". suç kaydı" + (lawyerHere ? "\nAvukatın geldi: bu gece çıkıyorsun" : "");
                 DayNightCycle dn = g.DayNight;
                 float start = dn != null ? dn.TimeOfDay : 20f;
                 float end = start < 8f ? 8f : 32f;   // the next morning at 08:00
-                for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 7f)
+                if (lawyerHere) end = start + 2f;
+                for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / (lawyerHere ? 3f : 7f))
                 {
                     if (dn != null) { float h = Mathf.Lerp(start, end, t); dn.SetTime(h % 24f); }
                     yield return null;
                 }
-                if (dn != null) dn.SetTime(8f);
+                if (dn != null) dn.SetTime(end % 24f);
                 smallText = null;
                 for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.6f) { fade = t; yield return null; }
                 fade = 1f;
                 Destroy(cell);
                 if (rig != null) rig.SetCinematic(false);
-                bigText = "SABAH OLDU"; smallText = "Karakoldan serbest bırakıldın";
+                bigText = lawyerHere ? "SERBESTSİN" : "SABAH OLDU"; smallText = lawyerHere ? "Avukatın seni iki saatte çıkardı" : "Karakoldan serbest bırakıldın";
                 yield return new WaitForSecondsRealtime(1.4f);
             }
             else
             {
                 // the statement: sign it and you are free (with a fine)
                 bigText = null;
-                paperBody = "İFADE TUTANAĞI\n\nAd: " + CharacterSwitch.ActiveName + "\nSuç: " + CrimeName(wanted) + "\nProfil: " + ProfileName + "\n\nPara cezası: $" + fineAmount + "\n\nBu tutanağı okudum, imzalıyorum.";
+                paperBody = Paper();
                 paperOpen = true;
                 while (paperOpen)
                 {
                     if (GInput.GetKeyDown(KeyCode.E) || GInput.GetKeyDown(KeyCode.Return) || ReplyPrompt.PadPressed(0)) paperOpen = false;
+                    if (GInput.GetKeyDown(KeyCode.G) || ReplyPrompt.PadPressed(1)) Haggle();
                     yield return null;
                 }
                 if (AudioManager.I != null) AudioManager.I.UiClick();
@@ -524,7 +540,9 @@ namespace ViceCity
                 paper.normal.textColor = new Color(0.1f, 0.1f, 0.12f);
                 GUI.Label(new Rect(r.x + fs * 0.7f, r.y + fs * 0.6f, w - fs * 1.4f, h - fs * 3f), paperBody, paper);
                 string pad = (GInput.PadConnected || WheelSupport.On) && !GInput.Mobile ? "  (" + ReplyPrompt.PadGlyph(0) + ")" : GInput.Mobile ? "" : "  [E]";
-                if (ReplyPrompt.TapButton(new Rect(r.x + w * 0.25f, r.yMax - fs * 1.8f, w * 0.5f, fs * 1.3f), new GUIContent("İMZALA" + pad), btn)) paperOpen = false;
+                bool ask = haggle == 0; string pad2 = (GInput.PadConnected || WheelSupport.On) && !GInput.Mobile ? "  (" + ReplyPrompt.PadGlyph(1) + ")" : GInput.Mobile ? "" : "  [G]";
+                if (ReplyPrompt.TapButton(new Rect(r.x + w * (ask ? 0.52f : 0.25f), r.yMax - fs * 1.8f, w * (ask ? 0.43f : 0.5f), fs * 1.3f), new GUIContent("İMZALA" + pad), btn)) paperOpen = false;
+                if (ask && ReplyPrompt.TapButton(new Rect(r.x + w * 0.05f, r.yMax - fs * 1.8f, w * 0.43f, fs * 1.3f), new GUIContent("PAZARLIK ET" + pad2), btn)) Haggle();
             }
             GUI.color = old;
         }

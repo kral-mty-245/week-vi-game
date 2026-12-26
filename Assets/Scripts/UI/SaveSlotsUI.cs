@@ -78,7 +78,7 @@ namespace ViceCity
             string when = s != null && s.savedAtTicks > 0 ? new DateTime(s.savedAtTicks, DateTimeKind.Utc).ToLocalTime().ToString("d MMMM yyyy, dddd  ·  HH:mm", Tr) : "tarih yok";
             Text no = UIFactory.Label(row, "No", "SLOT " + slot + (current ? "\n<size=14><color=#4EE38E>şu anki</color></size>" : ""), 26, UITheme.Cyan, TextAnchor.MiddleLeft, UITheme.Display);
             Set(no.rectTransform, new Vector2(0, 0), new Vector2(0, 1), new Vector2(24, 0), new Vector2(170, 0));
-            int pct = s != null && s.storyMode ? StoryMode.PercentOf(s) : -1;
+            int pct = s != null ? Progress.Percent(s) : -1;
             string play = s != null && s.playTime > 0f ? "  ·  " + Mathf.FloorToInt(s.playTime / 3600f) + " sa " + (Mathf.FloorToInt(s.playTime / 60f) % 60) + " dk" : "";
             Text body = UIFactory.Label(row, "Body", "<size=24>" + Title(s) + (pct >= 0 ? "   <color=#FFBB40>%" + pct + " tamamlandı</color>" : "") + "</size>\n<color=#A3A9B9>" + when + "</color>\n<color=#77839A>" +
                 (s == null ? "" : UIFactory.Money(s.money) + "  ·  Oyunda saat " + UIFactory.Clock(s.timeOfDay) + play) + "</color>", 17, UITheme.White, TextAnchor.MiddleLeft);

@@ -135,6 +135,8 @@ namespace ViceCity
 
         /// <summary>Public hook for scripted events (robberies, muggings).</summary>
         /// <summary>QA / events: an ordinary pedestrian at this spot.</summary>
+        /// <summary>Somebody with a given look (a bailiff, the driver of that car).</summary>
+        public Pedestrian SpawnStyled(Vector3 pos, CharacterStyle style) { return SpawnAt(pos, false, false, style); }
         public Pedestrian SpawnCivilian(Vector3 pos) { return SpawnAt(pos, false, false, null); }
 
         public Pedestrian SpawnHostile(Vector3 pos, bool police = false)

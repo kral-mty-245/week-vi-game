@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace ViceCity
 {
-    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend, Thief, Other, Checkpoint, Ferry, Shop }
+    public enum BlipKind { Police, PoliceOnFoot, Heli, Gang, Target, Friend, Thief, Other, Checkpoint, Ferry, Shop, Mine }
 
     public struct Blip
     {
@@ -79,6 +79,7 @@ namespace ViceCity
             // 4.10: the thief who failed to steal the player''s car
             Pedestrian thief = Pedestrian.MarkedThief;
             if (thief != null && !thief.IsDead) list.Add(new Blip { pos = thief.transform.position, kind = BlipKind.Thief });
+            foreach (MyPlaces.Place mp in MyPlaces.Here()) list.Add(new Blip { pos = mp.pos, kind = BlipKind.Mine, shop = mp.by.Length > 0 ? ShopKind.Bank : ShopKind.Market });
             if (g.Missions != null)
             {
                 Vehicle tv = g.Missions.TargetVehicle;
@@ -131,6 +132,27 @@ namespace ViceCity
             return items[i];
         }
 
+        /// <summary>Colour-blind marks: every kind has a shape of its own, in colours that also differ in brightness.</summary>
+        static void Shape(Image img, BlipKind k, float size)
+        {
+            string s; Color c; float z = 1.7f;
+            switch (k)
+            {
+                case BlipKind.Police: s = "ucgen"; c = new Color(0.35f, 0.65f, 1f); break;
+                case BlipKind.PoliceOnFoot: s = "ucgen"; c = new Color(0.35f, 0.65f, 1f); z = 1.2f; break;
+                case BlipKind.Heli: s = "halka"; c = new Color(0.35f, 0.65f, 1f); z = 2f; break;
+                case BlipKind.Gang: s = "arti"; c = new Color(0.95f, 0.45f, 0.1f); z = 1.5f; img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f); break;
+                case BlipKind.Thief: s = "arti"; c = new Color(1f, 0.9f, 0.25f); z = 1.9f; break;
+                case BlipKind.Target: s = "elmas"; c = new Color(1f, 0.9f, 0.25f); z = 2f; break;
+                case BlipKind.Checkpoint: s = "kare"; c = new Color(1f, 0.9f, 0.25f); break;
+                case BlipKind.Friend: s = "halka"; c = Color.white; z = 1.9f; break;
+                case BlipKind.Other: s = "elmas"; c = Color.white; break;
+                default: return;
+            }
+            if (k != BlipKind.Gang) img.rectTransform.localRotation = Quaternion.identity;
+            img.sprite = Comfort.Shape(s); img.color = c; img.rectTransform.sizeDelta = new Vector2(size * z, size * z);
+        }
+
         /// <param name="place">world position -> position inside the parent (pixels from its centre); return false to hide</param>
         public void Update(List<Blip> blips, Func<Vector3, Vector2?> place, float size)
         {
@@ -143,7 +165,7 @@ namespace ViceCity
                 Image img = Get(used++);
                 img.gameObject.SetActive(true);
                 RectTransform rt = img.rectTransform;
-                rt.anchoredPosition = lp.Value;
+                rt.anchoredPosition = lp.Value; if (rt.localRotation != Quaternion.identity) rt.localRotation = Quaternion.identity;
                 switch (blips[i].kind)
                 {
                     case BlipKind.Police:
@@ -180,10 +202,14 @@ namespace ViceCity
                     case BlipKind.Gang:
                         img.sprite = UIFactory.Circle; img.color = new Color(1f, 0.1f, 0.1f, 1f); rt.sizeDelta = new Vector2(size, size);
                         break;
+                    case BlipKind.Mine:
+                        img.sprite = PixelIcons.Get("star"); img.color = blips[i].shop == ShopKind.Bank ? new Color(0.45f, 1f, 0.6f, 1f) : new Color(1f, 0.85f, 0.25f, 1f); rt.sizeDelta = new Vector2(size * 1.8f, size * 1.55f);
+                        break;
                     default:
                         img.sprite = UIFactory.Circle; img.color = new Color(1f, 0.3f, 0.75f, 1f); rt.sizeDelta = new Vector2(size * 1.4f, size * 1.4f);
                         break;
                 }
+                if (Comfort.ColorBlind) Shape(img, blips[i].kind, size);
             }
             for (int i = used; i < items.Count; i++) if (items[i].gameObject.activeSelf) items[i].gameObject.SetActive(false);
         }

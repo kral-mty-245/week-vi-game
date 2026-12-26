@@ -282,6 +282,7 @@ namespace ViceCity
                     if (h > 1) scale = Mathf.Clamp(t.targetHeight / h, GInput.Linux ? 0.3f : 0.5f, 1f);
                 }
                 if (GraphicsOptions.Has(GraphicsOptions.RenderScale)) scale = GraphicsOptions.RenderScale.Value;
+                if (Comfort.Saver) scale = Mathf.Max(0.35f, Mathf.Min(scale, 0.62f) * HeatGuard.Scale);
                 runtimeAsset.renderScale = scale;
                 runtimeAsset.shadowDistance = t.shadowDistance;
                 runtimeAsset.shadowCascadeCount = t.cascades;
@@ -294,7 +295,8 @@ namespace ViceCity
                 QualitySettings.renderPipeline = runtimeAsset;
             }
 
-            if (GraphicsOptions.Has(GraphicsOptions.Fps)) Application.targetFrameRate = GraphicsOptions.Int(GraphicsOptions.Fps);
+            if (Comfort.Saver) Application.targetFrameRate = 30;
+            else if (GraphicsOptions.Has(GraphicsOptions.Fps)) Application.targetFrameRate = GraphicsOptions.Int(GraphicsOptions.Fps);
             else if (mobile) Application.targetFrameRate = t.fps;
             else Application.targetFrameRate = 120;
             if (!mobile) QualitySettings.vSyncCount = GraphicsOptions.Has(GraphicsOptions.VSync) ? GraphicsOptions.Int(GraphicsOptions.VSync) : 1;

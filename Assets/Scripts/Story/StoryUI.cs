@@ -34,7 +34,7 @@ namespace ViceCity
             black = UIFactory.Img(c, "Black", UIFactory.White, new Color(0, 0, 0, 0)); black.raycastTarget = false;
             RectTransform br = black.rectTransform; br.anchorMin = Vector2.zero; br.anchorMax = Vector2.one; br.offsetMin = br.offsetMax = Vector2.zero;
             top = Bar(c, "Top", 1f); bottom = Bar(c, "Bottom", 0f);
-            sub = UIFactory.Label(c, "Sub", "", 32, Color.white, TextAnchor.LowerCenter);
+            sub = UIFactory.Label(c, "Sub", "", Mathf.RoundToInt(32 * Comfort.Text), Color.white, TextAnchor.LowerCenter);
             sub.supportRichText = true; sub.fontStyle = FontStyle.Bold; sub.raycastTarget = false;
             sub.rectTransform.anchorMin = new Vector2(0.14f, 0f); sub.rectTransform.anchorMax = new Vector2(0.86f, 0f); sub.rectTransform.offsetMin = new Vector2(0, 134); sub.rectTransform.offsetMax = new Vector2(0, 290);
             Outline o = sub.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0, 0, 0, 0.9f); o.effectDistance = new Vector2(2, -2);

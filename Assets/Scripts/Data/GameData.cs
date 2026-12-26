@@ -111,6 +111,7 @@ namespace ViceCity
         public float value;
         public string weaponId;
         public Color color = Color.white;
+        public string cat = "", button;   // 7.7: tab in the shop, text of the button
 
         public ShopItemDef(string id, string name, int price, string kind, float value = 0f, string weaponId = null)
         {
@@ -329,7 +330,7 @@ namespace ViceCity
                 V("pickup", "Ford F-150", VehicleClass.SUV, 26000, 140, 6.8f, 0.78f, 2300, 2.2f, 1.8f, 5.2f, new Color(0.36f, 0.3f, 0.24f), 2),
                 V("truck", "Hauler", VehicleClass.Truck, 44000, 112, 4.5f, 0.55f, 5200, 2.5f, 2.4f, 6.6f, new Color(0.28f, 0.32f, 0.36f), 2),
                 V("taxi", "Toyota Camry Taksi", VehicleClass.Service, 20000, 170, 8.8f, 1.0f, 1550, 2.0f, 1.45f, 4.5f, new Color(1f, 0.76f, 0.1f), 4),
-                V("police", "VCPD Cruiser", VehicleClass.Emergency, 0, 205, 11.5f, 1.15f, 1800, 2.1f, 1.5f, 4.7f, new Color(0.06f, 0.1f, 0.18f), 4, true),
+                V("police", "WLPD Cruiser", VehicleClass.Emergency, 0, 205, 11.5f, 1.15f, 1800, 2.1f, 1.5f, 4.7f, new Color(0.06f, 0.1f, 0.18f), 4, true),
                 V("ambulance", "Ford E-450 Ambulans", VehicleClass.Service, 0, 145, 5.8f, 0.7f, 3100, 2.2f, 2.0f, 5.5f, new Color(0.92f, 0.94f, 0.95f), 4, true),
                 V("firetruck", "Pierce İtfaiye", VehicleClass.Service, 0, 125, 4.2f, 0.6f, 4300, 2.45f, 2.2f, 6.1f, new Color(0.78f, 0.06f, 0.05f), 4, true),
                 V("luxury", "Mercedes-Benz S-Class", VehicleClass.Sedan, 92000, 205, 11f, 1.18f, 1760, 2.1f, 1.5f, 5.0f, new Color(0.13f, 0.13f, 0.16f), 4),
@@ -345,8 +346,12 @@ namespace ViceCity
                 V("kart", "Beach Kart", VehicleClass.Sport, 0, 95, 10f, 1.6f, 260, 1.3f, 0.75f, 2.2f, new Color(1f, 0.45f, 0.05f), 1),
                 V("jetski", "Wave Rider", VehicleClass.Boat, 9000, 120, 11f, 1.5f, 320, 1.2f, 1.0f, 3.0f, new Color(1f, 0.85f, 0.1f), 1, false, true),
                 V("yacht", "Lüks Yat", VehicleClass.Boat, 250000, 72, 3.6f, 0.55f, 7500, 4.4f, 2.2f, 15f, new Color(0.97f, 0.97f, 0.99f), 6, false, true),
-                V("tank", "VCPD Zırhlı Tank", VehicleClass.Emergency, 0, 58, 4.2f, 0.6f, 9500, 3.4f, 2.3f, 7.2f, new Color(0.22f, 0.27f, 0.2f), 1),
+                V("tank", "WLPD Zırhlı Tank", VehicleClass.Emergency, 0, 58, 4.2f, 0.6f, 9500, 3.4f, 2.3f, 7.2f, new Color(0.22f, 0.27f, 0.2f), 1),
                 V("jet", "Bosphorus Falcon Jet", VehicleClass.Service, 950000, 430, 24f, 1f, 6200, 2.6f, 2.3f, 11f, new Color(0.62f, 0.66f, 0.7f), 1),
+                V("bicycle", "Sahil Bisikleti", VehicleClass.Bike, 300, 36, 4.2f, 1.5f, 95, 0.5f, 1.05f, 1.75f, new Color(0.1f, 0.6f, 0.85f), 1),
+                V("escooter", "Elektrikli Scooter", VehicleClass.Bike, 600, 28, 4f, 1.7f, 90, 0.5f, 1.05f, 1.2f, new Color(0.2f, 0.85f, 0.4f), 1),
+                V("skate", "Kaykay", VehicleClass.Bike, 120, 27, 4.5f, 1.8f, 80, 0.45f, 1f, 1.1f, new Color(0.85f, 0.25f, 0.5f), 1),
+                V("caravan", "Karavan", VehicleClass.Truck, 48000, 120, 5f, 0.8f, 3200, 2.3f, 2.8f, 6.3f, new Color(0.9f, 0.45f, 0.1f), 2),
             };
         }
 
@@ -416,11 +421,11 @@ namespace ViceCity
             {
                 Z("vice_beach", "Venice Beach", 0, 60, 150, "Palmiyeler, neon oteller ve sonsuz yaz. Şehrin kalbi.", 0.2f, 0.7f, new Color(0.2f, 0.85f, 1f), "deco"),
                 Z("downtown", "Downtown", 0, -180, 190, "Cam kuleler, bankalar ve gece boyunca sönmeyen ofisler.", 0.3f, 0.9f, new Color(0.25f, 0.35f, 0.95f), "glass"),
-                Z("little_havana", "Koreatown", -260, -20, 145, "Salsa, puro ve arka sokaklarda dönen para.", 0.45f, 0.35f, new Color(1f, 0.38f, 0.2f), "latin"),
+                Z("little_havana", "Koreatown", -260, -20, 145, "Gece pazarı, neon tabelalar ve arka sokaklarda dönen para.", 0.45f, 0.35f, new Color(1f, 0.38f, 0.2f), "latin"),
                 Z("washington_beach", "Marina del Rey", -220, 200, 150, "Daha sakin bir sahil. Aileler, koşucular ve küçük kafeler.", 0.12f, 0.5f, new Color(0.35f, 0.85f, 0.55f), "suburban"),
                 Z("escobar_hills", "Hollywood Hills", -380, 320, 130, "Tepenin üstünde malikaneler. Zenginlerin sessiz savaşı.", 0.28f, 0.95f, new Color(0.7f, 0.3f, 0.95f), "mansion"),
                 Z("little_haiti", "Boyle Heights", -380, -300, 135, "Fabrikalar, terk edilmiş evler ve kimsenin karışmadığı sokaklar.", 0.72f, 0.15f, new Color(0.9f, 0.2f, 0.25f), "latin"),
-                Z("ocean_beach", "Santa Monica", 260, -70, 140, "Sörfçüler, plaj barları ve gün batımının en iyi manzarası.", 0.18f, 0.45f, new Color(0.25f, 0.85f, 0.9f), "suburban"),
+                Z("ocean_beach", "Santa Monica", 260, -70, 140, "Sörfçüler, plaj büfeleri ve gün batımının en iyi manzarası.", 0.18f, 0.45f, new Color(0.25f, 0.85f, 0.9f), "suburban"),
                 Z("vice_port", "San Pedro Limanı", 330, -280, 160, "Konteynerler, vinçler ve gece vardiyasında kaybolan kargolar.", 0.55f, 0.2f, new Color(0.45f, 0.55f, 0.6f), "industrial"),
                 Z("industrial", "Industrial Zone", 350, -430, 145, "Baca dumanı, pas ve ucuz iş gücü.", 0.48f, 0.2f, new Color(0.5f, 0.5f, 0.5f), "industrial"),
                 Z("starfish_island", "Catalina Island", 700, 320, 150, "Özel iskeleler, villalar ve şehrin en pahalı sessizliği.", 0.12f, 1f, new Color(0.2f, 0.9f, 0.8f), "island"),
@@ -454,7 +459,7 @@ namespace ViceCity
             {
                 P("motel_room", "Ocean View Motel · 12 Numara", "Küçük ama deniz manzaralı. Hikâyenin başladığı yer.", 0, 0, PropertyKind.Safehouse, V(30, 30), new Color(1f, 0.5f, 0.65f)),
                 P("malibu_club", "Sunset Club", "Sahilde ikonik bir gece kulübü. Nakit akışı yüksek.", 35000, 850, PropertyKind.Club, V(30, 90), new Color(1f, 0.2f, 0.65f)),
-                P("havana_bar", "El Dorado Bar", "Koreatown'nın en eski barı. Müşterisi sadık.", 45000, 700, PropertyKind.Business, V(-260, -20), new Color(1f, 0.45f, 0.15f)),
+                P("havana_bar", "El Dorado Meyve Evi", "Koreatown'un en eski meyve suyu dükkânı. Müşterisi sadık.", 45000, 700, PropertyKind.Business, V(-260, -20), new Color(1f, 0.45f, 0.15f)),
                 P("port_warehouse", "Liman Deposu 7", "Konteyner sahasının kalbinde bir depo. Kirli işler için ideal.", 65000, 1200, PropertyKind.Warehouse, V(330, -270), new Color(0.5f, 0.6f, 0.65f)),
                 P("sunset_strip", "Sunset Strip Dükkanları", "Turistlerin cüzdanına açılan üç vitrin.", 80000, 1350, PropertyKind.Business, V(260, -70), new Color(1f, 0.65f, 0.2f)),
                 P("beach_house", "Marina del Rey Evi", "Küçük bir bahçe, büyük bir huzur.", 150000, 1600, PropertyKind.Safehouse, V(-220, 200), new Color(0.4f, 0.9f, 0.6f)),

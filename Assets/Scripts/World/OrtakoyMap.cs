@@ -498,6 +498,19 @@ namespace ViceCity
             return false;
         }
 
+        /// <summary>7.7: the side of the street nearest to a world point (forCar: parked at the kerb, otherwise on the pavement).</summary>
+        public bool StreetSide(Vector3 near, bool forCar, out Vector3 pos, out float yaw)
+        {
+            pos = near; yaw = 0f; Vector2 c = Loc(near); float best = 1e9f; Seg to = null; Vector2 at = c;
+            foreach (Seg s in segs)
+            {
+                if (s.r.bridge || s.r.hidden || !(s.r.kind == 1 || s.r.kind == 2 && s.r.w > 5f)) continue;
+                Vector2 d = s.b - s.a; float l = d.sqrMagnitude; if (l < 16f) continue; Vector2 q = s.a + d * Mathf.Clamp(Vector2.Dot(c - s.a, d) / l, 0.1f, 0.9f); float m = (q - c).sqrMagnitude; if (m < best) { best = m; to = s; at = q; }
+            }
+            if (to == null) return false; Vector2 f = (to.b - to.a).normalized, n = new Vector2(f.y, -f.x); if (Vector2.Dot(c - at, n) < 0f) { n = -n; f = -f; }
+            at += n * (forCar ? Mathf.Max(0.6f, to.r.w * 0.5f - 1.2f) : to.r.w * 0.5f + 0.9f); if (InHouse(at)) return false; pos = Ground(at.x, at.y, 0.25f); yaw = Mathf.Atan2(f.x, f.y) * Mathf.Rad2Deg; return true;
+        }
+
         /// <summary>The next point of a stroll: along the pavement, straight on if possible; a carriageway is only crossed now and then at a corner.</summary>
         public Vector3 PedTarget(Vector3 from, System.Random rng, Vector3 facing)
         {

@@ -642,9 +642,26 @@ namespace ViceCity
 
         public void SetPaint(Color c)
         {
-            PaintColor = c; Material m = CarModels.Paint(c);
+            PaintColor = c; Coat();
+        }
+        // 7.7: dirt, snow and scratches need a material of its own; clean cars go on sharing one per colour
+        Material own; float dirt, snow, scratch; int film; bool gone; static readonly Material[] films = new Material[4];
+        void Coat()
+        {
+            if (gone) return; Material m = CarModels.Paint(PaintColor);
+            if (dirt + snow + scratch > 0.03f) { if (own == null) own = new Material(m); else { own.shader = m.shader; own.CopyPropertiesFromMaterial(m); } own.name = "CarOwn"; own.SetFloat("_Dirt", dirt); own.SetFloat("_Snow", snow); own.SetFloat("_Scratch", scratch); m = own; }
             foreach (Renderer r in painted) if (r != null) r.sharedMaterial = m;
         }
+        public void Wear(float d, float s, float k) { if (d == dirt && s == snow && k == scratch) return; dirt = d; snow = s; scratch = k; Coat(); }
+        public void AddPainted(Renderer r) { painted.Add(r); ShowNear(r); Coat(); }
+        /// <summary>Window film: 0 none .. 3 black.</summary>
+        public void Film(int k)
+        {
+            film = Mathf.Clamp(k, 0, 3); Material g = CarModels.Glass(1);
+            if (film > 0) { if (films[film] == null) films[film] = new Material(g) { name = "CarFilm" + film }; Color t = new Color(0.012f, 0.014f, 0.018f, film == 1 ? 0.62f : film == 2 ? 0.84f : 0.965f); films[film].SetColor("_Tint", t); g = films[film]; }
+            foreach (Pane p in panes) if (p.r != null) p.r.sharedMaterial = g;
+        }
+        void OnDestroy() { if (own != null) Destroy(own); }
 
         /// <summary>Sits astride (jet ski).</summary>
         public bool Astride { get { return data.Has("surus"); } }
@@ -917,7 +934,7 @@ namespace ViceCity
 
         public void Burn()
         {
-            foreach (Pane p in panes) { p.state = 2; p.go.SetActive(false); }
+            gone = true; foreach (Pane p in panes) { p.state = 2; p.go.SetActive(false); }
             PopHood(); foreach (Renderer r in painted) if (r != null) r.sharedMaterial = CarModels.Burnt;
             foreach (MeshRenderer q in tails) if (q != null) q.sharedMaterial = CarModels.Burnt;
         }

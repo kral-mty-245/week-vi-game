@@ -163,10 +163,10 @@ namespace ViceCity
 
             Vector3 pos; float yaw;
             if (Alone) { pos = p.transform.position; yaw = p.transform.eulerAngles.y; }   // the bodies change place where the player stands
-            else if (PlayerPrefs.HasKey("vcSwX"))
+            else if (SlotPrefs.HasKey("vcSwX"))
             {
-                pos = new Vector3(PlayerPrefs.GetFloat("vcSwX"), PlayerPrefs.GetFloat("vcSwY"), PlayerPrefs.GetFloat("vcSwZ"));
-                yaw = PlayerPrefs.GetFloat("vcSwYaw");
+                pos = new Vector3(SlotPrefs.GetFloat("vcSwX"), SlotPrefs.GetFloat("vcSwY"), SlotPrefs.GetFloat("vcSwZ"));
+                yaw = SlotPrefs.GetFloat("vcSwYaw");
             }
             else { pos = PickStartSpot(p.transform.position); yaw = Random.Range(0f, 360f); }
             if (!Alone && OrtakoyMap.GameMode && pos.z > -3000f && GameManager.I.City != null && !GameManager.I.City.Built)
@@ -184,8 +184,14 @@ namespace ViceCity
             // a game always starts as Kaan: if the last session ended as NOMI, wear that body and switch back properly
             bool qaNomi = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcNomi") >= 0 && !System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a.StartsWith("-vcNomiTur="));
             if (qaNomi || Alone) SwapBodies(false);
-            else if (PlayerPrefs.GetInt("vcSwActive", 0) == 1) { SwapBodies(false); SwapBodies(true); }
+            else if (SlotPrefs.GetInt("vcSwActive", 0) == 1) { SwapBodies(false); SwapBodies(true); }
+            Wardrobe.Wear();
         }
+        /// <summary>7.7: who was played when this game was saved.</summary>
+        public static int SavedIndex(GameSave s) { int i = s.progressKeys != null ? s.progressKeys.IndexOf("vcSwActive") : -1; return i >= 0 && i < s.progressValues.Count && s.progressValues[i] == "1" ? 1 : 0; }
+        public static bool Bound { get { return I != null && I.bound != null && GameManager.I != null && I.bound == GameManager.I.Player; } }
+        public static void QaSwap() { if (I != null) I.SwapBodies(true); }
+        public static CharacterRig OtherRig { get { return I != null ? I.twinRig : null; } }
 
         /// <summary>A plain, normal-height rig that only serves as NOMI's skeleton.</summary>
         static CharacterStyle NomiStyle()
@@ -366,10 +372,9 @@ namespace ViceCity
             if (save && g != null && !StoryMode.On) LoadState(active, g);
             if (save && !StoryMode.On)
             {
-                PlayerPrefs.SetInt("vcSwActive", active);
-                PlayerPrefs.SetFloat("vcSwX", pPos.x); PlayerPrefs.SetFloat("vcSwY", pPos.y); PlayerPrefs.SetFloat("vcSwZ", pPos.z);
-                PlayerPrefs.SetFloat("vcSwYaw", pYaw);
-                PlayerPrefs.Save();
+                SlotPrefs.SetInt("vcSwActive", active);
+                SlotPrefs.SetFloat("vcSwX", pPos.x); SlotPrefs.SetFloat("vcSwY", pPos.y); SlotPrefs.SetFloat("vcSwZ", pPos.z);
+                SlotPrefs.SetFloat("vcSwYaw", pYaw);
             }
         }
 
@@ -402,18 +407,18 @@ namespace ViceCity
 
         static void StoreState(int ch, GameManager g)
         {
-            PlayerPrefs.SetFloat("vcSwMoney" + ch, g.Money);
-            PlayerPrefs.SetInt("vcSwWanted" + ch, g.Wanted);
-            PlayerPrefs.SetString("vcSwWantedT" + ch, Now.ToString());
+            SlotPrefs.SetFloat("vcSwMoney" + ch, g.Money);
+            SlotPrefs.SetInt("vcSwWanted" + ch, g.Wanted);
+            SlotPrefs.SetString("vcSwWantedT" + ch, Now.ToString());
         }
 
         static void LoadState(int ch, GameManager g)
         {
-            if (PlayerPrefs.HasKey("vcSwMoney" + ch)) g.Money = PlayerPrefs.GetFloat("vcSwMoney" + ch);
+            if (SlotPrefs.HasKey("vcSwMoney" + ch)) g.Money = SlotPrefs.GetFloat("vcSwMoney" + ch);
             else g.Money = 5000f;   // a fresh character starts with their own pocket money
             g.AddMoney(0f, false);
-            int stars = PlayerPrefs.GetInt("vcSwWanted" + ch, 0);
-            long t; long.TryParse(PlayerPrefs.GetString("vcSwWantedT" + ch, "0"), out t);
+            int stars = SlotPrefs.GetInt("vcSwWanted" + ch, 0);
+            long t; long.TryParse(SlotPrefs.GetString("vcSwWantedT" + ch, "0"), out t);
             stars -= (int)((Now - t) / 90);   // one star fades every 90 s you spend as the other one
             g.ClearWanted();
             if (stars > 0) g.SetWanted(stars, false);

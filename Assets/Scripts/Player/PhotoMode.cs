@@ -299,7 +299,7 @@ namespace ViceCity
             yield return new WaitForEndOfFrame();
             string folder = PhotosFolder();
             Directory.CreateDirectory(folder);
-            string file = Path.Combine(folder, "vicecity_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png");
+            string file = Path.Combine(folder, "WeeK VII " + System.DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png");
             ScreenCapture.CaptureScreenshot(file);
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
@@ -315,7 +315,7 @@ namespace ViceCity
 
         public static string PhotosFolder()
         {
-            return Path.Combine(Application.persistentDataPath, "Photos");
+            return PhoneUI.PhotoDir;
         }
     }
 }

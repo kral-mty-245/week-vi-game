@@ -115,7 +115,7 @@ namespace ViceCity
             p.shifts++;
             if (success)
             {
-                int salary = currentShift.salary + Mathf.RoundToInt(p.level * 6f);
+                int salary = currentShift.salary + Mathf.RoundToInt(p.level * 6f); if (SlotPrefs.GetInt("phone.pro") == 1) salary = Mathf.RoundToInt(salary * 1.1f);
                 if (GameManager.I != null)
                 {
                     GameManager.I.AddMoney(salary);

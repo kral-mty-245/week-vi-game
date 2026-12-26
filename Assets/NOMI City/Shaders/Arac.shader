@@ -4,12 +4,25 @@ Shader "NOMI/Arac"
     {
         _BaseColor("Boya", Color) = (.7,.02,.03,1)
         _Glow("Lamba", Float) = 1
+        _Dirt ("Dirt", Range(0,1)) = 0
+        _Snow ("Snow", Range(0,1)) = 0
+        _Scratch ("Scratches", Range(0,1)) = 0
     }
     HLSLINCLUDE
     #include "NomiOrtak.hlsl"
     CBUFFER_START(UnityPerMaterial)
-    float4 _BaseColor; float _Glow;
+    float4 _BaseColor; float _Glow; half _Dirt; half _Snow; half _Scratch;
     CBUFFER_END
+    float WearHash(float3 p) { p = frac(p * 0.3183099 + 0.1); p *= 17.0; return frac(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float WearNoise(float3 x) { float3 i = floor(x), f = frac(x); f = f * f * (3 - 2 * f); return lerp(lerp(lerp(WearHash(i), WearHash(i + float3(1,0,0)), f.x), lerp(WearHash(i + float3(0,1,0)), WearHash(i + float3(1,1,0)), f.x), f.y), lerp(lerp(WearHash(i + float3(0,0,1)), WearHash(i + float3(1,0,1)), f.x), lerp(WearHash(i + float3(0,1,1)), WearHash(i + float3(1,1,1)), f.x), f.y), f.z); }
+    // 7.7: dirt from below, scratches on the paint, snow on what looks up; returns how much of the paint is covered
+    half CarWear(float3 ws, half3 n, half paint, inout half3 alb, inout half metal, inout half smooth)
+    {
+        if (_Dirt + _Snow + _Scratch < 0.01) return 0; float3 p = TransformWorldToObject(ws); half a = WearNoise(p * 5), b = WearNoise(p * 21);
+        half sc = _Scratch * paint * step(abs(WearNoise(p * float3(5, 34, 3)) - 0.5), 0.014) * smoothstep(0.74 - _Scratch * 0.3, 0.8, WearNoise(p * 2.3 + 7)); alb = lerp(alb, half3(0.42, 0.42, 0.44), sc); smooth = lerp(smooth, 0.35, sc);
+        half d = saturate(_Dirt * (1.5 - saturate(p.y * 0.75)) * (0.35 + 0.9 * a * (0.6 + 0.6 * b))) * 0.92; alb = lerp(alb, half3(0.075, 0.056, 0.038), d); smooth = lerp(smooth, 0.08, d); metal *= 1 - d;
+        half s = smoothstep(0.35, 0.7, n.y + (a - 0.5) * 0.4) * saturate(_Snow * 1.6 - b * 0.5); alb = lerp(alb, half3(0.86, 0.89, 0.93), s); smooth = lerp(smooth, 0.25, s); metal *= 1 - s; return saturate(sc + d + s);
+    }
     struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; half4 m : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
     struct V { float4 cs : SV_POSITION; float3 pw : TEXCOORD0; float3 n : TEXCOORD1; half4 c : TEXCOORD2; half4 m : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID };
     void Clip(V i) {}
@@ -18,6 +31,7 @@ Shader "NOMI/Arac"
     {
         float3 v = normalize(GetCameraPositionWS() - i.pw); NomiSurf s; s.n = normalize(i.n); half dust = SAMPLE_TEXTURE2D(_NomiDirt, sampler_NomiNoise, i.pw.xz * .4 + i.pw.y * .7).b * saturate(.9 - i.pw.y) * .35; half paint = i.c.a;
         half fl = SAMPLE_TEXTURE2D(_NomiNoise, sampler_NomiNoise, i.pw.xz * 9 + i.pw.y * 7).a; s.albedo = lerp(i.c.rgb * (1 + (fl - .5) * .25 * paint), half3(.20, .17, .14), dust * (.4 + .6 * paint)); s.metal = max(i.m.x, paint * .45); s.smooth = lerp(max(i.m.y, paint * .62), .2, dust); s.ao = i.m.w; s.trans = 0; s.coat = paint * i.m.w * (1 - dust); s.emit = i.c.rgb * i.m.z * _Glow * lerp(.6, 6, _NomiWet.z);
+        half3 wa = s.albedo; half wm = s.metal, wg = s.smooth, wc = CarWear(i.pw, s.n, paint, wa, wm, wg); s.albedo = wa; s.metal = wm; s.smooth = wg; s.coat *= 1 - wc;
         return half4(NomiLight(s, i.pw, v, i.cs), 1);
     }
     ENDHLSL

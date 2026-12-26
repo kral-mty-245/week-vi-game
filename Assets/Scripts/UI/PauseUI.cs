@@ -203,10 +203,10 @@ namespace ViceCity
             }
             else { briefTitle.text = "HİKÂYE TAMAM"; briefBody.text = "Bütün görevleri bitirdin. Şehir senin."; }
 
-            statsGrid.text = "SEVİYE\nNAKİT\nTAMAMLANAN GÖREV\nETKİSİZ HALE GETİRİLEN\nOYUN SÜRESİ\nARANMA\nŞEHİR";
+            statsGrid.text = "SEVİYE\nNAKİT\nTAMAMLANAN GÖREV\nETKİSİZ HALE GETİRİLEN\nOYUN SÜRESİ\nARANMA\nŞEHİR\n\nTOPLAM İLERLEME"; foreach (Progress.Part pp0 in Progress.Parts(null)) statsGrid.text += "\n" + pp0.name;
             statsVals.text = g.Level + "  (" + g.Xp + " XP)\n" + UIFactory.Money(g.Money) + "\n" + g.TotalMissions + "\n" + g.TotalKills + "\n" +
                 Mathf.FloorToInt(g.PlayTime / 3600f) + " sa " + (Mathf.FloorToInt(g.PlayTime / 60f) % 60) + " dk\n" +
-                (g.Wanted > 0 ? UIFactory.Stars(g.Wanted) : "—") + "\n" + GameManager.CityName;
+                (g.Wanted > 0 ? UIFactory.Stars(g.Wanted) : "—") + "\n" + GameManager.CityName + "\n\n%" + Progress.Percent(null); foreach (Progress.Part pp1 in Progress.Parts(null)) statsVals.text += "\n" + pp1.have + " / " + pp1.all;
 
             if (pauseMap != null && g.City != null)
             {

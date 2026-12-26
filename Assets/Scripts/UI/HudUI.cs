@@ -528,12 +528,12 @@ namespace ViceCity
         public void Notify(string text, Color color)
         {
             if (noticeRoot == null || string.IsNullOrEmpty(text)) return;
-            const float W = 540f, padX = 20f, padY = 14f;
+            const float padX = 20f, padY = 14f; float W = 540f * Mathf.Clamp(Comfort.Text, 1f, 1.35f);
             RectTransform panel = UIFactory.Panel(noticeRoot, "Notice", new Color(0f, 0f, 0f, 0.74f), 4f);
             panel.anchorMin = new Vector2(0, 1); panel.anchorMax = new Vector2(0, 1);
             panel.pivot = new Vector2(0, 1);
             string rich = KeyCaps(text);
-            Text t = UIFactory.Label(panel, "Text", rich, 22, Color.white, TextAnchor.UpperLeft);
+            Text t = UIFactory.Label(panel, "Text", rich, Mathf.RoundToInt(22 * Comfort.Text), Color.white, TextAnchor.UpperLeft);
             t.supportRichText = true;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;

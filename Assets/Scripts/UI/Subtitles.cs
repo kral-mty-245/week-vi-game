@@ -44,9 +44,9 @@ namespace ViceCity
                 shadow = new GUIStyle(style);
                 shadow.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
             }
-            int fs = Mathf.Max(16, Mathf.RoundToInt(Screen.height * 0.028f));
+            int fs = Mathf.Max(16, Mathf.RoundToInt(Screen.height * 0.028f * Comfort.Text));
             style.fontSize = shadow.fontSize = fs;
-            float w = Screen.width * 0.7f, h = fs * 3.4f;
+            float w = Screen.width * 0.7f, h = fs * 4.6f;
             // sits above the interaction prompt pill
             Rect r = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.84f - h, w, h);
             string hex = ColorUtility.ToHtmlStringRGB(whoColor);

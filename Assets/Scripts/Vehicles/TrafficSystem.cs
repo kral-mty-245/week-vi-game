@@ -29,7 +29,7 @@ namespace ViceCity
                 string id = RandomParkedId();
                 Vector3 p = city.ParkingSpots[i] + Vector3.up * 0.15f;
                 Vehicle v = VehicleFactory.Spawn(id, p, city.ParkingRotations[i], true, false);
-                if (v != null) parked.Add(v);
+                if (v != null) { parked.Add(v); TrafficLook.Dress(v); }
             }
         }
 
@@ -69,17 +69,8 @@ namespace ViceCity
             }
         }
 
-        string RandomParkedId()
-        {
-            string[] ids = { "sedan", "suv", "coupe", "luxury", "taxi", "pickup", "minivan", "sport", "motorcycle", "sportbike", "chopper", "atv", "sedan", "taxi" };
-            return ids[rng.Next(ids.Length)];
-        }
-
-        string RandomTrafficId()
-        {
-            string[] ids = { "sedan", "sedan", "taxi", "suv", "coupe", "luxury", "pickup", "minivan", "truck", "sport", "motorcycle", "sedan", "taxi", "ambulance", "sportbike", "chopper", "firetruck" };
-            return ids[rng.Next(ids.Length)];
-        }
+        string RandomParkedId() { return TrafficLook.Id(true); }
+        string RandomTrafficId() { return TrafficLook.Id(false); }
 
         void Update()
         {
@@ -98,7 +89,7 @@ namespace ViceCity
             {
                 Vehicle v = traffic[i];
                 if (v == null || !v.IsAlive) { traffic.RemoveAt(i); continue; }
-                if (v.driver != null) continue;
+                if (v.driver != null || Garage.Of(v) != null) continue;
                 if (v == Vehicle.LastPlayerCar && !mirror && NetSession.NearestPlayerDist(v.transform.position, pp) < 600f) continue;   // the player's parked car stays where they left it
                 if (mirror || (NetSession.NearestPlayerDist(v.transform.position, pp) > 280f && !v.missionTarget))
                 {
@@ -172,7 +163,7 @@ namespace ViceCity
             }
             if (!ok) return;
             Vehicle v = VehicleFactory.Spawn(RandomTrafficId(), pos, yaw, false, true);
-            if (v == null) return;
+            if (v == null) return; TrafficLook.Dress(v);
             v.aiTarget = target;
             v.cruise = true;
             v.aiSpeed = 11f + (float)rng.NextDouble() * 6f;
@@ -223,7 +214,7 @@ namespace ViceCity
                 float yaw = Quaternion.LookRotation(fwd).eulerAngles.y;
                 if (Physics.CheckBox(pos + Vector3.up * 0.9f, new Vector3(1.4f, 0.8f, 9f), Quaternion.Euler(0f, yaw, 0f), 1 << Pedestrian.VehicleLayer, QueryTriggerInteraction.Ignore)) continue;
                 Vehicle v = VehicleFactory.Spawn(RandomTrafficId(), pos + Vector3.up * 0.1f, yaw, false, true);
-                if (v == null) return;
+                if (v == null) return; TrafficLook.Dress(v);
                 v.cruise = true;
                 v.aiSpeed = 11f + (float)rng.NextDouble() * 6f;
                 TrafficRail rail = v.gameObject.AddComponent<TrafficRail>();

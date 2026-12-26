@@ -711,6 +711,8 @@ namespace ViceCity
         /// Engine note follows a six-gear "rev" model: pitch climbs through each gear and drops on the shift,
         /// which sells speed far better than one smooth rising tone.
         /// </summary>
+        /// <summary>7.7: exhaust from the workshop: 0 stock, 1 sport, 2 race, 3 silent; -1 = no engine (bicycle, scooter).</summary>
+        public static int Pipe; float pop;
         public void SetEngine(bool active, float speed01, float throttle = 1f, float rev = -1f)
         {
             if (engine == null) return;
@@ -724,6 +726,9 @@ namespace ViceCity
             enginePitch = Mathf.Lerp(enginePitch, target, Time.unscaledDeltaTime * 14f);
             engine.pitch = enginePitch;
             engine.volume = Mathf.Lerp(0.1f, 0.4f, Mathf.Clamp01(speed01 * 0.6f + rpm * 0.4f)) * GameSettings.SfxVolume;
+            if (Pipe == 0) return; if (Pipe < 0) { engine.volume = 0f; return; }
+            engine.pitch *= Pipe == 1 ? 0.84f : Pipe == 2 ? 0.72f : 1.06f; engine.volume *= Pipe == 1 ? 1.4f : Pipe == 2 ? 1.75f : 0.4f;
+            if (Pipe == 2 && throttle < 0.05f && speed01 > 0.22f && rpm > 0.4f && Time.unscaledTime > pop) { pop = Time.unscaledTime + UnityEngine.Random.Range(0.07f, 0.34f); PlaySfx2D(Sfx.Impact, 0.3f, UnityEngine.Random.Range(1.5f, 2.1f)); }
         }
 
         /// <summary>Tyre squeal: slip01 is how sideways the car is travelling (0..1).</summary>

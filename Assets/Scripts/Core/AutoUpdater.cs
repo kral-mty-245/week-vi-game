@@ -20,7 +20,7 @@ namespace ViceCity
 
         enum Stage { Idle, Asking, Downloading, Installing, Failed }
         Stage stage;
-        string newVersion, zipUrl, apkUrl, linuxUrl, error;
+        string newVersion, zipUrl, zipHash, apkUrl, linuxUrl, error; long have;
         long sizeBytes;
         float progress;
         UnityWebRequest dl;
@@ -50,17 +50,19 @@ namespace ViceCity
                 Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"");
                 if (!tag.Success) yield break;
                 newVersion = tag.Groups[1].Value;
-                if (!Newer(newVersion, GameData.Version)) { UnityEngine.Debug.Log("[Update] up to date (" + GameData.Version + ", latest " + newVersion + ")"); yield break; }
+                if (System.Environment.CommandLine.Contains("-vcGuncelleDene")) qa = true;
+                else if (!Newer(newVersion, GameData.Version)) { UnityEngine.Debug.Log("[Update] up to date (" + GameData.Version + ", latest " + newVersion + ")"); yield break; }
                 foreach (Match a in Regex.Matches(json, "\"size\"\\s*:\\s*(\\d+)[^{}]*?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
                 {
                     string url = a.Groups[2].Value;
-                    if (url.EndsWith(".zip") && url.ToLower().Contains("windows")) { zipUrl = url; long.TryParse(a.Groups[1].Value, out sizeBytes); }
+                    if (url.EndsWith(".zip") && url.ToLower().Contains("windows")) { zipUrl = url; long.TryParse(a.Groups[1].Value, out sizeBytes); Match d = Regex.Match(a.Value, "\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\""); zipHash = d.Success ? d.Groups[1].Value.ToLowerInvariant() : null; }
                     else if (url.EndsWith(".apk")) apkUrl = url;
                     else if (url.EndsWith(".tar.gz") && url.ToLower().Contains("linux")) linuxUrl = url;
                 }
                 bool can = Application.platform == RuntimePlatform.LinuxPlayer ? linuxUrl != null : Application.platform == RuntimePlatform.Android ? apkUrl != null : Application.platform == RuntimePlatform.WindowsPlayer && zipUrl != null;
                 UnityEngine.Debug.Log("[Update] new version " + newVersion + " zip=" + zipUrl + " apk=" + apkUrl);
                 if (can) stage = Stage.Asking;
+                if (qa) Accept();
             }
         }
 
@@ -88,7 +90,7 @@ namespace ViceCity
             {
                 if (GInput.GetKeyDown(KeyCode.Return) || GInput.GetKeyDown(KeyCode.Escape) || PadSupport.ConfirmPressed() || PadSupport.CancelPressed()) stage = Stage.Idle;
             }
-            if (dl != null) progress = dl.downloadProgress;
+            if (dl != null) progress = sizeBytes > 0 ? Mathf.Clamp01((have + (long)dl.downloadedBytes) / (float)sizeBytes) : dl.downloadProgress;
         }
 
         void Accept()
@@ -108,19 +110,45 @@ namespace ViceCity
         IEnumerator DownloadAndInstall()
         {
             stage = Stage.Downloading; progress = 0f;
-            try { if (Directory.Exists(Work)) Directory.Delete(Work, true); Directory.CreateDirectory(Work); }
+            // 7.7: what is already there stays: an update that broke off goes on where it stopped, also after the game was closed
+            string zip = Path.Combine(Work, "guncelleme-" + newVersion + ".zip");
+            try
+            {
+                Directory.CreateDirectory(Work); if (Directory.Exists(Path.Combine(Work, "x"))) Directory.Delete(Path.Combine(Work, "x"), true);
+                foreach (string f in Directory.GetFiles(Work)) if (f != zip) File.Delete(f);
+                if (sizeBytes > 0 && File.Exists(zip) && new FileInfo(zip).Length > sizeBytes) File.Delete(zip);
+            }
             catch (System.Exception e) { Fail("Geçici klasör açılamadı: " + e.Message); yield break; }
-            string zip = Path.Combine(Work, "update.zip");
-            dl = new UnityWebRequest(zipUrl, UnityWebRequest.kHttpVerbGET);
-            dl.downloadHandler = new DownloadHandlerFile(zip) { removeFileOnAbort = true };
-            yield return dl.SendWebRequest();
-            bool ok = dl.result == UnityWebRequest.Result.Success;
-            string err = dl.error;
-            dl.Dispose(); dl = null;
-            if (!ok) { Fail("İndirme başarısız: " + err); yield break; }
+            string err = null;
+            for (int dry = 0; ; )
+            {
+                have = File.Exists(zip) ? new FileInfo(zip).Length : 0; if (sizeBytes > 0 && have == sizeBytes) break;
+                dl = new UnityWebRequest(zipUrl, UnityWebRequest.kHttpVerbGET); if (have > 0) dl.SetRequestHeader("Range", "bytes=" + have + "-");
+                dl.downloadHandler = new DownloadHandlerFile(zip, have > 0) { removeFileOnAbort = false };
+                yield return dl.SendWebRequest();
+                bool ok = dl.result == UnityWebRequest.Result.Success; long code = dl.responseCode; err = dl.error; dl.Dispose(); dl = null;
+                if (code >= 400 || have > 0 && code != 206 && code != 0)   // not the rest of the file but something else: that is cut off again (200 = the server cannot go on in the middle, from the start)
+                {
+                    try { using (FileStream f = File.OpenWrite(zip)) f.SetLength(code >= 400 && code != 416 ? have : 0); } catch (System.Exception) { }
+                    if (++dry > 6) break; yield return new WaitForSecondsRealtime(3f); continue;
+                }
+                if (ok && sizeBytes <= 0) { err = null; break; }
+                long now = File.Exists(zip) ? new FileInfo(zip).Length : 0; dry = now > have ? 0 : dry + 1; if (now == sizeBytes) { err = null; break; }
+                if (dry > 6) break;
+                note = "Bağlantı koptu, kaldığı yerden devam edecek…"; yield return new WaitForSecondsRealtime(Mathf.Min(20f, 3f * (dry + 1))); note = null;
+            }
+            if (!File.Exists(zip) || sizeBytes > 0 && new FileInfo(zip).Length != sizeBytes) { Fail("İnternet kesildi" + (err != null ? " (" + err + ")" : "") + ". İnen kısım duruyor: tekrar GÜNCELLE dersen kaldığı yerden devam eder."); yield break; }
 
             stage = Stage.Installing;
             yield return null;
+            if (zipHash != null)
+            {
+                System.Threading.Tasks.Task<string> t = System.Threading.Tasks.Task.Run(() => { using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) using (FileStream f = File.OpenRead(zip)) return System.BitConverter.ToString(h.ComputeHash(f)).Replace("-", "").ToLowerInvariant(); });
+                while (!t.IsCompleted) yield return null;
+                if (t.IsFaulted || t.Result != zipHash) { try { File.Delete(zip); } catch (System.Exception) { } Fail("İnen dosya bozuk çıktı, silindi. Tekrar GÜNCELLE de, baştan insin."); yield break; }
+                UnityEngine.Debug.Log("[Update] dosya sağlam");
+            }
+            if (qa) { UnityEngine.Debug.Log("[Update] deneme bitti"); stage = Stage.Idle; yield break; }
             string gameDir = Directory.GetParent(Application.dataPath).FullName;
             string exeName = Path.GetFileName(Application.dataPath);
             exeName = exeName.EndsWith("_Data") ? exeName.Substring(0, exeName.Length - 5) + ".exe" : "WeeK VI.exe";
@@ -158,6 +186,7 @@ namespace ViceCity
             Application.Quit();
         }
 
+        string note; bool qa;
         void Fail(string why) { error = why; stage = Stage.Failed; UnityEngine.Debug.LogWarning("[Update] " + why); }
 
         void OnGUI()
@@ -196,7 +225,7 @@ namespace ViceCity
                     GUI.Label(new Rect(x + 30, y + 90, w - 60, 40), "%" + Mathf.RoundToInt(progress * 100f) + (sizeBytes > 0 ? "  ·  " + Mathf.RoundToInt(progress * sizeBytes / 1048576f) + " / " + (sizeBytes / 1048576) + " MB" : ""), body);
                     GUI.Box(new Rect(x + 60, y + 160, w - 120, 26), GUIContent.none);
                     GUI.Box(new Rect(x + 60, y + 160, (w - 120) * progress, 26), GUIContent.none, btn);
-                    GUI.Label(new Rect(x + 30, y + 210, w - 60, 60), "Oynamaya devam edebilirsin, bitince oyun kapanıp yeni sürüm açılacak.", body);
+                    GUI.Label(new Rect(x + 30, y + 210, w - 60, 60), note ?? "Oynamaya devam edebilirsin, bitince oyun kapanıp yeni sürüm açılacak.", body);
                     break;
                 case Stage.Installing:
                     GUI.Label(new Rect(x, y + 100, w, 46), "KURULUYOR…", title);
