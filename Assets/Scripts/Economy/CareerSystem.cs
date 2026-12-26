@@ -105,6 +105,13 @@ namespace ViceCity
             if (ShiftServed >= ShiftGoal) EndShift(true);
         }
 
+        /// <summary>7.7: money earned in a job done out in the city: counts for the level of that career, a higher level pays more.</summary>
+        public int Earn(string id, int cash, int xp)
+        {
+            CareerDef d = GameData.Career(id); if (d == null) return cash; CareerProgress p = GetProgress(id); cash = Mathf.RoundToInt(cash * (1f + (p.level - 1) * 0.04f) * (SlotPrefs.GetInt("phone.pro") == 1 ? 1.1f : 1f)); p.xp += xp; p.totalEarned += cash; int need = 120 + (p.level - 1) * 90;
+            while (p.xp >= need && p.level < d.maxLevel) { p.xp -= need; p.level++; need = 120 + (p.level - 1) * 90; if (GameManager.I != null) GameManager.I.Notify(d.name + " seviye " + p.level + "!", UITheme.Good); } if (GameManager.I != null) GameManager.I.AddXp(xp); return cash;
+        }
+
         public void EndShift(bool success)
         {
             if (!ShiftActive) return;

@@ -653,7 +653,10 @@ namespace ViceCity
                 BuildShift();
                 return;
             }
-            AddInfo("Bir kariyer seç ve vardiyaya başla. Seviye atladıkça maaşın ve XP kazancın artar.");
+            if (RealJobs.Busy) AddAction("İŞİ BIRAK: " + RealJobs.Now, () => { RealJobs.Quit("bıraktın"); Rebuild(); }, UITheme.Bad);
+            AddInfo("Bir iş seç, şehirde gerçekten yap. Seviye atladıkça kazancın artar.");
+            AddAction("HAFTANIN BÜYÜK İŞİ", () => { Close(); Weekly.Show(); }, UITheme.Pink); AddAction("SOYGUN PLANI", () => { Close(); HeistPlan.Show(); }, UITheme.Violet);
+            AddAction("ÇEKİCİ  ·  araba çek", () => { Close(); RealJobs.Begin("tow"); }, UITheme.Amber); AddAction("OTOBÜS ŞOFÖRÜ  ·  7 durak", () => { Close(); RealJobs.Begin("bus"); }, UITheme.Amber); AddAction("PİLOT  ·  havalimanından uçuş", () => { Close(); RealJobs.Begin("pilot"); }, UITheme.Amber);
             for (int i = 0; i < GameData.Careers.Count; i++)
             {
                 CareerDef c = GameData.Careers[i];
@@ -666,7 +669,7 @@ namespace ViceCity
                 Text desc = UIFactory.Label(row, "Desc", c.place + "  ·  $" + c.salary + "/vardiya", 12, UITheme.Muted, TextAnchor.UpperLeft);
                 SetRect(desc.rectTransform, new Vector2(0, 0), new Vector2(0.64f, 0.5f), new Vector2(16, 8), new Vector2(0, 0));
                 CareerDef cc = c;
-                Button b = UIFactory.Button(row, "Start", "VARDİYA", () => StartShift(cc), UITheme.Cyan, 14);
+                Button b = UIFactory.Button(row, "Start", "BAŞLA", () => StartShift(cc), UITheme.Cyan, 14);
                 SetRect(b.GetComponent<RectTransform>(), new Vector2(0.66f, 0.14f), new Vector2(0.96f, 0.86f), Vector2.zero, Vector2.zero);
             }
         }
@@ -690,7 +693,7 @@ namespace ViceCity
 
         void StartShift(CareerDef career)
         {
-            if (career == null || GameManager.I == null || GameManager.I.Careers == null) return;
+            if (career == null || GameManager.I == null || GameManager.I.Careers == null) return; if (!GameManager.I.OnlineMode) { Close(); RealJobs.Begin(career.id); return; }
             if (!GameManager.I.Careers.StartShift(career.id)) return;
             shiftCareer = career;
             shiftActionsLeft = 5; NextCustomer(3f);

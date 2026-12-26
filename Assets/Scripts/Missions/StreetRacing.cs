@@ -568,7 +568,7 @@ namespace ViceCity
                 Racer r = rivals[i];
                 if (r != null && r.finishTime > 0f && r.finishTime < raceTime) place++;
             }
-            playerPlace = place;
+            playerPlace = place; if (place <= 3) Weekly.Note(1, 1);
             float share = place <= 1 ? 1f : place == 2 ? 0.6f : place == 3 ? 0.35f : 0.15f;
             int money = Mathf.RoundToInt(current.prize * share);
             int xp = Mathf.RoundToInt(current.xp * share);

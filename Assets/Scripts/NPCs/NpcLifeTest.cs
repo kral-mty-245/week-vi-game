@@ -581,6 +581,19 @@ namespace ViceCity
             if (q[1] == "parasut") { Parachute.QaOpen = true; yield return null; yield return null; Debug.Log("[Senaryo] parasut acik=" + Parachute.Open + " dusus=" + Parachute.Falling + " y=" + g.Player.transform.position.y.ToString("0.0")); }
             if (q[1] == "indi") Debug.Log("[Senaryo] indi acik=" + Parachute.Open + " y=" + g.Player.transform.position.y.ToString("0.0") + " can=" + g.Health);
             if (q[1] == "barikat") { RoadBlock.QaNow(); yield return new WaitForSecondsRealtime(0.6f); }
+            if (q[1] == "is") { CareerSystem.I.Unlock(q[2]); RealJobs.Begin(q[2]); yield return new WaitForSecondsRealtime(1f); Debug.Log("[Senaryo] is " + q[2] + " suruyor=" + RealJobs.Busy + " " + RealJobs.Now); }
+            if (q[1] == "isbirak") RealJobs.Quit();
+            if (q[1] == "hedef") { Vector3 t = Waypoint.HasTarget ? Waypoint.Target : g.Player.transform.position; if (g.Player.CurrentVehicle != null && q.Length > 2) { Vector3 at; float yw; StreetSpot.Lane(t, out at, out yw); Vehicle v = g.Player.CurrentVehicle; if (q[2] == "geri") { at += Quaternion.Euler(0f, yw, 0f) * Vector3.forward * 5.6f; } v.rb.position = at + Vector3.up * 0.3f; v.rb.rotation = Quaternion.Euler(0f, yw, 0f); v.rb.linearVelocity = Vector3.zero; } else g.Player.Teleport(t + Vector3.up * 0.2f + (q.Length > 2 ? Vector3.back * N(q[2]) : Vector3.zero), 0f); yield return new WaitForSecondsRealtime(0.4f); Debug.Log("[Senaryo] hedef " + t + " is=" + RealJobs.Now + " durum=" + RealJobs.QaLine); }
+            if (q[1] == "isarac") { foreach (Vehicle v in Vehicle.All) if (v != null && v.def.id == q[2] && v.claimed && v.driver == null) { g.Player.EnterVehicle(v); break; } yield return new WaitForSecondsRealtime(0.8f); Debug.Log("[Senaryo] isarac " + (g.Player.CurrentVehicle != null)); }
+            if (q[1] == "sec") { RealJobs.QaAnswer(); yield return new WaitForSecondsRealtime(0.4f); }
+            if (q[1] == "bakis") { RealJobs.QaLook(); yield return null; }
+            if (q[1] == "girdukkan") { ShopInstance s = RealJobs.Nearest((ShopKind)System.Enum.Parse(typeof(ShopKind), q[2])); WalkIns.I.Enter(s); yield return new WaitForSecondsRealtime(0.6f); Debug.Log("[Senaryo] girdukkan " + s.name); }
+            if (q[1] == "isletme") { Business.Buy(WalkIns.I.Current); WalkIns.I.QaBiz(); yield return null; }
+            if (q[1] == "plan") { HeistPlan.Show(); yield return null; }
+            if (q[1] == "haftalik") { Weekly.Show(); yield return null; }
+            if (q[1] == "kapat") { InteriorManager.I.CloseChoice(); yield return null; }
+            if (q[1] == "polisgeldi") { WalkIns.I.RaiseAlarm("deneme"); WalkIns.I.Stall(0.2f); yield return new WaitForSecondsRealtime(1f); }
+            if (q[1] == "hapis") { JailBreak.QaPick = (int)N(q[2]); JailBreak.QaWin = q.Length > 3; Justice.I.BeginArrest(true); }
             if (q[1] == "yola") { Vehicle v = g.Player.CurrentVehicle; Vector3 at; float yw; bool ok = StreetSpot.Lane(v.transform.position, out at, out yw); v.rb.position = at + Vector3.up * 0.3f; v.rb.rotation = Quaternion.Euler(0f, yw, 0f); v.transform.SetPositionAndRotation(at + Vector3.up * 0.3f, Quaternion.Euler(0f, yw, 0f)); v.rb.linearVelocity = Vector3.zero; Debug.Log("[Senaryo] yola " + ok + " " + at); yield return new WaitForSecondsRealtime(0.5f); }
             if (q[1] == "don") { CameraRig.Instance.Yaw = g.Player.transform.eulerAngles.y + N(q[2]); CameraRig.Instance.Pitch = 8f; yield return new WaitForSecondsRealtime(0.5f); }
             if (q[1] == "karavan") { Caravan.I.QaEnter(); yield return new WaitForSecondsRealtime(0.6f); Debug.Log("[Senaryo] karavan icerde=" + InteriorManager.I.Inside); }

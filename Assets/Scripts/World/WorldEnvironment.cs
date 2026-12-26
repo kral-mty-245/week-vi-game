@@ -575,7 +575,7 @@ namespace ViceCity
         {
             On = true; UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName);
             if (!s.isLoaded) { AsyncOperation op = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneName, UnityEngine.SceneManagement.LoadSceneMode.Additive); while (!op.isDone) yield return null; s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); }
-            ChooseLook(); if (Lite) Lighten(); if (SmartBoard.On) SmartBoard.Lighten(); if (GInput.Light) DeviceProfile.Apply(GameSettings.Quality); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); CarModels.Relook();
+            ChooseLook(); if (Lite) Lighten(); if (SmartBoard.On) SmartBoard.Lighten(); if (GInput.Light) DeviceProfile.Apply(GameSettings.Quality); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Outside(); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); CarModels.Relook();
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
         }
@@ -722,10 +722,10 @@ namespace ViceCity
 
         // ---- the street network (made by NOMI City 3D/Kaynak/ag.py + sehir.py)
         [System.Serializable] class Dug { public float x = 0, y = 0, r = 0; public int t = 0; }
-        [System.Serializable] class Sok { public int a = 0, b = 0; public string k = "", n = ""; public float w = 0, da = 0, db = 0; public float[] p = null; }
+        [System.Serializable] class Sok { public int a = 0, b = 0; public string k = "", n = ""; public float w = 0, da = 0, db = 0; public float[] p = null, h = null; }
         [System.Serializable] class Blok { public string t = ""; public float x = 0, y = 0; public float[] p = null; }
         [System.Serializable] class Ag { public Dug[] dugum = null; public Sok[] yol = null; public Blok[] blok = null; }
-        static Ag net; static Ag Net() { if (net == null) { TextAsset t = Resources.Load<TextAsset>("NomiSehir/ag"); net = JsonUtility.FromJson<Ag>(t.text); } return net; }
+        static Ag net; static Ag Net() { if (net == null) { TextAsset t = Resources.Load<TextAsset>("NomiSehir/ag"); net = JsonUtility.FromJson<Ag>(t.text); Extend(net); } return net; }
         static string street = "", quarter = ""; static float streetAt = -9f;
         /// <summary>Name of the street next to a place (local) and of the quarter around it.</summary>
         static string Street(Vector3 p)
@@ -819,8 +819,8 @@ namespace ViceCity
             Ag g = Net(); crosses = new Cross[g.dugum.Length]; for (int i = 0; i < crosses.Length; i++) crosses[i] = new Cross { p = L0(g.dugum[i].x, g.dugum[i].y), kind = g.dugum[i].t, off = i * 3.7f };
             for (int e = 0; e < g.yol.Length; e++)
             {
-                Sok s = g.yol[e]; int gateA = crosses[s.a].ways++, gateB = crosses[s.b].ways++; bool wide = s.k == "a" || s.n == "rıhtım"; float[] at = wide ? new[] { 3.4f, 6.6f } : new[] { s.k == "b" ? 2.7f : s.n == "sahil bulvarı" ? 4f : s.k == "e" ? 1.7f : 2.1f };
-                System.Collections.Generic.List<Vector3> mid = new System.Collections.Generic.List<Vector3>(); for (int i = 0; i + 1 < s.p.Length; i += 2) mid.Add(L0(s.p[i], s.p[i + 1])); Road m = new Road(); Fill(m, mid); float s0 = s.da, s1 = m.len - s.db; if (s1 - s0 < 4f) { s0 = m.len * 0.36f; s1 = m.len * 0.64f; }
+                Sok s = g.yol[e]; int gateA = crosses[s.a].ways++, gateB = crosses[s.b].ways++; bool wide = s.k == "a" || s.k == "o" || s.n == "rıhtım"; float[] at = wide ? new[] { 3.4f, 6.6f } : new[] { s.k == "b" ? 2.7f : s.n == "sahil bulvarı" ? 4f : s.k == "e" ? 1.7f : 2.1f };
+                System.Collections.Generic.List<Vector3> mid = new System.Collections.Generic.List<Vector3>(); for (int i = 0; i + 1 < s.p.Length; i += 2) mid.Add(L0(s.p[i], s.p[i + 1]) + (s.h != null && s.h.Length * 2 == s.p.Length ? Vector3.up * s.h[i / 2] : Vector3.zero)); Road m = new Road(); Fill(m, mid); float s0 = s.da, s1 = m.len - s.db; if (s1 - s0 < 4f) { s0 = m.len * 0.36f; s1 = m.len * 0.64f; }
                 for (int way = 0; way < 2; way++) for (int k = 0; k < at.Length; k++)
                 {
                     System.Collections.Generic.List<Vector3> o = new System.Collections.Generic.List<Vector3>(); int h = 0, n = Mathf.Max(2, Mathf.CeilToInt((s1 - s0) / 5f)); for (int i = 0; i <= n; i++) { float u = Mathf.Lerp(s0, s1, i / (float)n); Vector3 p = Along(m, Mathf.Min(u, m.len - 0.01f), ref h), f = Along(m, Mathf.Min(u + 1f, m.len - 0.01f), ref h); h = 0; Vector3 b = Along(m, Mathf.Max(0f, u - 1f), ref h); f = (f - b).normalized; o.Add(p + new Vector3(f.z, 0f, -f.x) * (at[k] * (way == 0 ? 1f : -1f))); }
@@ -946,7 +946,7 @@ namespace ViceCity
             things = new Thing[r.ReadInt32()]; System.Collections.Generic.Dictionary<long, Cell> map = new System.Collections.Generic.Dictionary<long, Cell>();
             for (int i = 0; i < things.Length; i++)
             {
-                Thing t = new Thing { k = r.ReadInt16(), p = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), yaw = r.ReadSingle(), s = r.ReadSingle() }; things[i] = t; string n = kinds3[t.k].name; Quaternion q = Quaternion.Euler(0f, t.yaw, 0f); if (n == "lamba") { Vector3 v = t.p + q * new Vector3(0f, 8.8f, 2.5f); l.Add(new Vector4(v.x, v.y, v.z, t.s < 0.8f ? 0.35f : 1f)); } else if (n == "fener") l.Add(new Vector4(t.p.x, t.p.y + 3.6f, t.p.z, 1f));
+                Thing t = new Thing { k = r.ReadInt16(), p = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), yaw = r.ReadSingle(), s = r.ReadSingle() }; things[i] = t; if (Taken(t.p)) continue; string n = kinds3[t.k].name; Quaternion q = Quaternion.Euler(0f, t.yaw, 0f); if (n == "lamba") { Vector3 v = t.p + q * new Vector3(0f, 8.8f, 2.5f); l.Add(new Vector4(v.x, v.y, v.z, t.s < 0.8f ? 0.35f : 1f)); } else if (n == "fener") l.Add(new Vector4(t.p.x, t.p.y + 3.6f, t.p.z, 1f));
                 long key = (long)Mathf.FloorToInt(t.p.x / CellSize) * 100000L + Mathf.FloorToInt(t.p.z / CellSize); Cell c; if (!map.TryGetValue(key, out c)) { map[key] = c = new Cell { b = new Bounds(t.p, Vector3.one) }; cells.Add(c); } c.ix.Add(i); c.b.Encapsulate(t.p + Vector3.up * 10f);
             }
             foreach (Cell c in cells)
@@ -1225,7 +1225,7 @@ namespace ViceCity
             roads.Add(Lay(15f, true, -530f, -1088f, -36f, -1088f, -36f, -882f, -530f, -882f)); System.Collections.Generic.List<Transform> rigs = new System.Collections.Generic.List<Transform>(); Transform lm = transform.Find("Liman"); if (lm != null) foreach (Transform t in lm) if (t.name.StartsWith("tir_")) rigs.Add(t); if (rigs.Count == 0) return;
             Road d = roads[0]; for (int i = 0; i < 7; i++) { Mover m = NewCar(rigs[i % rigs.Count], cars, r); m.s = (i + (float)r.NextDouble() * 0.6f) * d.len / 7f; d.cars.Add(m); movers.Add(m); } for (int i = 0; i < d.cars.Count; i++) d.cars[i].next = d.cars[(i + 1) % d.cars.Count];
         }
-        static float Ahead(Vector3 pos, Vector3 f, float len, Vector3 p) { if (p.y > 3f || p.y < -1f) return 999f; p -= pos; float d = p.x * f.x + p.z * f.z - len * 0.5f - 1.4f, a = Mathf.Abs(p.x * f.z - p.z * f.x); return a < 1.9f && d > -2f && d < 40f ? Mathf.Max(0f, d) : 999f; }
+        static float Ahead(Vector3 pos, Vector3 f, float len, Vector3 p) { if (Mathf.Abs(p.y - pos.y) > 3f) return 999f; p -= pos; float d = p.x * f.x + p.z * f.z - len * 0.5f - 1.4f, a = Mathf.Abs(p.x * f.z - p.z * f.x); return a < 1.9f && d > -2f && d < 40f ? Mathf.Max(0f, d) : 999f; }
         void MoveRoads(float dt)
         {
             Vector3 me = GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.transform.position - Offset : Vector3.one * 1e5f;

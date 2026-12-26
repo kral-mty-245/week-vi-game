@@ -396,7 +396,7 @@ namespace ViceCity
             Ragdoll rd = pl.Avatar != null ? pl.Avatar.GetComponent<Ragdoll>() : null;
             if (rd != null && rd.Active) rd.Deactivate(pl.transform);
             if (InteriorManager.I != null) InteriorManager.I.ForceLeave();
-            Vector3 station = StationDoor();   // in the city the player was caught in
+            Vector3 station = StationDoor(); bool broke = false;   // in the city the player was caught in
 
             if (jail)
             {
@@ -410,12 +410,13 @@ namespace ViceCity
                 if (cam != null) { cam.transform.position = camPos; cam.transform.rotation = Quaternion.LookRotation(lookAt - camPos); }
                 for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.8f) { fade = 1f - t; yield return null; }
                 fade = 0f;
-                smallText = "HAPİSTESİN · " + (Arrests + 1) + ". suç kaydı" + (lawyerHere ? "\nAvukatın geldi: bu gece çıkıyorsun" : "");
+                if (!lawyerHere) { yield return JailBreak.Offer(); broke = JailBreak.Escaped; }
+                smallText = broke ? "" : "HAPİSTESİN · " + (Arrests + 1) + ". suç kaydı" + (lawyerHere ? "\nAvukatın geldi: bu gece çıkıyorsun" : "");
                 DayNightCycle dn = g.DayNight;
                 float start = dn != null ? dn.TimeOfDay : 20f;
                 float end = start < 8f ? 8f : 32f;   // the next morning at 08:00
-                if (lawyerHere) end = start + 2f;
-                for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / (lawyerHere ? 3f : 7f))
+                if (lawyerHere || broke) end = start + 2f;
+                for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / (broke ? 1.2f : lawyerHere ? 3f : 7f))
                 {
                     if (dn != null) { float h = Mathf.Lerp(start, end, t); dn.SetTime(h % 24f); }
                     yield return null;
@@ -426,7 +427,8 @@ namespace ViceCity
                 fade = 1f;
                 Destroy(cell);
                 if (rig != null) rig.SetCinematic(false);
-                bigText = lawyerHere ? "SERBESTSİN" : "SABAH OLDU"; smallText = lawyerHere ? "Avukatın seni iki saatte çıkardı" : "Karakoldan serbest bırakıldın";
+                if (broke) { Vector3 o; float oy; if (StreetSpot.Find(station, 90f, 220f, false, out o, out oy)) station = o + Vector3.up * 0.2f; }
+                bigText = broke ? "KAÇTIN!" : lawyerHere ? "SERBESTSİN" : "SABAH OLDU"; smallText = broke ? "Polis yokluğunu fark etmek üzere" : lawyerHere ? "Avukatın seni iki saatte çıkardı" : "Karakoldan serbest bırakıldın";
                 yield return new WaitForSecondsRealtime(1.4f);
             }
             else
@@ -443,7 +445,7 @@ namespace ViceCity
                 }
                 if (AudioManager.I != null) AudioManager.I.UiClick();
             }
-            g.AddMoney(-Mathf.Min(fineAmount, Mathf.Max(0f, g.Money)), true);
+            if (!broke) g.AddMoney(-Mathf.Min(fineAmount, Mathf.Max(0f, g.Money)), true);
             Arrests = Arrests + 1;
             ForgetAll();   // the case is closed
             rd = pl.Avatar != null ? pl.Avatar.GetComponent<Ragdoll>() : null;
@@ -460,7 +462,7 @@ namespace ViceCity
             arresting = false;
             g.SwitchOpen = false;
             g.UpdateCursor();
-            g.Notify("Serbestsin. Ceza: $" + fineAmount + (jail ? " · 1 gece hapis" : ""), UITheme.Amber);
+            if (broke) { g.SetWanted(3, false); g.Notify("HAPİSTEN KAÇTIN! Polis peşinde, saklan.", UITheme.Pink); } else g.Notify("Serbestsin. Ceza: $" + fineAmount + (jail ? " · 1 gece hapis" : ""), UITheme.Amber);
         }
 
         static string CrimeName(int wanted)

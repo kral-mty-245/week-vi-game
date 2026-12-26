@@ -129,9 +129,10 @@ namespace ViceCity
             Vector3 pb; float pw;
             if (room == null || current != shop || alarm) Prepare(shop, out pb, out pw);
             entered = true;
-            ResetJob(shop);
+            ResetJob(shop); int plan = HeistPlan.Enter(shop);
             InteriorManager.I.BeginExternal(shop.entrance, Interact);
             if (!ShopPortals.Crossing) GameManager.I.Player.Teleport(room.b + new Vector3(0f, 0.1f, 2.2f), 0f);
+            if (plan == 2) { if (guards.Count > 0 && guards[0] != null) guards[0].KnockOut(); if (room.target != Vector3.zero) GameManager.I.Player.Teleport(room.b + room.target + new Vector3(0f, 0.1f, -1.6f), 180f); } else if (plan == 3) UseFuse();
             if (AudioManager.I != null && !ShopPortals.Crossing) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
             GameManager.I.Notify(shop.name + "  ·  " + GameData.ShopNames[shop.kind], UITheme.Cyan);
             if (security > 0 && !looted)
@@ -354,7 +355,7 @@ namespace ViceCity
             if (alarm && !wantedApplied && Time.time > policeAt)
             {
                 ApplyWanted();
-                GameManager.I.Notify("Polis binayı sardı! Çık ve kaç!", UITheme.Bad);
+                GameManager.I.Notify("Polis binayı sardı! Çık ve kaç!", UITheme.Bad); if (room.type == VType.Bank || room.type == VType.Jeweler) HeistPlan.Negotiate(this, current);
             }
             if (drilling)
             {
@@ -384,9 +385,20 @@ namespace ViceCity
             StartDrill();
         }
 
+        /// <summary>7.7: the police give some time; the people inside may go.</summary>
+        public void Stall(float sec) { wantedApplied = false; policeAt = Time.time + sec; if (GameManager.I.Wanted > 1) GameManager.I.SetWanted(1, false); }
+        public void FreePeople() { foreach (GameObject p in people) if (p != null && p.GetComponent<InteriorNpc>() != null) Destroy(p, 0.5f); }
+        /// <summary>7.7: free places in the room for a shift: 0 the counter, 1 left, 2 right, 3 back, 4 and 5 customers.</summary>
+        public Vector3 JobSpot(int i)
+        {
+            Vector3 c = room.counter != Vector3.zero ? room.counter : new Vector3(0f, 0f, room.D * 0.5f), l = i == 0 ? c : i == 1 ? new Vector3(-room.W * 0.5f + 1.4f, 0f, room.D * 0.55f) : i == 2 ? new Vector3(room.W * 0.5f - 1.4f, 0f, room.D * 0.5f) : i == 3 ? new Vector3(0f, 0f, room.D * 0.8f) : new Vector3(i == 4 ? -2.4f : 2.4f, 0f, 4.4f);
+            Vector3 mid = new Vector3(0f, 0f, 4f); for (int k = 0; k < 9; k++) { Vector3 w = room.b + Vector3.Lerp(l, mid, k * 0.11f); w.y = room.b.y; if (!Physics.CheckCapsule(w + Vector3.up * 0.5f, w + Vector3.up * 1.5f, 0.32f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer)), QueryTriggerInteraction.Ignore)) return w; } return room.b + mid;
+        }
+        public void QaBiz() { BizAct(); }
+
         void StartDrill()
         {
-            drillNeed = alarm ? security * 2.5f : security * 4f;
+            drillNeed = (alarm ? security * 2.5f : security * 4f) * HeistPlan.Drill(current);
             drilling = true;
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.MetalPing, 0.6f);
             GameManager.I.Notify(room.type == VType.Bank ? "Kasa dairesinin kapısını deliyorsun…" : "Kasayı deliyorsun…", UITheme.Amber);
@@ -411,6 +423,7 @@ namespace ViceCity
             string extra = "";
             if (!alarm) { bool big = security >= 4; loot = Mathf.RoundToInt(loot * (big ? 1.5f : 1.25f)); extra = "  ·  sessiz iş bonusu +%" + (big ? 50 : 25); }
             GameManager.I.AddMoney(loot, true);
+            if (current != null) HeistPlan.Looted(current);
             if (current != null) NetSession.World(NetSession.WorldEv.HeistLoot, current.entrance, Vector3.zero, loot, current.name);
             GameManager.I.Notify("ÇANTA DOLU: +" + UIFactory.Money(loot) + extra + (alarm ? "  ·  Kaç!" : "  ·  Sakince çık"), UITheme.Good);
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.9f);
@@ -1175,8 +1188,7 @@ namespace ViceCity
             if (current == null) return;
             if (Business.Owns(current))
             {
-                GameManager.I.Notify(current.name + ": işler yolunda. Gelir her 5 dakikada hesabına yatıyor. Toplam " + Business.Count + " işletmen var.", UITheme.Good);
-                Subtitles.Say("Müdür", "Patron hoş geldin! Bu hafta müşteri bol.", UITheme.Amber);
+                Business.Manage(current);
                 return;
             }
             int price = Business.Price(current);

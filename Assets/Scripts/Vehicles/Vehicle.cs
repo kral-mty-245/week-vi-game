@@ -1009,13 +1009,13 @@ namespace ViceCity
             rb.useGravity = false;
             rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
             // buoyancy spring on the vertical axis only (the old version damped the whole velocity, capping every boat at ~13 km/h)
-            rb.AddForce(Vector3.up * ((0.22f - transform.position.y) * 9f - rb.linearVelocity.y * 2f), ForceMode.Acceleration);
+            rb.AddForce(Vector3.up * ((Swimmers.SeaTop + 0.3f - transform.position.y) * 9f - rb.linearVelocity.y * 2f), ForceMode.Acceleration);
 
             // a boat cannot sail onto the beach: land under the hull (anything but the pier deck) stops it dead
             RaycastHit shore;
             if (Physics.Raycast(transform.position + Vector3.up * 3f, Vector3.down, out shore, 6f,
                     ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)
-                && shore.collider.name != "PierDeck" && shore.point.y > -0.05f)
+                && shore.collider.name != "PierDeck" && shore.point.y > Swimmers.SeaTop + 0.03f)
             {
                 Vector3 flatV = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
                 rb.AddForce(-flatV * 3f, ForceMode.Acceleration);
