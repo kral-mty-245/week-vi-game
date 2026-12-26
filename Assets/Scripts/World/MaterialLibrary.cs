@@ -420,7 +420,7 @@ namespace ViceCity
 
         static void AddFacade(string id, Color baseColor, Color windowColor, bool glass)
         {
-            if (Fancy) { Material fm = Lit("Facade_" + id, Color.white, 0.2f, 0f); fm.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; FineFacade(fm, baseColor, windowColor, glass, id.Length * 7 + id[0] + id[id.Length - 1]); fm.SetColor("_EmissionColor", Color.black); facades[id] = fm; facadeEmissive[id] = Color.white; return; }
+            if (Fancy) { Material fm = Lit("Facade_" + id, Color.white, 0.2f, 0f); fm.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; FineFacade(fm, baseColor, windowColor, glass, id.Length * 7 + id[0] + id[id.Length - 1]); fm.SetColor("_EmissionColor", Color.black); facades[id] = fm; facadeEmissive[id] = Color.white; LaLook.Info[fm] = new System.Collections.Generic.KeyValuePair<Color, bool>(baseColor, glass); return; }
             Texture2D baseTex = MakeFacadeTexture(baseColor, windowColor, glass, false);
             Texture2D emitTex = MakeFacadeTexture(baseColor, windowColor, glass, true);
             Material m = Lit("Facade_" + id, Color.white, glass ? 0.8f : 0.22f, glass ? 0.3f : 0f, baseTex);

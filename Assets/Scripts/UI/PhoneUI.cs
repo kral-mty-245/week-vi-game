@@ -27,6 +27,7 @@ namespace ViceCity
         private readonly AppDef[] apps =
         {
             new AppDef("messages", "MSJ", "Mesajlar", "Mesajlar", new Color(0.25f, 0.85f, 0.4f)),
+            new AppDef("friends", "ARK", "Arkadaşlar", "Arkadaşlar", new Color(0.35f, 0.7f, 1f)),
             new AppDef("map", "HRT", "Harita", "Harita", new Color(0.2f, 0.75f, 0.95f)),
             new AppDef("camera", "◉", "Kamera", "Kamera", new Color(0.55f, 0.57f, 0.62f)),
             new AppDef("social", "♥", "Vibe", "Vibe", new Color(1f, 0.3f, 0.6f)),
@@ -387,6 +388,7 @@ namespace ViceCity
             else if (app == "kart") BuildCard();
             else if (app == "bilet") BuildTickets();
             else if (app == "bag") BuildBag();
+            else if (app == "friends") BuildFriends();
             else BuildSettings();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         }
@@ -786,6 +788,14 @@ namespace ViceCity
             }
         }
         OwnedCar sellAsk;
+
+        void BuildFriends()
+        {
+            GameManager g = GameManager.I; if (g == null || g.Player == null) return; if (g.OnlineMode || StoryMode.On) { AddInfo("Arkadaşlarını tek kişilik serbest oyunda çağırabilirsin."); return; }
+            AddInfo("<color=#FFFFFF>Birini ara, yanına gelsin.</color>\nBirlikte yemek ye, sinemaya git, yarış. Arabana da biner."); string now = Companions.FriendState;
+            foreach (string f in Companions.Friends) { string n = f; if (n == now) AddAction(n.ToUpperInvariant() + "  ·  YANINDA  ·  gönder", () => { Companions.Bye(); Rebuild(); }, UITheme.Muted); else AddAction("ARA  ·  " + n, () => { Companions.Call(n); Close(); }, UITheme.Cyan); }
+            if (Companions.HasPet) { AddInfo("Evcil hayvanın: <color=#FFFFFF>" + Companions.PetName + "</color>"); AddAction("YENİ YUVA BUL  ·  " + Companions.PetName, () => { Companions.Release(); Rebuild(); }, UITheme.Bad); } else AddInfo("Evcil hayvanın yok. Sokakta bir kedi ya da köpeğin yanına yavaşça git, sahiplen.");
+        }
 
         void TakePhoto()
         {

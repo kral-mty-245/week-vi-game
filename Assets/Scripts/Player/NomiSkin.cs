@@ -215,7 +215,7 @@ namespace ViceCity
             return clips.Count > 0;
         }
 
-        static Transform Templates() { return NomiCity.I != null ? NomiCity.I.transform.Find("Insanlar") : null; }
+        static Transform Templates() { Transform t = NomiCity.I != null ? NomiCity.I.transform.Find("Insanlar") : null; return t != null ? t : LaLook.Models; }
 
         /// <summary>Everybody who was built before the city was there (the player) gets a real body too.</summary>
         public static void UpgradeAll()
@@ -226,7 +226,7 @@ namespace ViceCity
 
         public static bool Apply(CharacterRig rig)
         {
-            if (!NomiCity.On || NomiCity.Lite || rig == null || rig.style == null || rig.name == "Bake" || rig.name.StartsWith("NOMI") || !Load()) return false; Transform all = Templates(); if (all == null) return false;
+            if (rig == null || rig.style == null || (NomiCity.On ? NomiCity.Lite : !LaLook.Fits(rig)) || rig.name == "Bake" || rig.name.StartsWith("NOMI") || !Load()) return false; Transform all = Templates(); if (all == null) return false;
             CharacterStyle s = rig.style; System.Random r = new System.Random((int)(s.skin.r * 9973f) ^ (int)(s.shirt.g * 7919f) * 31 ^ (int)(s.hair.r * 104729f) ^ (int)(s.height * 100003f)); float tone = s.skin.maxColorComponent; bool police = s.hatOn && s.hat.b < 0.2f && s.shirt.b < 0.4f && s.shirt.r < 0.15f && !s.stripe, me = rig.name == "Leo";
             string id = me ? "e1" : police ? (s.female ? "p2" : Cops[r.Next(Cops.Length)]) : Pick(s.female ? (tone < 0.55f ? WomenDark : Women) : (tone < 0.55f ? MenDark : Men), r); Transform src = all.Find(id); if (src == null) return false;
             GameObject g = Instantiate(src.gameObject, rig.transform, false); g.name = "Insan"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.rig = rig; h.Bind();

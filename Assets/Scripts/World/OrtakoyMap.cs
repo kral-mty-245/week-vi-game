@@ -566,7 +566,7 @@ namespace ViceCity
         // ---------------------------------------------------------------- every frame
         float nameAt; string street = "";
         public static string StreetName { get { return I != null ? I.street : ""; } }
-        readonly List<Vector3> stalls = new List<Vector3>();
+        readonly List<Vector3> stalls = new List<Vector3>(); public IList<Vector3> StallSpots { get { return stalls; } }
         float ate = -99f; bool prompted;
 
         void Update()

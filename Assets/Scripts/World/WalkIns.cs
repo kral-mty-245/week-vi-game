@@ -432,7 +432,7 @@ namespace ViceCity
         void RobRegister()
         {
             if (Justice.I != null) Justice.I.Witnessed();
-            InteriorManager.I.CloseChoice();
+            InteriorManager.I.CloseChoice(); CityPlus.Robbed(current);
             registerTaken = true;
             if (security <= 1) { looted = true; robbedUntil[Key(current)] = Time.time + 600f; }
             int loot = UnityEngine.Random.Range(150, 420) * Mathf.Max(1, security);
@@ -567,7 +567,7 @@ namespace ViceCity
                     break;
                 case VType.Cinema:
                     body = "Bugün: \"Neon Gece 3\", \"Sahil Polisi\", \"Uzaydaki Köfteci\".";
-                    o.Add(new InteriorManager.ChoiceOption("Bilet + patlamış mısır  ·  $15", () => { im.CloseChoice(); if (GameManager.I.SpendMoney(15)) { GameManager.I.HealPlayer(15); GameManager.I.Notify("Salon 1'e geç, koltuğa otur.", UITheme.Good); } }, UITheme.Cyan));
+                    o.Add(new InteriorManager.ChoiceOption("Bilet + patlamış mısır  ·  $15", () => { im.CloseChoice(); if (GameManager.I.SpendMoney(15)) { GameManager.I.HealPlayer(15); GameManager.I.Notify("Salon 1'e geç, sağdaki koltuğun yanında filmi seç.", UITheme.Good); } }, UITheme.Cyan));
                     break;
                 case VType.Bowling:
                     o.Add(new InteriorManager.ChoiceOption("Bir oyun oyna  ·  $10", () => { im.CloseChoice(); Bowl(); }, UITheme.Cyan));
@@ -1118,7 +1118,7 @@ namespace ViceCity
                             B(r, "SeatBack", p + new Vector3(0f, 0.75f, -0.32f), new Vector3(0.7f, 0.7f, 0.12f), M(new Color(0.7f, 0.1f, 0.12f)), false);
                             if ((row * 3 + s) % 4 == 0) { r.seats.Add(p + new Vector3(0f, 0f, 0f)); r.seatFace.Add(Vector3.back); }
                         }
-                    SpotAt(r, new Vector3(-5.6f, 0f, 7.6f), 1.5f, "Filmi izle", () => { GameManager.I.HealPlayer(10); GameManager.I.Notify("Film bitti. Sonunda kötü adam kazandı… devam filmi geliyor.", UITheme.Pink); });
+                    SpotAt(r, new Vector3(-5.6f, 0f, 7.6f), 1.5f, "Filmi izle", () => FilmHall.Choose(r.root));
                     r.target = new Vector3(9.5f, 0f, 6.5f); Vault(r, false);
                     break;
                 case VType.Office:

@@ -204,6 +204,7 @@ namespace ViceCity
                 bc.size = new Vector3(width, height, depth);
                 bc.center = new Vector3(0, height * 0.5f, 0);
             }
+            LaLook.Reg(go, width, depth, height, facade);
             return go;
         }
 

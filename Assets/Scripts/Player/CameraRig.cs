@@ -207,7 +207,7 @@ namespace ViceCity
         public static void Ride(Transform seat, Transform body, float dist, float up) { rideSeat = seat; rideBody = body; RideDist = dist; RideUp = up; rideNew = true; if (Main != null) Main.initialized = false; }
         void RideView()
         {
-            bool fp = FirstPerson && !PhoneView && !RideOut; if (rideNew) { rideNew = false; rideYaw = Yaw = rideSeat.eulerAngles.y; Pitch = 8f; rideTurn = rideBody.rotation; } float dy = Mathf.DeltaAngle(rideYaw, Yaw);
+            if (rideBody == null) rideBody = rideSeat; bool fp = (FirstPerson || rideBody == rideSeat) && !PhoneView && !RideOut; if (rideNew) { rideNew = false; rideYaw = Yaw = rideSeat.eulerAngles.y; Pitch = 8f; rideTurn = rideBody.rotation; } float dy = Mathf.DeltaAngle(rideYaw, Yaw);
             if (fp)
             {
                 if (!eyesOut) { eyesOut = true; footNear = Cam.nearClipPlane; Cam.nearClipPlane = 0.03f; } Quaternion r = rideSeat.rotation; transform.rotation = r * Quaternion.Euler(Pitch, dy, 0f); transform.position = rideSeat.TransformPoint(new Vector3(0f, RideEye, 0.10f)) + ShakeOffset() * 0.3f;

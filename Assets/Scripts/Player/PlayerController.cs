@@ -12,7 +12,7 @@ namespace ViceCity
         public CameraRig Cam;
         public Vehicle CurrentVehicle;
         public float Stamina = 100f;
-        public bool IsSprinting;
+        public bool IsSprinting; public bool StandingStill { get { return cc != null && cc.velocity.sqrMagnitude < 0.6f; } }
         public bool IsCrouching;
         public bool IsAiming;
         public bool VehicleAim;   // aiming a firearm out of a car/bike window
@@ -573,6 +573,7 @@ namespace ViceCity
                         if (DoorPush.Pushing(this, HomeManager.I.EntrancePos)) { DoorPush.Swing(HomeManager.I.EntrancePos); HomeManager.I.EnterLobby(); return; }   // 5.0: walk into the door
                     }
                     ShopInstance shop = GameManager.I.City.NearestShop(transform.position, 3.8f);
+                    if (shop != null && CityPlus.Closed(shop)) { if (string.IsNullOrEmpty(prompt)) prompt = CityPlus.ClosedText(shop); shop = null; }
                     if (shop != null && ShopPortals.Live && InteriorManager.I != null && InteriorManager.I.Handles(shop.kind))
                     {
                         // the door is open: just walk in

@@ -21,6 +21,8 @@ namespace ViceCity
         public bool Handles(ShopKind k) { return WalkIns.Handles(k) || Esnaf.Handles(k) || k == ShopKind.Market || k == ShopKind.Salon || k == ShopKind.Greengrocer || k == ShopKind.RealEstate || k == ShopKind.Restaurant || k == ShopKind.Cafe; }
         public void EnterAny(ShopInstance shop)
         {
+            if (CityPlus.Closed(shop)) { GameManager.I.Notify(CityPlus.ClosedText(shop), UITheme.Muted); return; }
+            CityPlus.Visit(shop);
             if (WalkIns.Handles(shop.kind)) { if (WalkIns.I != null) WalkIns.I.Enter(shop); }
             else if (Esnaf.Handles(shop.kind)) { if (Esnaf.I != null) Esnaf.I.Enter(shop); }
             else if (shop.kind == ShopKind.Market) Enter(shop);

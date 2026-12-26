@@ -107,7 +107,7 @@ namespace ViceCity
         public void Remember(float heat)
         {
             grudgeHeat = Mathf.Min(3f, grudgeHeat + heat);
-            grudgeUntil = Time.time + 180f;
+            grudgeUntil = Time.time + 900f;
             grudgeUsed = false;
         }
 
@@ -117,11 +117,12 @@ namespace ViceCity
         bool GrudgeCheck(Vector3 playerPos, float dist)
         {
             if (grudgeUsed || Time.time > grudgeUntil || dist > 14f) return false;
-            if (Time.time > grudgeUntil - 170f && CanSee(playerPos))   // at least 10 s after the incident
+            if (Time.time > grudgeUntil - 890f && CanSee(playerPos))   // at least 10 s after the incident
             {
                 grudgeUsed = true;
                 Say(GrudgeLines[rng.Next(GrudgeLines.Length)], null, 16f, true);
-                if (Hothead || grudgeHeat > 2f) StartBrawl("Şimdi görürsün!");
+                if (grudgeHeat >= 0.8f && !Hothead && rng.Next(3) > 0) OnGunshot(playerPos);   // 7.7: whoever was beaten up runs away on sight
+                else if (Hothead || grudgeHeat > 2f) StartBrawl("Şimdi görürsün!");
                 else if (grudgeHeat > 1f) { Anim("angry_shout"); Provoke(1.2f, true); }
                 else OnGunshot(playerPos);   // just walks off quickly
                 return true;

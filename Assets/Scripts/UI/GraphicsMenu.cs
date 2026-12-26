@@ -26,6 +26,8 @@ namespace ViceCity
             new[] { "KAPALI", "DLAA", "KALİTE", "DENGELİ", "PERFORMANS", "ULTRA PERFORMANS" }, new[] { 0f, 1f, 2f, 3f, 4f, 5f });
         public static readonly Opt NomiLook = O("nomilook", "NOMI City görüntüsü", "ULTRA = bilgisayardaki görüntü: gölgeler, cam yansımaları, sis, gerçek insanlar. Güçlü telefon ister, ısıtır. Şehre yeniden girince değişir.",
             new[] { "HAFİF", "ULTRA" }, new[] { 0f, 1f });
+        public static readonly Opt LaPeople = O("lapeople", "Gerçekçi insanlar (L.A.)", "Los Angeles ve Ortaköy'de de NOMI City'deki gerçekçi insanlar yürür. Ekran kartı ister (PC).",
+            new[] { "AÇIK", "KAPALI" }, new[] { 0f, 1f });
         public static readonly Opt RenderScale = O("scale", "Çözünürlük ölçeği", "Oyunun çizildiği çözünürlük. Düşük = çok daha akıcı ama bulanık.",
             new[] { "OTO", "%40", "%50", "%60", "%70", "%80", "%90", "%100", "%125" }, new[] { 0, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1f, 1.25f });
         public static readonly Opt Fps = O("fps", "FPS sınırı", "Saniyedeki kare sınırı. Telefonda düşük değer pili ve ısınmayı azaltır.",

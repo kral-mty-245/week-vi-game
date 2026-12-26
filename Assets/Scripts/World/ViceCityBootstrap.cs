@@ -215,7 +215,7 @@ namespace ViceCity
             GameObject eventGo = new GameObject("CityEvents");
             eventGo.transform.SetParent(transform, false);
             Events = eventGo.AddComponent<CityEvents>();
-            eventGo.AddComponent<CityLife>(); eventGo.AddComponent<WinterFun>();   // 2.2 city life pack
+            eventGo.AddComponent<CityLife>(); eventGo.AddComponent<WinterFun>(); eventGo.AddComponent<CityPlus>(); eventGo.AddComponent<Companions>(); eventGo.AddComponent<LaLook>();   // 2.2 city life pack
 
             Photos = Cam.gameObject.AddComponent<PhotoMode>();
 
@@ -1231,7 +1231,7 @@ namespace ViceCity
             Game.StartNewGame();
             Game.ProfileName = string.IsNullOrEmpty(GameSettings.ProfileName) ? Game.ProfileName : GameSettings.ProfileName;
             if (load) Game.LastSafePosition = new Vector3(save.playerX, save.playerY, save.playerZ);
-            if (ortakoy && (load || !story)) { UI.Loading.SetProgress(0.92f, "Ortaköy kuruluyor"); yield return null; OrtakoyMap.Activate(false); }   // before the player is put there
+            if (ortakoy && (load || !story)) { UI.Loading.SetProgress(0.92f, "Ortaköy kuruluyor"); yield return null; yield return StartCoroutine(OrtakoyMap.Prepare((p, l) => UI.Loading.SetProgress(0.92f + p * 0.05f, l))); OrtakoyMap.Activate(false); }   // before the player is put there
 
             if (nomi) { UI.Loading.SetProgress(0.95f, "NOMI City yükleniyor"); yield return StartCoroutine(NomiCity.Enter()); }
             Game.OnWorldReady(load);

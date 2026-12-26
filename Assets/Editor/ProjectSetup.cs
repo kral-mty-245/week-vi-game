@@ -251,6 +251,15 @@ namespace ViceCity.EditorTools
             SerializedObject so = new SerializedObject(rd); SerializedProperty fs = so.FindProperty("m_RendererFeatures"), mp = so.FindProperty("m_RendererFeatureMap"); string guid; long id; AssetDatabase.TryGetGUIDAndLocalFileIdentifier(n, out guid, out id); fs.arraySize++; fs.GetArrayElementAtIndex(fs.arraySize - 1).objectReferenceValue = n; mp.arraySize++; mp.GetArrayElementAtIndex(mp.arraySize - 1).longValue = id; so.ApplyModifiedPropertiesWithoutUndo(); EditorUtility.SetDirty(rd); AssetDatabase.SaveAssets();
         }
 
+        /// <summary>All people in one prefab, so Los Angeles can load them without the NOMI City scene.</summary>
+        public static void InsanPaketi()
+        {
+            Run(() =>
+            {
+                GameObject R = new GameObject("Insanlar"); foreach (string f in System.IO.Directory.GetFiles(Mod + "Insan", "*.prefab")) { string n = System.IO.Path.GetFileNameWithoutExtension(f); GameObject g = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(f.Replace('\\', '/')), R.transform); g.name = n; g.SetActive(false); }
+                PrefabUtility.SaveAsPrefabAsset(R, Dir + "Resources/NomiInsan/Insanlar.prefab"); Debug.Log("[NOMI] insan paketi " + R.transform.childCount); Object.DestroyImmediate(R);
+            });
+        }
         static readonly Dictionary<string, GameObject> people = new Dictionary<string, GameObject>();
         /// <summary>People: the skeleton is rebuilt so that 'no rotation' means standing with hanging arms (see NomiInsan), three levels of detail, one material each.</summary>
         static void People()

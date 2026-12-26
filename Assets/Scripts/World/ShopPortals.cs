@@ -65,6 +65,8 @@ namespace ViceCity
             foreach (Front f in fronts) if (f.home) { spot = f.bay.TransformPoint(new Vector3(0f, 0.06f, -1.9f)); outYaw = f.bay.eulerAngles.y + 180f; return true; }
             spot = Vector3.zero; outYaw = 0f; return false;
         }
+        /// <summary>The glass front of a shop, if it has a walk-through one.</summary>
+        public static bool Bay(ShopInstance s, out Transform bay, out float width) { bay = null; width = 0f; if (I != null) foreach (Front f in I.fronts) if (f.shop == s && f.bay != null) { bay = f.bay; width = f.width; return true; } return false; }
         public static bool HomeLive { get { return I != null && I.live != null && I.live.home; } }
         public static void ClearPending() { pending.Clear(); }
 

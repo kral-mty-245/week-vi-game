@@ -24,7 +24,7 @@ namespace ViceCity
         public Vector3 Pier { get { return pier; } }
 
         enum State { Docked, Boarding, Sailing, Arrived, Stolen }
-        State state = State.Docked;
+        State state = State.Docked; bool tour; int said; float simitAt;
         bool toLa;                 // this ship goes to Los Angeles
         Vector3 home, fwd, pier;   // berth, heading, and the spot in front of the gangway
         float t, speed;
@@ -118,10 +118,10 @@ namespace ViceCity
                 case State.Sailing:
                     if (far > 60f) { Dock(); break; }   // moved away by something else (respawn, teleport)
                     t += dt;
-                    speed = Mathf.MoveTowards(speed, MaxSpeed, dt * 1.1f);
+                    speed = Mathf.MoveTowards(speed, tour ? 4.6f : MaxSpeed, dt * 1.1f);
                     Carry(pl, fwd * speed * dt);
                     if (!aboard && !busy) { pl.Teleport(transform.TransformPoint(AboardSpot), transform.eulerAngles.y); g.Notify("Mürettebat seni güverteye çekti.", UITheme.Cyan); }
-                    if (t > SailTime && !busy) StartCoroutine(Arrive(g));
+                    if (tour) Guide(); if (t > (tour ? TourTime : SailTime) && !busy) StartCoroutine(tour ? TourEnd(g) : Arrive(g));
                     break;
                 case State.Arrived:
                     if (!aboard && lp.x > 9f) Dock();   // walked ashore: the gangway closes
@@ -178,6 +178,7 @@ namespace ViceCity
                 {
                     p = "[E]  Vapur bileti al  ·  " + Dest + "  ·  $100";
                     if (StoryMode.FerryClosed != null) { if (e) g.Notify(StoryMode.FerryClosed, UITheme.Muted); p = "Vapur  ·  " + Dest + "  ·  " + StoryMode.FerryClosed; }
+                    else if (toLa && !g.OnlineMode) { p = "[E]  Vapur gişesi  ·  " + Dest + " bileti ya da Boğaz turu"; if (e) Office(g); }
                     else if (e) Pay(g, false);
                 }
                 else if (state == State.Arrived && aboard)
@@ -186,6 +187,10 @@ namespace ViceCity
                     if (e) Pay(g, true);
                 }
                 else if (state == State.Boarding && !aboard && far(lp) < 20f) p = "Kapı açık: vapura yürü";
+                else if (tour && state == State.Sailing && aboard && t > 3f && t < TourTime - 2f)
+                {
+                    p = simitAt > Time.time ? "Martılar kapışıyor!" : "[E]  Martılara simit at"; if (e && simitAt < Time.time) StartCoroutine(Simit(pl));
+                }
                 else if (state == State.Sailing && t > 5f && t < SailTime - 3f)
                 {
                     p = "[E]  Yolculuğu geç";
@@ -218,6 +223,7 @@ namespace ViceCity
             Open(false);
             if (toLa && OrtakoyMap.I != null) OrtakoyMap.I.OpenSea(true);
             if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Horn, transform.position + Vector3.up * 8f, 1f, 0.42f);
+            if (tour) { said = 0; Subtitles.Say("Rehber", "Boğaz turumuza hoş geldiniz! Büfede çay var, martılara simit atabilirsiniz.", UITheme.Cyan, 5f); return; }
             Subtitles.Say("Kaptan", "Hoş geldiniz. Sıradaki iskele: " + Dest + ". İyi yolculuklar!", UITheme.Cyan, 5f);
         }
 
@@ -263,10 +269,33 @@ namespace ViceCity
             fade.Close();
         }
 
+        // ---------------------------------------------------------------- 7.7: a round trip on the Bosphorus
+        const float TourTime = 78f;
+        void Office(GameManager g)
+        {
+            InteriorManager im = InteriorManager.I; im.ShowChoice("VAPUR GİŞESİ", "Nereye gidiyoruz?", new List<InteriorManager.ChoiceOption> { new InteriorManager.ChoiceOption("BOĞAZ TURU  ·  $40", () => { im.CloseChoice(); if (!g.SpendMoney(40f)) { g.Notify("Tur $40. Paran yetmiyor.", UITheme.Pink); return; } tour = true; state = State.Boarding; t = 0f; Open(true); g.Notify("Tur biletini aldın. Kapı açıldı, vapura bin.", UITheme.Good); }, UITheme.Amber), new InteriorManager.ChoiceOption(Dest.ToUpperInvariant() + "  ·  $100", () => { im.CloseChoice(); Pay(g, false); }, UITheme.Cyan), new InteriorManager.ChoiceOption("VAZGEÇ", im.CloseChoice, UITheme.Muted) });
+        }
+        static readonly string[] Talk = { "Boğaz yaklaşık 30 kilometre uzunluğunda. Karadeniz'i Marmara'ya bağlar.", "Bir kıyı Avrupa, öteki kıyı Asya. Tek biletle iki kıta görüyorsunuz!", "Arkamızda Ortaköy: meydanı, kumpircileri ve deniz kenarındaki camisiyle ünlü.", "Suyun üstünde bir akıntı, altında ters yöne giden ikinci bir akıntı var.", "Şanslıysanız yunus görürsünüz. İlkbaharda sürüyle geçerler.", "Kıyıdaki ahşap evlere yalı denir. Eskiden kayıkla kapısına kadar gidilirmiş.", "Dönüşe geçiyoruz. Çayınızı bitirin, iskeleye yanaşacağız!" };
+        void Guide() { int k = Mathf.FloorToInt((t - 7f) / 10f); if (k < said || k >= Talk.Length || t < 7f) return; said = k + 1; Subtitles.Say("Rehber", Talk[k], UITheme.Cyan, 7f); }
+        IEnumerator Simit(PlayerController pl)
+        {
+            simitAt = Time.time + 4.5f; GameManager g = GameManager.I; if (pl.Avatar != null) pl.Avatar.anim.PlayGesture(CharacterAnimator.Gesture.Wave, 0.8f); Vector3 dir = Camera.main != null ? Camera.main.transform.forward : pl.transform.forward; dir.y = 0f; dir.Normalize(); GameObject s = MeshFactory.Cylinder(null, "Simit", Vector3.zero, 0.09f, 0.04f, MaterialLibrary.Cloth(new Color(0.75f, 0.45f, 0.15f)), 12, false); Transform[] gull = new Transform[3]; System.Random r = new System.Random((int)(Time.time * 10f)); Vector3 a = pl.transform.position + Vector3.up * 1.6f; for (int i = 0; i < 3; i++) { Bird b = Bird.Create(a, r); b.enabled = false; gull[i] = b.transform; gull[i].position = a + dir * 16f + new Vector3(i * 4f - 4f, 7f + i, 0f); }
+            Vector3 p0 = transform.InverseTransformPoint(a), v = transform.InverseTransformDirection(dir * 7f + Vector3.up * 4.5f); bool ate = false; for (float k = 0f; k < 3.4f; k += Time.deltaTime)
+            {
+                Vector3 l = p0 + v * k + Vector3.down * (4.9f * k * k), w = transform.TransformPoint(l); if (!ate) s.transform.position = w; for (int i = 0; i < 3; i++) { if (gull[i] == null) continue; Vector3 aim = !ate ? w + new Vector3(i - 1f, 0.2f, 0f) * (i == 1 ? 0f : 1.2f) : gull[i].position + dir * 9f + Vector3.up * 5f + Vector3.right * (i - 1f) * 4f, d = aim - gull[i].position; gull[i].position += Vector3.ClampMagnitude(d, 13f * Time.deltaTime); if (d.sqrMagnitude > 0.05f) gull[i].rotation = Quaternion.Slerp(gull[i].rotation, Quaternion.LookRotation(d), Time.deltaTime * 6f); if (!ate && i == 1 && k > 0.5f && d.magnitude < 0.7f) { ate = true; Destroy(s); if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Seagull, w, 0.9f); g.AddXp(5); g.HealPlayer(2); } } yield return null;
+            }
+            if (s != null) Destroy(s); for (int i = 0; i < 3; i++) if (gull[i] != null) Destroy(gull[i].gameObject);
+        }
+        IEnumerator TourEnd(GameManager g)
+        {
+            busy = true; IntroSkip fade = IntroSkip.Show(0f); fade.HideButton(); for (float k = 0f; k < 1f; k += Time.unscaledDeltaTime / 0.7f) { fade.Black = k; yield return null; } fade.Black = 1f; Dock(); g.Player.Teleport(pier + Vector3.up * 0.2f, transform.eulerAngles.y + 90f); Physics.SyncTransforms(); busy = false; yield return new WaitForSecondsRealtime(0.4f); g.AddXp(50); g.Notify("Boğaz turu bitti  ·  Ortaköy iskelesi", UITheme.Amber); for (float k = 1f; k > 0f; k -= Time.unscaledDeltaTime / 0.8f) { fade.Black = k; yield return null; } fade.Close();
+        }
+        public void QaTour() { tour = true; state = State.Boarding; t = 1f; Open(true); GameManager.I.Player.Teleport(transform.TransformPoint(AboardSpot + new Vector3(-3.6f, 0.2f, 0f)), transform.eulerAngles.y - 90f); }
+
         /// <summary>Back at the pier, barrier closed.</summary>
         void Dock()
         {
-            Restore(); transform.position = home; speed = 0f; turn = 0f; t = 0f; state = State.Docked;
+            tour = false; Restore(); transform.position = home; speed = 0f; turn = 0f; t = 0f; state = State.Docked;
             if (riding == this) riding = null;
             Open(false);
             if (toLa && OrtakoyMap.I != null) OrtakoyMap.I.OpenSea(false);

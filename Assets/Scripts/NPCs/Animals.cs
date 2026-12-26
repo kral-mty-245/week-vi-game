@@ -10,7 +10,11 @@ namespace ViceCity
 
         public static readonly List<Animal> All = new List<Animal>();
 
-        public Kind kind;
+        public Kind kind; public int seed; public bool owned; Vector3 goal; float pace; bool carried; float calm;
+        /// <summary>7.7: an adopted animal walks where its owner wants, or rides along.</summary>
+        public void Follow(Vector3 to, float speed7) { goal = to; pace = speed7; }
+        public void Calm() { calm = 0.6f; }
+        public void Ride(Transform car, Vector3 at, bool show) { carried = car != null; transform.SetParent(car, false); transform.localScale = Vector3.one; if (car != null) { transform.localPosition = at; transform.localRotation = Quaternion.identity; } else transform.rotation = Quaternion.identity; Transform b = transform.Find("Body"); if (b != null) b.gameObject.SetActive(show); foreach (Collider c in GetComponentsInChildren<Collider>(true)) c.enabled = !carried; }
         public bool IsDead { get { return dead; } }
         public float LastRunOverTime = -10f;
 
@@ -45,7 +49,7 @@ namespace ViceCity
 
         void Setup(Kind k, Vector3 pos, int seed)
         {
-            kind = k;
+            kind = k; this.seed = seed;
             home = pos;
             destination = pos;
             rng = new System.Random(seed);
@@ -161,18 +165,20 @@ namespace ViceCity
             float dt = Time.deltaTime;
             Vector3 pp = GameManager.I.Player.transform.position;
             float dist = Vector3.Distance(transform.position, pp);
+            if (owned) { if (carried) { Voice(dt, dist); return; } Vector3 o = goal - transform.position; o.y = 0f; bool go = o.magnitude > 1.1f; if (go) Step(o.normalized, pace, dt); Animate(dt, go, pace > 4.5f); Voice(dt, dist); Ground(dt); return; }
             if (dist > 90f) return;   // too far to matter: freeze
 
             stateTimer -= dt;
             fleeTimer -= dt;
 
             // threats: the player up close, or a fast car nearby
+            if (calm > 0f) { calm -= dt; Animate(dt, false, false); return; }   // lets itself be stroked
             bool scared = fleeTimer > 0f;
             Vector3 threat = pp;
             if (!scared)
             {
                 float trigger = kind == Kind.Dog ? 3.2f : kind == Kind.Cat ? 4.5f : 5.5f;
-                if (dist < trigger && (GameManager.I.Player.IsSprinting || GameManager.I.InVehicle || kind != Kind.Dog))
+                if (dist < trigger && (GameManager.I.Player.IsSprinting || GameManager.I.InVehicle || kind == Kind.Pigeon || kind == Kind.Cat && !GameManager.I.Player.StandingStill && dist < 2.2f))
                     Scare(1.8f, pp);
                 else
                 {
@@ -350,7 +356,7 @@ namespace ViceCity
             for (int i = 0; i < Animal.All.Count; i++)
             {
                 Animal a = Animal.All[i];
-                if (a != null && Vector3.Distance(a.transform.position, pos) < 40f) a.OnGunshot(pos);
+                if (a != null && !a.owned && Vector3.Distance(a.transform.position, pos) < 40f) a.OnGunshot(pos);
             }
         }
 
@@ -374,7 +380,7 @@ namespace ViceCity
                 for (int i = Animal.All.Count - 1; i >= 0; i--)
                 {
                     Animal a = Animal.All[i];
-                    if (a != null && Vector3.Distance(a.transform.position, pp) > 170f) Destroy(a.gameObject);
+                    if (a != null && !a.owned && Vector3.Distance(a.transform.position, pp) > 170f) Destroy(a.gameObject);
                 }
                 SpawnOne(false);
                 for (int i = 0; i < gulls.Count; i++)

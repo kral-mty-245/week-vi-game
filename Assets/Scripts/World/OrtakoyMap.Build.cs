@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -7,7 +8,7 @@ namespace ViceCity
     /// <summary>Ortaköy's geometry: everything static is written into a few merged meshes per 260 m chunk and material.</summary>
     public partial class OrtakoyMap
     {
-        class Part { public readonly List<Vector3> v = new List<Vector3>(); public readonly List<Vector3> n = new List<Vector3>(); public readonly List<Vector2> uv = new List<Vector2>(); public readonly List<int> t = new List<int>(); }
+        class Part { public List<Vector3> v = new List<Vector3>(); public List<Vector3> n = new List<Vector3>(); public List<Vector2> uv = new List<Vector2>(); public List<int> t = new List<int>(); public void Free() { v = n = null; uv = null; t = null; } }
         readonly Dictionary<string, Part> parts = new Dictionary<string, Part>();
         readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
         const float Chunk = 260f;
@@ -83,28 +84,70 @@ namespace ViceCity
         void BuildNow()
         {
             if (built) return;
-            float t0 = Time.realtimeSinceStartup;
+            if (building == null) building = Steps();   // a build that was begun behind the loading screen is finished here
+            while (building != null && building.MoveNext()) { }
+            building = null;
+        }
+
+        /// <summary>7.7: behind the loading screen the district is built in small slices, so that the phone keeps breathing. In one piece it froze a Galaxy A32
+        /// at 92 % for so long that Android closed the game.</summary>
+        public static IEnumerator Prepare(System.Action<float, string> progress)
+        {
+            if (I == null) I = new GameObject("OrtakoyMap").AddComponent<OrtakoyMap>();
+            if (I.built) yield break;
+            if (I.building == null) I.building = I.Steps();
+            float slice = GInput.Light ? 0.04f : 0.1f, t = Time.realtimeSinceStartup;
+            while (I.building != null && I.building.MoveNext())
+            {
+                if (Time.realtimeSinceStartup - t < slice) continue;
+                progress(I.stepAt / 30f, "Ortaköy kuruluyor: " + I.stepName); yield return null; t = Time.realtimeSinceStartup;
+            }
+            I.building = null;
+        }
+        IEnumerator building; int stepAt; string stepName = ""; float sliceAt, stepStart;
+        /// <summary>True when the current slice has used its time.</summary>
+        bool Rest { get { if (Time.realtimeSinceStartup - sliceAt < 0.03f) return false; sliceAt = Time.realtimeSinceStartup; return true; } }
+        void Step(string n)
+        {
+            if (stepAt > 0) Debug.Log("[Ortakoy] " + stepName + " " + ((Time.realtimeSinceStartup - stepStart) * 1000f).ToString("0") + " ms, ayrilan " + (UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20) + " MB, mono " + (System.GC.GetTotalMemory(false) >> 20) + " MB");
+            stepName = n; stepAt++; stepStart = sliceAt = Time.realtimeSinceStartup;
+        }
+
+        IEnumerator Steps()
+        {
+            float t0 = Time.realtimeSinceStartup; stepAt = 0; IEnumerator e;
             rnd = new System.Random(1853);   // the year the mosque was started
-            Load(); Landscape(); Graph(); DeckGraph(); TrafficGraph(); Materials(); AirportMaterials(); WinterMaterials();
+            Step("harita"); yield return null; Load(); Step("arazi"); yield return null; Landscape(); Step("sokak ağı"); yield return null; Graph(); DeckGraph(); yield return null; TrafficGraph();
+            Step("boyalar"); yield return null; Materials(); yield return null; AirportMaterials(); WinterMaterials();
             root = new GameObject("Ortakoy").transform;
             root.position = Offset;
-            Terrain(); Roads(); Quay(); Houses(); Schools(); Mosque(); Bridge(); Greenery(); Square(); Parks(); Tesrifatci(); Decks(); FarLand(); Airport();
-            Flush();
-            Boats(); StreetPlates(); Edges(); Roadworks(); ParkProps(); RoadSigns(); AirportStart();
-            Physics.SyncTransforms();
-            foreach (Spot s in spots) AddSpot(s);
+            Step("zemin"); yield return null; e = Terrain(); while (e.MoveNext()) yield return null;
+            Step("yollar"); yield return null; e = Roads(); while (e.MoveNext()) yield return null; Quay();
+            Step("evler"); yield return null; e = Houses(); while (e.MoveNext()) yield return null;
+            Step("okullar"); yield return null; Schools(); Step("cami"); yield return null; Mosque(); Step("köprü"); yield return null; Bridge();
+            Step("ağaçlar"); yield return null; e = Greenery(); while (e.MoveNext()) yield return null;
+            Step("meydan"); yield return null; Square(); Step("parklar"); yield return null; Parks(); yield return null; Tesrifatci(); Step("çevre yolu"); yield return null; Decks(); yield return null; FarLand();
+            Step("havalimanı"); yield return null; Airport();
+            Step("parçalar birleşiyor"); yield return null; e = Flush(); while (e.MoveNext()) yield return null;
+            Step("tekneler"); yield return null; Boats(); StreetPlates(); yield return null; Edges(); Roadworks(); yield return null; ParkProps(); RoadSigns(); yield return null; AirportStart();
+            Physics.SyncTransforms(); Step("dükkanlar"); yield return null;
+            foreach (Spot s in spots) { AddSpot(s); if (Rest) yield return null; }
+            Step("son"); yield return null;
             foreach (Transform t in root.GetComponentsInChildren<Transform>()) if (t.gameObject.layer == 0 && t.name != "Mesh" && t.GetComponent<Renderer>() != null) t.gameObject.layer = CityGenerator.SmallPropLayer;
             built = true;
             Debug.Log("[Ortakoy] built in " + (Time.realtimeSinceStartup - t0).ToString("0.0") + "s houses=" + houses.Count + " roads=" + roads.Count + " nodes=" + nodes.Count + " shops=" + spots.Count + " trees=" + trees.Length + " meshes=" + parts.Count);
-            parts.Clear();
+            parts.Clear(); Step("");
         }
 
         static readonly string[] Floors = { "grass", "pave", "road", "cobble", "walk", "sand", "rubber", "rubber2", "soil", "apFloor", "apron" };
-        void Flush()
+        IEnumerator Flush()
         {
+            int done = 0; long verts = 0, solid = 0;
             foreach (KeyValuePair<string, Part> kv in parts)
             {
                 if (kv.Value.t.Count == 0) continue;
+                if (Rest) yield return null;
+                verts += kv.Value.v.Count; if (kv.Key.Contains("|1|")) solid += kv.Value.t.Count / 3;
                 string[] k = kv.Key.Split('|');
                 Mesh mesh = new Mesh { name = "Ortakoy_" + k[0], indexFormat = kv.Value.v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.SetVertices(kv.Value.v); mesh.SetNormals(kv.Value.n); mesh.SetUVs(0, kv.Value.uv); mesh.SetTriangles(kv.Value.t, 0);
@@ -117,7 +160,11 @@ namespace ViceCity
                 if (k[0] == "grass" || k[0] == "pave" || k[0] == "road" || k[0] == "cobble" || k[0] == "walk" || k[0] == "line" || k[0] == "lamp" || k[0] == "glass" || k[0] == "gold" || k[0] == "plinth" || k[0] == "hill" || k[0] == "iron" || k[0] == "cgAmber" || k[0] == "cgClear" || k[0] == "cgStained") r.shadowCastingMode = ShadowCastingMode.Off;
                 AddCull(r, k[0], new Vector3(float.Parse(k[2]) * Chunk, 0f, 0f));
                 if (k[1] == "1") { MeshFilter mf = g.GetComponent<MeshFilter>(); mf.sharedMesh = null; MeshCollider mc = g.AddComponent<MeshCollider>(); mc.sharedMesh = MeshFactory.Fine(mesh); mf.sharedMesh = mesh; if (System.Array.IndexOf(Floors, k[0]) >= 0) CarContacts.AddGround(mc); }
+                // the building lists are let go one by one, and phones keep only the copy on the graphics chip of what nobody can touch
+                kv.Value.Free(); if (GInput.Mobile && !SmartBoard.On && k[1] != "1") mesh.UploadMeshData(true);
+                if (GInput.Light && ++done % 600 == 0) System.GC.Collect();
             }
+            Debug.Log("[Ortakoy] kose " + verts + " carpisma ucgeni " + solid);
         }
 
         // ---------------------------------------------------------------- materials
@@ -231,11 +278,12 @@ namespace ViceCity
         }
 
         // ---------------------------------------------------------------- ground
-        void Terrain()
+        IEnumerator Terrain()
         {
             for (int j = 0; j < nz - 1; j++) for (int i = 0; i < nx - 1; i++)
             {
                 int c = cls[j * (nx - 1) + i];
+                if (i == 0 && Rest) yield return null;
                 if (c == 2) continue;
                 float x = gx0 + i * st, z = gz0 + j * st;
                 Vector3 a = new Vector3(x, hgt[j * nx + i], z), b = new Vector3(x + st, hgt[j * nx + i + 1], z), d = new Vector3(x + st, hgt[(j + 1) * nx + i + 1], z + st), e = new Vector3(x, hgt[(j + 1) * nx + i], z + st);
@@ -273,11 +321,11 @@ namespace ViceCity
         }
 
         static readonly float[] Lift = { 0.2f, 0.17f, 0.14f, 0.11f, 0.08f, 0.09f };
-        void Roads()
+        IEnumerator Roads()
         {
             foreach (Road r in roads)
             {
-                if (r.hidden) continue;
+                if (r.hidden) continue; if (Rest) yield return null;
                 string mat = r.kind <= 1 ? "road" : r.kind == 2 ? (r.w > 5f && !r.name.StartsWith("Çevirmeci") ? "road" : "cobble") : r.kind == 3 ? "cobble" : "walk";
                 float lift = Lift[r.kind], hw = r.w * 0.5f; int across = Mathf.Max(1, Mathf.CeilToInt(r.w / 2.2f));
                 List<Vector2> pts = new List<Vector2>();
@@ -372,12 +420,12 @@ namespace ViceCity
         }
 
         // ---------------------------------------------------------------- houses
-        void Houses()
+        IEnumerator Houses()
         {
             int id = 0;
             foreach (House h in houses)
             {
-                id++;
+                id++; if (Rest) yield return null;
                 if (h.kind == 1 || h.name == TesrifatciName || IsSchool(h)) continue;
                 if (h.kind == 4) { Kosk(h); continue; }
                 int n = h.p.Length; float lo = 1e9f, hi = -1e9f, sum = 0f; Vector2 cen = Vector2.zero;
@@ -530,10 +578,11 @@ namespace ViceCity
             Part m = M(mat, key, false); float y = R(0f, 6f); if (MaterialLibrary.Fancy && mats[mat].name == "Yaprak") { MaterialLibrary.Crown(rnd, c, new Vector3(r, r * 0.84f, r) * 1.1f, r > 1f ? 34 : 20, m.v, m.n, m.uv, m.t); return; }
             Lathe(m, c, new[] { new Vector2(0f, -r * 0.8f), new Vector2(r * 0.75f, -r * 0.5f), new Vector2(r, 0f), new Vector2(r * 0.72f, r * 0.55f), new Vector2(0f, r * 0.82f) }, 7, y);
         }
-        void Greenery()
+        IEnumerator Greenery()
         {
             foreach (Vector2 t in trees)
             {
+                if (Rest) yield return null;
                 if (Occupied(t, 0.9f)) continue;
                 Vector3 g = On(t, 0f); float s = R(0.8f, 1.3f); int k = rnd.Next(10);
                 if (k == 0)   // cypress
