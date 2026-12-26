@@ -1542,7 +1542,7 @@ namespace ViceCity
 
         public static void BuildVisual(Transform root, VehicleDef def)
         {
-            if (SmallRides.Build(root, def) || Caravan.Build(root, def)) return;
+            if (SmallRides.Build(root, def) || Caravan.Build(root, def) || Tractor.Build(root, def)) return;
             if (NomiCity.BusId(def.id)) { NomiCity.BusLook(root, def.id); return; }
             if (Mods.BuildCar(root, def)) return;
             if (CarBody.TryBuild(root, def) != null) return;   // our own model

@@ -351,6 +351,7 @@ namespace ViceCity
                 V("bicycle", "Sahil Bisikleti", VehicleClass.Bike, 300, 36, 4.2f, 1.5f, 95, 0.5f, 1.05f, 1.75f, new Color(0.1f, 0.6f, 0.85f), 1),
                 V("escooter", "Elektrikli Scooter", VehicleClass.Bike, 600, 28, 4f, 1.7f, 90, 0.5f, 1.05f, 1.2f, new Color(0.2f, 0.85f, 0.4f), 1),
                 V("skate", "Kaykay", VehicleClass.Bike, 120, 27, 4.5f, 1.8f, 80, 0.45f, 1f, 1.1f, new Color(0.85f, 0.25f, 0.5f), 1),
+                V("tractor", "Köy Traktörü", VehicleClass.Truck, 12000, 42, 3.5f, 0.9f, 2600, 2.1f, 2.6f, 3.6f, new Color(0.12f, 0.5f, 0.2f), 1),
                 V("caravan", "Karavan", VehicleClass.Truck, 48000, 120, 5f, 0.8f, 3200, 2.3f, 2.8f, 6.3f, new Color(0.9f, 0.45f, 0.1f), 2),
             };
         }

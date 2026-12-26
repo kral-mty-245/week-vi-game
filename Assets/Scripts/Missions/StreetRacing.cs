@@ -67,12 +67,14 @@ namespace ViceCity
 
         public void Init(Transform raceCanvas)
         {
-            I = this;
+            I = this; DropRaces(); baseRaces = -1;
             canvas = raceCanvas;
             BuildDefs();
             BuildMarkers();
-            BuildHud();
+            if (hudRoot == null) BuildHud();
         }
+        /// <summary>7.7: started in NOMI City: no Los Angeles, so only the window for the races.</summary>
+        public void InitBare(Transform raceCanvas) { if (I == this) return; I = this; canvas = raceCanvas; BuildHud(); }
 
         void BuildDefs()
         {
@@ -185,9 +187,15 @@ namespace ViceCity
                 }
         }
 
-        void BuildMarkers()
+        int baseRaces = -1;
+        public string CurrentId { get { return current != null ? current.id : ""; } }
+        /// <summary>7.7: races of another city, only while the player is there.</summary>
+        public void AddRaces(List<StreetRaceDef> more) { if (baseRaces < 0) baseRaces = Races.Count; int from = Races.Count; Races.AddRange(more); BuildMarkers(from); }
+        public void DropRaces() { if (baseRaces < 0) return; while (Races.Count > baseRaces) { int k = Races.Count - 1; Races.RemoveAt(k); if (k < startMarkers.Count) { if (startMarkers[k] != null) Destroy(startMarkers[k]); startMarkers.RemoveAt(k); } } }
+
+        void BuildMarkers(int from = 0)
         {
-            for (int i = 0; i < Races.Count; i++)
+            for (int i = from; i < Races.Count; i++)
             {
                 StreetRaceDef d = Races[i];
                 GameObject root = new GameObject("RaceStart_" + d.id);
@@ -214,6 +222,7 @@ namespace ViceCity
                 startMarkers.Add(root);
             }
 
+            if (checkpointRoot != null) return;
             checkpointRoot = new GameObject("RaceCheckpoint");
             checkpointRoot.transform.SetParent(transform, false);
             MeshFactory.Cylinder(checkpointRoot.transform, "Ring", new Vector3(0, 0.08f, 0), 6f, 0.08f, MaterialLibrary.Neon(new Color(0.2f, 1f, 0.65f), "race_cp"), 32);
@@ -515,7 +524,7 @@ namespace ViceCity
             }
             checkpointRoot.SetActive(true);
             Vector3 p = current.route[playerIndex];
-            p.y = 0.1f;
+            if (!NomiCity.On) p.y = 0.1f;
             checkpointRoot.transform.position = p;
         }
 

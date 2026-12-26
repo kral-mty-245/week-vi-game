@@ -575,7 +575,7 @@ namespace ViceCity
         {
             On = true; UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName);
             if (!s.isLoaded) { AsyncOperation op = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneName, UnityEngine.SceneManagement.LoadSceneMode.Additive); while (!op.isDone) yield return null; s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); }
-            ChooseLook(); if (Lite) Lighten(); if (SmartBoard.On) SmartBoard.Lighten(); if (GInput.Light) DeviceProfile.Apply(GameSettings.Quality); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Outside(); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); CarModels.Relook();
+            ChooseLook(); if (Lite) Lighten(); if (SmartBoard.On) SmartBoard.Lighten(); if (GInput.Light) DeviceProfile.Apply(GameSettings.Quality); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Outside(); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); NomiPlus.Attach(n); CarModels.Relook();
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
         }
@@ -898,7 +898,7 @@ namespace ViceCity
                     }
                 }
                 if (l.turn != null && crosses[l.to].kind == 2) foreach (Lane e in ring[l.to]) foreach (Mover o in e.cars) if (o != m) { Vector3 d = o.t.position - Offset - pos; float z = Vector3.Dot(d, f), x = Vector3.Cross(f, d).y; if (z > 0.5f && z < 13f && Mathf.Abs(x) < 2.3f) gap = Mathf.Min(gap, z - (m.len + o.len) * 0.5f - 1f); }
-                if ((pos - me).sqrMagnitude < 90f * 90f) { gap = Mathf.Min(gap, Ahead(pos, f, m.len, me)); foreach (Vehicle v in Vehicle.All) if (v != null) gap = Mathf.Min(gap, Ahead(pos, f, m.len, v.transform.position - Offset) - 1.6f); }
+                if ((pos - me).sqrMagnitude < 90f * 90f) { gap = Mathf.Min(gap, Ahead(pos, f, m.len, me)); foreach (Vehicle v in Vehicle.All) if (v != null) gap = Mathf.Min(gap, Ahead(pos, f, m.len, v.transform.position - Offset) - 1.6f); if (NomiPlus.Tram != null) gap = Mathf.Min(gap, Ahead(pos, f, m.len, NomiPlus.Tram.position - Offset) - 3.8f); }
                 if (m.bus != null) gap = Mathf.Min(gap, m.bus.Hold()); Vector3 a1 = Spot3(m, 3f), a2 = Spot3(m, 9f) - a1; float bend = a2.sqrMagnitude > 0.01f ? Mathf.Clamp01(1.12f - (1f - Vector3.Dot(a2.normalized, f)) * 2.4f) : 1f, want = Mathf.Min(m.max * slow * (l.alley ? 0.45f : 1f) * Mathf.Max(0.42f, bend), gap <= 0.3f ? 0f : Mathf.Sqrt(2f * 3.6f * gap));
                 m.v = Mathf.MoveTowards(m.v, want, dt * (want < m.v ? 9f : 2.4f)); m.stuck = m.v < 0.3f ? m.stuck + dt : 0f; m.s += m.v * dt; m.roll += m.v * dt / m.r * Mathf.Rad2Deg;
                 if (m.s >= l.len && i == 0)
@@ -1232,7 +1232,7 @@ namespace ViceCity
             foreach (Road d in roads) foreach (Mover m in d.cars)
             {
                 float gap = m.next == m ? 999f : Mathf.Repeat(m.next.s - m.s, d.len) - (m.len + m.next.len) * 0.5f - 1.4f; Vector3 pos = m.t.position - Offset, f = m.t.forward;
-                if ((pos - me).sqrMagnitude < 90f * 90f) { gap = Mathf.Min(gap, Ahead(pos, f, m.len, me)); foreach (Vehicle v in Vehicle.All) if (v != null) gap = Mathf.Min(gap, Ahead(pos, f, m.len, v.transform.position - Offset) - 1.6f); }
+                if ((pos - me).sqrMagnitude < 90f * 90f) { gap = Mathf.Min(gap, Ahead(pos, f, m.len, me)); foreach (Vehicle v in Vehicle.All) if (v != null) gap = Mathf.Min(gap, Ahead(pos, f, m.len, v.transform.position - Offset) - 1.6f); if (NomiPlus.Tram != null) gap = Mathf.Min(gap, Ahead(pos, f, m.len, NomiPlus.Tram.position - Offset) - 3.8f); }
                 int h = m.hint; Vector3 a1 = Along(d, m.s + 4f, ref h), a2 = Along(d, m.s + 11f, ref h) - a1; float bend = a2.sqrMagnitude > 0.01f ? Mathf.Clamp01(1.12f - (1f - Vector3.Dot(a2.normalized, f)) * 2.6f) : 1f, want = Mathf.Min(m.max * slow * Mathf.Max(0.42f, bend), gap <= 0.3f ? 0f : Mathf.Sqrt(2f * 3.6f * gap));
                 m.v = Mathf.MoveTowards(m.v, want, dt * (want < m.v ? 9f : 2.4f)); m.s = Mathf.Repeat(m.s + m.v * dt, d.len); m.roll += m.v * dt / m.r * Mathf.Rad2Deg; float hw = m.len * 0.32f; int h0 = m.hint; Vector3 back = Along(d, Mathf.Max(0f, m.s - hw), ref h0); m.hint = h0; Vector3 front = Along(d, Mathf.Min(d.len, m.s + hw), ref h0), dir = front - back; if (dir.sqrMagnitude < 0.01f) dir = f;
                 m.t.SetPositionAndRotation(Offset + (front + back) * 0.5f, Quaternion.LookRotation(dir)); if ((pos - me).sqrMagnitude < 90f * 90f) for (int i = 0; i < m.wheels.Length; i++) m.wheels[i].localRotation = Quaternion.AngleAxis(m.roll, Vector3.right) * m.rest[i];

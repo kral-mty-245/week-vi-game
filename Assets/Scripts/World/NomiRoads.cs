@@ -54,7 +54,7 @@ namespace ViceCity
         static void Extend(Ag g)
         {
             cityRoads = g.yol.Length; TextAsset t = Resources.Load<TextAsset>("NomiSehir/ek"); if (t == null) return; Ag e = JsonUtility.FromJson<Ag>(t.text); List<Dug> d = new List<Dug>(g.dugum); d.AddRange(e.dugum); g.dugum = d.ToArray(); List<Sok> s = new List<Sok>(g.yol); s.AddRange(e.yol); g.yol = s.ToArray();
-            busy7 = new HashSet<long>(); foreach (Sok r in e.yol) for (int i = 0; i + 1 < r.p.Length; i += 2) Take(r.p[i], r.p[i + 1], r.w + 6.5f);
+            busy7 = new HashSet<long>(); foreach (Sok r in e.yol) for (int i = 0; i + 1 < r.p.Length; i += 2) Take(r.p[i], r.p[i + 1], r.w + 6.5f); roads7 = new HashSet<long>(busy7);
         }
         static long Key7(float x, float y) { return (long)Mathf.FloorToInt(x / 4f) * 100000L + Mathf.FloorToInt(y / 4f); }
         static void Take(float x, float y, float r) { for (float a = -r; a <= r; a += 3.5f) for (float b = -r; b <= r; b += 3.5f) if (a * a + b * b <= r * r) busy7.Add(Key7(x + a, y + b)); }
@@ -80,6 +80,7 @@ namespace ViceCity
             Transform d = I != null ? I.transform.Find("Depo") : null, t = d != null ? d.Find(n) : null; if (t == null) return null; GameObject g = Instantiate(t.gameObject, parent); g.name = n; g.SetActive(true); g.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f)); g.transform.localScale = Vector3.one * s; return g;
         }
         public static Vector3 W(float x, float y, float h = 0f) { return Offset + new Vector3(-x, h, -y); }
+        public static bool NewRoad(Vector2 m) { return OnNewRoad(m.x, m.y); }
         public static Vector2 M(Vector3 w) { w -= Offset; return new Vector2(-w.x, -w.z); }
 
         static float[] Lift7(Sok s, float grade)
