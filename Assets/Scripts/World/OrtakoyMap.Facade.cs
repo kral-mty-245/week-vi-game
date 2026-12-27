@@ -24,6 +24,7 @@ namespace ViceCity
         public class HouseDoor { public Vector3 p, n; public int hid, floors; }
         public readonly List<HouseDoor> HouseDoors = new List<HouseDoor>();
 
+        int asked, shed, noWay;
         bool HasShop(House h)
         {
             Vector2 lo = h.p[0], up = h.p[0]; foreach (Vector2 q in h.p) { lo = Vector2.Min(lo, q); up = Vector2.Max(up, q); }
@@ -34,16 +35,16 @@ namespace ViceCity
         /// <summary>One real street door for a house, on its best front: step, frame, canopy, lamp and bells.</summary>
         void Entrance(House h, int id, Vector3 c)
         {
-            if (Area(new List<Vector2>(h.p)) < 24f) return; int n = h.p.Length; List<KeyValuePair<float, int>> way = new List<KeyValuePair<float, int>>();
-            for (int i = 0; i < n; i++) { float len = (h.p[(i + 1) % n] - h.p[i]).magnitude; if (len < 2.2f) continue; way.Add(new KeyValuePair<float, int>(((h.mask & (1 << Mathf.Min(i, 30))) != 0 ? 1000f : 0f) + Mathf.Min(len, 14f), i)); }
+            asked++; if (Area(new List<Vector2>(h.p)) < 24f) { shed++; return; } int n = h.p.Length; List<KeyValuePair<float, int>> way = new List<KeyValuePair<float, int>>();
+            for (int i = 0; i < n; i++) { float len = (h.p[(i + 1) % n] - h.p[i]).magnitude; if (len < 1.9f) continue; way.Add(new KeyValuePair<float, int>(((h.mask & (1 << Mathf.Min(i, 30))) != 0 ? 1000f : 0f) + Mathf.Min(len, 14f), i)); }
             way.Sort((x, y) => y.Key.CompareTo(x.Key));
-            for (int pass = 0; pass < 2; pass++) foreach (KeyValuePair<float, int> w in way)
+            for (int pass = 0; pass < 3; pass++) foreach (KeyValuePair<float, int> w in way)
             {
                 Vector2 a = h.p[w.Value], b = h.p[(w.Value + 1) % n]; float len = (b - a).magnitude; Vector2 d = (b - a) / len, o = new Vector2(d.y, -d.x); int bays = Mathf.Max(1, Mathf.RoundToInt(len / 3.2f));
                 for (int k = 0; k < bays; k++)
                 {
-                    int kk = (bays / 2 + (k % 2 == 0 ? k / 2 : -(k + 1) / 2) + bays) % bays; Vector2 m = a + d * ((kk + 0.5f) * len / bays), q = m + o * 1.15f;
-                    if (spots.Exists(s => (s.p - m).sqrMagnitude < (s.w * 0.5f + 1.2f) * (s.w * 0.5f + 1.2f)) || pass == 0 && OnCarriageway(q, 0f) || InHouse(q) || InHouse(m + o * 0.5f) || Mathf.Abs(Land(q.x, q.y) - Land(m.x, m.y)) > 1f) continue;
+                    int kk = (bays / 2 + (k % 2 == 0 ? k / 2 : -(k + 1) / 2) + bays) % bays; Vector2 m = a + d * ((kk + 0.5f) * len / bays), q = m + o * (pass == 2 ? 0.75f : 1.15f);   // the last round takes the narrowest alley and the steepest slope
+                    if (spots.Exists(s => (s.p - m).sqrMagnitude < (s.w * 0.5f + 1.2f) * (s.w * 0.5f + 1.2f)) || pass == 0 && OnCarriageway(q, 0f) || InHouse(q) || InHouse(m + o * 0.5f) || Mathf.Abs(Land(q.x, q.y) - Land(m.x, m.y)) > (pass == 2 ? 3f : 1f)) continue;
                     float gy = Land(m.x + o.x * 0.5f, m.y + o.y * 0.5f) + 0.04f; Vector3 on = V(o, 0f), dv = V(d, 0f), u = Vector3.up; string leaf = new[] { "iron", "oldwood", "blue", "brown", "green" }[id % 5];
                     if (Slim) { Vector3 f = V(m + o * 0.06f, gy); Quad(M("white", c, false), f - dv * 0.85f, f + dv * 0.85f, f + dv * 0.85f + u * 2.6f, f - dv * 0.85f + u * 2.6f, Vector2.zero, Vector2.one, on); f += on * 0.03f; Quad(M(leaf, c, false), f - dv * 0.62f, f + dv * 0.62f, f + dv * 0.62f + u * 2.3f, f - dv * 0.62f + u * 2.3f, Vector2.zero, Vector2.one, on); }
                     else
@@ -56,6 +57,7 @@ namespace ViceCity
                     HouseDoors.Add(new HouseDoor { p = V(q, Land(q.x, q.y) + 0.1f), n = on, hid = id, floors = h.floors }); return;
                 }
             }
+            noWay++;
         }
 
         static bool Painted(string wall) { return wall.Length == 5 && wall.StartsWith("wall") && char.IsDigit(wall[4]); }
@@ -223,7 +225,7 @@ namespace ViceCity
             foreach (Balcony b in balconies) if (!keep.Exists(k => (k.floor - b.floor).sqrMagnitude < 24f * 24f)) keep.Add(b);
             balconies.Clear(); balconies.AddRange(keep); Dictionary<int, HouseDoor> of = new Dictionary<int, HouseDoor>(); foreach (HouseDoor d in HouseDoors) of[d.hid] = d;
             foreach (Balcony b in balconies) { HouseDoor d; b.doorOut = b.outward; if (of.TryGetValue(b.hid, out d)) { b.door = d.p; b.doorOut = d.n; b.floors = d.floors; } }
-            Debug.Log("[Ortakoy] open rooms=" + openRooms + " aunties=" + balconies.Count + " kapi=" + HouseDoors.Count);
+            Debug.Log("[Ortakoy] open rooms=" + openRooms + " aunties=" + balconies.Count + " kapi=" + HouseDoors.Count + " istenen=" + asked + " kulube=" + shed + " yer yok=" + noWay);
         }
     }
 }

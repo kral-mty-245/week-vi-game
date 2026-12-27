@@ -385,7 +385,7 @@ namespace ViceCity
     public partial class CityPlus
     {
         struct HomeDoor { public Vector3 p, n; public int id, floors; }
-        readonly Dictionary<long, List<HomeDoor>> homeDoors = new Dictionary<long, List<HomeDoor>>(); int doors; static readonly Vector3 LobbyAt = new Vector3(3400f, 0f, 3500f);
+        readonly Dictionary<long, List<HomeDoor>> homeDoors = new Dictionary<long, List<HomeDoor>>(); int doors; Vector3 LobbyAt = new Vector3(3600f, 0f, 3500f);   // each kind of house has its own place, so online players in different houses do not meet inside a wall
         ApartmentHouse lobby; int lobbyLook = -1, lobbySeed; Vector3 from; float fromYaw; int house; readonly HashSet<int> rung = new HashSet<int>(); bool eyes; float bellAt = -1f; int bellDoor; Man neighbour; int neighbourFloor = -1;
         // an auntie who expects us
         string guestOf; int guestFlat = -1; Action guestRing; Vector3 guestSpot; float guestYaw;
@@ -422,7 +422,7 @@ namespace ViceCity
         public void EnterLobby(Vector3 back, float yaw, int id, int floors, int look = -1)
         {
             if (G.Wanted > 1 && guestOf == null) { G.Notify("Kapıcı kapıyı açmıyor: polis peşinde!", UITheme.Bad); return; }
-            int k = look >= 0 ? look : LookFor(id, floors, place); if (lobby == null || lobbyLook != k || lobbySeed != id) { float t = Time.realtimeSinceStartup; if (lobby != null) Destroy(lobby.gameObject); lobbyLook = k; lobbySeed = id; lobby = ApartmentHouse.Create(LobbyAt, k, id); neighbour = null; neighbourFloor = -1; Debug.Log("[Apartman] " + lobby.Style.name + " kat " + lobby.Floors + " daire " + lobby.flats.Count + " " + ((Time.realtimeSinceStartup - t) * 1000f).ToString("0") + " ms"); }
+            int k = look >= 0 ? look : LookFor(id, floors, place); LobbyAt = new Vector3(3600f + k * 60f, 0f, 3500f); if (lobby == null || lobbyLook != k || lobbySeed != id) { float t = Time.realtimeSinceStartup; if (lobby != null) Destroy(lobby.gameObject); lobbyLook = k; lobbySeed = id; lobby = ApartmentHouse.Create(LobbyAt, k, id); neighbour = null; neighbourFloor = -1; Debug.Log("[Apartman] " + lobby.Style.name + " kat " + lobby.Floors + " daire " + lobby.flats.Count + " " + ((Time.realtimeSinceStartup - t) * 1000f).ToString("0") + " ms"); }
             lobby.gameObject.SetActive(true); lobby.Near(0f); if (lobby.lift != null) lobby.lift.Set(0); house = id; from = back; fromYaw = yaw; rung.Clear(); bellAt = -1f; guestFlat = -1; InteriorManager.I.BeginExternal(back, LobbyTick); Pl.Teleport(LobbyAt + new Vector3(0f, 0.08f, 1.3f), 0f); Eyes(true); Sound(Sfx.Door);
             if (guestOf != null) { for (int i = 0; i < lobby.flats.Count && guestFlat < 0; i++) if (lobby.flats[i].floor == Mathf.Min(2, lobby.Floors - 1)) guestFlat = i; ApartmentHouse.Flat f = lobby.flats[guestFlat]; G.Notify(guestOf + "  ·  " + f.floor + ". kat, daire " + (f.floor * 10 + f.no), UITheme.Cyan); }
             else G.Notify(lobby.Style.name + "  ·  " + (lobby.Floors - 1) + " kat" + (lobby.lift != null ? "  ·  asansörlü" : ""), UITheme.Cyan);
