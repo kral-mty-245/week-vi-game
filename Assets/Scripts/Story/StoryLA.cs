@@ -158,20 +158,20 @@ namespace ViceCity
             AtHomeIfFar(); HomeCar(); G.DayNight.SetTime(23.2f);
             Chat(Nomi, "Müzede bir heykelcik var. Zengin bir adam özel koleksiyonundan ödünç vermiş: Viktor Karan.", Kaan, "Liman patronu Karan mı?", Nomi, "O. Adamdan çalmak günah sayılmaz.", Kaan, "Günah sayılmaz ama mezar sayılır.", Nomi, "Korktun mu?", Kaan, "Hesaplıyorum. Korkmak başka.");
             yield return Reach(d, 34f, "Müzeye git", "MÜZE");
-            if (G.InVehicle) yield return GetOut("Arabadan in, sessizce yaklaş");
-            Guard(d - Fwd(yaw) * 5f - Right(yaw) * 11f, d - Fwd(yaw) * 5f + Right(yaw) * 2f); Guard(d - Fwd(yaw) * 9f + Right(yaw) * 12f, d - Fwd(yaw) * 9f - Right(yaw) * 5f);
-            Mate.Free(); Mate.At(Land(At - Fwd(yaw) * 2f), yaw);
-            yield return Sneak(Use(Land(d - Fwd(yaw) * 0.4f), "[E]  basılı tut: kilidi aç", "Gardiyanlara görünmeden kapının kilidini aç", 3.5f, 2.6f, "KAPI"));
-            foreach (StoryWatcher w in watchers) if (w != null) { actors.Remove(w.a); w.a.Remove(); }
-            watchers.Clear();
-            yield return FadeOut(0.4f);
-            WalkIns.I.Enter(s); Vector3 b = WalkIns.I.Floor;
-            GameObject art = Painting(b + new Vector3(0f, 1.75f, 6.2f), 180f);
+            if (G.InVehicle) yield return GetOut("Arabadan in");
+            // 7.9: the museum is open tonight, so there is no lock to pick; the guards stand inside, where the things to steal are
+            Chat(Nomi, "Bu gece sergi gecesi, kapı herkese açık. Kilitle uğraşmak yok.", Kaan, "Gardiyanlar?", Nomi, "Üç tane. Hepsi içeride, eserlerin başında geziyor.");
+            Text("Müzenin kapısından içeri gir"); Goal(d, "KAPI", false); float in0 = Time.time;
+            while (!(WalkIns.I != null && WalkIns.I.Entered && WalkIns.I.Current == s)) { if (auto && Time.time - in0 > 2f) WalkIns.I.Enter(s); else if (!InteriorManager.I.Inside) Lead(d, 1.2f); yield return null; }
+            HideGoal(); Mate.Free(); yield return FadeOut(0.3f); Vector3 b = WalkIns.I.Floor;
+            GameObject art = Painting(b + new Vector3(-3.4f, 1.75f, 6.2f), 180f);
             yield return Scene(MuzeFilm(b, art)); Mate.Follow();
-            yield return Use(Land(b + new Vector3(2.2f, 0.4f, 5f)), "[E]  basılı tut: heykelciği al", "Karan'ın heykelciğini al", 2.5f, 2.6f, "HEYKEL");
-            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Siren, 0.7f);
-            yield return Talk(Kaan, "Alarm! Tablo yerinde kalsın, koş!");
-            Text("Müzeden çık"); float t0 = Time.time;
+            Guard(b + new Vector3(-8.6f, 0.05f, 12.6f), b + new Vector3(8.6f, 0.05f, 12.6f)); Guard(b + new Vector3(8.8f, 0.05f, 7.6f), b + new Vector3(0.5f, 0.05f, 7.6f)); Guard(b + new Vector3(-9.2f, 0.05f, 7.4f), b + new Vector3(-9.2f, 0.05f, 15.6f)); foreach (StoryWatcher w in watchers) { w.range = 5.6f; w.eye = 0.95f; }
+            yield return Quiet(() => Use(Land(b + new Vector3(0f, 0.4f, 14.4f)), "[E]  basılı tut: heykelciği al", "Gardiyanlara görünmeden Karan'ın heykelciğini al", 2.2f, 2.3f, "HEYKEL"), b + new Vector3(0f, 0.1f, 2.2f), 0f, "Hop! Orası şeritle kapalı. Girişte bekleyin, serginin sırası gelecek.");
+            if (statue != null) statue.SetActive(false); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Siren, 0.7f);
+            foreach (StoryWatcher w in watchers) if (w != null) { w.a.Go(At, 3.2f); Destroy(w); } watchers.Clear(); Subtitles.Say("Gardiyan", "Heykelcik! Kapıları tutun!", CFoe, 3f);
+            Text("Müzeden çık, kapıya koş"); yield return Talk(Kaan, "Alarm! Tablo yerinde kalsın, koş!");
+            float t0 = Time.time;
             while (InteriorManager.I.Inside) { if (auto && Time.time - t0 > 1f) InteriorManager.I.ForceLeave(); yield return null; }
             yield return Evade(3);
             yield return Reach(HomeDoor, 10f, "Eve dön", "EV");
@@ -193,14 +193,15 @@ namespace ViceCity
             for (int s = -1; s <= 1; s += 2) MeshFactory.Box(t, "Leg", new Vector3(s * 0.8f, -1.25f, 0.1f), new Vector3(0.07f, 1f, 0.07f), MaterialLibrary.Wood, false);
             t.rotation = Quaternion.Euler(0f, yaw + 180f, 0f); return g;
         }
+        GameObject statue;
         IEnumerator MuzeFilm(Vector3 b, GameObject art)
         {
             Nomi.At(b + new Vector3(-0.3f, 0.1f, 2.6f), 0f); Kaan.At(b + new Vector3(1.5f, 0.1f, 1.8f), 0f);
-            Box(b + new Vector3(2.2f, 0.5f, 5f), new Vector3(0.6f, 1f, 0.6f), new Color(0.85f, 0.85f, 0.88f), 0f); Box(b + new Vector3(2.2f, 1.2f, 5f), new Vector3(0.18f, 0.4f, 0.18f), new Color(1f, 0.8f, 0.25f), 30f, false, true);
+            Box(b + new Vector3(0f, 0.5f, 14.4f), new Vector3(0.6f, 1f, 0.6f), new Color(0.85f, 0.85f, 0.88f), 0f); statue = Box(b + new Vector3(0f, 1.2f, 14.4f), new Vector3(0.18f, 0.4f, 0.18f), new Color(1f, 0.8f, 0.25f), 30f, false, true);
             FadeIn(); Vector3 p = art.transform.position;
             StoryCam.Set(() => Nomi.Pos + new Vector3(0.9f, 1.75f, -2f), () => p + Vector3.down * 0.15f, 46f, 0.7f);
             yield return 1.6f;
-            yield return Say(Kaan, "~Heykelcik şurada. Nomi? Nomi, duydun mu?");
+            yield return Say(Kaan, "~Heykelcik en arkada, gardiyanların ortasında. Nomi? Nomi, duydun mu?");
             StoryCam.Move(p + new Vector3(0.5f, -0.1f, -2.2f), p + new Vector3(0.15f, 0f, -1.5f), () => p, 5f, 48f, 0.4f);
             yield return Say(Nomi, "~Şuna bak...");
             yield return 1.4f;

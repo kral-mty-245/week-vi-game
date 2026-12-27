@@ -493,7 +493,7 @@ namespace ViceCity
 
         public void SetPrompt(string text)
         {
-            if (promptPanel == null) return;
+            if (promptPanel == null) return; if (StoryGuide.Asking) text = "";
             promptPanel.SetActive(!string.IsNullOrEmpty(text));
             promptText.text = PadSupport.Label(text ?? "");
         }

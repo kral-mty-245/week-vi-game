@@ -79,6 +79,7 @@ namespace ViceCity
             if (!on) return;
             I = new GameObject("StoryMode").AddComponent<StoryMode>();
             if (save != null && save.storyIds != null) foreach (string s in save.storyIds) I.done.Add(s);
+            if (I.done.Contains("kacis")) { I.done.Add("araba"); I.done.Add("konteyner"); }   // 7.9: missions that came later do not call an older game back to Los Angeles
             I.finished = save != null && save.storyDone;
         }
 
@@ -182,6 +183,8 @@ namespace ViceCity
         public static StoryMission Find(string id) { foreach (StoryMission m in Missions) if (m.id == id) return m; return null; }
 
         /// <summary>The next mission of the main line.</summary>
+        public static bool Doing(string id) { return I != null && I.cur != null && I.cur.id == id; }
+        public static bool Did(string id) { return I != null && I.done.Contains(id); }
         public StoryMission NextMain { get { foreach (StoryMission m in Missions) if (m.kind != "YAN" && !done.Contains(m.id)) return m; return null; } }
         bool Open(StoryMission m)
         {

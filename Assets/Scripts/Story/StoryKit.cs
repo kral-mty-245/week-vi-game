@@ -170,11 +170,19 @@ namespace ViceCity
             bool ok = false;
             Interactions.Spot s = Interactions.Add(p, () => prompt, () => ok = true, hold, radius); spots.Add(s);
             float autoAt = Time.time + 2.5f;
-            while (!ok) { if (auto && Time.time > autoAt) { Pl.ForceExitVehicle(); Pl.Teleport(p + Vector3.up * 0.1f, 0f); ok = true; } yield return null; }
+            while (!ok) { if (auto && Time.time > autoAt) { Pl.ForceExitVehicle(); Pl.Teleport(p + Vector3.up * 0.1f, 0f); ok = true; } Lead(p, radius); yield return null; }
             Interactions.Spots.Remove(s); spots.Remove(s); G.Hud.SetPrompt("");
             HideGoal(); Waypoint.Clear();
         }
 
+        /// <summary>Tests: the player goes near the goal of the moment.</summary>
+        public void QaNear(float d) { if (goalOn) { Pl.ForceExitVehicle(); Vector3 p = goalPos + (At - goalPos).normalized * d; Pl.Teleport(p + Vector3.up * 0.15f, YawTo(p, goalPos)); if (CameraRig.Instance != null) CameraRig.Instance.Yaw = YawTo(p, goalPos); } Debug.Log("[Senaryo] hedef " + goalOn + " " + goalPos); }
+        /// <summary>Close to a spot but not at it: says what to do first.</summary>
+        void Lead(Vector3 p, float radius)
+        {
+            float d = FlatDist(At, p); if (scene || d > 16f || Mathf.Abs(At.y - p.y) > 3.5f) return;
+            if (G.InVehicle) { if (G.CanControl) StoryGuide.Tell("ARAÇTAN İN", "Sonra sarı işaretin yanına yürü"); } else if (d > radius) StoryGuide.Tell("SARI İŞARETE YÜRÜ", "Yanına gelince ne yapacağın yazacak  ·  " + Mathf.CeilToInt(d - radius) + " m");
+        }
         /// <summary>Several spots in any order.</summary>
         IEnumerator UseAll(List<Vector3> ps, string prompt, string text, float hold, Action<int> on = null, string label = "HEDEF", float radius = 2.4f)
         {
@@ -193,7 +201,7 @@ namespace ViceCity
                     else { held = GInput.GetKey(KeyCode.E) || auto ? held + Time.deltaTime : Mathf.Max(0f, held - Time.deltaTime * 2f); take = held >= hold; }
                 }
                 else held = 0f;
-                G.Hud.SetPrompt(near ? prompt + (held > 0f ? "   %" + Mathf.FloorToInt(Mathf.Clamp01(held / hold) * 100f) : "") : "");
+                if (near) StoryGuide.Show(prompt, hold > 0f ? held / hold : -1f); else { G.Hud.SetPrompt(""); if (n >= 0) Lead(ps[n], radius); }
                 if (take) { got[n] = true; left--; held = 0f; if (on != null) on(n); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Pickup, 0.6f); }
                 else if (auto && !near && Time.time > autoAt) { autoAt = Time.time + 1f; Pl.ForceExitVehicle(); Pl.Teleport(ps[n] + Vector3.up * 0.1f, 0f); }
                 yield return null;

@@ -764,7 +764,18 @@ namespace ViceCity
         {
             GameManager g = GameManager.I; if (g == null || g.Player == null) return;
             if (g.OnlineMode) { AddInfo("Garaj şimdilik yalnızca tek kişilik oyunda."); return; }
-            if (StoryMode.On) { AddInfo("Garaj serbest oyunda. Hikâyede arabaları bölümler verir."); return; }
+            if (StoryMode.InMission) { AddInfo("Görev sürüyor. Garajın görevden sonra açılır."); return; }
+            if (StoryMode.On && !StoryMode.Did("araba")) { AddInfo("Kendi arabanı <color=#FFFFFF>Kendi Araban</color> görevinde alacaksın. Sonra garajın burada açılır."); return; }
+            ContainerGarage kg = ContainerGarage.I;
+            if (kg != null && !NomiCity.On)
+            {
+                if (ContainerGarage.Owned)
+                {
+                    AddInfo("<color=#FFFFFF>" + ContainerGarage.Now.name + "</color>\nİçinde " + ContainerGarage.CarsIn + " / " + ContainerGarage.Now.cars + " araba. Kendi arabanla kapısına yanaş, içeri sok.");
+                    if (kg.Standing) AddAction("KONTEYNERİMİ HARİTADA GÖSTER", () => { Waypoint.Set(kg.Front); Close(); }, UITheme.Cyan); AddAction("KONTEYNERİ BURAYA GETİR", () => { if (kg.MoveHere()) Close(); }, UITheme.Violet);
+                }
+                else if (!StoryMode.On || StoryMode.Did("konteyner")) { AddInfo("Konteyner garaj: evinin önüne konur, içine arabanı ve eşyanı koyarsın."); for (int i = 1; i <= ContainerGarage.Sizes.Length; i++) { int q = i; ContainerGarage.Size z = ContainerGarage.Sizes[i - 1]; AddAction(z.name + "  ·  " + UIFactory.Money(z.price), () => { if (kg.BuyByPhone(q)) Close(); else Rebuild(); }, UITheme.Good); } }
+            }
             Vehicle now = g.Player.CurrentVehicle;
             if (now != null)
             {
@@ -781,7 +792,7 @@ namespace ViceCity
                 Color pc; if (!ColorUtility.TryParseHtmlString("#" + c.paint, out pc)) pc = d.color;
                 Image dot = UIFactory.Img(row, "Paint", UIFactory.Circle, pc); Pin(dot.rectTransform, new Vector2(0, 1), new Vector2(26, -26), new Vector2(24, 24));
                 Text name = UIFactory.Label(row, "Name", d.name, 16, UITheme.White, TextAnchor.UpperLeft, UITheme.Display); SetRect(name.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(48, -38), new Vector2(-10, -12));
-                bool mine = now != null && c.live == now; string st = c.wrecked ? "<color=#FF4A5C>hurda</color>" : mine ? "<color=#4EE38E>içindesin</color>" : c.live != null ? "sokakta, " + Mathf.RoundToInt((c.live.transform.position - g.Player.transform.position).magnitude) + " m" : "garajda";
+                bool mine = now != null && c.live == now; string st = c.wrecked ? "<color=#FF4A5C>hurda</color>" : mine ? "<color=#4EE38E>içindesin</color>" : c.box > 0 ? "konteynerde" : c.live != null ? "sokakta, " + Mathf.RoundToInt((c.live.transform.position - g.Player.transform.position).magnitude) + " m" : "garajda";
                 Text desc = UIFactory.Label(row, "Desc", st + "   ·   motor +%" + Mathf.RoundToInt((c.tune - 1f) * 100f) + (c.neon.Length > 0 ? "   ·   neon" : ""), 12, UITheme.Muted, TextAnchor.UpperLeft); SetRect(desc.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(48, -60), new Vector2(-10, -40));
                 Button a = UIFactory.Button(row, "Call", c.wrecked ? "YENİLE  " + UIFactory.Money(Garage.FixPrice(c)) : "ÇAĞIR", () => { if (k.wrecked) { Garage.Fix(k); Rebuild(); } else if (Garage.Call(k)) Close(); else Rebuild(); }, c.wrecked ? UITheme.Amber : UITheme.Cyan, 14); SetRect(a.GetComponent<RectTransform>(), new Vector2(0.04f, 0.08f), new Vector2(0.56f, 0.44f), Vector2.zero, Vector2.zero);
                 bool sure = sellAsk == k; Button b = UIFactory.Button(row, "Sell", sure ? "EMİN MİSİN?" : "SAT  " + UIFactory.Money(Garage.SellPrice(c)), () => { if (sellAsk != k) sellAsk = k; else { sellAsk = null; Garage.Sell(k); } Rebuild(); }, sure ? UITheme.Bad : UITheme.Violet, 14); SetRect(b.GetComponent<RectTransform>(), new Vector2(0.58f, 0.08f), new Vector2(0.96f, 0.44f), Vector2.zero, Vector2.zero);

@@ -287,7 +287,7 @@ namespace ViceCity
 
         // ------------------------------------------------------------------ materials
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>(); static readonly Dictionary<Material, float> tiles = new Dictionary<Material, float>();
-        static float Tile(Material m) { float t; return tiles.TryGetValue(m, out t) ? t : 1f; }
+        public static float Tile(Material m) { float t; return tiles.TryGetValue(m, out t) ? t : 1f; }
         static Color C(float r, float g, float b) { return new Color(r, g, b); }
         static Material Tex(string n, float metres, float smooth, Func<int, int, Color> f)
         {

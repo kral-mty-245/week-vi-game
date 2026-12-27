@@ -12,7 +12,7 @@ namespace ViceCity
         public float tune = 1f, health = 1f, paid;
         public bool wrecked, outside, drift;
         public int rim, film, wing, pipe, spare = 1; public string plate = ""; public float dirt, snow, scratch, fuel = 1f;   // 7.7: workshop
-        public int map; public float x, y, z, yaw;
+        public int map, box; public float x, y, z, yaw;   // box: its place in the container garage (0 = not in it)
         [NonSerialized] public Vehicle live;
         public VehicleDef Def { get { return GameData.Vehicle(id); } }
     }
@@ -80,7 +80,13 @@ namespace ViceCity
             G.Notify(v.def.name + " hurda oldu. Telefondaki GARAJIM'dan yenisini iste.", UITheme.Amber);
         }
 
-        static Vehicle Make(OwnedCar c, Vector3 at, float yaw)
+        /// <summary>7.9: into the container garage.</summary>
+        public static void Stash(OwnedCar c, int slot)
+        {
+            Vehicle v = c.live; Note(c); c.outside = false; c.box = slot; c.live = null; if (Vehicle.LastPlayerCar == v) Vehicle.LastPlayerCar = null; if (v != null) UnityEngine.Object.Destroy(v.gameObject);
+        }
+
+        public static Vehicle Make(OwnedCar c, Vector3 at, float yaw)
         {
             Vehicle v = VehicleFactory.Spawn(c.id, at, yaw, true, false); if (v == null) return null;
             v.claimed = true; v.tune = c.tune; Color p = FromHex(c.paint), n = FromHex(c.neon); if (p.a > 0f) v.Repaint(p); if (n.a > 0f) v.SetNeon(n);
@@ -99,7 +105,7 @@ namespace ViceCity
             if (!StreetSpot.Find(me, 9f, 60f, true, out at, out yaw)) { G.Notify("Buraya araba yolu yok. Bir caddeye yaklaş.", UITheme.Bad); return false; }
             float fee = CallPrice; if (fee > 0f && !G.SpendMoney(fee)) { G.Notify("Paran yetmiyor.", UITheme.Bad); return false; }
             if (c.live != null) { Note(c); UnityEngine.Object.Destroy(c.live.gameObject); }
-            Vehicle v = Make(c, at + Vector3.up * 0.35f, yaw); if (v == null) return false;
+            c.box = 0; Vehicle v = Make(c, at + Vector3.up * 0.35f, yaw); if (v == null) return false;
             Vehicle.LastPlayerCar = v; Waypoint.Set(at);
             G.Notify("Vale arabanı getirdi: " + v.def.name + ", " + Mathf.RoundToInt((at - me).magnitude) + " m ötede.", UITheme.Good);
             if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Horn, at, 0.7f);

@@ -173,14 +173,14 @@ namespace ViceCity
                 if (near && G.CanControl)
                 {
                     bool on = GInput.GetKey(KeyCode.E) || auto;
-                    G.Hud.SetPrompt("[E]  basılı tut: del   %" + Mathf.FloorToInt(p / Need * 100f));
+                    StoryGuide.Show("[E]  basılı tut: kasayı del", p / Need);
                     if (on)
                     {
                         p += Time.deltaTime * (auto ? 4f : 1f); spark -= Time.deltaTime;
                         if (spark < 0f) { spark = 0.22f; VFX.Impact(B(0.6f, 10.6f, 1.3f), Vector3.back, new Color(1f, 0.75f, 0.3f)); if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.MetalPing, at, 0.5f, UnityEngine.Random.Range(0.5f, 0.7f)); if (CameraRig.Instance != null) CameraRig.Instance.Shake(0.05f); }
                     }
                 }
-                else G.Hud.SetPrompt("");
+                else { G.Hud.SetPrompt(""); Lead(at, 2.2f); }
                 if (wave == 0 && p > Need * 0.3f || wave == 1 && p > Need * 0.68f)
                 {
                     wave++;

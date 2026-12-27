@@ -39,7 +39,16 @@ namespace ViceCity
             if (def == null) return 1;
             if (def.cls == VehicleClass.Bike && !def.boat) return 2;
             if (IsYacht(def)) return 5;   // captain + 4 who can walk around on board
+            CarModels.Data d = CarModels.For(def.id); if (d != null && d.Has("surucu") && d.Has("kisi") && !def.boat) return Mathf.Clamp((int)d.F("kisi", 4f), 2, 4);   // only real seats: nobody hangs behind a two-seater
             return 4;
+        }
+
+        CarBody carBody; public CarBody CarBody { get { return car != null ? carBody : null; } }
+        /// <summary>Puts a body on the real seat of one of our own cars, sized like the driver. False: this car has no such seats.</summary>
+        public static bool SitOn(CarBody b, CharacterRig r, int seat)
+        {
+            if (b == null || !b.HasSeat || r == null) return false; Transform t = r.transform; float k = b.SeatScale; t.localScale = Vector3.one * k;
+            t.SetPositionAndRotation(b.Car.TransformPoint(b.SeatLocal(Mathf.Clamp(seat, 0, 3)) + Vector3.up * ((b.Astride ? 0f : 0.2f * k) - 0.98f * k)), b.Car.rotation); r.anim.SetMove(0f, true); r.anim.SetSeated(true, b.Astride ? 26f : 8f); return true;
         }
 
         public static bool IsYacht(VehicleDef def) { return def != null && def.id == "yacht"; }
@@ -159,7 +168,7 @@ namespace ViceCity
             if (def == null) return;
             car = new GameObject("RemoteCar_" + carId);
             car.transform.SetParent(transform, false);
-            VehicleFactory.BuildVisual(car.transform, def);
+            VehicleFactory.BuildVisual(car.transform, def); carBody = car.GetComponent<CarBody>();
             ModelLibrary.DressVehicle(car.transform, def);
             BoxCollider bc = car.AddComponent<BoxCollider>();
             bc.center = new Vector3(0, def.height * 0.5f, 0);
@@ -203,11 +212,13 @@ namespace ViceCity
 
             bool inCar = last.Has(NetSession.FCar) && car != null;
             body.enabled = !inCar;
-            bool showBody = !inCar || carIsBike || last.Has(NetSession.FAim);
+            bool seated = inCar && !carIsBike && !last.Has(NetSession.FAim) && carBody != null && carBody.HasSeat && !last.Has(NetSession.FDead);   // real glass: the friend is seen at the wheel
+            bool showBody = !inCar || carIsBike || last.Has(NetSession.FAim) || seated; if (rig != null && !seated && rig.transform.localScale != Vector3.one) { rig.transform.localScale = Vector3.one; rig.transform.localRotation = Quaternion.identity; }
             SetVisible(showBody);
             if (rig != null && rig.anim != null && showBody)
             {
-                if (inCar)
+                if (seated) SitOn(carBody, rig, 0);
+                else if (inCar)
                 {
                     rig.transform.localPosition = new Vector3(0, carIsBike ? 0.55f : 0.35f, carIsBike ? -0.15f : -0.2f);
                     rig.transform.localRotation = Quaternion.identity;
@@ -235,24 +246,33 @@ namespace ViceCity
             if (root != funRoot || (at - funAt).sqrMagnitude > 16f) { funRoot = root; funAt = at; funYaw = yaw; } float k = 1f - Mathf.Exp(-9f * dt); funAt = Vector3.Lerp(funAt, at, k); funYaw = Mathf.LerpAngle(funYaw, yaw, k); LateUpdate();
             body.enabled = false; SetVisible(true); if (rig != null && rig.anim != null) { rig.transform.localPosition = Vector3.zero; rig.transform.localRotation = Quaternion.identity; rig.anim.SetSeated(walk < 0f); rig.anim.SetMove(Mathf.Max(0f, walk), true); rig.anim.SetAiming(false); rig.anim.SetDead(last.Has(NetSession.FDead)); } return true;
         }
-        void LateUpdate() { if (funRoot == null) return; renderPos = funRoot.TransformPoint(funAt); renderRot = funRoot.rotation * Quaternion.Euler(0f, funYaw, 0f); transform.SetPositionAndRotation(renderPos, renderRot); }
+        Transform rideRoot; CarBody rideBody;
+        void LateUpdate()
+        {
+            if (rideRoot != null && has && last.Has(NetSession.FRide))
+            {
+                // the car has its final place of this frame only now: sit exactly in it instead of one frame behind
+                renderPos = rideRoot.TransformPoint(last.rideLocal); renderRot = rideRoot.rotation * Quaternion.Euler(0f, last.rideYaw, 0f); transform.SetPositionAndRotation(renderPos, renderRot);
+                if (rig != null && rig.anim != null && !last.Has(NetSession.FAim) && !last.Has(NetSession.FDead)) SitOn(rideBody, rig, Mathf.Max(1, last.seat)); return;
+            }
+            if (funRoot == null) return; renderPos = funRoot.TransformPoint(funAt); renderRot = funRoot.rotation * Quaternion.Euler(0f, funYaw, 0f); transform.SetPositionAndRotation(renderPos, renderRot); }
 
         bool UpdateRide()
         {
-            NetSession net = NetSession.I;
+            NetSession net = NetSession.I; rideRoot = null; rideBody = null;
             if (net == null) return false;
             Transform host = null; VehicleDef def = null;
             if (last.rideHost == net.LocalId)
             {
                 GameManager g = GameManager.I;
-                if (g != null && g.Player != null && g.Player.CurrentVehicle != null) { host = g.Player.CurrentVehicle.transform; def = g.Player.CurrentVehicle.def; }
+                if (g != null && g.Player != null && g.Player.CurrentVehicle != null) { host = g.Player.CurrentVehicle.transform; def = g.Player.CurrentVehicle.def; rideBody = g.Player.CurrentVehicle.body; }
             }
             else
             {
                 RemotePlayer d = net.Find(last.rideHost);
-                if (d != null && d.InCar) { host = d.transform; def = d.CarDef; }
+                if (d != null && d.InCar) { host = d.transform; def = d.CarDef; rideBody = d.CarBody; }
             }
-            if (host == null) return false;
+            if (host == null) return false; rideRoot = host; if (rideBody != null && !rideBody.HasSeat) rideBody = null; if (rig != null) rig.transform.localScale = Vector3.one;
             Vector3 p = host.TransformPoint(last.rideLocal);
             Quaternion rot = host.rotation * Quaternion.Euler(0f, last.rideYaw, 0f);
             transform.SetPositionAndRotation(p, rot);

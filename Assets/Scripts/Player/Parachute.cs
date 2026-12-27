@@ -42,7 +42,7 @@ namespace ViceCity
         static void Land(PlayerController p, float vy, bool sea)
         {
             bool open = Open; Reset(p); if (open || sea) { if (Lent) Lent = false; return; } Lent = false;
-            if (vy < -30f) GameManager.I.DamagePlayer((-vy - 24f) * 9f, "düşme");
+            if (vy < -16f) GameManager.I.DamagePlayer(Mathf.Max((-vy - 24f) * 9f, PlayerController.FallHurt(vy * vy / 44f)), "düşme");
         }
         public static void Reset(PlayerController p)
         {

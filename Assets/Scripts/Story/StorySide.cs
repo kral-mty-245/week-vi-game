@@ -187,7 +187,9 @@ namespace ViceCity
             M(l, A, "haciz", "Haciz", "Nomi'nin kapısında bir kâğıt var.", 1, 0f, () => Land(NomiDoor, 2.2f), null, 1)
                 .Add(() => I.HacizSahne(), () => Nomi.At(Land(NomiDoor), 0f)).Add(() => I.HacizYuru(), () => Nomi.At(Land(NomiDoor), 0f)).Add(() => I.HacizKoridor(), () => { CharacterSwitch.StorySet(1); I.AtHome(); });
             M(l, N, "siparis", "Sipariş Listesi", "Cemal Usta'nın müşterisi üç özel araba istiyor.", 1, 15000f, () => AtDoor(ShopKind.Mechanic), s => s.Siparis());
+            M(l, N, "araba", "Kendi Araban", "Araba çalmak yok artık. Galeriden kendi arabanı al.", 1, 0f, ev, s => s.Araba());
             M(l, A, "kuyumcu", "Sahte Pırlanta", "İnsanları dolandıran kuyumcuya bir ders verin.", 1, 12000f, ev, s => s.Kuyumcu());
+            M(l, N, "konteyner", "Konteyner Garaj", "Limandaki Rıza Usta konteyner satıyor. Biri senin garajın olacak.", 1, 0f, ev, s => s.Konteyner());
             M(l, N, "kum", "Kumda Yarış", "Nomi ile iddia: kaybeden baklava ısmarlar.", 1, 8000f, () => S(600f, -124f), s => s.KumYarisi());
             M(l, A, "zirhli", "Zırhlı Araç", "Para dolu bir kamyon her gün aynı yoldan geçiyor.", 1, 30000f, ev, s => s.Zirhli());
             M(l, N, "vitrin", "Vitrin", "Galerinin vitrinindeki sarı canavar ve eski bir hesap.", 1, 22000f, ev, s => s.Vitrin());

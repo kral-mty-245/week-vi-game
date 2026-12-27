@@ -92,6 +92,46 @@ namespace ViceCity
         }
     }
 
+    /// <summary>
+    /// 7.9: the big hint of a story step: which button, press or HOLD, what for, and a ring that fills up. Whoever shows it calls Show every frame;
+    /// while a button is asked for, no other system writes a prompt or answers to that button.
+    /// </summary>
+    public class StoryGuide : MonoBehaviour
+    {
+        static StoryGuide I; static int at = -9, askAt = -9; CanvasGroup g; Image ring; Text key, head, what; RectTransform box; float beat;
+        /// <summary>A story step waits for the button right here.</summary>
+        public static bool Asking { get { return Time.frameCount - askAt <= 1; } }
+        /// <summary>prompt as everywhere: "[E]  basılı tut: kilidi aç". progress below 0 = a single press.</summary>
+        public static void Show(string prompt, float progress)
+        {
+            bool hold = progress >= 0f; string k = "[E]", w = prompt ?? ""; int a = w.IndexOf('['), b = w.IndexOf(']'); if (a >= 0 && b > a) { k = w.Substring(a, b - a + 1); w = w.Substring(b + 1); }
+            w = w.Trim(); foreach (string s in new[] { "basılı tut:", "Basılı tut:" }) if (w.StartsWith(s)) w = w.Substring(s.Length).Trim();
+            askAt = Time.frameCount; Put(PadSupport.Label(k).Trim('[', ']', ' '), hold ? "BASILI TUT" + (progress > 0.01f ? "   %" + Mathf.FloorToInt(Mathf.Clamp01(progress) * 100f) : "") : "BAS", w, progress);
+            if (GameManager.I != null && GameManager.I.Hud != null) GameManager.I.Hud.SetPrompt("");
+        }
+        /// <summary>What to do before the button makes sense ("Sarı işaretin yanına yürü").</summary>
+        public static void Tell(string head, string text) { if (!Asking) Put("!", head, text, -1f); }
+        static void Put(string k, string h, string w, float p)
+        {
+            if (I == null) { Canvas c = UIFactory.CreateCanvas("StoryGuide", 290); I = c.gameObject.AddComponent<StoryGuide>(); I.Build(c.transform); }
+            at = Time.frameCount; w = w.Length > 0 ? char.ToUpper(w[0], new System.Globalization.CultureInfo("tr-TR")) + w.Substring(1) : w;
+            if (I.key.text != k) { I.key.text = k; I.key.fontSize = k.Length <= 2 ? ("□△○".IndexOf(k[0]) >= 0 ? 84 : 48) : k.Length <= 6 ? 22 : 15; } if (I.head.text != h) I.head.text = h; if (I.what.text != w) I.what.text = w; I.ring.fillAmount = p < 0f ? 0f : Mathf.Clamp01(p);
+        }
+        void Build(Transform c)
+        {
+            box = UIFactory.Panel(c, "Guide", new Color(0.02f, 0.03f, 0.05f, 0.86f), 26f); box.anchorMin = box.anchorMax = new Vector2(0.5f, 0f); box.pivot = new Vector2(0.5f, 0f); box.anchoredPosition = new Vector2(0f, 268f); box.sizeDelta = new Vector2(660f, 132f); g = box.gameObject.AddComponent<CanvasGroup>(); g.alpha = 0f; g.blocksRaycasts = false;
+            Image a = Disc("Back", 108f, new Color(1f, 1f, 1f, 0.16f)); ring = Disc("Ring", 108f, UITheme.Amber); ring.type = Image.Type.Filled; ring.fillMethod = Image.FillMethod.Radial360; ring.fillOrigin = 2; ring.fillAmount = 0f; Disc("Face", 86f, new Color(0.96f, 0.96f, 0.98f, 1f));
+            key = Line("Key", 44, new Color(0.05f, 0.06f, 0.09f), TextAnchor.MiddleCenter, UITheme.Display, new Vector2(14f, 12f), new Vector2(122f, -12f), true); head = Line("Head", 32, UITheme.Amber, TextAnchor.LowerLeft, UITheme.Display, new Vector2(142f, 64f), new Vector2(-18f, -10f), false); what = Line("What", Mathf.RoundToInt(26 * Mathf.Min(1.2f, Comfort.Text)), Color.white, TextAnchor.UpperLeft, null, new Vector2(142f, 8f), new Vector2(-18f, -70f), false); a.raycastTarget = false;
+        }
+        Image Disc(string n, float size, Color c) { Image i = UIFactory.Img(box, n, UIFactory.Circle, c); i.raycastTarget = false; RectTransform r = i.rectTransform; r.anchorMin = r.anchorMax = new Vector2(0f, 0.5f); r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(68f, 0f); r.sizeDelta = new Vector2(size, size); return i; }
+        Text Line(string n, int size, Color c, TextAnchor an, Font f, Vector2 lo, Vector2 hi, bool left) { Text t = UIFactory.Label(box, n, "", size, c, an, f); t.raycastTarget = false; RectTransform r = t.rectTransform; r.anchorMin = Vector2.zero; r.anchorMax = left ? new Vector2(0f, 1f) : Vector2.one; r.offsetMin = lo; r.offsetMax = hi; t.horizontalOverflow = HorizontalWrapMode.Wrap; return t; }
+        void LateUpdate()
+        {
+            bool on = Time.frameCount - at <= 1 && !StoryMode.InScene; g.alpha = Mathf.MoveTowards(g.alpha, on ? 1f : 0f, Time.unscaledDeltaTime * 7f); beat += Time.unscaledDeltaTime;
+            box.localScale = Vector3.one * (1f + (on && ring.fillAmount < 0.01f ? 0.018f * Mathf.Sin(beat * 5f) : 0f));
+        }
+    }
+
     /// <summary>The camera of the story scenes: position and look point as functions, smoothed, with hand-held shake.</summary>
     public class StoryCam : MonoBehaviour
     {

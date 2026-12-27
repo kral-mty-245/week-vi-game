@@ -184,10 +184,25 @@ namespace ViceCity
         {
             if (cc == null || !cc.enabled || !gameObject.activeInHierarchy) return;
             verticalVelocity += -26f * Cheats.Gravity * Time.deltaTime;
-            if (cc.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+            FallCheck(); if (cc.isGrounded && verticalVelocity < 0f) { verticalVelocity = -2f; lastFallSpeed = 0f; wasGrounded = true; }
             verticalVelocity = Mathf.Max(verticalVelocity, -50f);
             Vector3 motion = moveDir * (sprint ? 1.4f : 1f) + Vector3.up * verticalVelocity;
             cc.Move(motion * Time.deltaTime);
+        }
+
+        // 7.9: jumping down from high up hurts, more with every metre
+        float fallTop = -9999f, fallY; bool falling;
+        /// <summary>Health lost by a fall of so many metres: nothing up to 3.6 m, a quarter from 8, half from 12, the end from about 18.</summary>
+        public static float FallHurt(float metres) { float h = metres - 3.6f; return h <= 0f ? 0f : 4f + h * 5f + h * h * 0.12f; }
+        void FallCheck()
+        {
+            float y = transform.position.y; if (falling && Mathf.Abs(y - fallY) > 3f) fallTop = y;   // moved there, not fallen
+            fallY = y;
+            if (!cc.isGrounded) { fallTop = falling ? Mathf.Max(fallTop, y) : y; falling = true; return; }
+            if (!falling) return; falling = false; float drop = fallTop - y, byspeed = verticalVelocity * verticalVelocity / 52f + 0.6f, hurt = FallHurt(Mathf.Min(drop, byspeed));
+            if (hurt <= 0f || Cheats.JumpMul > 1.01f || Cheats.Gravity < 0.99f || GameManager.I == null) return;
+            GameManager.I.DamagePlayer(hurt, "düşme"); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Hit, 0.8f, 0.7f);
+            if (CameraRig.Instance != null) CameraRig.Instance.Shake(Mathf.Clamp01(hurt / 60f) * 0.6f);
         }
 
         public bool IsSwimming { get; private set; }
@@ -268,7 +283,7 @@ namespace ViceCity
                     if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Splash, 0.6f);
                 }
             }
-            if (IsSwimming) { SwimMove(moveDir, input); return; }
+            if (IsSwimming) { falling = false; SwimMove(moveDir, input); return; }
 
             if (GInput.GetKeyDown(KeyCode.Space) && TryClimb()) return;
             if (cc.isGrounded && GInput.GetKeyDown(KeyCode.Space))
@@ -277,6 +292,7 @@ namespace ViceCity
                 if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Footstep, 0.25f, 0.7f);
             }
             verticalVelocity += -26f * Cheats.Gravity * Time.deltaTime;
+            FallCheck();
             if (cc.isGrounded && verticalVelocity < 0)
             {
                 // heavy landing after a drop
@@ -486,7 +502,7 @@ namespace ViceCity
             if (GameManager.I != null && GameManager.I.CanControl)
             {
                 // a slow phone can finish the get-in in one frame: the same EYLEM tap then read as "get out"
-                if (GInput.GetKeyDown(KeyCode.E) && Time.realtimeSinceStartup - enteredAt > 0.6f)
+                if (GInput.GetKeyDown(KeyCode.E) && !StoryGuide.Asking && Time.realtimeSinceStartup - enteredAt > 0.6f)
                 {
                     if (nearRace) { GameManager.I.Races.EnterNearby(); return; }
                     ExitCurrentVehicle();
@@ -520,6 +536,7 @@ namespace ViceCity
         void UpdateInteraction(bool can)
         {
             string prompt = "";
+            if (StoryGuide.Asking) return;   // a story step asks for this very button
             if (InteriorManager.I != null && InteriorManager.I.Inside)
             {
                 if (GameManager.I != null && GameManager.I.Hud != null) GameManager.I.Hud.SetPrompt(InteriorManager.I.Interact(can, transform.position));
@@ -634,7 +651,7 @@ namespace ViceCity
         {
             RemotePlayer d = RideWith;
             RideWith = null;
-            if (Avatar != null) { Avatar.anim.SetSeated(false); Avatar.anim.SetAiming(false); }
+            if (Avatar != null) { Avatar.anim.SetSeated(false); Avatar.anim.SetAiming(false); ResetRider(); }
             IsAiming = false;
             Vector3 p = transform.position;
             if (d != null)
@@ -785,6 +802,14 @@ namespace ViceCity
             transform.rotation = Quaternion.Euler(0f, v.transform.eulerAngles.y, 0f);
             if (jack == null) jack = gameObject.AddComponent<CarJack>();
             jack.BeginExit(this, v);
+        }
+
+        /// <summary>A friend's passenger sits on the real seat; after everybody has moved, so nobody trails behind the car (7.9).</summary>
+        void LateUpdate()
+        {
+            RemotePlayer d = RideWith; if (d == null || !d.InCar || GameManager.I == null || !GameManager.I.OnlineMode) return;
+            transform.SetPositionAndRotation(d.transform.TransformPoint(RideLocal), d.transform.rotation * Quaternion.Euler(0f, RideYaw, 0f));
+            if (Avatar != null && RideSitting && !IsAiming) RemotePlayer.SitOn(d.CarBody, Avatar, RideSeat); else if (Avatar != null && Avatar.transform.localScale != Vector3.one) { Avatar.transform.localScale = Vector3.one; Avatar.transform.localPosition = Vector3.zero; Avatar.transform.localRotation = Quaternion.identity; }
         }
 
         public void LookAt(Vector3 p) { p -= transform.position; p.y = 0f; if (p.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(p), Time.deltaTime * 10f); }

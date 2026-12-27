@@ -583,6 +583,10 @@ namespace ViceCity
             if (q[1] == "barikat") { RoadBlock.QaNow(); yield return new WaitForSecondsRealtime(0.6f); }
             if (q[1] == "is") { CareerSystem.I.Unlock(q[2]); RealJobs.Begin(q[2]); yield return new WaitForSecondsRealtime(1f); Debug.Log("[Senaryo] is " + q[2] + " suruyor=" + RealJobs.Busy + " " + RealJobs.Now); }
             if (q[1] == "arti") yield return NomiPlus.I.Qa(q);
+            if (q[1] == "e") { if (N(q[2]) <= 0f) GInput.Tap(KeyCode.E); else { GInput.SetHeld(KeyCode.E, true); yield return new WaitForSecondsRealtime(N(q[2])); GInput.SetHeld(KeyCode.E, false); } }
+            if (q[1] == "dukkangir") { foreach (ShopInstance s in g.City.Shops) if (s.kind == ShopKind.Museum && (s.entrance - g.Player.transform.position).sqrMagnitude < 900f) { WalkIns.I.Enter(s); break; } }
+            if (q[1] == "hedefe") StoryMode.I.QaNear(N(q[2]));
+            if (q[1] == "konteyner") { string[] a = new string[q.Length - 1]; System.Array.Copy(q, 1, a, 0, a.Length); Debug.Log("[Qa] " + ContainerGarage.I.Qa(a)); }
             if (q[1] == "sehirarti") yield return CityPlus.I.Qa(q);
             if (q[1] == "vapurtur") { Ferry f = Ferry.InOrtakoy; f.QaTour(); yield return new WaitForSecondsRealtime(1f); Debug.Log("[Senaryo] vapur " + f.QaInfo); }
             if (q[1] == "film") { FilmHall.QaPlay((int)N(q[2])); yield return new WaitForSecondsRealtime(3f); Debug.Log("[Senaryo] film " + FilmHall.State); }

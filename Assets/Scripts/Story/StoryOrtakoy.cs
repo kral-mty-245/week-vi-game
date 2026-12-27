@@ -256,7 +256,7 @@ namespace ViceCity
                 yield return Reach(net[i], 11f, "Şamandıralara git", "AĞ " + (i + 1)); float pull = 0f;
                 while (pull < 1f)
                 {
-                    G.Hud.SetPrompt("[E]  basılı tut: ağı çek   %" + Mathf.RoundToInt(pull * 100f)); b.rb.linearVelocity *= 0.95f;
+                    StoryGuide.Show("[E]  basılı tut: ağı çek", pull); b.rb.linearVelocity *= 0.95f;
                     if (GInput.GetKey(KeyCode.E) || auto) pull += Time.deltaTime / 2.6f; else pull = Mathf.Max(0f, pull - Time.deltaTime * 0.3f);
                     if (FlatDist(At, net[i]) > 20f) { G.Hud.SetPrompt(""); yield return Reach(net[i], 11f, "Ağa geri dön", "AĞ " + (i + 1)); }
                     yield return null;

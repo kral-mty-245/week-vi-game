@@ -114,6 +114,7 @@ namespace ViceCity
             else if (HomeManager.I != null && HomeManager.I.Current != HomeManager.Space.None) HomeManager.I.LeaveByDoor();
             else if (Neighbours.I != null && Neighbours.I.InFlat) Neighbours.I.LeaveFlat(true);
             else if (CityPlus.I != null && CityPlus.I.InHome) CityPlus.I.LeaveHome();
+            else if (ContainerGarage.I != null && ContainerGarage.I.Inside) ContainerGarage.I.Leave();
             else if (handler == null) TryExit();
         }
 
@@ -323,6 +324,8 @@ namespace ViceCity
                 LayoutElement le = b.gameObject.AddComponent<LayoutElement>();
                 le.preferredHeight = options.Count > 4 ? 46 : 56; le.minHeight = le.preferredHeight;
             }
+            // long lists: the window grows, nothing runs out of it
+            float need = options.Count * (options.Count > 4 ? 56f : 66f) + 34f, tall = Mathf.Clamp(need + 300f, 640f, 1000f), part = Mathf.Clamp(need / tall, 0.42f, 0.78f); RectTransform pr = (RectTransform)buttonHost.parent; pr.sizeDelta = new Vector2(700f, tall); buttonHost.anchorMax = new Vector2(1f, part); choiceBody.rectTransform.anchorMin = new Vector2(0f, part);
             choiceRoot.gameObject.SetActive(true);
             GameManager.I.OpenModal("choice");
         }

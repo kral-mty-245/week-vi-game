@@ -220,7 +220,29 @@ namespace ViceCity
             // applied in FixedUpdate. Any contact friction on top of that glued the car to the road, so the body slides freely.
             bodyCollider.sharedMaterial = slick;
             foreach (Collider mc in GetComponents<Collider>()) mc.hasModifiableContacts = true;
+            if (!def.boat && !Aircraft.Is(def.id) && contacts == null) contacts = CarContacts.AddCar(GetComponents<Collider>());
             lastPos = transform.position;
+        }
+
+        CarContacts.Base contacts;
+        /// <summary>Somebody steers this car: walls, kerbs and other cars never turn it round, only the wheel does (7.9).</summary>
+        bool Steered { get { return (driver != null || qaDrive) && !def.boat && air == null; } }
+        float wallAt = -9f; Vector3 wallN;
+        /// <summary>Scraping along a wall: the nose is laid gently along it, so the car slides on instead of digging in.</summary>
+        void OnCollisionStay(Collision c)
+        {
+            if (!Steered || rb == null || rb.isKinematic || c.rigidbody != null) return;
+            for (int i = 0; i < c.contactCount; i++)
+            {
+                ContactPoint q = c.GetContact(i); if (Mathf.Abs(q.normal.y) > 0.4f || q.point.y < rb.position.y + CarContacts.Step) continue;
+                wallN = new Vector3(q.normal.x, 0f, q.normal.z).normalized; wallAt = Time.fixedTime; return;
+            }
+        }
+        float WallTurn(float forward, float dt)
+        {
+            if (Time.fixedTime - wallAt > 0.06f || Mathf.Abs(forward) < 2f) return 0f;
+            Vector3 f = Quaternion.Euler(0f, rb.rotation.eulerAngles.y, 0f) * Vector3.forward * Mathf.Sign(forward); float into = -Vector3.Dot(f, wallN); if (into <= 0.01f || into > 0.77f) return 0f;   // head-on crashes stay crashes
+            Vector3 along = f + wallN * (into + 0.02f); return Mathf.Clamp(Vector3.SignedAngle(f, along, Vector3.up), -150f * dt, 150f * dt);
         }
 
         /// <summary>Set when this car uses one of our own models (glass panes, doors, seat).</summary>
@@ -767,7 +789,7 @@ namespace ViceCity
                 Animal animal = pedBuffer[i].GetComponentInParent<Animal>();
                 if (animal != null)
                 {
-                    if (!animal.IsDead && Time.time - animal.LastRunOverTime > 0.6f)
+                    if (!animal.IsDead && Time.time - animal.LastRunOverTime > 0.6f && SpeedKmh > 25f)
                     {
                         animal.LastRunOverTime = Time.time;
                         animal.TakeDamage(SpeedKmh * 2f, animal.transform.position + Vector3.up * 0.3f, -transform.forward, false, null);
@@ -783,11 +805,14 @@ namespace ViceCity
                     ped.Dodge(transform.position, transform.forward, true);
                     continue;
                 }
+                // 7.9: a touch is only a touch. Slow, or brushed by the side of the car: they step aside. From ~28 km/h they go down, from ~45 it is deadly.
+                Vector3 at = transform.InverseTransformPoint(ped.transform.position); bool side = Mathf.Abs(at.x) > def.width * 0.5f + 0.05f && Mathf.Abs(at.z) < def.length * 0.42f || at.z < -def.length * 0.2f && rb != null && Vector3.Dot(rb.linearVelocity, transform.forward) > 0f;
+                if (SpeedKmh < 28f || side) { ped.LastRunOverTime = Time.time - 0.25f; ped.Dodge(transform.position, transform.forward, true); continue; }
                 Vector3 point = ped.transform.position + Vector3.up;
                 // thrown over the bonnet: forward with the car, up with the speed, tumbling around the car's side axis
                 Vector3 cv = rb.linearVelocity; float ms = SpeedKmh / 3.6f;
                 ped.Knockdown(cv * 0.85f + Vector3.up * (1.5f + ms * 0.28f), transform.right * (ms * 0.45f) + UnityEngine.Random.insideUnitSphere * 2f);
-                ped.TakeDamage(SpeedKmh * 1.6f, point, -transform.forward, false, driver != null ? driver.gameObject : null);
+                ped.TakeDamage(SpeedKmh < 45f ? SpeedKmh * 0.9f : SpeedKmh * 3f, point, -transform.forward, false, driver != null ? driver.gameObject : null);
                 VFX.Blood(point, -transform.forward);
                 if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Hit, point, 0.7f, 0.55f);
                 rb.linearVelocity *= 0.985f;
@@ -844,6 +869,7 @@ namespace ViceCity
             preCollisionVel = rb.linearVelocity; if (body != null && air == null && IsAlive && !OnRail) body.Swing(rb, driver != null && !Cheats.GodCar, Time.fixedDeltaTime);
             if (SpeedKmh > 12f && !def.boat) CheckRunOver();
             if (driver != null && SpeedKmh > 22f && !def.boat) WarnPedestrians();
+            if (contacts != null) contacts.y = rb.position.y;
             if (OnRail) return;   // TrafficRail moves the (kinematic) car
             if (air != null)
             {
@@ -860,6 +886,8 @@ namespace ViceCity
                 FixedBoat(dt);
                 return;
             }
+            RigidbodyConstraints hold3 = Steered ? RigidbodyConstraints.FreezeRotation : RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            if (rb.constraints != hold3) { rb.constraints = hold3; if (Steered) rb.angularVelocity = Vector3.zero; }
             FollowGround(dt);
             float forward = Vector3.Dot(rb.linearVelocity, transform.forward);
             float cheatMul = (driver != null ? Cheats.CarSpeed : 1f) * tune;
@@ -908,11 +936,11 @@ namespace ViceCity
             // lateral grip
             float lateral = Vector3.Dot(rb.linearVelocity, transform.right);
             // the player gets extra grip (unless on the handbrake) so cars go where they point instead of sliding out
-            float gripMul = driver != null && inputBrake < 0.5f ? 1.7f : 1f;
-            if (WeatherSystem.I != null && !def.boat) gripMul *= 1f - WeatherSystem.I.Wet * 0.32f;   // wet roads: the tail steps out
+            float gripMul = Steered && inputBrake < 0.5f ? 2.9f : 1f;
+            if (WeatherSystem.I != null && !def.boat) gripMul *= 1f - WeatherSystem.I.Wet * (Steered ? 0.12f : 0.32f);   // wet roads: the tail steps out
             // winter: packed snow is slippery (traffic AI gets a milder version so it does not pile up at every corner)
-            if (WeatherSystem.I != null && !def.boat) gripMul *= 1f - WeatherSystem.I.Icy * (driver != null ? 0.5f : 0.18f);
-            bool sliding = driver != null && extras != null && extras.drift; if (sliding) gripMul *= Mathf.Abs(inputSteer) > 0.2f && inputThrottle > 0.1f ? 0.3f : 0.62f;   // drift set-up from the workshop
+            if (WeatherSystem.I != null && !def.boat) gripMul *= 1f - WeatherSystem.I.Icy * (driver != null ? 0.16f : 0.18f);
+            bool sliding = driver != null && extras != null && extras.drift; if (sliding) gripMul *= Mathf.Abs(inputSteer) > 0.2f && inputThrottle > 0.1f ? 0.18f : 0.4f;   // drift set-up from the workshop
             if (flats > 0) gripMul *= Mathf.Max(0.5f, 1f - flats * 0.13f);
             rb.AddForce(-transform.right * lateral * rb.mass * (3.2f * def.handling * gripMul), ForceMode.Force);
 
@@ -926,7 +954,7 @@ namespace ViceCity
             if (sliding) steer *= 1.4f; if (driver != null) steer *= Skills.Steer;
             if (forward < -0.5f) steer = -steer;
             steerAngle = Mathf.Lerp(steerAngle, inputSteer * 28f, dt * 8f);
-            float turn = Mathf.Abs(steer) > 0.01f ? steer * dt : 0f;
+            float turn = (Mathf.Abs(steer) > 0.01f ? steer * dt : 0f) + WallTurn(forward, dt);
             if (turn != 0f || poseDirty) rb.MoveRotation(Quaternion.Euler(SlopePitch, rb.rotation.eulerAngles.y + turn, slopeRoll));
 
             // nitro pushes past the normal top speed
@@ -976,9 +1004,9 @@ namespace ViceCity
                 planeOk = GroundAt(p + f * wz, out a) & GroundAt(p - f * wz, out b) & GroundAt(p + r * wx, out c) & GroundAt(p - r * wx, out d);
                 if (!planeOk) a = b = c = d = p.y;
                 gradeF = (a - b) / (2f * wz); gradeR = bike ? 0f : (c - d) / (2f * wx);
-                planeY = (a + b) * 0.5f;
+                planeY = (a + b) * 0.5f; bool ledge = planeOk && Mathf.Abs(planeY - (c + d) * 0.5f) > 0.22f;   // one end on a low wall: a step of half a metre is no slope
                 // a wall, a crate or the edge of a ramp is no slope
-                if (Mathf.Abs(gradeF) > 0.6f || Mathf.Abs(gradeR) > 0.6f || Mathf.Abs(p.y - planeY) > 0.7f) planeOk = false;
+                if (Mathf.Abs(gradeF) > 0.6f || Mathf.Abs(gradeR) > 0.6f || Mathf.Abs(p.y - planeY) > 0.7f || ledge) planeOk = false;
                 rawPitch = planeOk ? -Mathf.Atan(gradeF) * Mathf.Rad2Deg : 0f;
                 rawRoll = planeOk ? Mathf.Atan(gradeR) * Mathf.Rad2Deg : 0f;
             }
@@ -991,7 +1019,7 @@ namespace ViceCity
 
             float steep = Mathf.Max(Mathf.Abs(gradeF), Mathf.Abs(gradeR));
             onSlope = planeOk && !StuntJumps.Exempt(this) ? Mathf.Clamp01((steep - 0.012f) / 0.03f) : 0f;
-            bool hills = rb.position.z < -3000f;                       // Ortaköy: the car always glides on the height under its wheels
+            bool hills = rb.position.z < -3000f || !idle && !StuntJumps.Exempt(this);      // the car always glides on the height under its wheels (first Ortaköy, 7.9 everywhere): a kerb is no step
             if (hills && planeOk) onSlope = 1f;
             if (onSlope <= 0f) return;
             // the slope carries the car: no gravity along it, the height simply follows the ground under the wheels
@@ -1348,6 +1376,7 @@ namespace ViceCity
             float impact = 0f;
             for (int i = 0; i < c.contactCount; i++)
             {
+                if (contacts != null && c.rigidbody == null && c.GetContact(i).point.y < contacts.y + CarContacts.Step) continue;   // a kerb is no crash
                 Vector3 cn = c.GetContact(i).normal; float into = Mathf.Abs(Vector3.Dot(c.relativeVelocity, cn)); if (cn.y > 0.6f && air != null && NomiAir.Liner(def.id)) into = Mathf.Abs(c.relativeVelocity.y);   // a wing rolling at 300 km/h: only the drop counts
                 if (cn.y > 0.6f && into < (air != null && NomiAir.Liner(def.id) ? 24f : 14f)) continue;     // the ground under the wheels
                 impact = Mathf.Max(impact, into);
@@ -1507,6 +1536,7 @@ namespace ViceCity
 
         void OnDestroy()
         {
+            CarContacts.RemoveCar(contacts); contacts = null;
             All.Remove(this);
             if (dentParts != null)
                 for (int p = 0; p < dentParts.Count; p++)

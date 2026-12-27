@@ -45,16 +45,16 @@ namespace ViceCity
                 showing = false; held = 0f; heldSpot = null;
                 return;
             }
-            string p = best.prompt != null ? best.prompt() : "";
+            string p = best.prompt != null ? best.prompt() : ""; bool story = StoryMode.Mine(best);
             if (best.hold > 0f)
             {
                 if (heldSpot != best) { heldSpot = best; held = 0f; }
                 if (GInput.GetKeyDown(KeyCode.E)) held += best.hold * 0.12f; if (GInput.GetKey(KeyCode.E)) held += Time.deltaTime; else held = Mathf.Max(0f, held - Time.deltaTime * 0.25f);
-                if (held > 0f) p += "  " + Mathf.RoundToInt(Mathf.Clamp01(held / best.hold) * 100f) + "%";
+                if (held > 0f && !story) p += "  " + Mathf.RoundToInt(Mathf.Clamp01(held / best.hold) * 100f) + "%";
                 if (held >= best.hold) { held = 0f; if (best.act != null) best.act(); }
             }
             else if (GInput.GetKeyDown(KeyCode.E) && best.act != null) best.act();
-            if (g.Hud != null) g.Hud.SetPrompt(p);
+            if (story) StoryGuide.Show(p, best.hold > 0f ? held / best.hold : -1f); else if (g.Hud != null) g.Hud.SetPrompt(p);
             showing = true;
         }
     }

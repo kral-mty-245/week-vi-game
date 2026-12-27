@@ -40,8 +40,10 @@ namespace ViceCity
     /// <summary>A guard who walks between two points and looks ahead: step into the light and the job is over.</summary>
     public class StoryWatcher : MonoBehaviour
     {
-        [System.NonSerialized] public StoryActor a; public Vector3 p, q; public float range = 10f; float seen, turn; bool back; GameObject cone;
+        [System.NonSerialized] public StoryActor a; public Vector3 p, q; public float range = 10f, eye = 1.5f; float seen, turn; bool back; GameObject cone;
         public float Seen { get { return seen; } }
+        public void Forget() { seen = 0f; }
+        void OnDestroy() { if (cone != null) Destroy(cone); }
         void Start()
         {
             cone = MeshFactory.Box(transform, "Look", new Vector3(0f, 0.05f, range * 0.5f), new Vector3(range * 0.55f, 0.02f, range), MaterialLibrary.Glass("storylook", new Color(1f, 0.25f, 0.2f, 0.22f), 0.1f), false, false);
@@ -54,7 +56,7 @@ namespace ViceCity
             Vector3 d = g.Player.transform.position - transform.position; float m = d.magnitude; d.y = 0f;
             float r = range * (g.Player.IsCrouching ? 0.75f : g.Player.IsSprinting ? 1.35f : 1f);
             bool see = m < r && Vector3.Angle(transform.forward, d) < 32f && StoryFoe.Clear(transform.position + Vector3.up * 1.6f, g.Player.transform.position + Vector3.up * 1.2f, g.Player.transform) || m < 1.5f;
-            seen = Mathf.Clamp01(seen + (see ? Time.deltaTime * 1.5f : -Time.deltaTime * 0.6f));
+            seen = Mathf.Clamp01(seen + (see ? Time.deltaTime * eye : -Time.deltaTime * 0.6f));
         }
     }
 
@@ -131,10 +133,10 @@ namespace ViceCity
 
         // ---------------------------------------------------------------- sneaking
         readonly List<StoryWatcher> watchers = new List<StoryWatcher>();
-        void Guard(Vector3 p, Vector3 q, bool police = false)
+        StoryWatcher Guard(Vector3 p, Vector3 q, bool police = false)
         {
             StoryActor a = Person("Gardiyan", Land(p), YawTo(p, q), CharacterBuilder.RandomStyle(new System.Random(watchers.Count * 31 + 5), !police, police), CFoe);
-            a.Prop("pistol"); StoryWatcher w = a.T.gameObject.AddComponent<StoryWatcher>(); w.a = a; w.p = Land(p); w.q = Land(q); a.Go(w.q, 1.3f); watchers.Add(w);
+            a.Prop("pistol"); StoryWatcher w = a.T.gameObject.AddComponent<StoryWatcher>(); w.a = a; w.p = Land(p); w.q = Land(q); a.Go(w.q, 1.3f); watchers.Add(w); return w;
         }
         void SneakCheck()
         {
@@ -155,6 +157,27 @@ namespace ViceCity
                 yield return st.Peek().Current;
             }
             progress = "";
+        }
+
+        /// <summary>Sneaking inside a building: being seen costs the way, not the mission. The guard walks you back to the door and you try again.</summary>
+        IEnumerator Quiet(Func<IEnumerator> goal, Vector3 back, float yaw, string scold)
+        {
+            G.TipOnce("storysneak", "Gardiyanların baktığı kırmızı alana girme. Eğilerek [CTRL] daha zor görünürsün.", "Gardiyanların baktığı kırmızı alana girme. Eğilince daha zor görünürsün.");
+            while (true)
+            {
+                Stack<IEnumerator> st = new Stack<IEnumerator>(); st.Push(goal()); bool caught = false;
+                while (st.Count > 0)
+                {
+                    float m = 0f; foreach (StoryWatcher w in watchers) if (w != null) m = Mathf.Max(m, w.Seen);
+                    progress = m > 0.05f ? "<color=#FF7050>Fark ediliyorsun %" + Mathf.RoundToInt(m * 100f) + "</color>" : ""; ShowGoal(); if (m >= 1f && !auto) { caught = true; break; }
+                    if (!st.Peek().MoveNext()) { st.Pop(); continue; }
+                    if (st.Peek().Current is IEnumerator) { st.Push((IEnumerator)st.Peek().Current); continue; }
+                    yield return st.Peek().Current;
+                }
+                progress = ""; if (!caught) yield break;
+                foreach (Interactions.Spot s in spots) Interactions.Spots.Remove(s); spots.Clear(); HideGoal();
+                yield return FadeOut(0.35f); Pl.Teleport(back, yaw); foreach (StoryWatcher w in watchers) if (w != null) w.Forget(); yield return 0.5f; FadeIn(); Subtitles.Say("Gardiyan", scold, CFoe, 5f);
+            }
         }
 
         // ---------------------------------------------------------------- deliveries

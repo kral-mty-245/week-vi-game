@@ -568,7 +568,7 @@ namespace ViceCity
     public class CarBody : MonoBehaviour
     {
         class Pane { public string name; public GameObject go; public MeshRenderer r; public Mesh mesh; public Vector3 mid; public int state, holes; }
-        CarModels.Data data; Transform car, steer, hood; GameObject engine; readonly List<MeshRenderer> tails = new List<MeshRenderer>();
+        string defId = ""; CarModels.Data data; Transform car, steer, hood; GameObject engine; readonly List<MeshRenderer> tails = new List<MeshRenderer>();
         readonly List<Renderer> painted = new List<Renderer>(); readonly List<Pane> panes = new List<Pane>();
         Vector3 steerAxis; float steerNow, hoodNow, hoodVel; bool hoodLoose, braking;
         public Transform DoorL, DoorR; public Color PaintColor;
@@ -590,7 +590,7 @@ namespace ViceCity
 
         void Build(CarModels.Data d, VehicleDef def)
         {
-            data = d; PaintColor = def.color; Material paint = CarModels.Paint(def.color);
+            data = d; defId = def.id; PaintColor = def.color; Material paint = CarModels.Paint(def.color);
             car = new GameObject("Car").transform; car.SetParent(transform, false);
             List<Renderer>[] lod = { new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };
             // hinged parts first, so their glass can hang on them
@@ -685,7 +685,7 @@ namespace ViceCity
         public Vector3 SeatLocal(int seat)
         {
             Vector3 h = data.V("surucu", new Vector3(-0.36f, 0.34f, -0.37f)); float b; if (seat == 0) return h;
-            string id = GetComponent<Vehicle>() != null && GetComponent<Vehicle>().def != null ? GetComponent<Vehicle>().def.id : ""; if (!backRow.TryGetValue(id, out b)) b = 0.8f;
+            string id = defId; if (!backRow.TryGetValue(id, out b)) b = 0.8f;
             return new Vector3(seat == 2 ? h.x : -h.x, h.y + (seat > 1 ? (b < 0.91f && id != "minivan" && id != "pickup" ? -0.13f : 0.02f) : 0f), h.z - (seat > 1 ? b : 0f));
         }
         /// <summary>Only drawn close up, together with the real glass.</summary>
