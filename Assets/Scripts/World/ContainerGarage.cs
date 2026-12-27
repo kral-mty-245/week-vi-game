@@ -104,13 +104,21 @@ namespace ViceCity
             if (s.Length == 4) { p = new Vector3(F(s[0]), F(s[1]), F(s[2])); yaw = F(s[3]); }
             else
             {
-                Vector3 d; float hy; try { ViceCityBootstrap.I.Home.StoryDoor(out d, out hy); } catch (Exception) { return; }
+                Vector3 d; float hy; if (!HomeSpot(out d, out hy)) return;
                 if (d == Vector3.zero || Flat(d, Pl.transform.position) > 260f && !Physics.Raycast(d + Vector3.up * 2f, Vector3.down, 12f, Hard)) return;   // that part of the city is not there yet
                 if (!FindPlace(d, hy, out p, out yaw)) { Debug.LogWarning("[Konteyner] yer yok " + d); tick = 20f; return; }
                 SetPlace(map, p, yaw);
             }
             if (shell != null) Destroy(shell.gameObject); shell = Shell(null, Level, Paint).transform; shell.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f)); shellMap = map; doorYaw = yaw; door = p + shell.forward * 2.5f; door.y = Ground(door, p.y);
             foreach (Vehicle v in Vehicle.All.ToArray()) if (v != null && !v.claimed && v != Pl.CurrentVehicle && !v.missionTarget && Flat(v.transform.position, p) < 5.5f) Destroy(v.gameObject);
+        }
+        /// <summary>The door of the home in this city. Free play has no home in Ortaköy: there it is the square where he arrives.</summary>
+        static bool HomeSpot(out Vector3 d, out float yaw)
+        {
+            d = Vector3.zero; yaw = 0f; HomeManager h = ViceCityBootstrap.I.Home; if (h == null) return false;
+            if (Map == 2 && h.AltEntrance == Vector3.zero) { d = OrtakoyMap.SpawnPoint; yaw = OrtakoyMap.SpawnYaw; return true; }
+            try { h.StoryDoor(out d, out yaw); } catch (Exception) { return false; }
+            return true;
         }
         static void SetPlace(int map, Vector3 p, float yaw) { SlotPrefs.SetString("konteyner.yer" + map, S(p.x) + " " + S(p.y) + " " + S(p.z) + " " + S(yaw)); }
         static string S(float f) { return f.ToString("0.###", CultureInfo.InvariantCulture); }
@@ -404,7 +412,7 @@ namespace ViceCity
         /// <summary>Tests: "komut konteyner al 2 1 | gir | cik | hepsi | menu | esya sofa 1 5 180".</summary>
         public string Qa(string[] a)
         {
-            string c = a.Length > 1 ? a[1] : ""; if (c == "al") Own(int.Parse(a[2]), int.Parse(a[3])); else if (c == "gir") StartCoroutine(Go(Pl.CurrentVehicle)); else if (c == "cik") StartCoroutine(Out(a.Length > 2 ? InSlot(int.Parse(a[2])) : null)); else if (c == "menu") Menu(); else if (c == "arabam") Garage.Add(Pl.CurrentVehicle, 100f); else if (c == "bak") { Pl.Teleport(Room + new Vector3(F(a[2]), 0.1f, F(a[3])), F(a[4])); if (CameraRig.Instance != null) CameraRig.Instance.Yaw = F(a[4]); } else if (c == "eve") { Vector3 hd; float hy; ViceCityBootstrap.I.Home.StoryDoor(out hd, out hy); Pl.Teleport(hd + Vector3.up * 0.3f, hy); } else if (c == "git" && shell != null) { Pl.Teleport(door + Quaternion.Euler(0f, doorYaw + 20f, 0f) * Vector3.forward * 5f + Vector3.up * 0.4f, doorYaw + 200f); if (CameraRig.Instance != null) CameraRig.Instance.Yaw = doorYaw + 200f; } else if (c == "esya") Gift(a[2], F(a[3]), F(a[4]), F(a[5]));
+            string c = a.Length > 1 ? a[1] : ""; if (c == "al") Own(int.Parse(a[2]), int.Parse(a[3])); else if (c == "gir") StartCoroutine(Go(Pl.CurrentVehicle)); else if (c == "cik") StartCoroutine(Out(a.Length > 2 ? InSlot(int.Parse(a[2])) : null)); else if (c == "menu") Menu(); else if (c == "arabam") Garage.Add(Pl.CurrentVehicle, 100f); else if (c == "bak") { Pl.Teleport(Room + new Vector3(F(a[2]), 0.1f, F(a[3])), F(a[4])); if (CameraRig.Instance != null) CameraRig.Instance.Yaw = F(a[4]); } else if (c == "eve") { Vector3 hd; float hy; HomeSpot(out hd, out hy); Pl.Teleport(hd + Vector3.up * 0.3f, hy); } else if (c == "git" && shell != null) { Pl.Teleport(door + Quaternion.Euler(0f, doorYaw + 20f, 0f) * Vector3.forward * 5f + Vector3.up * 0.4f, doorYaw + 200f); if (CameraRig.Instance != null) CameraRig.Instance.Yaw = doorYaw + 200f; } else if (c == "esya") Gift(a[2], F(a[3]), F(a[4]), F(a[5]));
             else if (c == "hepsi") { float z = 1.2f; int i = 0; foreach (Kind k in Kinds) { if (k.wall) Gift(k.id, 0f, 1.6f + i++ * 2.7f % (Now.l - 2f), i % 2 == 0 ? 90f : 270f); else { Gift(k.id, Now.w * 0.5f - 1.2f - (i % 2) * 2.6f, z += 0.9f, 270f); i++; } } } return "konteyner " + c + " boy " + Level + " kapi " + door + " esya " + items.Count + " araba " + CarsIn;
         }
     }
