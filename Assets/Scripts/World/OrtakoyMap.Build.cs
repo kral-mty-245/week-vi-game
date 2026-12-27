@@ -438,7 +438,7 @@ namespace ViceCity
         // ---------------------------------------------------------------- houses
         IEnumerator Houses()
         {
-            int id = 0;
+            int id = 0; HouseDoors.Clear();
             List<House> all = houses; if (GInput.Light) { all = new List<House>(houses); all.Sort((a, b) => { int k = Mathf.FloorToInt(a.p[0].x / Chunk).CompareTo(Mathf.FloorToInt(b.p[0].x / Chunk)); if (k == 0) k = Mathf.FloorToInt(a.p[0].y / Chunk).CompareTo(Mathf.FloorToInt(b.p[0].y / Chunk)); if (k == 0) k = a.p[0].x.CompareTo(b.p[0].x); return k != 0 ? k : a.p[0].y.CompareTo(b.p[0].y); }); }
             foreach (House h in all)
             {
@@ -453,7 +453,7 @@ namespace ViceCity
                 string wall = h.kind == 2 ? "cream" : "wall" + ((id * 7 + (int)Mathf.Abs(cen.x)) % Pastel.Length);
                 wall = AlleyWall(h.p) ?? wall;
                 Part w = M(wall, c, true), pl = M("plinth", c, true);
-                bool balc = rnd.NextDouble() < 0.4 && h.kind == 0 && AlleyWall(h.p) == null;
+                int bal0 = balconies.Count; bool balc = rnd.NextDouble() < 0.4 && h.kind == 0 && AlleyWall(h.p) == null;
                 for (int i = 0; i < n; i++)
                 {
                     Vector2 a = h.p[i], b = h.p[(i + 1) % n]; float len = (b - a).magnitude;
@@ -468,17 +468,10 @@ namespace ViceCity
                     // cornice, and iron balconies on some fronts
                     if (Slim) Quad(M("white", c, false), V(a + o * 0.1f, top - 0.24f), V(b + o * 0.1f, top - 0.24f), V(b + o * 0.1f, top + 0.03f), V(a + o * 0.1f, top + 0.03f), Vector2.zero, Vector2.one, on);
                     else OBox(M("white", c, false), V((a + b) * 0.5f + o * 0.12f, top - 0.1f), V(d * (len * 0.5f + 0.1f), 0f), Vector3.up * 0.13f, on * 0.16f);
-                    // street door
-                    if (len > 5f && i % 2 == id % 2 && AlleyWall(h.p) == null)
-                    {
-                        Vector2 m = a + d * (len * 0.5f / bays + (bays > 1f ? len / bays * 0.5f : 0f)); float gy = Land(m.x + o.x, m.y + o.y) + 0.12f;
-                        if (!spots.Exists(s => (s.p - m).sqrMagnitude < (s.w * 0.5f + 1.2f) * (s.w * 0.5f + 1.2f)))
-                        {
-                            OBox(M("white", c, false), V(m + o * 0.03f, gy + 1.2f), V(d * 0.75f, 0f), Vector3.up * 1.3f, on * 0.05f);
-                            OBox(M(id % 3 == 0 ? "blue" : "iron", c, false), V(m + o * 0.06f, gy + 1.1f), V(d * 0.58f, 0f), Vector3.up * 1.12f, on * 0.05f);
-                        }
-                    }
+                    // the street door: Entrance()
                 }
+                for (int q = bal0; q < balconies.Count; q++) balconies[q].hid = id;
+                if ((h.kind == 0 || h.kind == 3) && (balconies.Count > bal0 || !HasShop(h))) Entrance(h, id, c);
                 Roof(h, top, c, cen, id);
                 if (h.kind == 2) Worship(h, top, cen, c);
             }

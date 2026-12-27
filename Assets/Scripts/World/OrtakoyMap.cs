@@ -28,7 +28,7 @@ namespace ViceCity
             Vector3 t = d.p[b + 2] - d.p[b]; p = Offset + d.p[b]; yaw = Mathf.Atan2(t.x, t.z) * Mathf.Rad2Deg; return true;
         }
         public static Vector3 SpawnPoint { get { return I == null ? Offset : I.Ground(SpawnXZ.x, SpawnXZ.y, 0.4f); } }
-        const float SpawnYaw = 126f;
+        public const float SpawnYaw = 126f;
 
         class Road { public int kind; public float w; public bool bridge, hidden; public string name; public Vector2[] p; }
         class House { public int floors, kind, mask; public string name; public Vector2[] p; }
@@ -56,7 +56,7 @@ namespace ViceCity
             GameManager g = GameManager.I;
             if (g == null) return;
             Waypoint.Clear();
-            I.mapFar = false; I.CullAll(true); if (g.City != null) g.City.RenderMapFor(CityMap, CityHalf);
+            I.mapFar = false; if (g.City != null) { if (!g.City.HasPicture(CityMap, CityHalf)) I.CullAll(true); g.City.RenderMapFor(CityMap, CityHalf); } I.CullNow(SpawnPoint);
             if (toSpawn && g.Player != null)
             {
                 g.Player.ForceExitVehicle();
@@ -616,8 +616,8 @@ namespace ViceCity
         static readonly Vector2 CityMap = new Vector2(-60f, -6000f + 130f); const float CityHalf = 1430f; bool mapFar;
         void MapTick(GameManager g, Vector2 p)
         {
-            bool far = FS(p.x, p.y) > (mapFar ? -900f : -700f); if (far == mapFar || g.City == null) return; mapFar = far; CullAll(true);
-            Vector3 c = FP(1250f, 0f, 0f); if (far) g.City.RenderMapFor(new Vector2(Offset.x + c.x, Offset.z + c.z), 2150f); else g.City.RenderMapFor(CityMap, CityHalf);
+            bool far = FS(p.x, p.y) > (mapFar ? -900f : -700f); if (far == mapFar || g.City == null) return; mapFar = far; Vector3 c = FP(1250f, 0f, 0f); if (!g.City.HasPicture(far ? new Vector2(Offset.x + c.x, Offset.z + c.z) : CityMap, far ? 2150f : CityHalf)) CullAll(true);
+             if (far) g.City.RenderMapFor(new Vector2(Offset.x + c.x, Offset.z + c.z), 2150f); else g.City.RenderMapFor(CityMap, CityHalf);
         }
 
         // a handful of real lights that sit in the street lamps nearest to the player at night

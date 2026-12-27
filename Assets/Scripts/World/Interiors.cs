@@ -112,7 +112,8 @@ namespace ViceCity
             else if (VenueShops.I != null && VenueShops.I.Entered) VenueShops.I.Leave();
             else if (ServiceShops.I != null && ServiceShops.I.Entered) ServiceShops.I.Leave();
             else if (HomeManager.I != null && HomeManager.I.Current != HomeManager.Space.None) HomeManager.I.LeaveByDoor();
-            else if (Neighbours.I != null && Neighbours.I.InFlat) Neighbours.I.LeaveFlat();
+            else if (Neighbours.I != null && Neighbours.I.InFlat) Neighbours.I.LeaveFlat(true);
+            else if (CityPlus.I != null && CityPlus.I.InHome) CityPlus.I.LeaveHome();
             else if (handler == null) TryExit();
         }
 

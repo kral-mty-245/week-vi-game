@@ -333,6 +333,28 @@ namespace ViceCity
                     MeshFactory.Building(t, "T2", new Vector3(w * 0.25f, 5f, 0f), w * 0.38f, d * 0.7f, h * 0.8f, fac, roof);
                     break;
             }
+            OddDoor(t, shape, w, d, h);
+        }
+
+        /// <summary>The street door of a free-standing building, on the side that looks at the nearest street.</summary>
+        void OddDoor(Transform t, int shape, float w, float d, float h)
+        {
+            Vector3 best = Vector3.zero, bn = Vector3.back; float bd = 1e9f; float r = Mathf.Min(w, d) * 0.55f;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 n = i == 0 ? Vector3.back : i == 1 ? Vector3.left : i == 2 ? Vector3.right : Vector3.forward, p = shape == 2 || shape == 3 ? n * r : new Vector3(n.x * w * 0.5f, 0f, n.z * d * 0.5f);
+                if (shape == 0) { if (i == 0 || i == 3) p.x = -w * 0.25f; else if (i == 2) p.z = -d * 0.25f; }
+                Vector3 q = t.TransformPoint(p + n * 3f); int a, b; Vector3 road, tan; if (!NearestRoadPoint(q, out a, out b, out road, out tan)) road = Vector3.zero; road.y = q.y = 0f; float e = (road - q).sqrMagnitude; if (e < bd) { bd = e; best = p; bn = n; }
+            }
+            Transform g = new GameObject("ApartmanKapisi").transform; g.SetParent(t, false); g.localPosition = best; g.localRotation = Quaternion.LookRotation(-bn); Porch(g, shape == 2 || shape == 3 ? 0.2f : 0.06f, h);
+        }
+        /// <summary>The front door of an apartment house; local -z looks at the street, deep = how far it stands out.</summary>
+        static void Porch(Transform g, float deep, float h)
+        {
+            Material dark = MaterialLibrary.CarPaint(new Color(0.14f, 0.11f, 0.1f));
+            MeshFactory.Box(g, "Kasa", new Vector3(0f, 1.4f, 0.55f - deep * 0.5f), new Vector3(2.1f, 2.8f, 1.1f + deep), dark, true); float z = -deep - 0.02f; MeshFactory.Box(g, "Cam", new Vector3(0f, 1.25f, z - 0.02f), new Vector3(1.6f, 2.4f, 0.05f), MaterialLibrary.DarkGlass); MeshFactory.Box(g, "Orta", new Vector3(0f, 1.25f, z - 0.05f), new Vector3(0.07f, 2.4f, 0.05f), dark);
+            for (int s = -1; s <= 1; s += 2) MeshFactory.Box(g, "Kol", new Vector3(s * 0.12f, 1.15f, z - 0.1f), new Vector3(0.04f, 0.5f, 0.05f), MaterialLibrary.Metal); MeshFactory.Box(g, "Sundurma", new Vector3(0f, 2.92f, z - 0.55f), new Vector3(2.6f, 0.12f, 1.2f), dark); MeshFactory.Box(g, "Isik", new Vector3(0f, 2.83f, z - 0.55f), new Vector3(0.8f, 0.05f, 0.25f), MaterialLibrary.Neon(new Color(1f, 0.85f, 0.6f), "apt_isik")); MeshFactory.Box(g, "Ziller", new Vector3(1.25f, 1.45f, z + 0.02f), new Vector3(0.22f, 0.4f, 0.08f), MaterialLibrary.Metal); MeshFactory.Box(g, "Basamak", new Vector3(0f, 0.05f, z - 0.45f), new Vector3(2.4f, 0.12f, 0.9f), MaterialLibrary.Concrete);
+            Entry(g, new Vector3(0f, 0.25f, z - 1.3f), Vector3.back, h);
         }
     }
 }

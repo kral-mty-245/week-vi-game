@@ -82,7 +82,7 @@ namespace ViceCity
                 float d = Flat(p, W(job.b.ground));
                 if (stage == Stage.Return && d < 6f) { StartCoroutine(BackWithBread()); return null; }
                 if (stage == Stage.Basket && Flat(p, basket.position) < 2.4f) { if (e) StartCoroutine(FillBasket()); return "[E]  Ekmekleri sepete koy"; }
-                if (stage == Stage.Invited && Flat(p, W(job.b.door)) < 2.8f) { if (e) StartCoroutine(GoUp()); return "[E]  Yukarı, " + job.name + "'nin evine çık"; }
+                if (stage == Stage.Invited && Flat(p, W(job.b.door)) < 2.8f) { if (e) { Up4Bread(); } return "[E]  Apartmana gir, " + job.name + "'nin evine çık"; }
                 if (stage != Stage.None && d < 10f) return null;
             }
             Auntie best = null; float bd = 9f;
@@ -167,7 +167,7 @@ namespace ViceCity
             busy = true; Auntie a = job; errands++;
             Say(a, "Ay sağ ol kuzum, ellerin dert görmesin!"); a.anim.Play("clap"); StartCoroutine(Watch(a, 2.4f, false));
             yield return new WaitForSeconds(2.4f);
-            if (errands % 2 == 0 || force == 2)
+            if (force != 1)
             {
                 bool done = false, yes = false;
                 Say(a, "Gel oğlum yukarı, çay koydum. Müge Abla da başlıyor, beraber izleriz.", 8f);
@@ -260,11 +260,10 @@ namespace ViceCity
             if (host != null) Destroy(host.gameObject);
             host = Folk.Teyze(flat, OrtakoyMap.I.balconies.IndexOf(job.b) * 31 + 5); host.transform.localPosition = DoorIn; host.transform.localRotation = Quaternion.Euler(0f, 90f, 0f); hostAnim = host.GetComponent<CubeAnimator>();
             welcomed = hostSeated = false; Bread = Mathf.Max(0, Bread - 2); Waypoint.Clear();
-            Vector3 back = W(job.b.door) + Vector3.up * 0.2f;
+            Vector3 back = W(job.b.door) + Vector3.up * 0.2f; Subtitles.Say(job.name, "Geldim, geldim! Kapı açık yavrum, gir.", Pink, 3f);
             stage = Stage.Flat;
             InteriorManager.I.BeginExternal(back, FlatTick);
-            g.Player.Teleport(FB + new Vector3(0f, 0.1f, 1.2f), 0f);
-            g.Notify("Merdivenden yukarı, sol kapı", UITheme.Cyan);
+            g.Player.Teleport(FB + new Vector3(0.4f, Up + 0.1f, 9.2f), 270f);
             yield return null; busy = false; if (f != null) Destroy(f.gameObject);
         }
 
@@ -275,7 +274,7 @@ namespace ViceCity
             {
                 welcomed = true; Subtitles.Say(job.name, "Hoş geldin yavrum, hoş geldin! Geç otur şöyle, yabancı yer değil.", Pink, 6f); hostAnim.Play("wave"); StartCoroutine(HostToChair());
             }
-            if (l.z < 1.9f && l.y < 1f) { if (e) { LeaveFlat(); return ""; } return "[E]  Sokağa çık"; }
+            if (l.x > -0.9f) { if (e) { LeaveFlat(); return ""; } return "[E]  Evden çık"; }
             if (l.y > Up - 0.5f && Flat(l, Seat) < 2.3f)
             {
                 if (e && !ReplyPrompt.Open)
@@ -353,11 +352,13 @@ namespace ViceCity
             if (stage == Stage.Flat) Subtitles.Say(job.name, "Kalkıyor musun? Daha karpuz kesecektim!", Pink);
         }
 
-        public void LeaveFlat()
+        /// <summary>Into her apartment house; ringing her bell upstairs opens the flat.</summary>
+        void Up4Bread() { Waypoint.Clear(); Auntie a = job; CityPlus.I.Visit(a.name, W(a.b.door) + Vector3.up * 0.1f, Quaternion.LookRotation(a.b.doorOut).eulerAngles.y, Mathf.Abs(a.b.hid * 37 + 11), a.b.floors, () => { if (job != null) StartCoroutine(GoUp()); }); }
+        public void LeaveFlat(bool street = false)
         {
             if (stage != Stage.Flat) return;
             StandUp(); GameManager g = GameManager.I; Auntie a = job; Vector3 back = InteriorManager.I.ReturnPosition;
-            InteriorManager.I.EndExternal(); g.Player.Teleport(back, Quaternion.LookRotation(a.b.outward).eulerAngles.y);
+            InteriorManager.I.EndExternal(); if (street || CityPlus.I == null || !CityPlus.I.BackOnLanding()) g.Player.Teleport(back, Quaternion.LookRotation(a.b.doorOut).eulerAngles.y);
             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f);
             if (flat != null) flat.gameObject.SetActive(false);
             Finish(a); if (a.go != null) { Say(a, "Bay bay kuzum, yine gel, kapım hep açık!"); a.anim.Play("wave"); }
@@ -383,6 +384,7 @@ namespace ViceCity
             B("DoorLeaf", new Vector3(-1.75f, Up + 1.07f, 8.36f), new Vector3(0.95f, 2.14f, 0.06f), wood); B("Mat", new Vector3(-0.6f, Up + 0.01f, 9.1f), new Vector3(0.6f, 0.02f, 0.9f), red);
             for (int i = 0; i < 4; i++) B("Shoe", new Vector3(-0.35f + (i % 2) * 0.13f, Up + 0.05f, 9.85f + (i / 2) * 0.35f), new Vector3(0.1f, 0.08f, 0.26f), i < 2 ? new Color(0.3f, 0.18f, 0.12f) : red);   // shoes stay outside
 
+            B("Kapat", new Vector3(0f, Up + 1.4f, 7.95f), new Vector3(2.4f, 2.9f, 0.1f), hall, true); B("DaireKapi", new Vector3(1.08f, Up + 1.05f, 9.2f), new Vector3(0.05f, 2.1f, 0.95f), wood);   // the landing is her own hall now: the way in is the apartment house
             // the sitting room: x -8 … -1.3, z 4.4 … 10.7
             B("RoomFloor", new Vector3(-4.7f, Up - 0.1f, 7.5f), new Vector3(7f, 0.2f, 6.6f), new Color(0.58f, 0.4f, 0.24f), true); B("RoomCeil", new Vector3(-4.7f, Up + 2.9f, 7.5f), new Vector3(7f, 0.2f, 6.6f), white, true);
             B("RoomN", new Vector3(-4.7f, Up + 1.4f, 10.8f), new Vector3(7f, 2.9f, 0.2f), paper, true); B("RoomS", new Vector3(-4.7f, Up + 1.4f, 4.3f), new Vector3(7f, 2.9f, 0.2f), paper, true); B("RoomW", new Vector3(-8.1f, Up + 1.4f, 7.5f), new Vector3(0.2f, 2.9f, 6.6f), paper, true); B("RoomE", new Vector3(-1.32f, Up + 1.4f, 6.4f), new Vector3(0.06f, 2.9f, 4f), paper);
@@ -460,8 +462,7 @@ namespace ViceCity
             float t = Time.time + 12f; while (stage != Stage.Basket && stage != Stage.Invited && Time.time < t) yield return null;
             Debug.Log("[QA teyze] stage=" + stage); yield return new WaitForSeconds(1f);
             if (mode == "basket") { yield return FillBasket(); Debug.Log("[QA teyze] done stage=" + stage + " served=" + a.served); yield break; }
-            yield return GoUp(); yield return new WaitForSeconds(2f); Debug.Log("[QA teyze] flat pos=" + (g.Player.transform.position - FB));
-            g.Player.Teleport(FB + new Vector3(0f, 1.6f, 4.9f), 0f); yield return new WaitForSeconds(1.5f); Debug.Log("[QA teyze] on stairs y=" + (g.Player.transform.position.y - FB.y));
+            Up4Bread(); yield return new WaitForSeconds(4f); yield return CityPlus.I.QaRing(); yield return new WaitForSeconds(4f); Debug.Log("[QA teyze] flat pos=" + (g.Player.transform.position - FB));
             g.Player.Teleport(FB + new Vector3(-1.9f, Up + 0.2f, 9.1f), 250f); yield return new WaitForSeconds(9f); SitDown("çay"); yield return new WaitForSeconds(7f); StartCoroutine(Sip(g)); yield return new WaitForSeconds(3f); StandUp(); yield return new WaitForSeconds(1f); LeaveFlat(); Debug.Log("[QA teyze] out stage=" + stage);
         }
     }

@@ -81,14 +81,14 @@ namespace ViceCity
             I = this;
 
             Application.targetFrameRate = GInput.Light ? 30 : 120;
-            Application.runInBackground = true;
+            Application.runInBackground = !Application.isMobilePlatform;   // a phone in the background is silent and stands still
             // cars and pedestrians never collide physically; Vehicle.CheckRunOver resolves hits
             Physics.IgnoreLayerCollision(Pedestrian.PedestrianLayer, Pedestrian.VehicleLayer, true);
             GameSettings.Apply();
 
             SetupCamera();
             SetupSystems();
-            ApplyMobileProfile(); SmartBoard.Begin(gameObject);
+            ApplyMobileProfile(); SmartBoard.Begin(gameObject); PhoneGuard.Begin(gameObject);
             SetupUI();
 
             Debug.Log("[Bootstrap] Los Angeles çekirdeği hazır.");
@@ -1208,7 +1208,9 @@ namespace ViceCity
             // 3) 3.mp4 plays behind the loading screen for as long as the world is loading
             UI.Loading.Show("WeeK VII", load ? "Kayıt yükleniyor..." : "" + (nomi ? "NOMI City'ye" : ortakoy ? "İstanbul'a" : "Los Angeles'a") + " giriliyor...", true);
             UI.Loading.SetProgress(0.02f, "Hazırlanıyor");
-            if (!SkipVideos && !load && !Comfort.QuickStart)   // 7.7: a saved game opens without the film
+            PhoneGuard.LoadBegins();
+            if (PhoneGuard.Weak) UI.Loading.ShowBar();   // no film on the weakest phones: it had no picture there and took what loading needs
+            if (!SkipVideos && !load && !Comfort.QuickStart && !PhoneGuard.Weak)   // 7.7: a saved game opens without the film
             {
                 float qs; if (float.TryParse(Arg("-vcIntroAtla"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out qs)) VideoScreen.QaSkip = qs;
                 VideoScreen.QaShot = string.IsNullOrEmpty(Arg("-vcIntroShot")) ? null : Arg("-vcIntroShot");
@@ -1231,7 +1233,7 @@ namespace ViceCity
             Game.StartNewGame();
             Game.ProfileName = string.IsNullOrEmpty(GameSettings.ProfileName) ? Game.ProfileName : GameSettings.ProfileName;
             if (load) Game.LastSafePosition = new Vector3(save.playerX, save.playerY, save.playerZ);
-            if (ortakoy && (load || !story)) { UI.Loading.SetProgress(0.92f, "Ortaköy kuruluyor"); yield return null; yield return StartCoroutine(OrtakoyMap.Prepare((p, l) => UI.Loading.SetProgress(0.92f + p * 0.05f, l))); OrtakoyMap.Activate(false); }   // before the player is put there
+            if (ortakoy && (load || !story)) { UI.Loading.SetProgress(0.92f, "Ortaköy kuruluyor"); yield return null; string was = ""; yield return StartCoroutine(OrtakoyMap.Prepare((p, l) => { if (l != was) { was = l; PhoneGuard.At(l); } UI.Loading.SetProgress(0.92f + p * 0.05f, l); })); yield return Say(0.96f, "Ortaköy: harita"); OrtakoyMap.Activate(false); yield return Say(0.965f, "Oyuncu hazırlanıyor"); }   // before the player is put there
 
             if (nomi) { UI.Loading.SetProgress(0.95f, "NOMI City yükleniyor"); yield return StartCoroutine(NomiCity.Enter()); }
             Game.OnWorldReady(load);
@@ -1247,7 +1249,7 @@ namespace ViceCity
 
             SeparateSpawnFromMarker();
             if (nomi) { if (!load && Game.Player != null) { Game.Player.Teleport(NomiCity.Spawn, NomiCity.SpawnYaw); Game.LastSafePosition = NomiCity.Spawn; } NomiCity.I.Ready(); if (Npcs != null) Npcs.PopulateInitial(); }
-            else PopulateCity();
+            else { yield return Say(0.968f, "Sokaklar doluyor"); PopulateCity(); }
             if (load) Garage.PutOut();
 
             if (CameraRig.Instance != null && Game.Player != null)
@@ -1258,25 +1260,39 @@ namespace ViceCity
 
             if (ortakoy)
             {
-                UI.Loading.SetProgress(0.97f, "Ortaköy kuruluyor");
-                yield return null;
-                if (!load) OrtakoyMap.Activate(false);
+                yield return Say(0.97f, "Ortaköy açılıyor");
+                if (!load && !(GInput.Light && OrtakoyMap.GameMode)) OrtakoyMap.Activate(false);
                 yield return StartCoroutine(UI.Video.FinishIntro(!online));
-                if (!load) { if (HasFlag("-vcNoCine")) StartCoroutine(EnterOrtakoyLater()); else OrtakoyMap.PlayOpening(); }
+                if (!load) { if (HasFlag("-vcNoCine")) StartCoroutine(EnterOrtakoyLater()); else if (PhoneGuard.Weak) { Game.Player.Teleport(OrtakoyMap.SpawnPoint, OrtakoyMap.SpawnYaw); Game.LastSafePosition = OrtakoyMap.SpawnPoint; if (CameraRig.Instance != null) CameraRig.Instance.SnapBehind(); } else OrtakoyMap.PlayOpening(); }
             }
             if (story) StoryUI.Get.Fade(1f, 0f);
             Debug.Log("[Bootstrap] yükleme " + (Time.realtimeSinceStartup - loadStart).ToString("0.0") + " s");
+            if (GInput.Mobile) yield return StartCoroutine(FirstFrames());
             if (UI.Video != null) yield return StartCoroutine(UI.Video.FinishIntro(!online));
             UI.Loading.SetProgress(1f, nomi ? "NOMI City hazır" : ortakoy ? "Ortaköy hazır" : "Los Angeles hazır");
             yield return new WaitForSecondsRealtime(0.3f);
             // loading is over: the clip stops and the game appears
             if (UI.Video != null) UI.Video.StopBackground();
-            UI.Loading.Hide();
+            UI.Loading.Hide(); PhoneGuard.WorldOpen();
             UI.Hud.Show();
             if (story) StoryMode.I.WorldReady(load);
             if (!story) Game.Notify(nomi ? "NOMI City · Merkez   ·   park etmiş arabaların hepsine binebilirsin" : ortakoy ? "İpucu: kumpirciler meydanda  ·  iskeleden vapurla Los Angeles'a dönebilirsin" : "İpucu: Ocean Avenue'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
             starting = false;
             Debug.Log("[Bootstrap] Oyun başladı. Kayıt: " + load);
+        }
+
+        /// <summary>Phones: a new line on the loading screen, and a frame to show it.</summary>
+        object Say(float p, string what) { PhoneGuard.At(what); UI.Loading.SetProgress(p, PhoneGuard.Mark(what)); return null; }
+        /// <summary>Phones: the first pictures of the city are the slowest (every shader and mesh goes to the graphics chip). They are drawn behind the loading screen until it runs.</summary>
+        IEnumerator FirstFrames()
+        {
+            float t0 = Time.realtimeSinceStartup, last = t0; int good = 0, n = 0;
+            while (good < 6 && Time.realtimeSinceStartup - t0 < 20f)
+            {
+                if (n % 4 == 0) Say(0.98f, "Son hazırlık " + (n / 4 + 1)); n++; yield return null;
+                float now = Time.realtimeSinceStartup; good = now - last < 0.25f ? good + 1 : 0; last = now;
+            }
+            Debug.Log("[Telefon] ilk resimler " + n + " adet, " + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s");
         }
 
         /// <summary>Fills the streets around the player so the city is alive from the very first second.</summary>

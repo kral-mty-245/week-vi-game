@@ -43,7 +43,24 @@ namespace ViceCity
             MapCamera.orthographicSize = half;
             MapCamera.transform.position = new Vector3(center.x, 420f, center.y);
             MapCamera.farClipPlane = 1000f;
+            if (HasPicture(center, half)) { Texture2D t = Resources.Load<Texture2D>(PictureName(center, half)); Graphics.Blit(t, MapRT); Resources.UnloadAsset(t); return; }
             RenderFullMap();
+            if (mapOut == null) { mapOut = ""; foreach (string a in System.Environment.GetCommandLineArgs()) if (a.StartsWith("-vcMapOut=")) mapOut = a.Substring(10); }
+            if (mapOut != "")   // QA: writes the ready pictures for the phones
+            {
+                RenderTexture was = RenderTexture.active; RenderTexture.active = MapRT; Texture2D o = new Texture2D(MapRT.width, MapRT.height, TextureFormat.RGB24, false); o.ReadPixels(new Rect(0, 0, MapRT.width, MapRT.height), 0, 0); RenderTexture.active = was;
+                System.IO.File.WriteAllBytes(mapOut + "/" + PictureName(center, half) + ".jpg", o.EncodeToJPG(88)); Destroy(o);
+            }
+        }
+        static string mapOut; static readonly Dictionary<string, bool> pictures = new Dictionary<string, bool>();
+        static string PictureName(Vector2 c, float half) { return "harita_" + Mathf.RoundToInt(c.x) + "_" + Mathf.RoundToInt(c.y) + "_" + Mathf.RoundToInt(half); }
+        /// <summary>7.8: phones and boards take the map from a picture that was drawn beforehand. Drawing it there meant the whole district (7.5 million corners) in one go:
+        /// a Galaxy A32 hung at 95 and 97 % and its graphics chip gave up, the screen stayed black.</summary>
+        public bool HasPicture(Vector2 c, float half)
+        {
+            if (!GInput.Light || MapRT == null) return false; string n = PictureName(c, half); bool b;
+            if (!pictures.TryGetValue(n, out b)) { Texture2D t = Resources.Load<Texture2D>(n); b = t != null; if (b) Resources.UnloadAsset(t); pictures[n] = b; }
+            return b;
         }
         public Light Sun;
         public Material SkyMaterial;
@@ -89,6 +106,7 @@ namespace ViceCity
 
         public IEnumerator Build(Action<float, string> progress)
         {
+            Entries.Clear();
             buildStart = Time.realtimeSinceStartup;
             Shops.Clear();
             ShopPortals.ClearPending();
@@ -672,7 +690,7 @@ namespace ViceCity
             }
             else
             {
-                BuildPlainStorefront(block, center, width, depth);
+                BuildPlainStorefront(block, center, width, depth); Entries[Entries.Count - 1].h = height;
             }
 
             // balconies / awnings on selected styles
@@ -752,9 +770,13 @@ namespace ViceCity
         void BuildPlainStorefront(Transform block, Vector3 center, float width, float depth)
         {
             float z = center.z - depth * 0.5f - 0.1f;
-            MeshFactory.Box(block, "ShopGlass", new Vector3(center.x, 2.2f, z), new Vector3(width * 0.7f, 2.6f, 0.1f), MaterialLibrary.DarkGlass);
-            MeshFactory.Box(block, "ShopTrim", new Vector3(center.x, 3.65f, z - 0.12f), new Vector3(width * 0.74f, 0.14f, 0.12f), MaterialLibrary.Concrete);
-            StreetDoors.Build(block, new Vector3(center.x + width * 0.25f, 0.24f, z - 0.12f), 1.1f, 2.5f);        }
+            // an apartment house: a porch with a glass door instead of a dead shop window
+            Transform g = new GameObject("ApartmanKapisi").transform; g.SetParent(block, false); g.localPosition = new Vector3(center.x, 0.18f, z + 0.1f); Porch(g, 0.75f, 14f);
+        }
+        /// <summary>7.8: the street doors of the buildings without a shop; they lead into the houses of Apartments.cs.</summary>
+        public class StreetEntry { public Transform t; public float h; public Vector3 p { get { return t.position; } } public Vector3 n { get { Vector3 f = t.forward; f.y = 0f; return f.normalized; } } }   // a mark in the plot: plots are turned and moved after they are built
+        public static readonly List<StreetEntry> Entries = new List<StreetEntry>();
+        static void Entry(Transform under, Vector3 p, Vector3 n, float h) { Transform t = new GameObject("KapiYeri").transform; t.SetParent(under, false); t.localPosition = p; t.localRotation = Quaternion.LookRotation(n); Entries.Add(new StreetEntry { t = t, h = h }); }
 
         void AddShop(ShopKind kind, string name, Vector3 entrance, Vector3 center, GameObject building, bool landmark)
         {

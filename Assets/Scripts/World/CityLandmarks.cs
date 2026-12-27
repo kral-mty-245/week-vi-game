@@ -320,7 +320,8 @@ namespace ViceCity
         void BuildEstate(Transform parent, Vector3 c, Color color)
         {
             Material facade = MaterialLibrary.Facade("island");
-            GameObject e = MeshFactory.Building(parent, "Estate", new Vector3(c.x, c.y, c.z), 18f + (float)rng.NextDouble() * 10f, 16f + (float)rng.NextDouble() * 8f, 7f + (float)rng.NextDouble() * 4f, facade, MaterialLibrary.Roof);
+            float ew = 18f + (float)rng.NextDouble() * 10f, ed = 16f + (float)rng.NextDouble() * 8f, eh = 7f + (float)rng.NextDouble() * 4f; GameObject e = MeshFactory.Building(parent, "Estate", new Vector3(c.x, c.y, c.z), ew, ed, eh, facade, MaterialLibrary.Roof);
+            Transform front = new GameObject("EvKapisi").transform; front.SetParent(parent, false); front.localPosition = c; OddDoor(front, 1, ew, ed, eh);
             MeshFactory.Pool(parent, new Vector3(c.x, c.y + 0.05f, c.z - 13f), new Vector3(7f, 0.2f, 4f));
             MeshFactory.NeonSign(parent, "EstateSign", "STARFISH", color, new Vector3(c.x, c.y + 5f, c.z - 9f), 6f, 1f);
             for (int i = 0; i < 3; i++) MeshFactory.Palm(parent, new Vector3(c.x - 10f + i * 10f, c.y, c.z - 15f), 0.8f, rng.Next());

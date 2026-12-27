@@ -240,7 +240,7 @@ namespace ViceCity
             Add("terlik", 16f, "Teyzeyle konuş [E], REDDET, terliği ye", () => Aunt(0));
             Add("muge", 15f, "Teyzenin evine çık [E], Müge Abla izleyin", () => Aunt(1));
             Add("kasap", 12f, "Kasaba gir", () => Shop(ShopKind.Butcher));
-            Add("cami", 13f, "Camiye gir, içini gez", () => Mosque());
+            Add("cami", 13f, "Caminin önünden geç", () => Mosque());
             Add("sahil", 16.2f, "Ortaköy sahilinde yürü, martılar, balık ekmek", () => Shore());
             Add("vapur", 15.8f, "İskeleden vapura bin", () => Pier());
             Add("kopru", 17f, "Köprüden arabayla geç", () => Bridge());

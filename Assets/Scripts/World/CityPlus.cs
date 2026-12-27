@@ -42,7 +42,7 @@ namespace ViceCity
             if (now != place) { settle += dt; if (settle > 1.2f) { settle = 0f; Leave(); place = now; if (now >= 0) Build(); } return; } settle = 0f; if (place < 0) return;
             TickKids(dt); TickEvent(dt); TickShutters(dt); TickSounds(dt); TickSet(dt); TickSeason(dt);
         }
-        void Leave() { EndEvent(); spots.Clear(); kids.Clear(); swings.Clear(); horns.Clear(); foreach (Shutter s in shutters) if (s.g != null) Destroy(s.g); shutters.Clear(); if (root != null) Destroy(root.gameObject); root = null; airbag = null; crane = null; kite = null; }
+        void Leave() { EndEvent(); spots.Clear(); homeDoors.Clear(); kids.Clear(); swings.Clear(); horns.Clear(); foreach (Shutter s in shutters) if (s.g != null) Destroy(s.g); shutters.Clear(); if (root != null) Destroy(root.gameObject); root = null; airbag = null; crane = null; kite = null; }
         void Build()
         {
             float t = Time.realtimeSinceStartup; root = new GameObject("SehirArti").transform; Physics.SyncTransforms();
@@ -54,7 +54,7 @@ namespace ViceCity
         void LateUpdate()
         {
             if (G == null || place < 0 || !Free) return; Spot b = null; float best = 1e9f; Vector3 me = Me; for (int i = 0; i < spots.Count; i++) { float d = (spots[i].p - me).sqrMagnitude; if (d < spots[i].r * spots[i].r && d < best) { best = d; b = spots[i]; } }
-            if (b == null) return; string t = b.say(); if (string.IsNullOrEmpty(t)) return; if (G.Hud != null) G.Hud.SetPrompt(t); if (GInput.GetKeyDown(KeyCode.E)) b.act();
+            string t = b == null ? null : b.say(); if (string.IsNullOrEmpty(t)) { HomeTick(); return; } if (G.Hud != null) G.Hud.SetPrompt(t); if (GInput.GetKeyDown(KeyCode.E)) b.act();
         }
 
         /// <summary>A free, flat piece of ground near a point.</summary>
@@ -85,63 +85,7 @@ namespace ViceCity
             Vector3 d = m.to - m.t.position; d.y = 0f; if (d.magnitude < 0.25f) { if (!m.there) { m.there = true; m.r.anim.SetMove(0f, true); } return; } m.there = false; float s = Mathf.Min(speed * dt, d.magnitude); Vector3 p = m.t.position + d.normalized * s; if (Time.frameCount % 4 == (m.t.GetHashCode() & 3)) p.y = Feet(p, 1.2f).y; m.t.position = p; m.t.rotation = Quaternion.Slerp(m.t.rotation, Quaternion.LookRotation(d), dt * 8f); m.r.anim.SetMove(speed, true);
         }
 
-        // ------------------------------------------------------------------ 50 every apartment house: door, bells, lobby, stairs, one floor
-        int doors; static readonly Vector3 LobbyAt = new Vector3(3400f, 0f, 3500f); GameObject lobby; Vector3 from; float fromYaw; int house; readonly Light[] lobbyLamp = new Light[2]; readonly bool[] rung = new bool[4]; bool eyes; float bellAt = -1f; int bellDoor;
-        void Doors()
-        {
-            doors = 0; Material dark = MaterialLibrary.CarPaint(C(0.14f, 0.11f, 0.1f)), glass = MaterialLibrary.DarkGlass, brass = MaterialLibrary.Metal;
-            if (place == 0) foreach (LaLook.Shell sh in LaLook.Houses())
-            {
-                Transform t = sh.t; Vector3 n = -t.forward; Vector3 at = t.TransformPoint(new Vector3(0f, 0.02f, -sh.d * 0.5f)), o = Feet(at + n * 1.3f); if (Mathf.Abs(o.y - at.y) > 0.8f || Physics.CheckSphere(o + Vector3.up * 1.3f + n * 0.3f, 0.45f, GroundMask, QueryTriggerInteraction.Ignore) || Swimmers.OverWater(o + Vector3.up * 0.3f)) continue;
-                Transform d = Group("ApartmanKapisi", new Vector3(at.x, o.y, at.z), Mathf.Atan2(-n.x, -n.z) * Mathf.Rad2Deg); B(d, "Kasa", 0f, 1.35f, -0.05f, 1.9f, 2.7f, 0.12f, dark); B(d, "Cam", 0f, 1.25f, -0.12f, 1.5f, 2.3f, 0.04f, glass); B(d, "Kol", 0.1f, 1.1f, -0.17f, 0.04f, 0.5f, 0.05f, brass); B(d, "Sundurma", 0f, 2.85f, -0.55f, 2.5f, 0.12f, 1.1f, dark); B(d, "Ziller", 1.25f, 1.4f, -0.06f, 0.24f, 0.42f, 0.05f, brass); B(d, "Isik", 0f, 2.76f, -0.6f, 0.7f, 0.04f, 0.2f, MaterialLibrary.Neon(C(1f, 0.85f, 0.6f), "apt_isik")); Door(o, n);
-            }
-            else if (place == 1) foreach (OrtakoyMap.Balcony b in OrtakoyMap.I.balconies) { Vector3 n = b.outward; n.y = 0f; Vector3 w = OrtakoyMap.Offset + b.door; if (b.door.z < -3000f) w = b.door; Door(Feet(w + n.normalized * 0.7f), n.normalized); }
-            else if (place == 2) { int k = 0; foreach (KeyValuePair<Vector3, Vector3> f in NomiCity.Fronts(70f, 620f, 60)) { if (++k <= 12) continue; Door(Feet(f.Key + f.Value * 0.9f), f.Value); } }
-        }
-        void Door(Vector3 p, Vector3 n) { doors++; int id = Mathf.Abs(Mathf.RoundToInt(p.x * 13f) * 31 + Mathf.RoundToInt(p.z * 7f)); float yaw = Mathf.Atan2(n.x, n.z) * Mathf.Rad2Deg; Add(p, 1.7f, () => "[E]  Apartmana gir", () => EnterLobby(p, yaw, id)); }
-        void EnterLobby(Vector3 back, float yaw, int id)
-        {
-            if (G.Wanted > 1) { G.Notify("Kapıcı kapıyı açmıyor: polis peşinde!", UITheme.Bad); return; }
-            if (lobby == null) LobbyRoom(); lobby.SetActive(true); house = id; from = back; fromYaw = yaw; for (int i = 0; i < 4; i++) rung[i] = false; bellAt = -1f; InteriorManager.I.BeginExternal(back, LobbyTick); Pl.Teleport(LobbyAt + new Vector3(0f, 0.08f, -3.4f), 0f); Eyes(true); Sound(Sfx.Door);
-        }
-        void Eyes(bool on) { CameraRig c = CameraRig.Instance; if (c == null) return; if (on) { eyes = c.FirstPerson; c.FirstPerson = true; c.Yaw = 0f; } else if (!eyes) { c.FirstPerson = false; if (Pl.Avatar != null) Pl.Avatar.SetFirstPerson(false); } }
-        static readonly string[] Names = { "AYDIN", "YILMAZ", "DEMİR", "KAYA", "ŞAHİN", "ÇELİK", "KOÇ", "ARSLAN", "SMITH", "GARCIA", "MILLER", "JONES", "LOPEZ", "TAŞ", "ÖZ", "ACAR" };
-        string Flat(int i) { return Names[(house / 7 + i * 5) % Names.Length]; }
-        string LobbyTick(bool can, Vector3 p)
-        {
-            p -= LobbyAt; bool e = can && GInput.GetKeyDown(KeyCode.E); if (bellAt > 0f && Time.time > bellAt) { bellAt = -1f; Answer(bellDoor); }
-            if (p.y < 1f && p.z < -2.7f) { if (e) { InteriorManager.I.EndExternal(); Eyes(false); Pl.Teleport(from + Vector3.up * 0.1f, fromYaw); lobby.SetActive(false); Sound(Sfx.Door); } return "[E]  Sokağa çık"; }
-            if (p.y < 1f && p.x < -1.3f && p.z < 0.5f) { if (e) { int k = (house + G.DayNight.GetHashCode()) % 5; G.Notify(k == 0 ? "Posta kutusunda bir pizza broşürü var: BÜYÜK BOY $9" : k == 1 ? "Kutu boş, içinde sadece bir örümcek var." : "Kutular kilitli. Başkasının mektubu okunmaz.", UITheme.Muted); } return "[E]  Posta kutularına bak"; }
-            if (p.y > 2.4f) for (int i = 0; i < 4; i++) { Vector3 d = Bell(i); if ((new Vector2(p.x - d.x, p.z - d.z)).magnitude > 1.25f) continue; if (rung[i]) return "DAİRE " + (i + 1) + "  ·  " + Flat(i); if (e && bellAt < 0f) { rung[i] = true; bellDoor = i; bellAt = Time.time + 1.6f; Sound(Sfx.Phone, 0.5f, 1.5f); } return "[E]  Zile bas  ·  DAİRE " + (i + 1) + "  ·  " + Flat(i); }
-            return p.y > 2.4f ? "1. KAT" : "Apartman girişi   ·   merdivenden yukarı çık";
-        }
-        static Vector3 Bell(int i) { return new Vector3(i % 2 == 0 ? -1.9f : 1.9f, 3f, i < 2 ? 5.2f : 8.4f); }
-        void Answer(int i)
-        {
-            int k = (house / 3 + i * 7) % 9; string who = "DAİRE " + (i + 1); Sound(k == 0 || k == 5 ? Sfx.DogBark : Sfx.Door, 0.6f);
-            if (k == 0) G.Notify("Ses yok, sadece bir köpek havlıyor. Evde kimse yok.", UITheme.Muted);
-            else if (k == 1) { Say(who, "Hoş geldin evladım! Çay yeni demlendi, al bir bardak iç de öyle git."); G.HealPlayer(15); G.Notify("Bir bardak çay  ·  can +15", UITheme.Good); }
-            else if (k == 2) Say(who, "Broşür istemiyoruz, süpürge de istemiyoruz. İyi günler!");
-            else if (k == 3) { if (G.Player == null) return; Ask(who, "Ah iyi ki geldin! Ampulüm patladı, boyum yetişmiyor. Değiştirir misin?", O("Tabii, hemen", () => { Say(who, "Allah razı olsun! Al şu harçlığı."); G.AddMoney(40); G.AddXp(10); G.Notify("Ampul takıldı  ·  +$40", UITheme.Good); Sound(Sfx.Cash); }, UITheme.Good), O("Acelem var", () => Say(who, "Neyse, komşuyu beklerim artık."), UITheme.Muted)); }
-            else if (k == 4) Say(who, "Şşşt! Bebek yeni uyudu, zile basma lütfen.");
-            else if (k == 5) Say(who, "Fındık, dur! Korkma, ısırmaz o. Kime bakmıştın?");
-            else if (k == 6) Say(who, "Üst kattakiler sensen söyle, gece on ikide matkap çalıştırılmaz!");
-            else if (k == 7) { Say(who, "Kargocu musun? Değil misin? O zaman yanlış geldin canım."); }
-            else { Say(who, "Aaa, ben de tam kek çıkarmıştım. Bir dilim al bakalım!"); G.HealPlayer(20); G.Notify("Sıcak kek  ·  can +20", UITheme.Good); }
-        }
-        void LobbyRoom()
-        {
-            lobby = new GameObject("Apartman"); lobby.transform.position = LobbyAt; Transform r = lobby.transform; Material wall = M(C(0.86f, 0.82f, 0.74f)), low = M(C(0.45f, 0.52f, 0.5f)), floor = MaterialLibrary.Concrete, white = M(C(0.93f, 0.92f, 0.9f)), wood = MaterialLibrary.Wood, met = MaterialLibrary.Metal; const float L = 10f;
-            B(r, "Zemin", 0f, -0.05f, 3f, 6f, 0.1f, 14f, floor, true); foreach (float s in new[] { -1f, 1f }) { B(r, "Duvar", 3f * s, 3f, 3f, 0.1f, 6.2f, 14f, wall, true); B(r, "Lambri", 2.94f * s, 0.6f, -1f, 0.04f, 1.2f, 6f, low); } B(r, "Duvar", 0f, 3f, -4f, 6f, 6.2f, 0.1f, wall, true); B(r, "Duvar", 0f, 3f, L, 6f, 6.2f, 0.1f, wall, true); B(r, "Tavan", 0f, 6f, 3f, 6f, 0.1f, 14f, white, true);
-            B(r, "Kapi", 0f, 1.2f, -3.92f, 1.7f, 2.4f, 0.06f, MaterialLibrary.CarPaint(C(0.14f, 0.11f, 0.1f))); B(r, "KapiCam", 0f, 1.3f, -3.87f, 1.3f, 1.9f, 0.03f, MaterialLibrary.Neon(C(0.75f, 0.85f, 0.95f), "lobi_gun")); B(r, "Paspas", 0f, 0.02f, -3f, 1.6f, 0.03f, 0.9f, M(C(0.3f, 0.2f, 0.15f)));
-            for (int i = 0; i < 12; i++) { float y = 1.15f + (i / 4) * 0.32f, z = -2.3f + (i % 4) * 0.42f; B(r, "Posta", -2.86f, y, z, 0.2f, 0.28f, 0.38f, met); B(r, "Yarik", -2.75f, y + 0.07f, z, 0.02f, 0.03f, 0.24f, MaterialLibrary.Plastic); }
-            // the first floor starts at z 3.6; stairs along the right half from z 0.2 to 3.6
-            B(r, "Kat", 0f, 2.92f, 6.8f, 6f, 0.16f, 6.4f, floor, true); for (int i = 0; i < 12; i++) B(r, "Basamak", 1.5f, 0.125f + i * 0.25f, 0.35f + i * 0.28f, 2.8f, 0.25f, 0.3f, white); GameObject ramp = new GameObject("Rampa"); ramp.transform.SetParent(r, false); Vector3 a = new Vector3(1.5f, 0f, 0f), z1 = new Vector3(1.5f, 3f, 3.62f); ramp.transform.localPosition = (a + z1) * 0.5f; ramp.transform.localRotation = Quaternion.LookRotation(z1 - a); BoxCollider bc = ramp.AddComponent<BoxCollider>(); bc.size = new Vector3(2.8f, 0.1f, (z1 - a).magnitude); bc.center = new Vector3(0f, -0.05f, 0f);
-            for (int i = 0; i < 6; i++) B(r, "Korkuluk", 0.08f, 1.4f + i * 0.5f, 0.4f + i * 0.56f, 0.05f, 1f, 0.05f, met); GameObject rail = B(r, "Tutamak", 0.08f, 2.45f, 1.9f, 0.07f, 0.07f, 4.3f, wood); rail.transform.localRotation = Quaternion.LookRotation(z1 - a); B(r, "KatKorkuluk", -1.45f, 3.5f, 3.65f, 3f, 1f, 0.06f, met, true); B(r, "KatAlt", -1.5f, 1.4f, 3.7f, 3f, 2.9f, 0.1f, wall, true);
-            for (int i = 0; i < 4; i++) { Vector3 d = Bell(i); float s = Mathf.Sign(d.x); B(r, "Daire", 2.92f * s, 4.1f, d.z, 0.08f, 2.1f, 1f, wood); B(r, "Kol", 2.85f * s, 4f, d.z + 0.36f, 0.06f, 0.05f, 0.14f, met); B(r, "Zil", 2.9f * s, 4.3f, d.z - 0.72f, 0.05f, 0.14f, 0.1f, MaterialLibrary.Neon(C(1f, 0.7f, 0.3f), "lobi_zil")); B(r, "Paspas", 2.4f * s, 3.02f, d.z, 0.6f, 0.03f, 0.9f, M(C(0.4f, 0.16f, 0.14f))); B(r, "Ayakkabi", 2.55f * s, 3.06f, d.z + 0.7f, 0.3f, 0.1f, 0.12f, M(C(0.1f, 0.1f, 0.12f))); }
-            B(r, "Pencere", 0f, 4.4f, L - 0.08f, 1.6f, 1.3f, 0.04f, MaterialLibrary.Neon(C(0.7f, 0.85f, 1f), "lobi_gun2")); B(r, "Saksi", -2.4f, 0.3f, 2.9f, 0.5f, 0.6f, 0.5f, M(C(0.6f, 0.3f, 0.2f)), true); MeshFactory.Sphere(r, "Bitki", new Vector3(-2.4f, 1f, 2.9f), new Vector3(0.9f, 1f, 0.9f), M(C(0.2f, 0.45f, 0.2f)));
-            for (int i = 0; i < 2; i++) { Light l = new GameObject("Isik").AddComponent<Light>(); l.transform.SetParent(r, false); l.transform.localPosition = new Vector3(0f, i == 0 ? 4.6f : 5.5f, i == 0 ? -1f : 6.6f); l.type = LightType.Point; l.range = 12f; l.intensity = 16f; l.color = new Color(1f, 0.92f, 0.8f); lobbyLamp[i] = l; }
-        }
+        // 50 every apartment house: see Apartments.cs
 
         // ------------------------------------------------------------------ 96 playground and school exit
         class Swing { public Transform t; public float off; public Man kid; public bool slide; } readonly List<Swing> swings = new List<Swing>(); readonly List<Man> kids = new List<Man>(); Vector3 park; float parkYaw; bool parkOk; float kidThink; Transform kidRoot; Vector3 schoolDoor, schoolOut; bool schoolOk; int belled = -1; readonly List<Man> pupils = new List<Man>(); float pupilUntil;

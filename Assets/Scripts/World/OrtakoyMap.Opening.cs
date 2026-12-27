@@ -58,12 +58,12 @@ namespace ViceCity
             if (cube != null) cube.BaseOverride = "sit_phone";
             GameObject phone = pl.Avatar.handR != null ? MeshFactory.Box(pl.Avatar.handR, "IntroPhone", new Vector3(0f, -0.12f, 0.06f), new Vector3(0.075f, 0.15f, 0.014f), MaterialLibrary.DarkGlass) : null;
             // wait under black until the loading screen is gone
-            float t = 0f; int stage = 0;
+            float t = 0f, real = Time.realtimeSinceStartup; int stage = 0;
             const float Away = 5.8f, Up = 7.5f, End = 8.8f;
             while (t < End && !ui.Pressed)
             {
                 t += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-                ui.Black = 1f - (t - 0.9f) / 1f;
+                ui.Black = Mathf.Min(1f - (t - 0.9f), 1f - (Time.realtimeSinceStartup - real - 2.5f));   // never black for long on a slow phone
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Up, End - 0.3f, t));
                 pl.transform.position = Vector3.Lerp(seat, stand, k);
                 pl.transform.rotation = Quaternion.LookRotation(face);
@@ -1022,14 +1022,16 @@ namespace ViceCity
         static readonly string[] Tiny = { "iron", "line", "gold", "flower", "lamp", "apScreen", "apBelt", "apSeat", "skinA", "skinB", "soil", "yellow", "pink" }, Middle = { "trunk", "leaf0", "leaf1", "leaf2", "stone", "walk", "cobble", "apWood", "apDark", "apGlass", "white", "red", "blue", "green", "purple", "softblue", "tile", "plinth" };
         void AddCull(Renderer r, string mat, Vector3 key)
         {
-            if (key.x > 90000f) return; float k = GInput.Light ? 0.45f : 1f, far = System.Array.IndexOf(Tiny, mat) >= 0 ? 520f : System.Array.IndexOf(Middle, mat) >= 0 ? 1100f : 2700f; Bounds b = r.bounds; culls.Add(new Cull { r = r, c = b.center, far = far * k + b.extents.magnitude, size = b.extents.magnitude, kind = far < 600f ? 0 : far < 1200f ? 1 : 2 }); if (SmartBoard.On) SmartBoard.Plain(r);
+            if (key.x > 90000f) return; float k = PhoneGuard.Weak ? 0.3f : GInput.Light ? 0.45f : 1f, far = System.Array.IndexOf(Tiny, mat) >= 0 ? 520f : System.Array.IndexOf(Middle, mat) >= 0 ? 1100f : 2700f; Bounds b = r.bounds; culls.Add(new Cull { r = r, c = b.center, far = far * k + b.extents.magnitude, size = b.extents.magnitude, kind = far < 600f ? 0 : far < 1200f ? 1 : 2 }); if (SmartBoard.On) SmartBoard.Plain(r);
         }
         void CullTick(Vector3 w)
         {
             if (culls.Count == 0) return; if (Camera.main != null) w = Camera.main.transform.position; int n = Mathf.Min(culls.Count, culls.Count / 20 + 1);
             float bf = SmartBoard.On ? SmartBoard.Now.far : 0f;
-            for (int i = 0; i < n; i++) { cullAt = (cullAt + 1) % culls.Count; Cull c = culls[cullAt]; if (c.r == null) continue; float cf = bf > 0f ? Mathf.Min(c.far, c.size + (c.kind == 0 ? Mathf.Min(80f, bf * 0.2f) : c.kind == 1 ? bf * 0.5f : bf)) : c.far; bool on = (c.c - w).sqrMagnitude < cf * cf; if (c.r.enabled != on) c.r.enabled = on; }
+            for (int i = 0; i < n; i++) { cullAt = (cullAt + 1) % culls.Count; CullOne(culls[cullAt], w, bf); }
         }
+        static void CullOne(Cull c, Vector3 w, float bf) { if (c.r == null) return; float cf = bf > 0f ? Mathf.Min(c.far, c.size + (c.kind == 0 ? Mathf.Min(80f, bf * 0.2f) : c.kind == 1 ? bf * 0.5f : bf)) : c.far; bool on = (c.c - w).sqrMagnitude < cf * cf; if (c.r.enabled != on) c.r.enabled = on; }
+        void CullNow(Vector3 w) { float bf = SmartBoard.On ? SmartBoard.Now.far : 0f; foreach (Cull c in culls) CullOne(c, w, bf); }
         void CullAll(bool on) { foreach (Cull c in culls) if (c.r != null) c.r.enabled = on; }
     }
 }

@@ -16,9 +16,47 @@ namespace ViceCity
             public Vector3 outward;   // away from the house
             public Vector3 ground;    // on the street below, a step in front of the railing
             public Vector3 door;      // street level at the wall
+            public int hid; public Vector3 doorOut; public int floors = 4;   // the house and its street door
         }
         public readonly List<Balcony> balconies = new List<Balcony>();
         int openRooms;
+        /// <summary>The street doors of the apartment houses (7.8): a step outside, the way out, how many floors.</summary>
+        public class HouseDoor { public Vector3 p, n; public int hid, floors; }
+        public readonly List<HouseDoor> HouseDoors = new List<HouseDoor>();
+
+        bool HasShop(House h)
+        {
+            Vector2 lo = h.p[0], up = h.p[0]; foreach (Vector2 q in h.p) { lo = Vector2.Min(lo, q); up = Vector2.Max(up, q); }
+            foreach (Spot s in spots) if (s.p.x > lo.x - 1.2f && s.p.x < up.x + 1.2f && s.p.y > lo.y - 1.2f && s.p.y < up.y + 1.2f && (EdgeDist(s.p, h.p) < 1.2f || Inside(s.p, h.p))) return true;
+            return false;
+        }
+
+        /// <summary>One real street door for a house, on its best front: step, frame, canopy, lamp and bells.</summary>
+        void Entrance(House h, int id, Vector3 c)
+        {
+            if (Area(new List<Vector2>(h.p)) < 24f) return; int n = h.p.Length; List<KeyValuePair<float, int>> way = new List<KeyValuePair<float, int>>();
+            for (int i = 0; i < n; i++) { float len = (h.p[(i + 1) % n] - h.p[i]).magnitude; if (len < 2.2f) continue; way.Add(new KeyValuePair<float, int>(((h.mask & (1 << Mathf.Min(i, 30))) != 0 ? 1000f : 0f) + Mathf.Min(len, 14f), i)); }
+            way.Sort((x, y) => y.Key.CompareTo(x.Key));
+            for (int pass = 0; pass < 2; pass++) foreach (KeyValuePair<float, int> w in way)
+            {
+                Vector2 a = h.p[w.Value], b = h.p[(w.Value + 1) % n]; float len = (b - a).magnitude; Vector2 d = (b - a) / len, o = new Vector2(d.y, -d.x); int bays = Mathf.Max(1, Mathf.RoundToInt(len / 3.2f));
+                for (int k = 0; k < bays; k++)
+                {
+                    int kk = (bays / 2 + (k % 2 == 0 ? k / 2 : -(k + 1) / 2) + bays) % bays; Vector2 m = a + d * ((kk + 0.5f) * len / bays), q = m + o * 1.15f;
+                    if (spots.Exists(s => (s.p - m).sqrMagnitude < (s.w * 0.5f + 1.2f) * (s.w * 0.5f + 1.2f)) || pass == 0 && OnCarriageway(q, 0f) || InHouse(q) || InHouse(m + o * 0.5f) || Mathf.Abs(Land(q.x, q.y) - Land(m.x, m.y)) > 1f) continue;
+                    float gy = Land(m.x + o.x * 0.5f, m.y + o.y * 0.5f) + 0.04f; Vector3 on = V(o, 0f), dv = V(d, 0f), u = Vector3.up; string leaf = new[] { "iron", "oldwood", "blue", "brown", "green" }[id % 5];
+                    if (Slim) { Vector3 f = V(m + o * 0.06f, gy); Quad(M("white", c, false), f - dv * 0.85f, f + dv * 0.85f, f + dv * 0.85f + u * 2.6f, f - dv * 0.85f + u * 2.6f, Vector2.zero, Vector2.one, on); f += on * 0.03f; Quad(M(leaf, c, false), f - dv * 0.62f, f + dv * 0.62f, f + dv * 0.62f + u * 2.3f, f - dv * 0.62f + u * 2.3f, Vector2.zero, Vector2.one, on); }
+                    else
+                    {
+                        Part wh = M("white", c, false), lf = M(leaf, c, false);
+                        OBox(wh, V(m + o * 0.03f, gy + 1.3f), dv * 0.85f, u * 1.3f, on * 0.08f); OBox(lf, V(m + o * 0.09f, gy + 1.12f), dv * 0.64f, u * 1.12f, on * 0.05f); OBox(M("stone", c, false), V(m + o * 0.3f, gy + 0.02f), dv * 1f, u * 0.07f, on * 0.3f);
+                        for (int s = -1; s <= 1; s += 2) { OBox(M("glass", c, false), V(m + o * 0.145f + d * s * 0.3f, gy + 1.45f), dv * 0.21f, u * 0.55f, on * 0.008f); OBox(M("iron", c, false), V(m + o * 0.16f + d * s * 0.3f, gy + 1.45f), dv * 0.012f, u * 0.55f, on * 0.01f); OBox(M("gold", c, false), V(m + o * 0.18f + d * s * 0.06f, gy + 1.05f), dv * 0.018f, u * 0.16f, on * 0.03f); }
+                        OBox(M(id % 2 == 0 ? "iron" : "white", c, false), V(m + o * 0.45f, gy + 2.72f), dv * 1.05f, u * 0.05f, on * 0.48f); OBox(M("lamp", c, false), V(m + o * 0.4f, gy + 2.62f), dv * 0.18f, u * 0.05f, on * 0.1f); OBox(M("steel", c, false), V(m + o * 0.1f + d * 1.05f, gy + 1.4f), dv * 0.1f, u * 0.2f, on * 0.03f); for (int s = 0; s < 4; s++) OBox(M("white", c, false), V(m + o * 0.135f + d * 1.05f, gy + 1.27f + s * 0.09f), dv * 0.03f, u * 0.02f, on * 0.008f);
+                    }
+                    HouseDoors.Add(new HouseDoor { p = V(q, Land(q.x, q.y) + 0.1f), n = on, hid = id, floors = h.floors }); return;
+                }
+            }
+        }
 
         static bool Painted(string wall) { return wall.Length == 5 && wall.StartsWith("wall") && char.IsDigit(wall[4]); }
 
@@ -183,8 +221,9 @@ namespace ViceCity
         {
             List<Balcony> keep = new List<Balcony>();
             foreach (Balcony b in balconies) if (!keep.Exists(k => (k.floor - b.floor).sqrMagnitude < 24f * 24f)) keep.Add(b);
-            balconies.Clear(); balconies.AddRange(keep);
-            Debug.Log("[Ortakoy] open rooms=" + openRooms + " aunties=" + balconies.Count);
+            balconies.Clear(); balconies.AddRange(keep); Dictionary<int, HouseDoor> of = new Dictionary<int, HouseDoor>(); foreach (HouseDoor d in HouseDoors) of[d.hid] = d;
+            foreach (Balcony b in balconies) { HouseDoor d; b.doorOut = b.outward; if (of.TryGetValue(b.hid, out d)) { b.door = d.p; b.doorOut = d.n; b.floors = d.floors; } }
+            Debug.Log("[Ortakoy] open rooms=" + openRooms + " aunties=" + balconies.Count + " kapi=" + HouseDoors.Count);
         }
     }
 }

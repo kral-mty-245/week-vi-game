@@ -321,7 +321,7 @@ namespace ViceCity.EditorTools
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.week.vi");
-            PlayerSettings.Android.bundleVersionCode = 42;
+            PlayerSettings.Android.bundleVersionCode = 42; PlayerSettings.runInBackground = false;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

@@ -10,6 +10,7 @@ namespace ViceCity
     public partial class OrtakoyMap
     {
         static readonly Vector3 camA = new Vector3(0.555f, 0f, -0.832f), camB = new Vector3(0.832f, 0f, 0.555f);
+        public Vector3 MosqueFront(float x, float z) { return Offset + CP(x, 1.2f, z); } public float MosqueYaw { get { return Mathf.Atan2(camA.x, camA.z) * Mathf.Rad2Deg; } } public Vector3 FarSide { get { Vector3 c = FP(1250f, 0f, 0f); return Offset + c; } }
         const float CamZ = 4.6f, CamW = 9.4f, CamH = 9.5f, CamS = 6.3f, CamFront = -13.6f, CamTer = -21f, CamT = 2.6f;
         Vector3 camO;
         Vector2 MosqueDoor { get { House f = houses.Find(q => q.name == TesrifatciName); if (f == null) return Vector2.zero; return Centre(f.p) + new Vector2(camA.x, camA.z) * (CamTer - 5.5f); } }
@@ -156,13 +157,11 @@ namespace ViceCity
             Vector2 c2 = Centre(f.p); float lo = 1e9f, hi = -1e9f;
             for (float z = CamTer; z <= 14.5f; z += 2f) for (float x = -10.5f; x <= 10.5f; x += 3f) { Vector3 q = V(c2, 0f) + camB * x + camA * z; float y = Land(q.x, q.z); lo = Mathf.Min(lo, y); hi = Mathf.Max(hi, y); }
             camO = V(c2, hi + CamT - 0.2f); float gy = lo - camO.y - 1f, gr = hi - camO.y;   // ground level in mosque coordinates
-            MosqueTerrace(gy, gr); MosqueShell(); MosquePortico(); MosqueHall(); MosqueQibla(); MosqueDome();
+            MosqueTerrace(gy, gr); MosqueShell(); MosquePortico();   // 7.8: Taha's wish: the mosque is not walked into, the doors stay closed
             // the slim minaret, left of the building as you come in
             Vector3 mn = CP(11.4f, 0f, -6.5f); float my = Land(mn.x, mn.z) - 1f, mh = camO.y + 42f - my; Vector3 m0 = new Vector3(mn.x, my, mn.z);
             Lathe(CM("cream", true), m0, new[] { new Vector2(1.5f, 0f), new Vector2(1.5f, 10.5f), new Vector2(1.75f, 10.9f), new Vector2(1.5f, 11.3f), new Vector2(0.95f, 13.8f), new Vector2(0.9f, 21f), new Vector2(1.15f, 21.6f), new Vector2(1.15f, 21.9f), new Vector2(1.5f, 22.4f), new Vector2(1.55f, 23.3f), new Vector2(0.82f, 23.3f), new Vector2(0.78f, 29f), new Vector2(1f, 29.6f), new Vector2(1f, 29.9f), new Vector2(1.35f, 30.4f), new Vector2(1.4f, 31.3f), new Vector2(0.7f, 31.3f), new Vector2(0.66f, mh - 6.5f) }, 16);
             Lathe(CM("lead"), m0, new[] { new Vector2(0.9f, mh - 6.5f), new Vector2(0f, mh) }, 16); Alem(m0, mh - 0.2f, 0.8f);
-            GameObject life = new GameObject("CamiIci"); life.transform.SetParent(root, false); life.transform.localPosition = camO; life.transform.localRotation = Quaternion.LookRotation(camA);
-            life.AddComponent<MosqueLife>();
             lamps.Add(CP(0f, 3.4f, -15f)); lamps.Add(CP(6f, 3.2f, -20f)); lamps.Add(CP(-6f, 3.2f, -20f));
         }
         void Alem(Vector3 p, float y, float s) { Lathe(CM("gold"), p, new[] { new Vector2(0.12f * s, y), new Vector2(0.32f * s, y + 0.6f * s), new Vector2(0.08f * s, y + 1.1f * s), new Vector2(0.2f * s, y + 1.5f * s), new Vector2(0f, y + 2.4f * s) }, 8); }
@@ -314,7 +313,7 @@ namespace ViceCity
                 CB("cgWood", m - hw, m + hw, sp - 0.07f, sp + 0.07f, zf - 0.06f, zf + 0.06f);
                 if (mid)
                 {
-                    for (int s = -1; s <= 1; s += 2) { CB("cgWood", s * hw, s * (hw - 0.08f), 0f, sp, zf - 0.05f, zf + 1.25f, true); CB("cgAmber", s * (hw - 0.085f), s * (hw - 0.1f), 1.2f, 2.8f, zf + 0.1f, zf + 1.1f); }   // both wings stand open
+                    for (int s = -1; s <= 1; s += 2) { CB("cgWood", s * hw, s * 0.02f, 0f, sp, zf - 0.05f, zf + 0.05f, true); for (int k = 0; k < 3; k++) CB("cgWood2", s * (hw - 0.14f), s * 0.16f, 0.2f + k * 0.95f, 0.98f + k * 0.95f, zf - 0.075f, zf + 0.075f); CB("gold", s * 0.1f, s * 0.06f, 1.05f, 1.35f, zf - 0.12f, zf - 0.05f); }   // both wings are shut
                     CB("cgBlack", -1.34f, 1.34f, 2.62f, 2.98f, zf - 0.16f, zf - 0.1f); CSign(Upper(TesrifatciName), CP(0f, 2.8f, zf - 0.18f), -a, 2.5f, 0.2f, new Color(1f, 0.16f, 0.12f));
                 }
                 else
@@ -345,7 +344,7 @@ namespace ViceCity
                 CB("cgWood", s * 1.2f, s * 1.12f, 0f, 3.1f, zb - 0.05f, zb + 0.5f); CB("cgWood2", s * 1.12f, s * 1.04f, 0.02f, 3f, zb + 0.45f, zb + 1.5f, true); for (int k = 0; k < 3; k++) CB("cgWood", s * 1.04f, s * 1.02f, 0.25f + k * 0.95f, 1f + k * 0.95f, zb + 0.6f, zb + 1.35f);
                 CB("cgMarble", s * 1.2f, s * 1.6f, 0f, 3.5f, zb - 0.1f, zb);
             }
-            CB("cgMarble", -1.6f, 1.6f, 3.1f, 3.5f, zb - 0.1f, zb); Pane(CM("cgBand"), CP(0f, 0f, zb - 0.06f), b, -a, 1.5f, 3.55f, 4.15f, 2.5f, 1f);
+            CB("cgWood2", -1.2f, 1.2f, 0f, 3.1f, zb + 0.02f, zb + 0.12f, true); CB("cgMarble", -1.6f, 1.6f, 3.1f, 3.5f, zb - 0.1f, zb); Pane(CM("cgBand"), CP(0f, 0f, zb - 0.06f), b, -a, 1.5f, 3.55f, 4.15f, 2.5f, 1f);
         }
 
         const float HallI = 8.95f, GalY = 3.8f, CeilY = 9f;
