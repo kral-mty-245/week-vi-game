@@ -145,6 +145,7 @@ namespace ViceCity
         public void StartMission(int index)
         {
             if (index < 0 || index >= GameData.Missions.Count) return;
+            if (Calm.On && GameData.Missions[index].objectives.Exists(o => o.type == ObjectiveType.Kill || o.type == ObjectiveType.Destroy || o.type == ObjectiveType.StealVehicle || o.wanted > 0)) { Calm.Tell("bu görevde şiddet var, açılmaz."); return; }
             CurrentMissionIndex = index;
             currentMission = GameData.Missions[index];
             currentObjective = null;

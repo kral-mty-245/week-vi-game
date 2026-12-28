@@ -190,16 +190,20 @@ namespace ViceCity
             M(l, N, "araba", "Kendi Araban", "Araba çalmak yok artık. Galeriden kendi arabanı al.", 1, 0f, ev, s => s.Araba());
             M(l, A, "kuyumcu", "Sahte Pırlanta", "İnsanları dolandıran kuyumcuya bir ders verin.", 1, 12000f, ev, s => s.Kuyumcu());
             M(l, N, "konteyner", "Konteyner Garaj", "Limandaki Rıza Usta konteyner satıyor. Biri senin garajın olacak.", 1, 0f, ev, s => s.Konteyner());
+            M(l, A, "borc", "Cemal'in Borcu", "Cemal Usta telefonda konuşmuyor. Arkada cam kırılıyor.", 1, 9000f, ev, s => s.CemalBorc());
             M(l, N, "kum", "Kumda Yarış", "Nomi ile iddia: kaybeden baklava ısmarlar.", 1, 8000f, () => S(600f, -124f), s => s.KumYarisi());
             M(l, A, "zirhli", "Zırhlı Araç", "Para dolu bir kamyon her gün aynı yoldan geçiyor.", 1, 30000f, ev, s => s.Zirhli());
             M(l, N, "vitrin", "Vitrin", "Galerinin vitrinindeki sarı canavar ve eski bir hesap.", 1, 22000f, ev, s => s.Vitrin());
             M(l, N, "tatil", "Bir Gün Tatil", "Silah yok, plan yok. Sadece şehir.", 1, 1000f, ev, s => s.Tatil());
             M(l, A, "muze", "Müze Gecesi", "Viktor Karan'ın heykelciği. Ve duvardaki bir tablo.", 1, 35000f, ev, s => s.Muze());
             M(l, N, "siren", "Siren", "Polis telsizi lazım. Arabasıyla birlikte geliyor.", 1, 14000f, ev, s => s.Siren());
+            M(l, A, "telsiz", "Telsizdeki Ses", "Bay K. her gece on birde çıkıyor. Yol hep açık.", 1, 11000f, ev, s => s.TelsizIz());
             M(l, N, "gokyuzu", "Gökyüzü Dersi", "Kaan'ın ilk helikopter uçuşu. Umarım son olmaz.", 1, 10000f, ev, s => s.Gokyuzu());
             M(l, A, "liman", "Liman Baskını", "Karan'ın kara defteri limanda.", 1, 40000f, ev, s => s.Liman());
+            M(l, A, "hain", "Hain", "Adresimizi sadece dört kişi biliyordu.", 1, 16000f, ev, s => s.Hain());
             M(l, A, "daire6", "Daire 6", "Deniz gören, balkonlu, boş bir daire. Fiyatı $120.000.", 1, 0f, ev, s => s.Daire6());
             M(l, N, "kesif", "Keşif", "Aynı banka, on katı para. Önce fotoğraflar.", 1, 3000f, ev, s => s.Kesif());
+            M(l, N, "vedalar", "Vedalar", "Son işten önce son teşekkürler.", 1, 0f, ev, s => s.Vedalar());
             M(l, A, "kacis", "Büyük Final", "Son iş. Dört dakika. Sonra deniz.", 1, 0f, ev, null, 0)
                 .Add(() => I.KacisBanka(), () => I.AtHome()).Add(() => I.KacisSehir(), () => I.PusuDuzen()).Add(() => I.KacisDeniz(), () => I.DenizDuzen()).Add(() => I.KacisSon());
             // ---- Ortaköy
@@ -210,9 +214,15 @@ namespace ViceCity
             M(l, N, "kumpir", "Kumpir Tezgâhı", "Sevim Abla'nın tezgâhı iki saatliğine size emanet.", 2, 400f, () => Square, s => s.Kumpir());
             M(l, A, "aglar", "Denizden Gelen", "Balıkçı Temel ile sabah denizi. Ağda balıktan başka şey var.", 2, 800f, () => Land(O(PierHead.x - 4f, PierHead.z + 8f)), s => s.Aglar(), 0);
             M(l, N, "bogaz", "Boğaz Kupası", "Su motoru yarışı. Bu sefer kimse ateş etmeyecek.", 2, 2500f, () => Land(O(PierHead.x - 4f, PierHead.z + 8f)), s => s.BogazTuru(), 1);
+            M(l, N, "dugun", "Düğün Var", "Çiçek, pasta, sekiz sandalye ve bir gelin arabası.", 2, 800f, ev, s => s.Dugun(), 1);
             M(l, A, "golge", "Gölge", "Takım elbiseli biri fotoğrafınızı gösteriyor.", 2, 0f, () => Front(Kasapci, 6f), s => s.Golge(), 0);
+            M(l, A, "cocuk", "Kayıp Çocuk", "Emir eve dönmedi. Hava kararıyor.", 2, 0f, () => Square, s => s.KayipCocuk());
             M(l, A, "harac", "Haraç", "Hasan Usta'nın dükkânına kabadayılar geldi. Silah yok, yumruk var.", 2, 1000f, ev, s => s.Harac());
+            M(l, A, "kapan", "Kapan", "Kapının kilidi çizilmiş. Çanta yok.", 2, 700f, ev, s => s.Kapan());
             M(l, A, "defter", "Yangın Gecesi", "Gecenin ikisi. Duman kokusu.", 2, 0f, ev, s => s.Defter());
+            M(l, A, "sayfa", "Yanık Sayfalar", "Kara defter sokaklara dağıldı.", 2, 0f, ev, s => s.YanikSayfa(), 1);
+            M(l, N, "imece", "İmece", "Bir gecede yanan dükkân bir günde yapılır.", 2, 0f, ev, s => s.Imece());
+            M(l, A, "firtina", "Fırtına", "Temel'in teknesi dönmedi.", 2, 1000f, () => Land(O(PierHead.x - 4f, PierHead.z + 8f)), s => s.Firtina(), 0);
             M(l, A, "hesap", "Son Hesap", "Meydan. Karan. Ve bütün mahalle.", 2, 5000f, ev, s => s.Hesap(), 0);
             M(l, A, "yemek", "Son Akşam Yemeği", "Mahalle sizin için sofra kuruyor.", 2, 0f, ev, s => s.Yemek());
             M(l, A, "vapur", "Vapur", "Bir bilet. Tek kişilik.", 2, 0f, ev, null, 0).Add(() => I.Vapur(), () => I.VapurDuzen());

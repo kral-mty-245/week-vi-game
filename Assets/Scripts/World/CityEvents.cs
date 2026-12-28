@@ -61,7 +61,7 @@ namespace ViceCity
 
         void SpawnRandomEvent()
         {
-            double roll = rng.NextDouble();
+            double roll = Calm.On ? 1.0 : rng.NextDouble();
             if (roll < 0.32) StartRobbery();
             else if (roll < 0.52) StartArmoredTruck();
             else if (roll < 0.74) StartMugging();

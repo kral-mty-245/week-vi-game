@@ -66,17 +66,21 @@ namespace ViceCity
         public void SetFirstPerson(bool first, bool withArms = false)
         {
             if (torso == null || head == null) return;
-            int n = first ? torso.childCount + (handR != null ? handR.childCount * 100 : 0) + head.childCount * 10000 : 0;
+            int n = first ? torso.childCount + head.childCount * 10000 : 0;
+            if (first && handR != null) for (int i = 0; i < handR.childCount; i++) n = n * 31 + handR.GetChild(i).GetHashCode();   // a gun swapped for another one leaves the count as it was
             if (first == fp && withArms == fpArms && n == fpCount) return;
             fp = first; fpArms = withArms; fpCount = n;
             foreach (KeyValuePair<Renderer, UnityEngine.Rendering.ShadowCastingMode> k in hidden) if (k.Key != null) k.Key.shadowCastingMode = k.Value;
             hidden.Clear(); if (!first) return;
             foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
             {
-                Transform t = r.transform; if (legL != null && t.IsChildOf(legL) || legR != null && t.IsChildOf(legR) || withArms && !t.IsChildOf(head)) { if (human == null || !t.IsChildOf(human.transform)) continue; }
+                Transform t = r.transform; if (legL != null && t.IsChildOf(legL) || legR != null && t.IsChildOf(legR) || withArms && !t.IsChildOf(head) && !InWeapon(t)) { if (human == null || !t.IsChildOf(human.transform)) continue; }
                 hidden[r] = r.shadowCastingMode; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             }
         }
+
+        /// <summary>Part of the gun or club in the hand (the one in front of the eyes is drawn by FpView).</summary>
+        bool InWeapon(Transform t) { if (handR == null) return false; while (t != null && t.parent != handR) t = t.parent; return t != null && t.name.StartsWith("Weapon"); }
 
         public void SetLayerRecursive(int layer)
         {

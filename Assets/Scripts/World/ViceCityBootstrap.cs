@@ -1177,6 +1177,11 @@ namespace ViceCity
             if ((HasFlag("-vcStory") || !string.IsNullOrEmpty(Arg("-vcStory"))) && !online) { story = true; loadFromSave = false; SaveSystem.Slot = SaveSystem.MaxSlots; }
             if (HasFlag("-vcOrtakoy") && arrived < 0) ortakoy = true;
             bool nomi = (HasFlag("-vcNomi") && arrived < 0 || wantNomi) && !online && !ortakoy && !story && NomiCity.Available; wantNomi = false;
+            if (!online && Calm.On)
+            {
+                GameSave peek = loadFromSave ? SaveSystem.Load() : null;
+                if (story || peek != null && peek.storyMode && !peek.storyDone) { Calm.StoryBlocked(); if (UI.Menu != null && !UI.Menu.gameObject.activeInHierarchy) UI.Menu.Open(); yield break; }
+            }
             if (!online && Mods.AnyOn)
             {
                 GameSave peek = loadFromSave ? SaveSystem.Load() : null;

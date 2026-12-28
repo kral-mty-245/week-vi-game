@@ -74,6 +74,7 @@ namespace ViceCity
         public void Equip(string id)
         {
             if (!owned.Contains(id)) return;
+            if (Calm.On && id != "fist") { Calm.Tell("silah yok."); if (!owned.Contains("fist")) { owned.Insert(0, "fist"); mags["fist"] = 0; reserves["fist"] = 0; } id = "fist"; }
             if (reloading) StopAllCoroutines();
             reloading = false;
             EquippedId = id;
@@ -186,6 +187,7 @@ namespace ViceCity
         {
             if (player == null || GameManager.I == null) return;
             if (!GameManager.I.CanControl || (player.CurrentVehicle != null && !player.VehicleAim)) return;
+            if (Calm.On) { if (pressed) Calm.Tell("kimseye vurulmaz, ateş edilmez."); return; }
             if (reloading) return;
             WeaponDef def = Equipped;
             if (def == null) return;

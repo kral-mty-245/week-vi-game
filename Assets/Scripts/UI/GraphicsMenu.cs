@@ -250,6 +250,11 @@ namespace ViceCity
         {
             UIFactory.Clear(content); bool play = GameManager.I != null && GameManager.I.Player != null && GameManager.I.Phase != GamePhase.Menu, story = play && StoryMode.On, online = play && GameManager.I.OnlineMode;
             info.text = (said != "" ? said : story ? "Hikâyedesin: modlar burada açılamaz." : online ? "Online'dasın: modlar burada çalışmaz." : "Modu (klasör ya da zip) şu klasöre koy, YENİLE'ye, sonra YÜKLE'ye bas.") + "\n<color=#53C9DD>" + Mods.Root + "</color>";
+            {
+                RectTransform r = Row(96); UIFactory.Panel(r, "Bg", new Color(0.3f, 0.8f, 1f, Calm.On ? 0.16f : 0.07f), 12);
+                Text l = UIFactory.Label(r, "L", "<b>Şiddetsiz mod</b>\n<size=15><color=#96A3BA>Yumruk, tekme, silah, silah dükkânı ve soygun yok. Kimse zarar görmez. Hikâyede açılamaz.</color></size>", 21, UITheme.White, TextAnchor.MiddleLeft); l.supportRichText = true; l.rectTransform.offsetMin = new Vector2(20, 0); l.rectTransform.offsetMax = new Vector2(-210, 0);
+                Btn(r, 0, Calm.On ? "AÇIK" : "KAPALI", Calm.On ? UITheme.Good : UITheme.Muted, () => { string no = Calm.Set(!Calm.On); said = no != null ? "<color=#FF4A5C>" + no + "</color>" : "Şiddetsiz mod " + (Calm.On ? "açıldı." : "kapatıldı."); Fill(); });
+            }
             if (Mods.All.Count == 0) { RectTransform e = Row(120); UIFactory.Label(e, "E", "Klasörde henüz mod yok.\nMOD BİLGİSİ ekranının fotoğrafını çekip bir yapay zekâya ver, sana mod yapsın.", 22, UITheme.White, TextAnchor.MiddleCenter); }
             foreach (ModInfo m0 in Mods.All)
             {

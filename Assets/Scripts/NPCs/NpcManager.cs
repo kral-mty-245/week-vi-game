@@ -141,6 +141,7 @@ namespace ViceCity
 
         public Pedestrian SpawnHostile(Vector3 pos, bool police = false)
         {
+            if (Calm.On && !police) return null;
             if (pos.y < 0.2f) pos.y = 0.2f;
             Pedestrian p = SpawnAt(pos, true, police, null);
             if (p != null)
@@ -229,7 +230,7 @@ namespace ViceCity
 
         public List<Pedestrian> SpawnHostiles(Vector3 center, int count, bool police = false)
         {
-            List<Pedestrian> result = new List<Pedestrian>();
+            List<Pedestrian> result = new List<Pedestrian>(); if (Calm.On && !police) return result;
             for (int i = 0; i < count; i++)
             {
                 float a = (float)i / count * Mathf.PI * 2f + (float)rng.NextDouble() * 0.5f;
@@ -248,6 +249,7 @@ namespace ViceCity
         /// <summary>A gang member at the west base (hostile, leashed to its turf).</summary>
         public Pedestrian SpawnGang(Vector3 pos)
         {
+            if (Calm.On) return null;
             Pedestrian p = SpawnAt(pos, true, false, null);
             if (p != null) { p.homeGang = true; p.Home = pos; p.health = p.maxHealth = 240f; }   // 5.0: gangsters are hard to put down
             return p;

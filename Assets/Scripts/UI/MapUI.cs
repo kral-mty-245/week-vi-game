@@ -149,7 +149,7 @@ namespace ViceCity
             switch (k)
             {
                 case OrtakoyMap.MosqueKind: return "moon";
-                case OrtakoyMap.ParkKind: return "tree";
+                case OrtakoyMap.ParkKind: return "tree"; case NomiCity.TransitKind: return "arrow";
                 case NomiCity.SquareKind: return "dot";
                 case ShopKind.Gunshop: return "gun";
                 case ShopKind.Clothing: return "shirt";
@@ -179,7 +179,7 @@ namespace ViceCity
             switch (k)
             {
                 case OrtakoyMap.MosqueKind: return new Color(0.35f, 1f, 0.75f);
-                case OrtakoyMap.ParkKind: return new Color(0.5f, 1f, 0.4f);
+                case OrtakoyMap.ParkKind: return new Color(0.5f, 1f, 0.4f); case NomiCity.TransitKind: return new Color(0.25f, 0.65f, 1f);
                 case NomiCity.SightKind: return new Color(1f, 0.85f, 0.3f); case NomiCity.SquareKind: return new Color(0.6f, 0.85f, 1f); case ShopKind.Marina: return new Color(0.45f, 0.8f, 1f);
                 case ShopKind.Restaurant: case ShopKind.Cafe: case ShopKind.Burger: case ShopKind.Pizza: case ShopKind.Bar: case ShopKind.Bakery: return new Color(1f, 0.72f, 0.25f);
                 case ShopKind.Market: case ShopKind.Bakkal: case ShopKind.Greengrocer: case ShopKind.Butcher: return new Color(0.45f, 0.95f, 0.5f);
@@ -191,7 +191,7 @@ namespace ViceCity
             }
         }
 
-        static string KindName(ShopKind k) { if (k == OrtakoyMap.MosqueKind) return "Camiler"; if (k == OrtakoyMap.ParkKind) return "Parklar"; if (k == NomiCity.SightKind) return "Görülecek yerler"; if (k == NomiCity.SquareKind) return "Meydanlar"; string n; return GameData.ShopNames != null && GameData.ShopNames.TryGetValue(k, out n) ? n : k.ToString(); }
+        static string KindName(ShopKind k) { if (k == OrtakoyMap.MosqueKind) return "Camiler"; if (k == OrtakoyMap.ParkKind) return "Parklar"; if (k == NomiCity.SightKind) return "Görülecek yerler"; if (k == NomiCity.SquareKind) return "Meydanlar"; if (k == NomiCity.TransitKind) return "Metro ve teleferik"; string n; return GameData.ShopNames != null && GameData.ShopNames.TryGetValue(k, out n) ? n : k.ToString(); }
 
         void RebuildEntries()
         {
@@ -235,7 +235,7 @@ namespace ViceCity
                     e.pos.Add(s.entrance); e.names.Add(s.name);
                 }
                 List<Entry> list = new List<Entry>(byKind.Values);
-                list.Sort((a, b) => string.Compare(a.label, b.label, System.StringComparison.CurrentCulture));
+                list.Sort((a, b) => a.kind == NomiCity.TransitKind != (b.kind == NomiCity.TransitKind) ? (a.kind == NomiCity.TransitKind ? -1 : 1) : string.Compare(a.label, b.label, System.StringComparison.CurrentCulture));
                 foreach (Entry e in list)
                 {
                     // nearest first, so "1/n" is always the closest one
@@ -439,7 +439,7 @@ namespace ViceCity
                 else shopIcons[i].color = hl ? Color.white : new Color(0.92f, 0.93f, 0.95f, hasKind ? 0.5f : 1f);
                 float s = (hl ? sz * 1.2f : sz) * (Named ? 1.3f : 1f);
                 shopIcons[i].rectTransform.sizeDelta = new Vector2(s, s * 12f / 14f);
-                Text nm = shopNames[i]; bool say = names || (Named && hl && zoom >= 2.5f);
+                Text nm = shopNames[i]; bool say = names || (Named && hl && zoom >= 2.5f) || shops[i].kind == NomiCity.TransitKind;
                 if (nm.gameObject.activeSelf != say) nm.gameObject.SetActive(say);
                 if (say && nm.text != shops[i].name) nm.text = shops[i].name;
             }

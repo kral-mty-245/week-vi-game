@@ -396,6 +396,7 @@ namespace ViceCity
         void StartBrawl(string line)
         {
             if (activity != Act.None) EndActivity(true);
+            if (Calm.On) { Anim("taunt"); Say(line ?? Pick(FightLines), UITheme.Bad, 18f, true); return; }   // big words only
             ReplyPrompt.Close(this);
             reactTimer = 0f;
             brawlTimer = 22f;

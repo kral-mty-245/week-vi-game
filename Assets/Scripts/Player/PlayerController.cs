@@ -732,6 +732,8 @@ namespace ViceCity
         public void BeginEnterVehicle(Vehicle v)
         {
             if (v == null) return;
+            if (Calm.On && (v.isTank || v.def != null && v.def.id == "tank")) { Calm.Tell("tank kullanılmaz."); return; }
+            if (Calm.On && v.driver == null && !v.missionTarget && (v.crew != null ? v.crew.HasDriver : v.isAI)) { Calm.Tell("kimse arabasından indirilmez. Park etmiş bir araba seç."); return; }
             if (CarLock.Locked(v)) { CarLock.Try(this, v); return; }
             if (!CarJack.HasDoor(v) && !CarJack.ClimbsOn(v) || v.driver != null || !v.IsAlive) { EnterVehicle(v); return; }
             if (jack == null) jack = gameObject.AddComponent<CarJack>();

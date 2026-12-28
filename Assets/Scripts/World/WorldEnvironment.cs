@@ -182,6 +182,11 @@ namespace ViceCity
         public float Wet { get { return wet; } }
         /// <summary>Admin / cheats: hold this weather until the next slot.</summary>
         public void Again() { lastSlot = -1; }
+        static double Clock { get { return (System.DateTime.UtcNow - new System.DateTime(2026, 1, 1)).TotalSeconds; } }
+        public static long Slot { get { return (long)Clock / 240L; } }
+        static uint Pick(long slot) { uint h = (uint)(slot * 2654435761L) ^ 0x9E3779B9u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return h; }
+        /// <summary>NOMI City: the weather of the next slot and the seconds until then.</summary>
+        public WeatherType NextNomi(out float seconds) { double c = Clock; long s = (long)c / 240L; seconds = (float)((s + 1) * 240L - c); WeatherType[] pool = NomiCity.Lite ? NomiCity.LitePool : NomiCity.Pool; return pool[Pick(s + 1) % (uint)pool.Length]; }
         public void Force(WeatherType w) { manualOverride = true; SetWeather(w); }
         private float lightningTimer;
         private bool wasIndoors;
@@ -292,7 +297,7 @@ namespace ViceCity
                     ? new[] { WeatherType.Snow, WeatherType.Snow, WeatherType.Snow, WeatherType.Blizzard, WeatherType.Snow, WeatherType.Cloudy, WeatherType.Snow, WeatherType.Snow }
                     : new[] { WeatherType.Clear, WeatherType.Clear, WeatherType.Clear, WeatherType.Cloudy, WeatherType.Cloudy, WeatherType.Rain, WeatherType.Storm, WeatherType.Fog };
                 if (NomiCity.On) pool = NomiCity.Lite ? NomiCity.LitePool : NomiCity.Pool;
-                uint h = (uint)(slot * 2654435761L) ^ 0x9E3779B9u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+                uint h = Pick(slot);
                 if (FilmSet.Active) SetWeather(Winter ? WeatherType.Snow : WeatherType.Clear); else if (!manualOverride) SetWeather(pool[h % (uint)pool.Length]);
                 manualOverride = false;
             }
@@ -776,7 +781,7 @@ namespace ViceCity
         }
 
         // ---- what the map shows
-        public const ShopKind SightKind = (ShopKind)1002, SquareKind = (ShopKind)1003;
+        public const ShopKind SightKind = (ShopKind)1002, SquareKind = (ShopKind)1003, TransitKind = (ShopKind)1004;
         static System.Collections.Generic.List<ShopInstance> places;
         public static System.Collections.Generic.List<ShopInstance> MapPlaces
         {

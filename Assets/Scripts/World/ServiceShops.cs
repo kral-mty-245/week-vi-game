@@ -450,7 +450,7 @@ namespace ViceCity
             if (basket.Count > 0 && !afford)
             {
                 body += "\n\n<color=#FF4A5C>Paran yetmiyor.</color>";
-                opts.Add(new InteriorManager.ChoiceOption("Meyveleri kap ve kaç (çal)", GrocerSteal, UITheme.Bad));
+                if (!Calm.On) opts.Add(new InteriorManager.ChoiceOption("Meyveleri kap ve kaç (çal)", GrocerSteal, UITheme.Bad));
                 opts.Add(new InteriorManager.ChoiceOption("Bırak ve git", GrocerAbandon, UITheme.Muted));
             }
             WeaponDef w = GameManager.I.Player.Combat != null ? GameManager.I.Player.Combat.Equipped : null;

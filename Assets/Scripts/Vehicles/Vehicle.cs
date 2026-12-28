@@ -789,7 +789,7 @@ namespace ViceCity
                 Animal animal = pedBuffer[i].GetComponentInParent<Animal>();
                 if (animal != null)
                 {
-                    if (!animal.IsDead && Time.time - animal.LastRunOverTime > 0.6f && SpeedKmh > 25f)
+                    if (!animal.IsDead && Time.time - animal.LastRunOverTime > 0.6f && SpeedKmh > 25f && !Calm.On)
                     {
                         animal.LastRunOverTime = Time.time;
                         animal.TakeDamage(SpeedKmh * 2f, animal.transform.position + Vector3.up * 0.3f, -transform.forward, false, null);
@@ -807,7 +807,7 @@ namespace ViceCity
                 }
                 // 7.9: a touch is only a touch. Slow, or brushed by the side of the car: they step aside. From ~28 km/h they go down, from ~45 it is deadly.
                 Vector3 at = transform.InverseTransformPoint(ped.transform.position); bool side = Mathf.Abs(at.x) > def.width * 0.5f + 0.05f && Mathf.Abs(at.z) < def.length * 0.42f || at.z < -def.length * 0.2f && rb != null && Vector3.Dot(rb.linearVelocity, transform.forward) > 0f;
-                if (SpeedKmh < 28f || side) { ped.LastRunOverTime = Time.time - 0.25f; ped.Dodge(transform.position, transform.forward, true); continue; }
+                if (SpeedKmh < 28f || side || Calm.On) { ped.LastRunOverTime = Time.time - 0.25f; ped.Dodge(transform.position, transform.forward, true); continue; }
                 Vector3 point = ped.transform.position + Vector3.up;
                 // thrown over the bonnet: forward with the car, up with the speed, tumbling around the car's side axis
                 Vector3 cv = rb.linearVelocity; float ms = SpeedKmh / 3.6f;

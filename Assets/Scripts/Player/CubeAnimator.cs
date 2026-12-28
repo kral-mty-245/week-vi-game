@@ -227,10 +227,50 @@ namespace ViceCity
                 rig.hips.localPosition = hipsRest + off;
             }
             HeadLook(a, dt);
-            if (a.Aiming && a.AimDir.sqrMagnitude > 0.5f && shot == null) AimArms(a.AimDir.normalized);
+            GunArms(a, dt);
             if (a.Swimming) SwimPose(a);
         }
 
+
+        // ------------------------------------------------------------------ 7.9: holding a gun with bent arms
+        Transform gunOf; bool gunLong, handTurned; string gunId; Vector3 gunLeft; float gunW;
+        void FindGun()
+        {
+            Transform h = rig.handR, w = null; if (h != null) for (int i = 0; i < h.childCount; i++) { Transform c = h.GetChild(i); if (c.gameObject.activeSelf && c.name.StartsWith("Weapon_")) w = c; }
+            if (w == gunOf) return; gunOf = w; gunId = w != null ? w.name.Substring(7) : null; gunLong = FpView.LongGun(gunId, out gunLeft);
+        }
+        void GunArms(CharacterAnimator a, float dt)
+        {
+            if (rig.armR == null || rig.armL == null || rig.elbowR == null || rig.elbowL == null || rig.handR == null) return;
+            bool aim = a.Aiming && a.AimDir.sqrMagnitude > 0.5f && shot == null; PlayerController p = GameManager.I != null ? GameManager.I.Player : null; bool mine = p != null && p.Avatar == rig;
+            if (rig.doll != null || mine && (p.CurrentVehicle != null || p.FunSeat != null)) { if (aim) AimArms(a.AimDir.normalized); return; }
+            FindGun(); bool carry = !aim && mine && gunLong && shot == null && !a.Swimming && !p.Scripted && !p.Flying && !p.IsSwimming && !p.IsSprinting;
+            gunW = Mathf.MoveTowards(gunW, (aim || carry) && gunOf != null ? 1f : 0f, dt * 7f);
+            if (gunOf == null) { if (handTurned) { rig.handR.localRotation = Quaternion.identity; handTurned = false; } if (aim) AimArms(a.AimDir.normalized); return; }
+            if (gunW <= 0f || !aim && !carry) { if (handTurned) { rig.handR.localRotation = Quaternion.Slerp(rig.handR.localRotation, Quaternion.identity, 1f - Mathf.Exp(-12f * dt)); if (gunW <= 0f) { rig.handR.localRotation = Quaternion.identity; handTurned = false; } } return; }
+            Transform b = rig.torso != null ? rig.torso : rig.transform; float k = rig.transform.lossyScale.y, w = gunW * gunW * (3f - 2f * gunW); Vector3 r0 = rig.transform.right, f0 = rig.transform.forward, dir, up, hand;
+            if (aim)
+            {
+                dir = a.AimDir.normalized; up = Vector3.ProjectOnPlane(Vector3.up, dir); if (up.sqrMagnitude < 0.01f) up = Vector3.ProjectOnPlane(f0, dir); up.Normalize(); Vector3 side = Vector3.Cross(up, dir);
+                if (gunId == "minigun") hand = rig.armR.position + (dir * 0.30f - up * 0.42f - side * 0.02f) * k;                                       // from the hip
+                else if (gunId == "rpg") hand = rig.armR.position + (dir * 0.26f + up * 0.10f - side * 0.10f) * k;                                       // the tube lies on the shoulder
+                else if (gunLong) hand = rig.armR.position + (dir * 0.27f + up * 0.03f - side * 0.15f) * k;                                             // the stock against the shoulder
+                else hand = (rig.armR.position + rig.armL.position) * 0.5f + (dir * 0.60f + up * 0.10f + side * 0.03f) * k;                              // both arms in front of the chest
+            }
+            else { dir = (f0 * 0.62f - r0 * 0.60f - Vector3.up * 0.42f).normalized; up = Vector3.ProjectOnPlane(Vector3.up, dir).normalized; hand = rig.armR.position + (f0 * 0.22f - Vector3.up * 0.40f - r0 * 0.09f) * k; }
+            Reach(rig.armR, rig.elbowR, hand, (r0 * 0.55f - Vector3.up).normalized, k, w);
+            Quaternion q = Quaternion.LookRotation(up, -dir); rig.handR.rotation = Quaternion.Slerp(rig.handR.rotation, q, handTurned ? 1f : w); handTurned = true;
+            Vector3 left = gunLong ? gunOf.TransformPoint(gunLeft) - up * 0.05f * k : rig.handR.position - up * 0.045f * k - Vector3.Cross(up, dir) * 0.05f * k;
+            Reach(rig.armL, rig.elbowL, left, (-r0 * 0.45f - Vector3.up).normalized, k, w);
+        }
+        /// <summary>Upper arm and forearm so that the wrist comes to this place; the elbow goes to the pole side.</summary>
+        static void Reach(Transform shoulder, Transform elbow, Vector3 at, Vector3 pole, float k, float w)
+        {
+            float a = 0.38f * k, b = 0.39f * k; Vector3 d = at - shoulder.position; float l = Mathf.Clamp(d.magnitude, 0.12f * k, (a + b) * 0.995f); d = d.normalized;
+            Vector3 n = Vector3.ProjectOnPlane(pole, d).normalized; float c = Mathf.Clamp((a * a + l * l - b * b) / (2f * a * l), -1f, 1f); Vector3 e = shoulder.position + d * (a * c) + n * (a * Mathf.Sqrt(1f - c * c)), t = shoulder.position + d * l;
+            Vector3 u = (e - shoulder.position).normalized, v = (t - e).normalized; Quaternion q0 = Quaternion.LookRotation(Vector3.ProjectOnPlane(-n, u).normalized, -u), q1 = Quaternion.LookRotation(Vector3.ProjectOnPlane(-n, v).normalized, -v);
+            shoulder.rotation = Quaternion.Slerp(shoulder.rotation, q0, w); elbow.rotation = Quaternion.Slerp(elbow.rotation, q1, w);
+        }
 
         /// <summary>Both arms straight at the target, so the gun really points where the crosshair is (on foot, on a bike, out of a car).</summary>
         void AimArms(Vector3 dir)

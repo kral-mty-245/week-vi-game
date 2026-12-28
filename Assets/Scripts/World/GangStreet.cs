@@ -46,6 +46,7 @@ namespace ViceCity
             tick = 1.5f;
             GameManager g = GameManager.I;
             if (g == null || g.Player == null || g.Npcs == null || g.Phase != GamePhase.Playing) return;
+            if (Calm.On) { DespawnAll(); return; }
             if (g.OnlineMode) return;   // keep online sessions in sync: the crew is offline only
             float d = Vector3.Distance(g.Player.transform.position, Center);
             if (d < 260f) Populate();

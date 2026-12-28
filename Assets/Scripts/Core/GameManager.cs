@@ -358,6 +358,7 @@ namespace ViceCity
         public void SetWanted(int stars, bool report = true)
         {
             int old = Wanted;
+            if (Calm.On) stars = Mathf.Min(stars, 1);
             if (Cheats.NeverWanted || OnlineFun.NoHarm) stars = 0;   // robberies, missions and the police themselves all come through here
             Wanted = Mathf.Clamp(stars, 0, 5);
             wantedDecayTimer = 0f;

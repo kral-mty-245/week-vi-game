@@ -120,6 +120,7 @@ namespace ViceCity
 
         public static void Blood(Vector3 pos, Vector3 normal)
         {
+            if (Calm.On) return;
             GameObject go = new GameObject("Blood");
             go.transform.position = pos;
             ParticleSystem ps = go.AddComponent<ParticleSystem>();

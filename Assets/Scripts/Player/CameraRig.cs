@@ -486,22 +486,24 @@ namespace ViceCity
         static readonly Dictionary<string, Hold> holds = new Dictionary<string, Hold>
         {
             // gun space: muzzle +Z, up +Y. sight = height of the line over the sights, back = how far the gun's zero point is in front of the eye while aiming
-            { "ak47",    new Hold { grip = new Vector3(0f, -0.048f, -0.068f), left = new Vector3(0f, 0.052f, 0.262f), lh = 0.026f, lw = 0.026f, sight = 0.100f, back = 0.36f, tilt = 14f } },
-            { "rifle",   new Hold { grip = new Vector3(0f, -0.098f, -0.068f), left = new Vector3(0f, 0.018f, 0.235f), lh = 0.036f, lw = 0.024f, sight = 0.102f, back = 0.32f, tilt = 26f } },
-            { "m4",      new Hold { grip = new Vector3(0f, -0.054f, -0.088f), left = new Vector3(0f, 0.022f, 0.215f), lh = 0.030f, lw = 0.027f, sight = 0.079f, back = 0.36f, tilt = 24f } },
-            { "shotgun", new Hold { grip = new Vector3(0f, -0.112f, -0.330f), left = new Vector3(0f, -0.004f, 0.222f), lh = 0.034f, lw = 0.030f, sight = 0.112f, back = 0.62f, tilt = 12f } },
+            { "ak47",    new Hold { grip = new Vector3(0f, -0.048f, -0.068f), left = new Vector3(0f, 0.052f, 0.262f), lh = 0.026f, lw = 0.026f, sight = 0.103f, back = 0.42f, tilt = 14f } },
+            { "rifle",   new Hold { grip = new Vector3(0f, -0.098f, -0.068f), left = new Vector3(0f, 0.018f, 0.235f), lh = 0.036f, lw = 0.024f, sight = 0.106f, back = 0.42f, tilt = 26f } },
+            { "m4",      new Hold { grip = new Vector3(0f, -0.054f, -0.088f), left = new Vector3(0f, 0.022f, 0.215f), lh = 0.030f, lw = 0.027f, sight = 0.082f, back = 0.42f, tilt = 24f } },
+            { "shotgun", new Hold { grip = new Vector3(0f, -0.112f, -0.330f), left = new Vector3(0f, -0.004f, 0.222f), lh = 0.034f, lw = 0.030f, sight = 0.116f, back = 0.70f, tilt = 12f } },
             { "sniper",  new Hold { grip = new Vector3(0f, -0.088f, -0.128f), left = new Vector3(0f, -0.046f, 0.200f), lh = 0.024f, lw = 0.024f, sight = 0.048f, back = 0.40f, tilt = 6f, scope = true } },
             { "minigun", new Hold { grip = new Vector3(0f, 0.095f, -0.358f), left = new Vector3(0f, -0.030f, -0.110f), lh = 0.04f, lw = 0.04f, sight = 0.260f, back = 0.62f, tilt = 0f } },
-            { "smg",     new Hold { grip = new Vector3(0f, -0.085f, -0.128f), left = new Vector3(0f, 0.058f, 0.205f), lh = 0.034f, lw = 0.030f, sight = 0.142f, back = 0.42f, tilt = 26f } },
-            { "uzi",     new Hold { grip = new Vector3(0f, -0.050f, 0.010f), left = new Vector3(0f, 0.024f, 0.160f), lh = 0.026f, lw = 0.022f, sight = 0.083f, back = 0.42f, tilt = 0f } },
-            { "pistol",  new Hold { grip = new Vector3(0f, -0.046f, -0.004f), sight = 0.091f, back = 0.46f, two = true, tilt = 15f } },
-            { "glock",   new Hold { grip = new Vector3(0f, -0.046f, 0.000f), sight = 0.092f, back = 0.46f, two = true, tilt = 14f } },
-            { "taser",   new Hold { grip = new Vector3(0f, -0.090f, -0.020f), sight = 0.105f, back = 0.46f, two = true, tilt = 0f, rz = 0.048f, rx = 0.032f } },
+            { "smg",     new Hold { grip = new Vector3(0f, -0.085f, -0.128f), left = new Vector3(0f, 0.058f, 0.205f), lh = 0.034f, lw = 0.030f, sight = 0.147f, back = 0.54f, tilt = 26f } },
+            { "uzi",     new Hold { grip = new Vector3(0f, -0.050f, 0.010f), left = new Vector3(0f, 0.024f, 0.160f), lh = 0.026f, lw = 0.022f, sight = 0.086f, back = 0.48f, tilt = 0f } },
+            { "pistol",  new Hold { grip = new Vector3(0f, -0.046f, -0.004f), sight = 0.094f, back = 0.56f, two = true, tilt = 15f } },
+            { "glock",   new Hold { grip = new Vector3(0f, -0.046f, 0.000f), sight = 0.097f, back = 0.58f, two = true, tilt = 14f } },
+            { "taser",   new Hold { grip = new Vector3(0f, -0.090f, -0.020f), sight = 0.128f, back = 0.66f, two = true, tilt = 0f, rz = 0.048f, rx = 0.032f } },
             { "rpg",     new Hold { grip = new Vector3(0f, -0.115f, 0.000f), left = new Vector3(0f, -0.010f, 0.260f), lh = 0.052f, lw = 0.052f, sight = 0.175f, back = 0.42f, tilt = 8f, rx = 0.022f, rz = 0.026f } },
             { "knife",   new Hold { grip = new Vector3(0f, 0f, 0.020f), rx = 0.014f, rz = 0.018f } },
             { "bat",     new Hold { grip = new Vector3(0f, 0f, 0.020f), rx = 0.028f, rz = 0.028f } },
             { "grenade", new Hold { grip = new Vector3(0f, -0.02f, 0.03f), rx = 0.034f, rz = 0.034f } },
         };
+        /// <summary>Where the left hand takes hold of a long gun (gun space); false for pistols, knives and grenades.</summary>
+        public static bool LongGun(string id, out Vector3 left) { Hold h; left = Vector3.zero; if (id == null || !holds.TryGetValue(id, out h) || h.two || h.left == Vector3.zero) return false; left = h.left; return true; }
         static readonly Hold plain = new Hold { grip = new Vector3(0f, -0.11f, -0.02f), left = new Vector3(0f, -0.02f, 0.16f), sight = 0.10f, back = 0.4f, tilt = 0f, rx = 0.03f, rz = 0.045f };
 
         CameraRig rig; Transform view, gun, handL, handR, scope; GameObject model; CharacterRig who; string built, litFor; Material shirt; Hold hold; Vector3 muzzleAt, leftHome, lastPos;

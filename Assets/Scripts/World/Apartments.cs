@@ -404,7 +404,6 @@ namespace ViceCity
                 Debug.Log("[Apartman] LA kapi " + doors + " yana " + moved + " kapali " + shut);
             }
             else if (place == 1) foreach (OrtakoyMap.HouseDoor d in OrtakoyMap.I.HouseDoors) Door(OrtakoyMap.Offset + d.p, d.n, d.floors);
-            else if (place == 2) { int k = 0; foreach (KeyValuePair<Vector3, Vector3> f in NomiCity.Fronts(70f, 620f, 60)) { if (++k <= 12) continue; Door(Feet(f.Key + f.Value * 0.9f), f.Value, 4 + k * 7 % 23); } }
         }
         void Door(Vector3 p, Vector3 n, int floors) { doors++; long c = Cell(p); List<HomeDoor> l; if (!homeDoors.TryGetValue(c, out l)) homeDoors[c] = l = new List<HomeDoor>(); l.Add(new HomeDoor { p = p, n = n, floors = floors, id = Mathf.Abs(Mathf.RoundToInt(p.x * 13f) * 31 + Mathf.RoundToInt(p.z * 7f)) }); }
         /// <summary>The apartment door in reach, if any: prompt and entering.</summary>

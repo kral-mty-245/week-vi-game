@@ -624,6 +624,7 @@ namespace ViceCity
 
         void Shoot(Vector3 target)
         {
+            if (Calm.On) return;
             Vector3 origin = transform.position + Vector3.up * 1.35f + transform.forward * 0.35f;
             float dist = Vector3.Distance(transform.position, target);
             // accuracy drops with distance and when the player is moving fast, crouching or driving: shots often miss
@@ -796,7 +797,7 @@ namespace ViceCity
 
         public void TakeDamage(float amount, Vector3 point, Vector3 normal, bool headshot, GameObject source)
         {
-            if (dead) return;
+            if (dead || Calm.On) return;
             lastHitDir = -normal;
             lastHitBy = source != null ? source.name : "?";
             bool byPlayer = source != null && source.GetComponentInParent<PlayerController>() != null;

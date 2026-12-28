@@ -103,7 +103,7 @@ namespace ViceCity
         /// <summary>Security level 0–5 (0 = not a heist target).</summary>
         public static int Security(ShopInstance s)
         {
-            if (s == null) return 0;
+            if (s == null || Calm.On) return 0;   // nothing to rob in the non-violent mode
             switch (s.kind)
             {
                 case ShopKind.Bank: return s.landmark ? 5 : 4 + (s.seed & 1);
@@ -126,6 +126,7 @@ namespace ViceCity
         public void Enter(ShopInstance shop)
         {
             if (entered || shop == null || GameManager.I == null || GameManager.I.Player == null || InteriorManager.I == null) return;
+            if (Calm.On && shop.kind == ShopKind.Gunshop) { Calm.Tell("silah dükkânına girilmez."); return; }
             Vector3 pb; float pw;
             if (room == null || current != shop || alarm) Prepare(shop, out pb, out pw);
             entered = true;

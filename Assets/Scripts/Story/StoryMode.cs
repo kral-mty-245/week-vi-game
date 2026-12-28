@@ -79,7 +79,7 @@ namespace ViceCity
             if (!on) return;
             I = new GameObject("StoryMode").AddComponent<StoryMode>();
             if (save != null && save.storyIds != null) foreach (string s in save.storyIds) I.done.Add(s);
-            if (I.done.Contains("kacis")) { I.done.Add("araba"); I.done.Add("konteyner"); }   // 7.9: missions that came later do not call an older game back to Los Angeles
+            if (I.done.Contains("kacis")) { I.done.Add("araba"); I.done.Add("konteyner"); if (!save.storyDone) foreach (string s in new[] { "borc", "telsiz", "hain", "vedalar" }) I.done.Add(s); }   // 7.9: missions that came later do not call an older game back to Los Angeles
             I.finished = save != null && save.storyDone;
         }
 
@@ -185,11 +185,11 @@ namespace ViceCity
         /// <summary>The next mission of the main line.</summary>
         public static bool Doing(string id) { return I != null && I.cur != null && I.cur.id == id; }
         public static bool Did(string id) { return I != null && I.done.Contains(id); }
-        public StoryMission NextMain { get { foreach (StoryMission m in Missions) if (m.kind != "YAN" && !done.Contains(m.id)) return m; return null; } }
+        public StoryMission NextMain { get { if (finished) return null; foreach (StoryMission m in Missions) if (m.kind != "YAN" && !done.Contains(m.id)) return m; return null; } }
         bool Open(StoryMission m)
         {
             if (done.Contains(m.id)) return false;
-            if (m.kind != "YAN") return NextMain == m;
+            if (m.kind != "YAN") return finished ? m.city == (OrtakoyMap.PlayerInside ? 2 : 1) : NextMain == m;   // 7.9: chapters added later stay playable after the end
             return (string.IsNullOrEmpty(m.after) || done.Contains(m.after)) && m.city == (OrtakoyMap.PlayerInside ? 2 : 1);
         }
 
