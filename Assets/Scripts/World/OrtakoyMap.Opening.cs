@@ -1026,7 +1026,7 @@ namespace ViceCity
         }
         void CullTick(Vector3 w)
         {
-            if (culls.Count == 0) return; if (Camera.main != null) w = Camera.main.transform.position; int n = Mathf.Min(culls.Count, culls.Count / 20 + 1);
+            if (culls.Count == 0) return; if (Camera.main != null) w = ShopPortals.StreetEye(Camera.main.transform.position); int n = Mathf.Min(culls.Count, culls.Count / 20 + 1);
             float bf = SmartBoard.On ? SmartBoard.Now.far : 0f;
             for (int i = 0; i < n; i++) { cullAt = (cullAt + 1) % culls.Count; CullOne(culls[cullAt], w, bf); }
         }

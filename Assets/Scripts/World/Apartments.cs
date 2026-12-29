@@ -322,6 +322,11 @@ namespace ViceCity
                 case "carpetgrey": m = Carpet(n, C(0.24f, 0.26f, 0.3f), C(0.36f, 0.38f, 0.42f)); break; case "carpetred": m = Carpet(n, C(0.46f, 0.1f, 0.11f), C(0.66f, 0.45f, 0.2f)); break; case "runner": m = Carpet(n, C(0.14f, 0.2f, 0.36f), C(0.7f, 0.58f, 0.34f)); break; case "doormat": m = Carpet(n, C(0.32f, 0.22f, 0.13f), C(0.24f, 0.16f, 0.1f)); break; case "cork": m = Plaster(n, C(0.7f, 0.5f, 0.3f)); break;
                 case "gold": m = MaterialLibrary.CarPaint(C(0.78f, 0.58f, 0.24f)); break; case "brass": m = MaterialLibrary.CarPaint(C(0.76f, 0.6f, 0.3f)); break; case "steel": m = MaterialLibrary.CarPaint(C(0.6f, 0.62f, 0.65f)); break; case "iron": m = MaterialLibrary.CarPaint(C(0.07f, 0.07f, 0.08f)); break; case "steeldoor": m = MaterialLibrary.CarPaint(C(0.3f, 0.34f, 0.36f)); break; case "red": m = MaterialLibrary.CarPaint(C(0.75f, 0.08f, 0.07f)); break;
                 case "whitedoor": m = MaterialLibrary.Cloth(C(0.94f, 0.93f, 0.9f)); break; case "turquoise": m = MaterialLibrary.Cloth(C(0.14f, 0.5f, 0.54f)); break; case "sofa": m = MaterialLibrary.Cloth(C(0.2f, 0.24f, 0.32f)); break; case "leaf": m = MaterialLibrary.Cloth(C(0.16f, 0.4f, 0.17f)); break; case "orange": m = MaterialLibrary.Cloth(C(0.95f, 0.5f, 0.08f)); break; case "nose": m = MaterialLibrary.Cloth(C(0.1f, 0.1f, 0.11f)); break; case "oakrail": m = Planks(n, C(0.52f, 0.34f, 0.18f), false); break; case "trim": m = MaterialLibrary.Cloth(C(0.86f, 0.85f, 0.82f)); break; case "water": m = MaterialLibrary.Glass("AptSu", new Color(0.2f, 0.6f, 0.7f, 0.7f), 0.95f); break;
+                case "evparke": m = Tex(n, 1.9f, 0.5f, (x, y) => { int i = y / 32; float off = Speck(i, 3) * 256f, bx = Mathf.Repeat(x + off, 256f); int j = (int)(bx / 128f); if (y % 32 < 1 || bx % 128f < 1f) return C(0.4f, 0.3f, 0.21f); float g = Mathf.PerlinNoise(x * 0.02f + i * 7f + j * 13f, y * 0.35f); return C(0.72f, 0.56f, 0.39f) * (0.86f + 0.16f * Speck(i * 3 + 1, j + 5) + 0.16f * (g - 0.5f)); }); break;
+                case "evfayans": m = Tex(n, 1.2f, 0.75f, (x, y) => x % 128 < 2 || y % 64 < 2 ? C(0.72f, 0.73f, 0.73f) : C(0.92f, 0.93f, 0.93f) * (0.965f + 0.03f * Speck(x / 128, y / 64) + 0.02f * Noise(x, y, 0.03f))); break;
+                case "evzemin": m = Tex(n, 1.2f, 0.55f, (x, y) => x % 128 < 2 || y % 128 < 2 ? C(0.45f, 0.45f, 0.46f) : C(0.66f, 0.66f, 0.66f) * (0.88f + 0.05f * Speck(x / 128, y / 128) + 0.16f * Noise(x, y, 0.035f))); break;
+                case "evdolap": m = Plaster(n, C(0.55f, 0.62f, 0.62f)); break;
+                case "evkilim": m = Tex(n, 1.3f, 0.02f, (x, y) => { float u = Mathf.Abs(x % 128 - 64), v = Mathf.Abs(y % 128 - 64); Color c = u + v < 20f ? C(0.75f, 0.32f, 0.2f) : u + v < 28f ? C(0.93f, 0.88f, 0.78f) : u + v < 50f ? C(0.2f, 0.29f, 0.38f) : u + v < 56f ? C(0.85f, 0.68f, 0.4f) : C(0.88f, 0.84f, 0.75f); return c * (0.86f + 0.2f * Speck(x, y)); }); break;
                 case "daylight": m = MaterialLibrary.Neon(C(0.36f, 0.43f, 0.5f), "apt_gun"); break; case "sky": m = MaterialLibrary.Neon(C(0.4f, 0.5f, 0.6f), "apt_gok"); break; case "lamp": m = MaterialLibrary.Neon(C(0.95f, 0.86f, 0.7f), "apt_lamba"); break; case "bell": m = MaterialLibrary.Neon(C(0.9f, 0.55f, 0.2f), "apt_zil"); break;
                 default: Debug.LogWarning("[Apartman] renk yok " + n); m = MaterialLibrary.Concrete; break;
             }
@@ -388,7 +393,7 @@ namespace ViceCity
         readonly Dictionary<long, List<HomeDoor>> homeDoors = new Dictionary<long, List<HomeDoor>>(); int doors; Vector3 LobbyAt = new Vector3(3600f, 0f, 3500f);   // each kind of house has its own place, so online players in different houses do not meet inside a wall
         ApartmentHouse lobby; int lobbyLook = -1, lobbySeed; Vector3 from; float fromYaw; int house; readonly HashSet<int> rung = new HashSet<int>(); bool eyes; float bellAt = -1f; int bellDoor; Man neighbour; int neighbourFloor = -1;
         // an auntie who expects us
-        string guestOf; int guestFlat = -1; Action guestRing; Vector3 guestSpot; float guestYaw;
+        string guestOf; bool mine; int guestFlat = -1; Action guestRing; Vector3 guestSpot; float guestYaw;
         static long Cell(Vector3 p, int dx = 0, int dz = 0) { return ((long)(Mathf.FloorToInt(p.x / 6f) + dx) << 32) ^ (uint)(Mathf.FloorToInt(p.z / 6f) + dz); }
         void Doors()
         {
@@ -406,12 +411,13 @@ namespace ViceCity
             else if (place == 1) foreach (OrtakoyMap.HouseDoor d in OrtakoyMap.I.HouseDoors) Door(OrtakoyMap.Offset + d.p, d.n, d.floors);
         }
         void Door(Vector3 p, Vector3 n, int floors) { doors++; long c = Cell(p); List<HomeDoor> l; if (!homeDoors.TryGetValue(c, out l)) homeDoors[c] = l = new List<HomeDoor>(); l.Add(new HomeDoor { p = p, n = n, floors = floors, id = Mathf.Abs(Mathf.RoundToInt(p.x * 13f) * 31 + Mathf.RoundToInt(p.z * 7f)) }); }
+        public void EachDoor(Action<Vector3, Vector3, int> f) { foreach (List<HomeDoor> l in homeDoors.Values) foreach (HomeDoor d in l) f(d.p, d.n, d.floors); }
         /// <summary>The apartment door in reach, if any: prompt and entering.</summary>
         void HomeTick()
         {
             Vector3 me = Me; float best = 1.9f * 1.9f; HomeDoor b = new HomeDoor(); bool any = false; List<HomeDoor> l;
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (homeDoors.TryGetValue(Cell(me, x, z), out l)) foreach (HomeDoor d in l) { Vector3 v = d.p - me; if (Mathf.Abs(v.y) > 2.2f) continue; v.y = 0f; if (v.sqrMagnitude < best) { best = v.sqrMagnitude; b = d; any = true; } }
-            if (!any) return; if (G.Hud != null) G.Hud.SetPrompt("[E]  Apartmana gir"); if (GInput.GetKeyDown(KeyCode.E)) EnterLobby(b.p, Mathf.Atan2(b.n.x, b.n.z) * Mathf.Rad2Deg, b.id, b.floors);
+            if (!any) return; if (G.Hud != null) G.Hud.SetPrompt(BigHome.IsDoor(b.p) ? "[E]  Evine gir" : "[E]  Apartmana gir"); if (GInput.GetKeyDown(KeyCode.E)) EnterLobby(b.p, Mathf.Atan2(b.n.x, b.n.z) * Mathf.Rad2Deg, b.id, b.floors);
         }
         /// <summary>Which of the ten interiors a house has: by its height and the city, always the same for one door.</summary>
         static int LookFor(int id, int floors, int city)
@@ -420,16 +426,18 @@ namespace ViceCity
         }
         public void EnterLobby(Vector3 back, float yaw, int id, int floors, int look = -1)
         {
+            mine = guestOf == null && BigHome.IsDoor(back); if (mine) { look = BigHome.Look; BigHome.Goal = CityPlus.Place; }
             if (G.Wanted > 1 && guestOf == null) { G.Notify("Kapıcı kapıyı açmıyor: polis peşinde!", UITheme.Bad); return; }
             int k = look >= 0 ? look : LookFor(id, floors, place); LobbyAt = new Vector3(3600f + k * 60f, 0f, 3500f); if (lobby == null || lobbyLook != k || lobbySeed != id) { float t = Time.realtimeSinceStartup; if (lobby != null) Destroy(lobby.gameObject); lobbyLook = k; lobbySeed = id; lobby = ApartmentHouse.Create(LobbyAt, k, id); neighbour = null; neighbourFloor = -1; Debug.Log("[Apartman] " + lobby.Style.name + " kat " + lobby.Floors + " daire " + lobby.flats.Count + " " + ((Time.realtimeSinceStartup - t) * 1000f).ToString("0") + " ms"); }
             lobby.gameObject.SetActive(true); lobby.Near(0f); if (lobby.lift != null) lobby.lift.Set(0); house = id; from = back; fromYaw = yaw; rung.Clear(); bellAt = -1f; guestFlat = -1; InteriorManager.I.BeginExternal(back, LobbyTick); Pl.Teleport(LobbyAt + new Vector3(0f, 0.08f, 1.3f), 0f); Eyes(true); Sound(Sfx.Door);
-            if (guestOf != null) { for (int i = 0; i < lobby.flats.Count && guestFlat < 0; i++) if (lobby.flats[i].floor == Mathf.Min(2, lobby.Floors - 1)) guestFlat = i; ApartmentHouse.Flat f = lobby.flats[guestFlat]; G.Notify(guestOf + "  ·  " + f.floor + ". kat, daire " + (f.floor * 10 + f.no), UITheme.Cyan); }
+            if (mine) { guestOf = "Evin"; guestRing = BigHome.Up; }
+            if (guestOf != null) { for (int i = 0; i < lobby.flats.Count && guestFlat < 0; i++) if (lobby.flats[i].floor == (mine ? lobby.Floors - 1 : Mathf.Min(2, lobby.Floors - 1))) guestFlat = i; ApartmentHouse.Flat f = lobby.flats[guestFlat]; G.Notify(guestOf + "  ·  " + f.floor + ". kat, daire " + (f.floor * 10 + f.no), UITheme.Cyan); }
             else G.Notify(lobby.Style.name + "  ·  " + (lobby.Floors - 1) + " kat" + (lobby.lift != null ? "  ·  asansörlü" : ""), UITheme.Cyan);
         }
         /// <summary>Somebody is expected upstairs: the bell at her flat calls ring.</summary>
         public void Visit(string who, Vector3 back, float yaw, int id, int floors, Action ring) { guestOf = who; guestRing = ring; EnterLobby(back, yaw, id, floors); }
         /// <summary>Out of her flat, back on the landing in front of her door.</summary>
-        public bool BackOnLanding() { if (lobby == null || guestFlat < 0) return false; guestOf = null; guestFlat = -1; lobby.gameObject.SetActive(true); lobby.Near(guestSpot.y - LobbyAt.y); InteriorManager.I.BeginExternal(from, LobbyTick); Pl.Teleport(guestSpot, guestYaw); Eyes(true); return true; }
+        public bool BackOnLanding() { if (lobby == null || guestFlat < 0) return false; if (mine) guestRing = BigHome.Up; else { guestOf = null; guestFlat = -1; } lobby.gameObject.SetActive(true); lobby.Near(guestSpot.y - LobbyAt.y); InteriorManager.I.BeginExternal(from, LobbyTick); Pl.Teleport(guestSpot, guestYaw); Eyes(true); return true; }
         public bool InHome { get { return lobby != null && lobby.gameObject.activeSelf; } }
         public void LeaveHome() { if (!InHome) return; InteriorManager.I.CloseChoice(); InteriorManager.I.EndExternal(); Eyes(false); Pl.Teleport(from + Vector3.up * 0.1f, fromYaw); lobby.gameObject.SetActive(false); guestOf = null; guestFlat = -1; Sound(Sfx.Door); }
         void Eyes(bool on) { CameraRig c = CameraRig.Instance; if (c == null) return; if (on) { eyes = c.FirstPerson; c.FirstPerson = true; c.Yaw = Pl.transform.eulerAngles.y; } else if (!eyes) { c.FirstPerson = false; if (Pl.Avatar != null) Pl.Avatar.SetFirstPerson(false); } }
@@ -445,7 +453,7 @@ namespace ViceCity
             if (best >= 0)
             {
                 ApartmentHouse.Flat f = lobby.flats[best]; string no = "DAİRE " + (f.floor * 10 + f.no);
-                if (best == guestFlat) { if (e) { guestSpot = LobbyAt + f.at + f.n * 0.9f + Vector3.up * 0.06f; guestYaw = Mathf.Atan2(f.n.x, f.n.z) * Mathf.Rad2Deg; Sound(Sfx.Phone, 0.5f, 1.5f); Action a = guestRing; guestRing = null; lobby.gameObject.SetActive(false); InteriorManager.I.EndExternal(); Eyes(false); if (a != null) a(); return ""; } return "[E]  " + guestOf + "'nin zilini çal"; }
+                if (best == guestFlat) { if (e) { guestSpot = LobbyAt + f.at + f.n * 0.9f + Vector3.up * 0.06f; guestYaw = Mathf.Atan2(f.n.x, f.n.z) * Mathf.Rad2Deg; Sound(Sfx.Phone, 0.5f, 1.5f); Action a = guestRing; guestRing = null; lobby.gameObject.SetActive(false); InteriorManager.I.EndExternal(); Eyes(false); if (a != null) a(); return ""; } return mine ? "[E]  Kapını aç  ·  evin" : "[E]  " + guestOf + "'nin zilini çal"; }
                 if (rung.Contains(best)) return no + "  ·  " + Flat(best); if (e && bellAt < 0f) { rung.Add(best); bellDoor = best; bellAt = Time.time + 1.6f; Sound(Sfx.Phone, 0.5f, 1.5f); } return "[E]  Zile bas  ·  " + no + "  ·  " + Flat(best);
             }
             if (neighbour != null && neighbour.t != null && (neighbour.t.position - w).magnitude < 1.8f) { if (e) { neighbour.r.anim.SetTalking(true); Say("Komşu", One(new[] { "Merhaba! Yeni mi taşındın?", "Aidatı ödedin mi? Yönetici soruyor da.", "Yukarıdaki matkap sabahtan beri susmadı.", "Ayakkabılar kapıda durmasın dedik, dinleyen yok.", "Kedi gördün mü? Turuncu, adı Şımarık." })); } return "[E]  Komşuya selam ver"; }
@@ -477,6 +485,7 @@ namespace ViceCity
             float t0 = Time.time; foreach (Vector3 w in way) { float till = Time.time + 6f; while (Time.time < till && InHome) { Vector3 d = LobbyAt + w - Me; d.y = 0f; if (d.magnitude < 0.12f) break; cc.Move((d.normalized * 6f + Vector3.down * 4f) * Time.deltaTime); yield return null; } }
             Debug.Log("[Apartman] tirmanis " + k.name + " y=" + (Me.y - LobbyAt.y).ToString("0.00") + " / " + (lobby.Floors - 1) * 3 + " sure " + (Time.time - t0).ToString("0.0"));
         }
+        public void QaDoor() { ApartmentHouse.Flat f = lobby.flats[guestFlat]; lobby.Near(f.at.y); Physics.SyncTransforms(); Pl.Teleport(LobbyAt + f.at + f.n * 0.9f + Vector3.up * 0.1f, Mathf.Atan2(-f.n.x, -f.n.z) * Mathf.Rad2Deg); }
         public System.Collections.IEnumerator QaRing() { ApartmentHouse.Flat f = lobby.flats[guestFlat]; lobby.Near(f.at.y); Physics.SyncTransforms(); Pl.Teleport(LobbyAt + f.at + f.n * 0.9f + Vector3.up * 0.1f, Mathf.Atan2(-f.n.x, -f.n.z) * Mathf.Rad2Deg); yield return new WaitForSeconds(2.5f); guestSpot = LobbyAt + f.at + f.n * 0.9f + Vector3.up * 0.06f; guestYaw = Mathf.Atan2(f.n.x, f.n.z) * Mathf.Rad2Deg; Action a = guestRing; guestRing = null; lobby.gameObject.SetActive(false); InteriorManager.I.EndExternal(); Eyes(false); if (a != null) a(); }
         /// <summary>One neighbour on a landing somewhere in the house.</summary>
         void Resident(int fl)

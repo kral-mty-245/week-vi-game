@@ -34,6 +34,23 @@ namespace ViceCity
         /// Flat 5 is joined to the corridor; online the flats stay apart so that friends at home do not overlap.</summary>
         static Vector3 FlatBaseOf(int i) { return i == 4 && !Online ? CorridorBase + new Vector3(DoorX(4) - 4.5f, 0f, 3.5f) : FlatBase + new Vector3((i - 4) * 40f, 0f, 0f); }
         Vector3 CurBase { get { return FlatBaseOf(flatIndex); } }
+        // 7.10: the same routines (bed, table, TV) play in the big homes: the frame lays the old flat's corner of the room over the new one
+        Matrix4x4? frame;
+        Vector3 At(float x, float y, float z) { return frame.HasValue ? frame.Value.MultiplyPoint3x4(new Vector3(x, y, z)) : CurBase + new Vector3(x, y, z); }
+        Quaternion Turn(float yaw) { return (frame.HasValue ? frame.Value.rotation : Quaternion.identity) * Quaternion.Euler(0f, yaw, 0f); }
+        public void SetFrame(Matrix4x4? m, int index) { frame = m; flatIndex = index; }
+        public void AddTv(int i, FlatTv t) { tvs[i] = t; KeyValuePair<int, double> st; if (NetSession.Ensure().TvState.TryGetValue(i, out st)) t.Apply(st.Key, st.Value); }
+        public void AddProps(int i, GameObject a, GameObject b) { breakfastProps[i] = new[] { a, b }; }
+        public IEnumerator Dark(float to, float s) { return Fade(to, s); }
+        public void UseTv(bool sit) { OpenTv(sit); }
+        public void UseConsole() { if (WeeKPlay.I != null && WeeKPlay.I.On) WeeKPlay.I.PowerOff(); else PlayOn(); }
+        public void UseBed() { if (!busy) StartCoroutine(SleepRoutine()); }
+        public void UseWardrobe() { ChangeOutfit(); }
+        public void UseTable(Action after) { if (!busy) StartCoroutine(TableRoutine(after)); }
+        IEnumerator TableRoutine(Action after) { yield return BreakfastRoutine(false); if (after != null) after(); }
+        /// <summary>Out of the big home in Los Angeles: in front of the door on the fifth floor.</summary>
+        public void BackToCorridor() { if (!InteriorManager.I.Inside) InteriorManager.I.BeginExternal(EntrancePos, Interact); else InteriorManager.I.BeginExternal(EntrancePos, Interact); backFrom = 4; Place(Space.Corridor, false); }
+        public void StreetNow() { Current = Space.None; OwnDoor(); GameManager.I.Player.Teleport(WorldGuard.SafeSpot(EntrancePos + exitOffset), exitYaw); }
         static bool Online { get { return GameManager.I != null && GameManager.I.OnlineMode && NetSession.I != null && NetSession.I.Status == NetSession.State.InSession; } }
         int OwnFlat { get { return Online && NetSession.I.MyFlat >= 0 ? NetSession.I.MyFlat : 4; } }
         // TV / sofa
@@ -43,7 +60,7 @@ namespace ViceCity
         private Transform root;
         private Image fade;
         private bool busy;
-        private bool intro;
+        private bool intro; public bool InIntro { get { return intro; } }
         private int outfit;
         private readonly List<InteriorNpc> neighbours = new List<InteriorNpc>();
         private float neighbourTimer = 3f;
@@ -52,7 +69,7 @@ namespace ViceCity
 
         void Awake()
         {
-            I = this; foreach (string q in Environment.GetCommandLineArgs()) if (q.StartsWith("-vcWp=")) StartCoroutine(QaPlay(q.Substring(6)));
+            I = this; BigHome.Ensure(); foreach (string q in Environment.GetCommandLineArgs()) if (q.StartsWith("-vcWp=")) StartCoroutine(QaPlay(q.Substring(6)));
             NetSession.Ensure().TvChanged += OnTvChanged;
         }
 
@@ -70,20 +87,20 @@ namespace ViceCity
             if (pl == null) return;
             tvMode = true; sitting = sit;
             pl.SetScripted(true);
-            Vector3 b = CurBase;
+            
             if (sit)
             {
-                pl.transform.SetPositionAndRotation(b + new Vector3(2.8f, 0.45f, 5.35f), Quaternion.Euler(0, 0, 0));
+                pl.transform.SetPositionAndRotation(At(2.8f, 0.45f, 5.35f), Turn(0));
                 pl.Avatar.anim.SetSeated(true);
             }
             CameraRig cam = CameraRig.Instance;
             if (cam != null) cam.SetCinematic(true);
             Transform ct = Camera.main.transform;
-            Vector3 screen = b + new Vector3(2.8f, 1.15f, 9.65f);
+            Vector3 screen = At(2.8f, 1.15f, 9.65f);
             // standing: the camera moves close to the TV; on the sofa: a comfortable over-the-shoulder view
             // own body hidden while watching (it stood between the camera and the screen); seated eye height on the sofa
             pl.Avatar.SetVisible(false);
-            ct.position = sit ? b + new Vector3(2.8f, 1.32f, 5.5f) : b + new Vector3(2.8f, 1.25f, 7.9f);
+            ct.position = sit ? At(2.8f, 1.32f, 5.5f) : At(2.8f, 1.25f, 7.9f);
             ct.LookAt(screen);
             ShowTvBar();
         }
@@ -100,12 +117,12 @@ namespace ViceCity
         public void SitPlay()
         {
             PlayerController pl = GameManager.I.Player; if (pl == null || WeeKPlay.I == null || !WeeKPlay.I.On) return;
-            Vector3 b = CurBase; pl.SetScripted(true); pl.transform.SetPositionAndRotation(b + new Vector3(2.8f, 0.45f, 5.35f), Quaternion.identity); pl.Avatar.anim.SetSeated(true); pl.Avatar.SetVisible(false);
+             pl.SetScripted(true); pl.transform.SetPositionAndRotation(At(2.8f, 0.45f, 5.35f), Turn(0f)); pl.Avatar.anim.SetSeated(true); pl.Avatar.SetVisible(false);
             CameraRig cam = CameraRig.Instance; if (cam != null) cam.SetCinematic(true);
-            Transform ct = Camera.main.transform; ct.position = b + new Vector3(2.8f, 1.22f, 7.8f); ct.LookAt(b + new Vector3(2.8f, 1.15f, 9.65f)); float fov = Camera.main.fieldOfView; Camera.main.fieldOfView = 46f;
+            Transform ct = Camera.main.transform; ct.position = At(2.8f, 1.22f, 7.8f); ct.LookAt(At(2.8f, 1.15f, 9.65f)); float fov = Camera.main.fieldOfView; Camera.main.fieldOfView = 46f;
             WeeKPlay.I.Sit(() =>
             {
-                if (Camera.main != null) Camera.main.fieldOfView = fov; pl.Avatar.SetVisible(true); pl.Avatar.anim.SetSeated(false); pl.transform.position = b + new Vector3(2.8f, 0.1f, 6.3f); pl.SetScripted(false);
+                if (Camera.main != null) Camera.main.fieldOfView = fov; pl.Avatar.SetVisible(true); pl.Avatar.anim.SetSeated(false); pl.transform.position = At(2.8f, 0.1f, 6.3f); pl.SetScripted(false);
                 if (cam != null) { cam.SetCinematic(false); cam.SetTarget(pl.transform, false); cam.SnapBehind(); }
             });
         }
@@ -122,6 +139,7 @@ namespace ViceCity
             Application.Quit();
         }
 
+        public void QaTvKanal(int c) { if (c < 0) CloseTv(); else NetSession.Ensure().SetTv(flatIndex, c); }
         void CloseTv()
         {
             if (!tvMode) return;
@@ -132,7 +150,7 @@ namespace ViceCity
             if (pl != null)
             {
                 pl.Avatar.SetVisible(true);
-                if (sitting) { pl.Avatar.anim.SetSeated(false); pl.transform.position = CurBase + new Vector3(2.8f, 0.1f, 6.3f); }
+                if (sitting) { pl.Avatar.anim.SetSeated(false); pl.transform.position = At(2.8f, 0.1f, 6.3f); }
                 pl.SetScripted(false);
             }
             sitting = false;
@@ -389,7 +407,7 @@ namespace ViceCity
             // Ortaköy: the house door there has no see-through doorway, walking up to the glass takes you out
             if (OrtakoyMap.GameMode && !busy && !intro && Current == Space.Lobby) { Vector3 ld = p - LobbyBase; if (Mathf.Abs(ld.x) < 1.6f && ld.z < 0.8f && ld.y < 3f) { LeaveToStreet(); return; } }
             if (flatHinge == null || Online) return;
-            bool want = Mathf.Abs(c.y) < 2f && Mathf.Abs(c.x - DoorX(4)) < 1.5f && Mathf.Abs(c.z - 3.2f) < 1.7f;
+            bool want = !BigHome.Can(0) && Mathf.Abs(c.y) < 2f && Mathf.Abs(c.x - DoorX(4)) < 1.5f && Mathf.Abs(c.z - 3.2f) < 1.7f;
             if (want && flatOpen <= 0.01f && AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.5f);
             flatOpen = Mathf.MoveTowards(flatOpen, want ? 1f : 0f, Time.deltaTime * 2.6f);
             flatHinge.localRotation = Quaternion.Euler(0f, -Mathf.SmoothStep(0f, 100f, flatOpen), 0f);
@@ -427,7 +445,7 @@ namespace ViceCity
             if (InteriorManager.I.Inside) InteriorManager.I.EndExternal();
         }
 
-        public void EnterLobby() { if (!busy) StartCoroutine(GoRoutine(Space.Lobby, true)); }
+        public void EnterLobby() { if (BigHome.Can(1) && OrtakoyMap.GameMode && CityPlus.I != null) { BigHome.ByStoryDoor(altEntrance, altExitYaw); return; } if (!busy) StartCoroutine(GoRoutine(Space.Lobby, true)); }
 
         IEnumerator GoRoutine(Space target, bool fromStreet)
         {
@@ -514,6 +532,7 @@ namespace ViceCity
                         int door = i;
                         if (i == OwnFlat)
                         {
+                            if (!Online && BigHome.Can(0)) { if (e) { Sound5(); Current = Space.None; BigHome.Up(); return ""; } return "[E]  Daire 5  ·  evine gir"; }
                             if (!Online) return "Daire 5  ·  senin evin";
                             if (e) { if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f); GameManager.I.Notify("Anahtarınla kapıyı açtın.", UITheme.Good); flatIndex = door; StartCoroutine(GoRoutine(Space.Apartment, false)); return ""; }
                             return "[E]  Daire " + (i + 1) + "  ·  evine gir";
@@ -558,6 +577,7 @@ namespace ViceCity
             return "";
         }
 
+        static void Sound5() { if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f); }
         static float DoorX(int i) { return -10.5f + 3f * i; }
         static readonly string[] Names = { "Bayan Ayşe", "Bay Selim", "Aile Demir", "Marco", "—", "Dr. Kaya", "Bay Mehmet", "Boş daire" };
         string NeighbourName(int i) { return Names[i]; }
@@ -615,16 +635,16 @@ namespace ViceCity
             PlayerController pl = GameManager.I.Player;
             if (!inIntro) busy = true;
             pl.SetScripted(true);
-            Vector3 table = CurBase + new Vector3(-1.5f, 0f, 4.3f);
+            Vector3 table = At(-1.5f, 0f, 4.3f);
             Vector3 from = pl.transform.position;
             for (float t = 0; t < 1f; t += Time.unscaledDeltaTime * 1.4f)
             {
                 pl.transform.position = Vector3.Lerp(from, table + Vector3.up * 0.1f, t);
-                pl.transform.rotation = Quaternion.Slerp(pl.transform.rotation, Quaternion.Euler(0, 180f, 0), t);
+                pl.transform.rotation = Quaternion.Slerp(pl.transform.rotation, Turn(180f), t);
                 pl.Avatar.anim.SetMove(2.2f, true);
                 yield return null;
             }
-            pl.transform.rotation = Quaternion.Euler(0, 180f, 0);
+            pl.transform.rotation = Turn(180f);
             pl.Avatar.anim.SetMove(0f, true);
             SetBreakfastProps(true);
             GameManager.I.Notify("Kahvaltı yapıyorsun...", UITheme.Amber);
@@ -721,8 +741,8 @@ namespace ViceCity
             GameManager g = GameManager.I;
             PlayerController pl = g.Player;
             EnsureRoot();
-            flatIndex = 4;
-            if (!builtFlats.Contains(4)) BuildFlat(4);
+            flatIndex = 4; bool big = BigHome.Can(0);
+            if (big) { BigHome.I.Show(0); frame = BigHome.I.Bed; } else if (!builtFlats.Contains(4)) BuildFlat(4);
             EnsureFade();
             fade.color = new Color(0, 0, 0, 1);
             g.InCutscene = true;
@@ -736,16 +756,16 @@ namespace ViceCity
             Transform ct = Camera.main.transform;
 
             // lie in bed (head toward +z), face up
-            Vector3 bedFoot = CurBase + new Vector3(-4.2f, 0.55f, 7.25f);
+            Vector3 bedFoot = At(-4.2f, 0.55f, 7.25f);
             pl.transform.position = bedFoot;
-            pl.transform.rotation = Quaternion.Euler(0, 180f, 0);
+            pl.transform.rotation = Turn(180f);
             pl.Avatar.anim.enabled = false;
             pl.Avatar.transform.localRotation = Quaternion.Euler(-90f, 0, 0);
             pl.Avatar.transform.localPosition = new Vector3(0, 0.08f, 0);
             pl.Combat.SetVisible(false);
 
-            ct.position = CurBase + new Vector3(-2.2f, 2.3f, 5.4f);
-            ct.LookAt(CurBase + new Vector3(-4.2f, 0.7f, 8.4f));
+            ct.position = big ? BigHome.I.Point(8.1f, 1.95f, 9.3f) : At(-2.2f, 2.3f, 5.4f);
+            ct.LookAt(At(-4.2f, 0.7f, 8.4f));
             yield return Fade(0f, 2.0f);
             g.Notify("07:00  ·  Yeni bir gün", UITheme.Cyan);
 
@@ -759,7 +779,7 @@ namespace ViceCity
             // sit up, swing out of bed, stand
             pl.Avatar.anim.enabled = true;
             Quaternion lying = Quaternion.Euler(-90f, 0, 0), sitting = Quaternion.Euler(-25f, 0, 0), standing = Quaternion.identity;
-            Vector3 sideStand = CurBase + new Vector3(-2.7f, 0.1f, 7.6f);
+            Vector3 sideStand = At(-2.7f, 0.1f, 7.6f);
             for (float t = 0; t < 1f; t += Time.unscaledDeltaTime * 0.8f)
             {
                 pl.Avatar.transform.localRotation = Quaternion.Slerp(lying, sitting, t);
@@ -774,7 +794,7 @@ namespace ViceCity
                 pl.Avatar.transform.localRotation = Quaternion.Slerp(sitting, standing, t);
                 pl.Avatar.transform.localPosition = new Vector3(0, Mathf.Lerp(0.35f, 0f, t), 0);
                 pl.transform.position = Vector3.Lerp(startP, sideStand, t);
-                pl.transform.rotation = Quaternion.Slerp(Quaternion.Euler(0, 180f, 0), Quaternion.Euler(0, 160f, 0), t);
+                pl.transform.rotation = Quaternion.Slerp(Turn(180f), Turn(160f), t);
                 pl.Avatar.anim.PlayGesture(CharacterAnimator.Gesture.Shrug, 0.3f);   // stretch
                 Camera.main.transform.LookAt(pl.transform.position + Vector3.up * 1.0f);
                 yield return null;
@@ -785,17 +805,18 @@ namespace ViceCity
             yield return new WaitForSecondsRealtime(0.6f);
 
             // breakfast at the kitchen table
-            Vector3 camBack = CurBase + new Vector3(1.8f, 2.0f, 1.2f);
-            ct.position = camBack;
+            if (big) { yield return Fade(1f, 0.3f); frame = BigHome.I.Eat; pl.transform.position = At(-1.5f, 0.1f, 4.5f); StartCoroutine(Fade(0f, 0.4f)); }
+            Vector3 camBack = At(1.8f, 2.0f, 1.2f);
+            ct.position = big ? BigHome.I.Point(1.45f, 1.95f, 1.25f) : camBack;
             StartCoroutine(TrackPlayer(pl, 12f));
             yield return BreakfastRoutine(true);
 
             // to the front door and out into the corridor
             pl.SetScripted(true);
-            Vector3 door = CurBase + new Vector3(4.5f, 0.1f, 1.6f);
+            Vector3 door = At(4.5f, 0.1f, 1.6f);
             Vector3 from = pl.transform.position;
             g.Notify("Anahtarını ve telefonunu aldın.", UITheme.Good);
-            for (float t = 0; t < 1f; t += Time.unscaledDeltaTime * 0.45f)
+            if (!big) for (float t = 0; t < 1f; t += Time.unscaledDeltaTime * 0.45f)
             {
                 pl.transform.position = Vector3.Lerp(from, door, t);
                 Vector3 dir = door - from; dir.y = 0;
@@ -833,7 +854,7 @@ namespace ViceCity
             GameManager g = GameManager.I; PlayerController pl = g.Player; CameraRig cam = CameraRig.Instance;
             if (skipUi != null) skipUi.Close();
             busy = false;
-            SetBreakfastProps(false);
+            SetBreakfastProps(false); if (BigHome.In) BigHome.I.Hide();
             pl.Avatar.anim.enabled = true;
             pl.Avatar.transform.localRotation = Quaternion.identity;
             pl.Avatar.transform.localPosition = Vector3.zero;

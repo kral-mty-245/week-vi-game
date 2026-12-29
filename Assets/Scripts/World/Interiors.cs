@@ -107,7 +107,8 @@ namespace ViceCity
         public void ForceLeave()
         {
             if (!Inside) return;
-            if (WalkIns.I != null && WalkIns.I.Entered) WalkIns.I.Leave();
+            if (BigHome.In) BigHome.I.Leave();
+            else if (WalkIns.I != null && WalkIns.I.Entered) WalkIns.I.Leave();
             else if (Esnaf.I != null && Esnaf.I.Entered) Esnaf.I.Leave();
             else if (VenueShops.I != null && VenueShops.I.Entered) VenueShops.I.Leave();
             else if (ServiceShops.I != null && ServiceShops.I.Entered) ServiceShops.I.Leave();

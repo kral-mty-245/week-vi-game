@@ -75,8 +75,8 @@ namespace ViceCity
         /// <summary>The people models are in memory and may be used outside NOMI City.</summary>
         public static bool People { get { return models != null && Wanted; } } public static Transform Models { get { return models; } }
         static Transform models; static Cubemap sky; float light;
-        static readonly HashSet<string> Names = new HashSet<string> { "Pedestrian", "Police", "Gangster", "Cashier", "Customer", "Driver", "Passenger", "IsKisi", "Cop", "Guard", "JobClient" };
-        public static bool Fits(CharacterRig r) { return People && Names.Contains(r.name); }
+        /// <summary>Everybody gets a real body, also the player, the story and the old neighbours; only the little men in the games of the console stay blocky.</summary>
+        public static bool Fits(CharacterRig r) { return People && r.name != "Man"; }
         static bool Wanted { get { return GraphicsOptions.LaPeople.Index == 0; } }
         static bool Able { get { return !GInput.Light && !GInput.Mobile && !SmartBoard.On && (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11 || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12) && SystemInfo.graphicsMemorySize > 2500 && MaterialLibrary.Fancy; } }
         IEnumerator Start()

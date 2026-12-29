@@ -260,6 +260,8 @@ namespace ViceCity
             return Mathf.Abs(c.x) < DoorHalf - 0.08f && c.y < Height - 0.1f;
         }
 
+        /// <summary>Where the camera looks at the street from: seen through a shop door it still hangs in the room, far away from the city.</summary>
+        public static Vector3 StreetEye(Vector3 c) { return I != null && I.live != null && (c - I.roomBase).sqrMagnitude < 90f * 90f ? I.ToStreet.MultiplyPoint3x4(c) : c; }
         /// <summary>The camera behind the player may still be on the other side of the door: puts it there.</summary>
         public static void MapCamera(ref Vector3 pos, ref Quaternion rot)
         {

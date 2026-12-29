@@ -194,6 +194,7 @@ namespace ViceCity
         public static readonly int[] Parent = { -1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 0, 10, 11, 12, 3, 14, 15, 16, 0, 18, 19, 20 };
         static readonly string[] Men = { "e1", "e2", "e4", "e5", "e6", "e8", "e9", "e10", "e11", "e12", "e13", "e15", "e17", "e18" }, MenDark = { "e3", "e7", "e14", "e16" }, Women = { "k1", "k3", "k4", "k5", "k6", "k8", "k9", "k10", "k11", "k12", "k13", "k15", "k17", "k18" }, WomenDark = { "k2", "k7", "k14", "k16" }, Cops = { "p1", "p3", "p4" };
         static readonly System.Collections.Generic.HashSet<string> Suits = new System.Collections.Generic.HashSet<string> { "e2", "e7", "e12", "e13", "e18", "k3", "k7", "k10", "k12", "k17", "k18" }, Old = new System.Collections.Generic.HashSet<string> { "e4", "e12", "e16", "k5", "k16", "k17" }, Beard = new System.Collections.Generic.HashSet<string> { "e1", "e3", "e6", "e9", "e10", "e11", "e14", "e17", "e18" }, Scarf = new System.Collections.Generic.HashSet<string> { "k9", "k10", "k11" };
+        static readonly string[] Boys = { "e5", "e8", "e15" }, Girls = { "k1", "k4", "k6", "k8" }, Aunts = { "k9", "k10", "k11", "k5", "k17" }, Uncles = { "e4", "e12", "e4", "e9", "e10" };
         /// <summary>Colours of headscarves; hair of people with a beard stays dark, that of old people grey.</summary>
         static Color Hair(string id, Color natural, System.Random r) { return Scarf.Contains(id) ? Color.HSVToRGB((float)r.NextDouble(), 0.12f + 0.45f * (float)r.NextDouble(), 0.25f + 0.60f * (float)r.NextDouble()) : Old.Contains(id) ? Color.Lerp(new Color(0.42f, 0.41f, 0.40f), new Color(0.72f, 0.71f, 0.69f), (float)r.NextDouble()) : Beard.Contains(id) ? Color.Lerp(new Color(0.05f, 0.04f, 0.035f), new Color(0.16f, 0.10f, 0.06f), (float)r.NextDouble()) : natural; }
         static System.Collections.Generic.Dictionary<string, Clip> clips;
@@ -221,14 +222,15 @@ namespace ViceCity
         public static void UpgradeAll()
         {
             foreach (CharacterRig r in FindObjectsByType<CharacterRig>(FindObjectsInactive.Include))
-                if (r.human == null && !r.name.EndsWith("_NOMI") && Apply(r) && r.anim != null) { r.anim.Init(r); if (r.Cube != null) r.Cube.Rest(); }
+                if (r.human == null && !r.name.EndsWith("_NOMI") && Apply(r) && r.anim != null) { r.anim.Init(r); if (r.Cube != null) r.Cube.Rest(); r.SetFirstPerson(false); RemotePlayer rp = r.name == "RemoteAvatar" ? r.GetComponentInParent<RemotePlayer>() : null; if (rp != null) rp.Redress(); }
+            Wardrobe.Wear();
         }
 
         public static bool Apply(CharacterRig rig)
         {
             if (rig == null || rig.style == null || (NomiCity.On ? NomiCity.Lite : !LaLook.Fits(rig)) || rig.name == "Bake" || rig.name.StartsWith("NOMI") || !Load()) return false; Transform all = Templates(); if (all == null) return false;
-            CharacterStyle s = rig.style; System.Random r = new System.Random((int)(s.skin.r * 9973f) ^ (int)(s.shirt.g * 7919f) * 31 ^ (int)(s.hair.r * 104729f) ^ (int)(s.height * 100003f)); float tone = s.skin.maxColorComponent; bool police = s.hatOn && s.hat.b < 0.2f && s.shirt.b < 0.4f && s.shirt.r < 0.15f && !s.stripe, me = rig.name == "Leo";
-            string id = me ? "e1" : police ? (s.female ? "p2" : Cops[r.Next(Cops.Length)]) : Pick(s.female ? (tone < 0.55f ? WomenDark : Women) : (tone < 0.55f ? MenDark : Men), r); Transform src = all.Find(id); if (src == null) return false;
+            CharacterStyle s = rig.style; System.Random r = new System.Random((int)(s.skin.r * 9973f) ^ (int)(s.shirt.g * 7919f) * 31 ^ (int)(s.hair.r * 104729f) ^ (int)(s.height * 100003f)); float tone = s.skin.maxColorComponent; bool police = s.hatOn && s.hat.b < 0.2f && s.shirt.b < 0.4f && s.shirt.r < 0.15f && !s.stripe, me = rig.name == "Leo" || rig.name == "RemoteAvatar"; float hh, hs, hv; Color.RGBToHSV(s.hair, out hh, out hs, out hv); bool grey = hs < 0.15f && hv > 0.55f;
+            string id = me ? "e1" : rig.name == "Teyze" ? Pick(Aunts, r) : rig.name == "Amca" ? Pick(Uncles, r) : s.height < 0.8f ? Pick(s.female ? Girls : Boys, r) : grey && !police ? (s.female ? (s.jacket ? "k17" : "k5") : s.jacket ? "e12" : "e4") : police ? (s.female ? "p2" : Cops[r.Next(Cops.Length)]) : Pick(s.female ? (tone < 0.55f ? WomenDark : Women) : (tone < 0.55f ? MenDark : Men), r); Transform src = all.Find(id); if (src == null) return false;
             GameObject g = Instantiate(src.gameObject, rig.transform, false); g.name = "Insan"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.rig = rig; h.Bind();
             float tall = h.P(5).y + 0.17f, want = s.height < 0.8f ? tall * s.height : s.female ? Mathf.Lerp(1.60f, 1.74f, (float)r.NextDouble()) : me ? 1.82f : Mathf.Lerp(1.70f, 1.87f, (float)r.NextDouble()); h.k = want / tall / Mathf.Max(0.2f, rig.transform.localScale.y); 
             // the joints of the rig move to the real body, so guns, the camera and the ragdoll fit
@@ -236,11 +238,11 @@ namespace ViceCity
             Set(rig.handL, (h.P(9) - h.P(8)) * h.k); Set(rig.handR, (h.P(17) - h.P(16)) * h.k); Set(rig.legL, (h.P(10) - h.P(0)) * h.k); Set(rig.legR, (h.P(18) - h.P(0)) * h.k); Set(rig.kneeL, (h.P(11) - h.P(10)) * h.k); Set(rig.kneeR, (h.P(19) - h.P(18)) * h.k);
             g.transform.localScale = Vector3.one * h.k;
             foreach (Renderer q in rig.GetComponentsInChildren<Renderer>(true)) if (!q.transform.IsChildOf(g.transform)) q.enabled = false; rig.renderers.Clear(); rig.headRenderers.Clear();
-            h.mat = new Material(h.sk[0].sharedMaterial); foreach (SkinnedMeshRenderer q in h.sk) { q.sharedMaterial = h.mat; rig.renderers.Add(q); }
+            h.mat = new Material(h.sk[0].sharedMaterial); foreach (SkinnedMeshRenderer q in h.sk) { q.sharedMaterial = h.mat; rig.renderers.Add(q); } h.baseUst = h.mat.HasProperty("_Ust") ? h.mat.GetColor("_Ust") : Color.clear; if (me) h.Anchors();
             bool suit = Suits.Contains(id); h.formal = suit || r.NextDouble() < 0.5;
             if (!me && !police)
             {
-                if (s.jacketColor.r < 0f || r.NextDouble() < (suit ? 0.6 : 0.75)) { Color u = suit ? Color.HSVToRGB((float)r.NextDouble(), 0.18f, 0.10f + 0.22f * (float)r.NextDouble()) : Color.Lerp(s.shirt, Color.grey * s.shirt.grayscale * 2f, 0.35f) * 0.86f; h.Tint("_Ust", u); if (suit) h.Tint("_Alt", u); }
+                if (s.height < 0.8f) h.Tint("_Ust", s.shirt * 0.9f); else if (s.jacketColor.r < 0f || r.NextDouble() < (suit ? 0.6 : 0.75)) { Color u = suit ? Color.HSVToRGB((float)r.NextDouble(), 0.18f, 0.10f + 0.22f * (float)r.NextDouble()) : Color.Lerp(s.shirt, Color.grey * s.shirt.grayscale * 2f, 0.35f) * 0.86f; h.Tint("_Ust", u); if (suit) h.Tint("_Alt", u); }
                 if (!suit && r.NextDouble() < 0.6) h.Tint("_Alt", s.pants * 0.95f); h.Tint("_Sac", Hair(id, s.hair, r));
             }
             h.own = (float)r.NextDouble(); h.t = h.own * 60f; rig.human = h; return true;
@@ -249,6 +251,16 @@ namespace ViceCity
         static void Set(Transform t, Vector3 p) { if (t != null) t.localPosition = p; }
         public void Tint(string what, Color c) { if (mat != null) { c.a = 1f; mat.SetColor(what, c); } }
         void OnDestroy() { if (mat != null) Destroy(mat); }
+        /// <summary>The colour of the top without a coat over it.</summary>
+        public Color baseUst;
+        /// <summary>Until then the joints of the rig are posed by hand (football tricks): the body follows them.</summary>
+        public float Raw;
+        /// <summary>Where hats and bags hang: upright frames in metres on the head and the chest.</summary>
+        public Transform HeadAt, BodyAt;
+        void Anchors()
+        {
+            float s = rig.transform.lossyScale.y; for (int i = 0; i < 2; i++) { Transform t = new GameObject(i == 0 ? "Kafa" : "Govde").transform; t.rotation = transform.rotation; t.localScale = Vector3.one * s; t.position = i == 0 ? b[5].position : b[4].position - transform.up * 0.6f * s; t.SetParent(b[i == 0 ? 5 : 3], true); if (i == 0) HeadAt = t; else BodyAt = t; }
+        }
 
         // ---- the face: shapes of the nearest level of detail (open mouth, round mouth, smile, eyelids, brows, hands)
         static readonly string[] Shapes = { "ac", "oo", "gul", "kirp", "kas", "kiz", "kork", "el_ac", "el_yum" };
@@ -295,15 +307,15 @@ namespace ViceCity
             // far away or behind the camera: a few updates a second are enough
             bool seen = false; for (int i = 0; i < sk.Length; i++) if (sk[i].isVisible) seen = true; if (!seen && !limp && ++skip % 12 != 0) { pend = Mathf.Min(dt, 0.5f); return; }
             if (eyeFrame != Time.frameCount) { eyeFrame = Time.frameCount; Camera ec = Camera.main; if (ec != null) eyeAt = ec.transform.position; }
-            float far = (transform.position - eyeAt).sqrMagnitude; bool sh = far < 60f * 60f; if (sh != shade) { shade = sh; foreach (SkinnedMeshRenderer r in sk) r.shadowCastingMode = sh ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
+            float far = (transform.position - eyeAt).sqrMagnitude; bool sh = far < 60f * 60f; if (sh != shade && sk[0].shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) { shade = sh; foreach (SkinnedMeshRenderer r in sk) r.shadowCastingMode = sh ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
             int every = limp || far < 28f * 28f ? 1 : far < 60f * 60f ? 2 : 4; if (every > 1 && (Time.frameCount + (int)(own * 97f)) % every != 0) { pend = dt; Hold(rig.handR, 17, 16); Hold(rig.handL, 9, 8); return; }
-            float sp = a.Speed; air = a.Grounded || a.Seated ? 0f : air + dt; string ov = c != null && sp < 0.6f && a.Grounded ? c.BaseOverride : null; bool q = !limp && !a.Swimming && !a.Seated && !a.Flipping;
+            float sp = a.Speed; air = a.Grounded || a.Seated ? 0f : air + dt; string ov = c != null && sp < 0.6f && a.Grounded ? c.BaseOverride : null; bool hand = Time.time < Raw, q = !hand && !limp && !a.Swimming && !a.Seated && !a.Flipping;
             float need = leg * k * rig.transform.lossyScale.y; string n = "idle"; float rt = 1f;
             if (!string.IsNullOrEmpty(ov)) { if (ov == "talk_loop") n = "talk"; else if (ov == "listen_loop" || ov == "wait_idle") n = "idle"; else q = false; }
             else if (air > 0.35f) n = "fall"; else if (a.Crouching) { n = sp > 0.3f ? "crouch_walk" : "crouch"; if (sp > 0.3f) rt = Rate(n, sp, need); }
             else if (sp < 0.2f) n = a.Talking ? "talk" : "idle"; else if (sp < 2.4f) { n = formal ? "walk2" : "walk"; rt = Rate(n, sp, need); } else if (sp < 4.8f) { n = "jog"; rt = Rate(n, sp, need); } else { n = "sprint"; rt = Rate(n, sp, need); }
             Go(n, rt); t += dt * 30f * rate; if (prev != null) { tp += dt * 30f * rate; fade += dt * 5f; if (fade >= 1f) prev = null; }
-            bool act = c != null && c.Busy, hands = a.Aiming || a.CurrentGesture != CharacterAnimator.Gesture.None || act; float m = dt * 7f; if (limp) { wU = wL = 0f; } else { wU = Mathf.MoveTowards(wU, q && !hands ? 1f : 0f, m); wL = Mathf.MoveTowards(wL, q && !(act && sp < 0.6f) ? 1f : 0f, m); }
+            bool act = c != null && c.Busy, hands = hand || a.Aiming || a.CurrentGesture != CharacterAnimator.Gesture.None || act; float m = dt * 7f; if (limp) { wU = wL = 0f; } else { wU = Mathf.MoveTowards(wU, q && !hands ? 1f : 0f, m); wL = Mathf.MoveTowards(wL, q && !(act && sp < 0.6f) ? 1f : 0f, m); }
 
             Vector3 hip = Vector3.zero; if (wU > 0f || wL > 0f)
             {

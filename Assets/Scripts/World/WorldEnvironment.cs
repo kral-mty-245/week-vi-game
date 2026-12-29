@@ -259,14 +259,14 @@ namespace ViceCity
         void LateUpdate()
         {
             if (flakes == null) return;
-            float dt = Time.deltaTime, want = PlayerIndoors ? 0f : SnowFall; amount = PlayerIndoors ? 0f : Mathf.MoveTowards(amount, want, dt * 0.35f);
+            bool shut = PlayerIndoors && !BigHome.In; float dt = Time.deltaTime, want = shut ? 0f : SnowFall; amount = shut ? 0f : Mathf.MoveTowards(amount, want, dt * 0.35f);
             if (amount <= 0.001f || GameManager.I == null || GameManager.I.Player == null) return;
             CameraRig rig = CameraRig.Instance; Camera cam = rig != null && rig.Cam != null && rig.Cam.isActiveAndEnabled ? rig.Cam : Camera.main; if (cam == null) return;
             Vector3 c = cam.transform.position;
             if (dt > 0.0001f) { Vector3 v = (c - lastCam) / dt; camVel = v.sqrMagnitude > 160f * 160f ? Vector3.zero : Vector3.Lerp(camVel, v, 0.35f); lastCam = c; }
             // under a roof (a bus stop, the ferry cabin, the car) the snow keeps its distance
             if (Time.unscaledTime > nextRoof) { nextRoof = Time.unscaledTime + 0.2f; roofed = Physics.Raycast(c, Vector3.up, 14f, OpenSky, QueryTriggerInteraction.Ignore); }
-            cover = Mathf.MoveTowards(cover, roofed ? 8f : GameManager.I.Player.CurrentVehicle != null ? 2.2f : 0.7f, Time.unscaledDeltaTime * 12f);
+            cover = Mathf.MoveTowards(cover, BigHome.In ? 0.7f : roofed ? 8f : GameManager.I.Player.CurrentVehicle != null ? 2.2f : 0.7f, Time.unscaledDeltaTime * 12f);
             Vector3 wind = Current == WeatherType.Blizzard ? new Vector3(6.5f, 0f, 3f) : new Vector3(0.9f, 0f, 0.4f);
             drift += new Vector3(wind.x, 1f, wind.z) * dt;
             float day = GameManager.I.DayNight != null ? 1f - GameManager.I.DayNight.NightAmount : 1f;

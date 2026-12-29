@@ -90,7 +90,7 @@ namespace ViceCity
 
         public void SetShirt(Color c)
         {
-            if (shirtRenderer != null) shirtRenderer.sharedMaterial = MaterialLibrary.Cloth(c); if (human != null) human.Tint("_Ust", c);
+            if (shirtRenderer != null) shirtRenderer.sharedMaterial = MaterialLibrary.Cloth(c); if (human != null) { human.baseUst = c; human.Tint("_Ust", c); }
         }
 
         public void SetPants(Color c)

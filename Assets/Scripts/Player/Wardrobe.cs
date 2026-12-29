@@ -18,6 +18,7 @@ namespace ViceCity
             if (r == null) return; Color c;
             if (ColorUtility.TryParseHtmlString("#" + SlotPrefs.GetString("kiyafet" + ch + ".ust"), out c)) r.SetShirt(c);
             if (ColorUtility.TryParseHtmlString("#" + SlotPrefs.GetString("kiyafet" + ch + ".alt"), out c)) r.SetPants(c);
+            Outfit.Item coat = r.human != null ? Outfit.Of(2, Outfit.Worn(ch, 2)) : null; if (coat != null) r.human.Tint("_Ust", coat.c);
         }
 
         /// <summary>Puts the saved clothes on both of them.</summary>

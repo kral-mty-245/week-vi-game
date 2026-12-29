@@ -88,11 +88,12 @@ namespace ViceCity
         {
             Door b = null; float best = reach * reach; int cx = C(me.x), cz = C(me.z); for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { List<Door> l; if (!cells.TryGetValue(Key(cx + x, cz + z), out l)) continue; foreach (Door d in l) { Vector3 v = d.p - me; if (Mathf.Abs(v.y) > 2.2f) continue; v.y = 0f; if (v.sqrMagnitude < best) { best = v.sqrMagnitude; b = d; } } } return b;
         }
+        public static void Each(Action<Vector3, Vector3, int, string> f) { if (I != null) foreach (Door d in I.all) if (d.what == 'E') f(d.p, d.n, d.floors, d.type); }
         /// <summary>Called when nothing else is in reach: the door the player stands at.</summary>
         public static void Tick() { if (I != null) I.Prompt(); }
         void Prompt()
         {
-            GameManager g = GameManager.I; Door d = Near(g.Player.transform.position, 1.9f); if (d == null) return; if (g.Hud != null) g.Hud.SetPrompt(d.what == 'E' ? "[E]  Apartmana gir" : "[E]  " + d.name + "  ·  içeri gir"); if (GInput.GetKeyDown(KeyCode.E)) Go(d);
+            GameManager g = GameManager.I; Door d = Near(g.Player.transform.position, 1.9f); if (d == null) return; if (g.Hud != null) g.Hud.SetPrompt(d.what == 'E' ? BigHome.IsDoor(d.p) ? "[E]  Evine gir" : "[E]  Apartmana gir" : "[E]  " + d.name + "  ·  içeri gir"); if (GInput.GetKeyDown(KeyCode.E)) Go(d);
         }
         void Go(Door d)
         {

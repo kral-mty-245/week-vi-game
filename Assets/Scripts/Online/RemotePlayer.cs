@@ -134,10 +134,12 @@ namespace ViceCity
         }
 
         string worn = "";
+        /// <summary>The body was exchanged: put the clothes on again.</summary>
+        public void Redress() { string s = worn; worn = ""; Dress(s); }
         /// <summary>7.7: hat, coat, bag ... and whether that player is NOMI.</summary>
         public void Dress(string look)
         {
-            if (rig == null || look == worn) return; worn = look ?? ""; if (worn.EndsWith(",1") && worn.Split(',').Length == 7 && !NomiSkin.Is(rig)) NomiSkin.Apply(rig); if (!NomiSkin.Is(rig) && rig.human != null) return; Outfit.Dress(rig, worn);
+            if (rig == null || look == worn) return; worn = look ?? ""; if (worn.EndsWith(",1") && worn.Split(',').Length == 7 && !NomiSkin.Is(rig)) NomiSkin.Apply(rig); Outfit.Dress(rig, worn);
         }
 
         public void Push(NetSession.PlayerState s)

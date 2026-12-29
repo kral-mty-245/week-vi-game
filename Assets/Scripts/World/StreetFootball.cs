@@ -340,7 +340,10 @@ namespace ViceCity
 
         void LateUpdate()
         {
-            if (rig == null || mode == Mode.None) return;
+            if (rig == null || mode == Mode.None) return; Write(); if (rig.human != null) { rig.human.Raw = Time.time + 0.15f; rig.human.Pose(rig.Cube); }
+        }
+        void Write()
+        {
             if (mode == Mode.Kick)
             {
                 float t = time;

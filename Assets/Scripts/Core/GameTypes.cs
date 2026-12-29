@@ -207,11 +207,11 @@ namespace ViceCity
             return l;
         }
         public static int Latest() { List<int> l = Slots(); return l.Count > 0 ? l[0] : 1; }
-        /// <summary>An unused slot for a new game (the oldest one when all are taken).</summary>
+        /// <summary>An unused slot for a new game (when all are taken: the one with the least playing time, never a long game).</summary>
         public static int FreeSlot()
         {
             for (int i = 1; i <= MaxSlots; i++) if (!Exists(i)) return i;
-            List<int> l = Slots(); return l[l.Count - 1];
+            int best = 1; float least = float.MaxValue; foreach (int i in Slots()) { GameSave g = Peek(i); float t = g != null ? g.storyDone ? 1e8f : g.playTime : 0f; if (t <= least) { least = t; best = i; } } return best;
         }
         public static GameSave Peek(int slot) { int s = Slot; Slot = slot; GameSave g = Load(); Slot = s; return g; }
         public static void Delete(int slot) { int s = Slot; Slot = slot; Delete(); Slot = s; }

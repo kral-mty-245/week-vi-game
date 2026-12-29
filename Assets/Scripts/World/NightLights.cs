@@ -91,7 +91,7 @@ namespace ViceCity
         {
             GameManager g = GameManager.I;
             if (g == null || g.Player == null || g.DayNight == null || g.Phase != GamePhase.Playing) return;
-            if (InteriorManager.I != null && InteriorManager.I.Inside && !ShopPortals.Inside) { SetAll(false); return; }
+            if (InteriorManager.I != null && InteriorManager.I.Inside && !BigHome.In && !ShopPortals.Inside) { SetAll(false); return; }
 
             float night = g.DayNight.NightAmount;
             strength = Mathf.MoveTowards(strength, night > 0.25f ? 1f : 0f, Time.deltaTime * 0.5f);

@@ -9,6 +9,7 @@ namespace ViceCity
         static Material Cloth(Color c) { return MaterialLibrary.Cloth(c); }
         static GameObject Piece(CharacterRig rig, Transform t, string n, Vector3 p, Vector3 s, Color c)
         {
+            if (rig.human != null) return null;   // the real bodies have their own clothes
             GameObject g = MeshFactory.Box(t, n, p, s, Cloth(c), false);
             Renderer r = g.GetComponent<Renderer>(); if (r != null) rig.renderers.Add(r);
             g.layer = rig.gameObject.layer; return g;

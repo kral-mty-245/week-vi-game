@@ -23,7 +23,7 @@ namespace ViceCity
             if (GameManager.I == null || GameManager.I.Player == null) return;
             if (GameManager.I.Phase != GamePhase.Playing) return;
             StreetCrime.Ensure();
-            if (InteriorManager.I != null && InteriorManager.I.Inside && !ShopPortals.Inside && !NetSession.HostingOthers) return;   // the street is frozen while the player is indoors (unless friends are out there)
+            if (InteriorManager.I != null && InteriorManager.I.Inside && !BigHome.In && !ShopPortals.Inside && !NetSession.HostingOthers) return;   // the street is frozen while the player is indoors (unless friends are out there)
             float dt = Time.deltaTime;
             spawnTimer -= dt;
             policeTimer -= dt;

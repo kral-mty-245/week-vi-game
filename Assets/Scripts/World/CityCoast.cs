@@ -148,8 +148,8 @@ namespace ViceCity
             float topY = 0.18f + H;
             MeshFactory.Box(block, "AptParapetN", new Vector3(c.x, topY + 0.4f, c.z + D * 0.5f), new Vector3(W, 0.8f, 0.3f), MaterialLibrary.Concrete);
             MeshFactory.Box(block, "AptParapetS", new Vector3(c.x, topY + 0.4f, c.z - D * 0.5f), new Vector3(W, 0.8f, 0.3f), MaterialLibrary.Concrete);
-            MeshFactory.RooftopAC(block, new Vector3(c.x - 8f, topY, c.z));
-            MeshFactory.WaterTank(block, new Vector3(c.x + 8f, topY, c.z + 2f));
+            MeshFactory.RooftopAC(block, new Vector3(c.x - 15f, topY, c.z - 8f));
+            MeshFactory.WaterTank(block, new Vector3(c.x + 14f, topY, c.z - 8f));
 
             ApartmentEntrance = new Vector3(c.x, 0.24f, fz + 3.1f);
             ApartmentBuilt = true;

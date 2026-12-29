@@ -43,7 +43,7 @@ namespace ViceCity
         {
             if (rig == null) return; int[] w = new int[6]; string[] p = (code ?? "").Split(','); for (int i = 0; i < 6 && i < p.Length; i++) int.TryParse(p[i], out w[i]);
             foreach (OutfitPart o in rig.GetComponentsInChildren<OutfitPart>(true)) { foreach (Renderer r in o.GetComponentsInChildren<Renderer>(true)) { rig.renderers.Remove(r); rig.headRenderers.Remove(r); } o.gameObject.SetActive(false); Object.Destroy(o.gameObject); }
-            Fit f = Fit.Of(rig); if (f == null) return; foreach (Renderer r in f.shades) if (r != null) r.gameObject.SetActive(w[1] == 0);
+            Fit f = Fit.Of(rig); if (f == null) return; if (f.man) rig.human.Tint("_Ust", rig.human.baseUst); foreach (Renderer r in f.shades) if (r != null) r.gameObject.SetActive(w[1] == 0);
             foreach (Renderer r in f.hair) if (r != null) r.gameObject.SetActive(w[0] == 0 || w[0] == 9 || w[0] == 10);
             for (int s = 0; s < 6; s++) { Item i = Of(s, w[s]); if (i != null) Make(f, i); }
             if (w[5] == 0 && f.shoe != null) foreach (Renderer r in f.shoes) if (r != null) r.sharedMaterial = f.shoe;
@@ -52,10 +52,10 @@ namespace ViceCity
         // ---- the body it goes on, in the standing pose with the feet at the origin
         class Fit
         {
-            public CharacterRig rig; public bool nomi; public Transform head, body; public Bounds h, b; public readonly List<Renderer> shades = new List<Renderer>(), hair = new List<Renderer>(), shoes = new List<Renderer>(); public Material shoe;
+            public CharacterRig rig; public bool nomi, man; public Transform head, body; public Bounds h, b; public readonly List<Renderer> shades = new List<Renderer>(), hair = new List<Renderer>(), shoes = new List<Renderer>(); public Material shoe;
             public static Fit Of(CharacterRig rig)
             {
-                if (rig.head == null || rig.torso == null || rig.human != null) return null; Fit f = new Fit { rig = rig, nomi = NomiSkin.Is(rig) };
+                if (rig.head == null || rig.torso == null) return null; if (rig.human != null) return rig.human.HeadAt == null ? null : new Fit { rig = rig, man = true, head = rig.human.HeadAt, body = rig.human.BodyAt, h = new Bounds(new Vector3(0f, 0.06f, 0.012f), new Vector3(0.175f, 0.24f, 0.215f)), b = new Bounds(new Vector3(0f, 0.3f, 0.005f), new Vector3(0.4f, 0.62f, 0.23f)) }; Fit f = new Fit { rig = rig, nomi = NomiSkin.Is(rig) };
                 foreach (Transform t in rig.GetComponentsInChildren<Transform>(true))
                 {
                     Renderer r = t.GetComponent<Renderer>(); if (r == null) { if (t.name == "NOMI_Head" || t.name == "NOMI_Body") { } }
@@ -77,7 +77,7 @@ namespace ViceCity
 
         static void Make(Fit f, Item i)
         {
-            CarMesh m = new CarMesh(); Color c = i.c, dark = c * 0.6f; Vector3 e = f.h.extents, k = f.h.center; bool sq = !f.nomi; float top = k.y + e.y, rx = e.x * (sq ? 1.1f : 1.02f), rz = e.z * (sq ? 1.14f : 1.02f), band = f.nomi ? k.y + e.y * 0.42f : top - 0.06f, H = f.nomi ? e.y * 0.72f : 0.13f; Vector3 at = new Vector3(k.x, band, k.z); m.Look(c, 0f, 0f, 0.25f);
+            CarMesh m = new CarMesh(); Color c = i.c, dark = c * 0.6f; Vector3 e = f.h.extents, k = f.h.center; bool sq = !f.nomi && !f.man; float top = k.y + e.y, rx = e.x * (sq ? 1.1f : 1.02f), rz = e.z * (sq ? 1.14f : 1.02f), band = f.nomi ? k.y + e.y * 0.42f : top - 0.06f, H = f.nomi ? e.y * 0.72f : 0.13f; Vector3 at = new Vector3(k.x, band, k.z); m.Look(c, 0f, 0f, 0.25f);
             switch (i.slot)
             {
                 case 0:
@@ -91,17 +91,17 @@ namespace ViceCity
                     Piece(f, f.head, "Sapka", m, true); break;
                 case 1:
                 {
-                    float y = f.nomi ? NomiSkin.EyeY : 0.19f, z = f.nomi ? NomiSkin.EyeZ + 0.012f : 0.146f, w = f.nomi ? NomiSkin.EyeW : 0.062f, r = f.nomi ? w * 0.95f : 0.05f; Color frame = i.value == 2 ? c : i.value == 4 ? c : C(0.03f, 0.03f, 0.03f), lens = i.value == 3 ? C(0.6f, 0.72f, 0.78f) : i.value == 5 ? c : i.value == 4 ? C(0.9f, 0.15f, 0.8f) : C(0.02f, 0.02f, 0.03f); bool round = i.value == 2 || i.value == 3;
+                    float y = f.nomi ? NomiSkin.EyeY : f.man ? 0.066f : 0.19f, z = f.nomi ? NomiSkin.EyeZ + 0.012f : f.man ? 0.108f : 0.146f, w = f.nomi ? NomiSkin.EyeW : f.man ? 0.033f : 0.062f, r = f.nomi ? w * 0.95f : f.man ? 0.027f : 0.05f; Color frame = i.value == 2 ? c : i.value == 4 ? c : C(0.03f, 0.03f, 0.03f), lens = i.value == 3 ? C(0.6f, 0.72f, 0.78f) : i.value == 5 ? c : i.value == 4 ? C(0.9f, 0.15f, 0.8f) : C(0.02f, 0.02f, 0.03f); bool round = i.value == 2 || i.value == 3;
                     if (i.value == 5) { m.Look(C(0.05f, 0.05f, 0.06f), 0f, 0f, 0.3f).Box(new Vector3(k.x, y, z), new Vector3((w + r) * 2.25f, r * 2.1f, 0.03f)); m.Look(lens, 0f, 0.8f, 0.92f).Box(new Vector3(k.x, y, z + 0.012f), new Vector3((w + r) * 2.05f, r * 1.75f, 0.02f)); }
                     else foreach (float s in new[] { -1f, 1f })
                     {
                         Vector3 q = new Vector3(k.x + s * w, y, z); if (round) { m.Look(frame, 0f, 0.8f, 0.8f).Disc(q, r * 1.12f, 0.012f); m.Look(lens, 0f, 0.6f, 0.92f).Disc(q + Vector3.forward * 0.004f, r * 0.95f, 0.014f); }
                         else { m.Look(frame, 0f, 0f, 0.6f).Box(q, new Vector3(r * 2.1f, r * 1.5f, 0.016f)); m.Look(lens, 0f, 0.6f, 0.92f).Box(q + Vector3.forward * 0.003f, new Vector3(r * 1.8f, r * 1.2f, 0.016f)); }
                     }
-                    m.Look(frame, 0f, 0.5f, 0.6f).Box(new Vector3(k.x, y + r * 0.25f, z), new Vector3(w * 0.9f, r * 0.18f, 0.012f)); float side = f.nomi ? e.x * 0.97f : 0.128f; foreach (float s in new[] { -1f, 1f }) { Vector3 a = new Vector3(k.x + s * (w + r), y + r * 0.2f, z), b = new Vector3(k.x + s * side, y + r * 0.2f, f.nomi ? k.z + e.z * 0.25f : -0.03f); m.Tube(a, b, r * 0.09f, 5); }
+                    m.Look(frame, 0f, 0.5f, 0.6f).Box(new Vector3(k.x, y + r * 0.25f, z), new Vector3(w * 0.9f, r * 0.18f, 0.012f)); float side = f.nomi ? e.x * 0.97f : f.man ? 0.082f : 0.128f; foreach (float s in new[] { -1f, 1f }) { Vector3 a = new Vector3(k.x + s * (w + r), y + r * 0.2f, z), b = new Vector3(k.x + s * side, y + r * 0.2f, f.nomi ? k.z + e.z * 0.25f : -0.03f); m.Tube(a, b, r * 0.09f, 5); }
                     Piece(f, f.head, "Gozluk", m, true); break;
                 }
-                case 2: Coat(f, i, m); break;
+                case 2: if (f.man) f.rig.human.Tint("_Ust", i.c); else Coat(f, i, m); break;
                 case 3: Neck(f, i, m); break;
                 case 4: Back(f, i, m); break;
                 case 5:
@@ -139,7 +139,7 @@ namespace ViceCity
 
         static void Neck(Fit f, Item i, CarMesh m)
         {
-            float y = f.nomi ? f.b.max.y - f.b.size.y * 0.16f : 0.6f, rx = f.nomi ? f.b.extents.x * 0.82f : 0.15f, rz = f.nomi ? f.b.extents.z * 0.9f : 0.14f, t = f.nomi ? f.b.size.y * 0.13f : 0.045f, z = f.b.center.z, zf = f.nomi ? z + f.b.extents.z : 0.15f; Vector3 at = new Vector3(f.b.center.x, y, z); m.Look(i.c, 0f, 0f, 0.15f);
+            float y = f.nomi ? f.b.max.y - f.b.size.y * 0.16f : 0.6f, rx = f.nomi ? f.b.extents.x * 0.82f : f.man ? 0.085f : 0.15f, rz = f.nomi ? f.b.extents.z * 0.9f : f.man ? 0.09f : 0.14f, t = f.nomi ? f.b.size.y * 0.13f : 0.045f, z = f.b.center.z, zf = f.nomi ? z + f.b.extents.z : f.man ? 0.125f : 0.15f; Vector3 at = new Vector3(f.b.center.x, y, z); m.Look(i.c, 0f, 0f, 0.15f);
             if (i.value <= 2)
             {
                 m.Lathe(at, rx, rz, false, 0.8f, -t, 1.15f, -t * 0.7f, 1.25f, 0f, 1.15f, t * 0.7f, 0.8f, t); if (i.value == 2) { m.Look(Color.white, 0f, 0f, 0.15f); m.Lathe(at, rx, rz, false, 1.24f, -t * 0.3f, 1.275f, 0f, 1.24f, t * 0.3f); m.Look(i.c, 0f, 0f, 0.15f); }
@@ -153,7 +153,7 @@ namespace ViceCity
         static void Back(Fit f, Item i, CarMesh m)
         {
             Vector3 k = f.b.center, e = f.b.extents; float s = f.nomi ? f.b.size.y / 0.62f : 1f, z = k.z - e.z, y = k.y; m.Look(i.c, 0f, 0f, 0.25f);
-            if (i.value <= 2) { m.Box(new Vector3(k.x, y, z - 0.09f * s), new Vector3(0.36f, 0.44f, 0.18f) * s); m.Look(i.c * 0.7f, 0f, 0f, 0.25f).Box(new Vector3(k.x, y - 0.08f * s, z - 0.2f * s), new Vector3(0.26f, 0.2f, 0.06f) * s).Box(new Vector3(k.x, y + 0.235f * s, z - 0.09f * s), new Vector3(0.1f, 0.04f, 0.03f) * s); if (!f.nomi) foreach (float q in new[] { -1f, 1f }) m.Box(new Vector3(q * 0.15f, 0.34f, 0.0f), new Vector3(0.045f, 0.56f, 0.33f)); }
+            if (i.value <= 2) { m.Box(new Vector3(k.x, y, z - 0.09f * s), new Vector3(0.36f, 0.44f, 0.18f) * s); m.Look(i.c * 0.7f, 0f, 0f, 0.25f).Box(new Vector3(k.x, y - 0.08f * s, z - 0.2f * s), new Vector3(0.26f, 0.2f, 0.06f) * s).Box(new Vector3(k.x, y + 0.235f * s, z - 0.09f * s), new Vector3(0.1f, 0.04f, 0.03f) * s); if (!f.nomi) foreach (float q in new[] { -1f, 1f }) m.Box(new Vector3(q * (f.man ? 0.12f : 0.15f), f.man ? 0.31f : 0.34f, 0f), new Vector3(0.045f, f.man ? 0.44f : 0.56f, f.man ? 0.27f : 0.33f)); }
             else if (i.value == 3) foreach (float q in new[] { -1f, 1f }) for (int n = 0; n < 6; n++) { Quaternion r = Quaternion.Euler(0f, q * 24f, q * (38f - n * 21f)); m.Look(Color.Lerp(i.c, C(0.72f, 0.82f, 1f), n * 0.12f), 0f, 0f, 0.4f).Box(new Vector3(k.x, y + 0.1f * s, z - 0.03f - n * 0.006f) + r * new Vector3(q * (0.36f - n * 0.03f) * s, 0f, 0f), new Vector3((0.66f - n * 0.07f) * s, 0.12f * s, 0.014f), r); }
             else for (int n = 0; n < 6; n++) m.Look(Color.Lerp(i.c, i.c * 0.6f, n % 2 * 0.5f), 0f, 0f, 0.35f).Box(new Vector3(k.x, k.y + e.y * 0.85f - (n + 0.5f) * 0.17f * s, z - 0.03f - n * n * 0.007f * s), new Vector3((0.44f + n * 0.035f) * s, 0.18f * s, 0.018f), Quaternion.Euler(n * 3.4f, 0f, 0f));
             Piece(f, f.body, "Sirt", m, false);

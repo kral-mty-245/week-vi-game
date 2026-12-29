@@ -572,6 +572,7 @@ namespace ViceCity
         IEnumerator SenaryoEk(string[] q)
         {
             GameManager g = GameManager.I;
+            if (q[1] == "ev") { yield return BigHome.Qa(q); yield break; }
             if (q[1] == "hud") { foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsInactive.Include)) c.enabled = N(q[2]) > 0f; yield break; }   // clean pictures
             // gorunen: what the camera draws, by shader and by kind of thing
             if (q[1] == "gorunen")

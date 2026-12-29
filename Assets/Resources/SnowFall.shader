@@ -15,6 +15,7 @@ Shader "ViceCity/SnowFall"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            float4x4 _VcDry; float _VcDryOn;   // the flat the player is in: no flakes inside its walls
             CBUFFER_START(UnityPerMaterial)
             float4 _Color, _Box, _Drift, _Vel;   // _Drift: xz wind offset, y fall time; _Vel: wind minus camera speed
             float _Amount, _Near;
@@ -30,6 +31,7 @@ Shader "ViceCity/SnowFall"
                 float3 rel = (frac((p - cam) / _Box.xyz) - 0.5) * _Box.xyz;
                 float w = _Drift.y * (0.8 + v.r.y) + v.r.x * 60.0;
                 rel.x += sin(w) * 0.22; rel.z += cos(w * 0.8) * 0.22;
+                if (_VcDryOn > 0.5) { float3 q = abs(mul(_VcDry, float4(cam + rel, 1)).xyz); if (max(q.x, max(q.y, q.z)) < 0.5) return o; }
                 float3 c = mul((float3x3)UNITY_MATRIX_V, rel), vel = mul((float3x3)UNITY_MATRIX_V, _Vel.xyz - float3(0, fall, 0));
                 float d = length(rel), sp = length(vel.xy), size = lerp(0.014, 0.034, v.r.y);
                 float2 along = sp > 0.01 ? vel.xy / sp : float2(0, 1), side = float2(along.y, -along.x);

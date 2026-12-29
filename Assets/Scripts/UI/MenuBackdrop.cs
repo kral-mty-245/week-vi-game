@@ -153,7 +153,8 @@ namespace ViceCity
 
         void OnDestroy()
         {
-            if (CameraRig.Instance != null) CameraRig.Instance.SetCinematic(false);
+            // the menu goes away while the new-game morning is already filming: that scene keeps the camera
+            if (CameraRig.Instance != null && !(HomeManager.I != null && HomeManager.I.InIntro)) CameraRig.Instance.SetCinematic(false);
         }
     }
 }

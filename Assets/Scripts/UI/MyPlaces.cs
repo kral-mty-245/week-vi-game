@@ -19,6 +19,7 @@ namespace ViceCity
         public static List<Place> Own { get { if (seen != SlotPrefs.Version) Read(); return all; } }
         public static IEnumerable<Place> Here()
         {
+            Vector3 home; if (BigHome.DoorNow(out home)) yield return new Place { name = "EVİM", pos = home, map = Garage.MapNow };
             int m = Garage.MapNow; foreach (Place p in Own) if (p.map == m) yield return p;
             if (GameManager.I != null && GameManager.I.OnlineMode) foreach (Place p in shared) if (p.map == m) yield return p;
         }
