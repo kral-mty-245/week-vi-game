@@ -1145,7 +1145,7 @@ namespace ViceCity
         public void Radio(int dir)
         {
             if (driver == null || AudioManager.I == null) return;
-            int next = (AudioManager.I.CurrentStation + dir + AudioManager.StationCount) % AudioManager.StationCount;
+            System.Collections.Generic.List<int> all = AudioManager.Stations; int at = all.IndexOf(AudioManager.I.CurrentStation), next = all[at < 0 ? (dir > 0 ? 0 : all.Count - 1) : (at + dir + all.Count) % all.Count];
             AudioManager.I.PlaySfx2D(Sfx.RadioTune, 0.5f);
             AudioManager.I.ChooseStation(next);
             if (GameManager.I != null) GameManager.I.Notify(AudioManager.StationNames[next] + " · " + AudioManager.StationGenres[next], AudioManager.StationColors[next]);

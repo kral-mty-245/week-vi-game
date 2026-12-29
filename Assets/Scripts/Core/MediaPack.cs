@@ -17,10 +17,10 @@ namespace ViceCity
     {
         public enum Pack { Radio, Tv }
         public const string BaseUrl = "https://github.com/kral-mty-245/week-vi/releases/download/media-1/";
-        static readonly string[] RadioFiles = { "verity.mp3", "manifest.mp3", "basayim.mp3" };
+        static readonly string[] RadioFiles = { "manifest.mp3" };
         /// <summary>The TV channels. Linux can only decode WebM (VP8), everything else gets the MP4 clips.</summary>
         public static readonly string[] TvFiles = GInput.Linux ? new[] { "tv_verity.webm", "tv_apoya.webm", "tv_cokhaber.webm" } : new[] { "tv_verity.mp4", "tv_apoya.mp4", "tv_cokhaber.mp4" };
-        static readonly string[] SizeText = { "≈ 63 MB", "≈ 32 MB" };
+        static readonly string[] SizeText = { "≈ 38 MB", "≈ 32 MB" };
 
         static MediaPack inst;
         static bool asking;
@@ -31,9 +31,10 @@ namespace ViceCity
         static string LocalDir(Pack p) { return Path.Combine(Path.Combine(Application.persistentDataPath, "Media"), Sub(p)); }
 
         // an older download may miss a file that was added later
-        static bool All(Pack p) { foreach (string f in Files(p)) if (!File.Exists(Path.Combine(LocalDir(p), f)) && !(f == "basayim.mp3" && File.Exists(Path.Combine(LocalDir(p), "apoya.mp3")))) return false; return true; }
-        /// <summary>The file of a station; the older song stands in while the newer one is not there.</summary>
-        public static string Song(string f) { return f == "basayim.mp3" && !File.Exists(Path.Combine(LocalDir(Pack.Radio), f)) ? "apoya.mp3" : f; }
+        static bool All(Pack p) { foreach (string f in Files(p)) if (!File.Exists(Path.Combine(LocalDir(p), f))) return false; return true; }
+
+        /// <summary>A song the player put into Media/Radio himself.</summary>
+        public static bool HasLocal(string f) { return File.Exists(Path.Combine(LocalDir(Pack.Radio), f)); }
 
         /// <summary>True when the pack can play (downloaded, or still shipped inside this build).</summary>
         public static bool Ready(Pack p)
@@ -176,7 +177,6 @@ namespace ViceCity
                     }
                     Debug.Log("[MediaPack] " + files[i] + " done: " + req.result + " " + (req.downloadedBytes / 1048576f).ToString("0.0") + " MB in "
                               + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s");
-                    if (req.responseCode == 404 && files[i] == "basayim.mp3") { try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception) { } files = (string[])files.Clone(); files[i--] = "apoya.mp3"; continue; }
                     if (req.result != UnityWebRequest.Result.Success)
                     {
                         status.text = "İndirilemedi: " + req.error + ". İnternet bağlantını kontrol et.";

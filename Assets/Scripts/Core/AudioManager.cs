@@ -20,11 +20,16 @@ namespace ViceCity
 
         // Only the player's own stations (files in StreamingAssets/Radio). The old synthesized stations are gone;
         // their generator still makes the menu music.
-        public const int StationCount = 3;
-        public static readonly string[] StationNames = { "VERITY RADIO", "MANIFEST GIRLS RADIO", "APOYA BASIYOR" };
-        public static readonly string[] StationGenres = { "Verity", "Manifest Girls", "Apoya Basıyor" };
-        public static readonly Color[] StationColors = { new Color(0.4f, 1f, 0.55f), new Color(1f, 0.45f, 0.85f), new Color(1f, 0.75f, 0.2f) };
-        static readonly string[] RadioFiles = { "verity.mp3", "manifest.mp3", "basayim.mp3" };
+        public const int StationCount = 5;
+        /// <summary>The stations to choose from, in the order of the wheel. The numbers are sent online, so a removed station leaves a gap (0 and 2 are gone).
+        /// CRUSH and TR POP have their songs only on some computers (Media/Radio, never downloaded); elsewhere they are not shown.</summary>
+        public static List<int> Stations { get { List<int> l = new List<int>(); for (int i = 0; i < StationCount; i++) if (Has(i)) l.Add(i); return l; } }
+        static bool Has(int s) { return RadioFiles[s] != null && (s == Manifest || MediaPack.HasLocal(RadioFiles[s])); }
+        const int Manifest = 1;
+        public static readonly string[] StationNames = { "", "MANIFEST RADIO", "", "CRUSH RADIO", "TR POP RADIO" };
+        public static readonly string[] StationGenres = { "", "Manifest", "", "CRUSH", "Metronom Akademi" };
+        public static readonly Color[] StationColors = { new Color(0.4f, 1f, 0.55f), new Color(1f, 0.45f, 0.85f), new Color(1f, 0.75f, 0.2f), new Color(1f, 0.32f, 0.34f), new Color(0.35f, 0.8f, 1f) };
+        static readonly string[] RadioFiles = { null, "manifest.mp3", null, "crush.mp3", "trpop.mp3" };
 
         private AudioSource musicA, musicB, engine, siren, ocean, rain, city, ui, skid, crowd, crickets;
         private AudioSource[] pool;
@@ -623,7 +628,8 @@ namespace ViceCity
         /// <summary>Loads the station's track from StreamingAssets/Radio and loops it from the live position.</summary>
         IEnumerator PlayStation(int station)
         {
-            if (!MediaPack.Ready(MediaPack.Pack.Radio))
+            if (!Has(station)) { musicB.Stop(); yield break; }   // a passenger without the song: silence
+            if (station == Manifest && !MediaPack.Ready(MediaPack.Pack.Radio))
             {
                 // 4.12: the songs are an optional download — pause and ask
                 musicRequested = false;
@@ -634,7 +640,7 @@ namespace ViceCity
             if (!radioClips.TryGetValue(station, out clip))
             {
                 // StreamingAssets/Radio/<file> (inside the APK on Android)
-                string url = MediaPack.Url(MediaPack.Pack.Radio, MediaPack.Song(RadioFiles[station]));   // downloaded copy, else the shipped one
+                string url = MediaPack.Url(MediaPack.Pack.Radio, RadioFiles[station]);   // downloaded copy, else the shipped one
                 using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.MPEG))
                 {
                     DownloadHandlerAudioClip dh = req.downloadHandler as DownloadHandlerAudioClip;

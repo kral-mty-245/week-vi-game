@@ -21,11 +21,14 @@ namespace ViceCity
         private Vector2 cursor;
         private int selected;
         private const int Slots = AudioManager.StationCount + 1;
+        private int shown = Slots;   // slots in use right now
+        private System.Collections.Generic.List<int> stations = new System.Collections.Generic.List<int>();   // the station of slot 1, 2, ...
 
         public bool IsOpen { get { return open; } }
 
         /// <summary>QA only: open the wheel without a key press.</summary>
         public void QaOpen() { if (!open) Open(); }
+        public static bool QaHold;
 
         public void Build(Transform canvas)
         {
@@ -48,18 +51,16 @@ namespace ViceCity
             for (int i = 0; i < Slots; i++)
             {
                 int idx = i;
-                float ang = (90f - i * (360f / Slots)) * Mathf.Deg2Rad;
-                Vector2 pos = new Vector2(Mathf.Cos(ang) * 400f, Mathf.Sin(ang) * 250f);
                 RectTransform r = UIFactory.Panel(root, "Slot" + i, new Color(0.05f, 0.07f, 0.11f, 0.9f), 14f);
                 r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
                 r.sizeDelta = new Vector2(300, 74);
-                r.anchoredPosition = pos;
+                r.anchoredPosition = Place(i, Slots);
                 slotBg[i] = r.GetComponent<Image>();
                 Button b = r.gameObject.AddComponent<Button>();
                 b.targetGraphic = slotBg[i];
                 b.onClick.AddListener(() => { if (open && touchMode) Commit(idx); });
-                string name = i == 0 ? "RADYO KAPALI" : AudioManager.StationNames[i - 1];
-                Text t = UIFactory.Label(r, "Name", name, 22, i == 0 ? UITheme.Muted : AudioManager.StationColors[i - 1], TextAnchor.MiddleCenter, UITheme.Display);
+                string name = i == 0 ? "RADYO KAPALI" : "";
+                Text t = UIFactory.Label(r, "Name", name, 22, UITheme.Muted, TextAnchor.MiddleCenter, UITheme.Display);
                 t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one;
                 t.rectTransform.offsetMin = new Vector2(8, 0); t.rectTransform.offsetMax = new Vector2(-8, 0);
                 t.raycastTarget = false;
@@ -73,9 +74,11 @@ namespace ViceCity
             panel.SetActive(false);
         }
 
+        static Vector2 Place(int i, int n) { float a = (90f - i * (360f / n)) * Mathf.Deg2Rad; return new Vector2(Mathf.Cos(a) * 400f, Mathf.Sin(a) * 250f); }
+
         int CurrentSlot()
         {
-            return AudioManager.I != null && AudioManager.I.MusicRequested ? Mathf.Clamp(AudioManager.I.CurrentStation + 1, 0, Slots - 1) : 0;
+            return AudioManager.I != null && AudioManager.I.MusicRequested ? stations.IndexOf(AudioManager.I.CurrentStation) + 1 : 0;
         }
 
         void Open()
@@ -83,7 +86,9 @@ namespace ViceCity
             open = true;
             touchMode = GInput.Mobile && !GInput.PadConnected;
             cursor = Vector2.zero;
+            stations = AudioManager.Stations; shown = stations.Count + 1;
             selected = CurrentSlot();
+            for (int i = 0; i < Slots; i++) { slotBg[i].gameObject.SetActive(i < shown); slotBg[i].rectTransform.anchoredPosition = Place(i, shown); }
             panel.SetActive(true);
             GInput.LookBlocked = !touchMode;
             Refresh();
@@ -113,28 +118,28 @@ namespace ViceCity
             }
             else
             {
-                AudioManager.I.ChooseStation(slot - 1);
-                if (GameManager.I != null) GameManager.I.Notify(AudioManager.StationNames[slot - 1] + " · " + AudioManager.StationGenres[slot - 1], AudioManager.StationColors[slot - 1]);
+                int st = stations[slot - 1]; AudioManager.I.ChooseStation(st);
+                if (GameManager.I != null) GameManager.I.Notify(AudioManager.StationNames[st] + " · " + AudioManager.StationGenres[st], AudioManager.StationColors[st]);
             }
         }
 
         void Refresh()
         {
             int current = CurrentSlot();
-            for (int i = 0; i < Slots; i++)
+            for (int i = 0; i < shown; i++)
             {
-                Color accent = i == 0 ? UITheme.Muted : AudioManager.StationColors[i - 1];
+                Color accent = i == 0 ? UITheme.Muted : AudioManager.StationColors[stations[i - 1]];
                 bool sel = i == selected;
                 slotBg[i].color = sel ? new Color(accent.r * 0.45f, accent.g * 0.45f, accent.b * 0.45f, 0.97f) : new Color(0.05f, 0.07f, 0.11f, 0.88f);
                 slotBg[i].rectTransform.localScale = Vector3.one * (sel ? 1.12f : 1f);
-                slotText[i].text = (i == 0 ? "RADYO KAPALI" : AudioManager.StationNames[i - 1]) + (i == current ? "  ♪" : "");
+                slotText[i].color = accent; slotText[i].text = (i == 0 ? "RADYO KAPALI" : AudioManager.StationNames[stations[i - 1]]) + (i == current ? "  ♪" : "");
             }
             if (selected == 0) { title.text = "KAPALI"; sub.text = "Radyoyu sustur"; title.color = UITheme.Muted; }
             else
             {
-                title.text = AudioManager.StationNames[selected - 1];
-                sub.text = AudioManager.StationGenres[selected - 1];
-                title.color = AudioManager.StationColors[selected - 1];
+                int st = stations[selected - 1]; title.text = AudioManager.StationNames[st];
+                sub.text = AudioManager.StationGenres[st];
+                title.color = AudioManager.StationColors[st];
             }
         }
 
@@ -147,6 +152,7 @@ namespace ViceCity
                 if (inCar && GInput.GetKeyDown(KeyCode.Q)) Open();
                 return;
             }
+            if (QaHold) return;
             if (!inCar) { Close(false); return; }
             if (touchMode)
             {
@@ -160,7 +166,7 @@ namespace ViceCity
             {
                 float angle = Mathf.Atan2(cursor.x, cursor.y) * Mathf.Rad2Deg;   // 0 = up, clockwise
                 if (angle < 0f) angle += 360f;
-                int s = Mathf.RoundToInt(angle / (360f / Slots)) % Slots;
+                int s = Mathf.RoundToInt(angle / (360f / shown)) % shown;
                 if (s != selected) { selected = s; Refresh(); if (AudioManager.I != null) AudioManager.I.UiHover(); }
             }
             dot.anchoredPosition = new Vector2(cursor.x * 120f, cursor.y * 80f);
