@@ -411,6 +411,9 @@ namespace ViceCity
             else if (place == 1) foreach (OrtakoyMap.HouseDoor d in OrtakoyMap.I.HouseDoors) Door(OrtakoyMap.Offset + d.p, d.n, d.floors);
         }
         void Door(Vector3 p, Vector3 n, int floors) { doors++; long c = Cell(p); List<HomeDoor> l; if (!homeDoors.TryGetValue(c, out l)) homeDoors[c] = l = new List<HomeDoor>(); l.Add(new HomeDoor { p = p, n = n, floors = floors, id = Mathf.Abs(Mathf.RoundToInt(p.x * 13f) * 31 + Mathf.RoundToInt(p.z * 7f)) }); }
+        public void AddDoor(Vector3 p, Vector3 n, int floors) { Door(p, n, floors); }
+        /// <summary>A shop is built over a house door: that door is gone.</summary>
+        public void DropDoors(Vector3 at, float r) { foreach (List<HomeDoor> l in homeDoors.Values) l.RemoveAll(d => (d.p - at).sqrMagnitude < r * r); }
         public void EachDoor(Action<Vector3, Vector3, int> f) { foreach (List<HomeDoor> l in homeDoors.Values) foreach (HomeDoor d in l) f(d.p, d.n, d.floors); }
         /// <summary>The apartment door in reach, if any: prompt and entering.</summary>
         void HomeTick()

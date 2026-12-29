@@ -581,7 +581,7 @@ namespace ViceCity
         {
             On = true; UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName);
             if (!s.isLoaded) { AsyncOperation op = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneName, UnityEngine.SceneManagement.LoadSceneMode.Additive); while (!op.isDone) yield return null; s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); }
-            ChooseLook(); if (Lite) Lighten(); if (SmartBoard.On) SmartBoard.Lighten(); if (GInput.Light) DeviceProfile.Apply(GameSettings.Quality); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Outside(); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); NomiPlus.Attach(n); CarModels.Relook();
+            ChooseLook(); if (Lite) { yield return LaLook.LoadLight(); if (LaLook.Models != null && !CanUltra) { Transform full = s.GetRootGameObjects()[0].transform.Find("Insanlar"); if (full != null) { Destroy(full.gameObject); yield return null; yield return Resources.UnloadUnusedAssets(); } } Lighten(); } if (SmartBoard.On) SmartBoard.Lighten(); if (GInput.Light) DeviceProfile.Apply(GameSettings.Quality); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Outside(); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); NomiPlus.Attach(n); CarModels.Relook();
             if (SmartBoard.On) yield return n.StartCoroutine(SmartBoard.MergeNomi(n.transform));
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
@@ -1305,11 +1305,11 @@ namespace ViceCity
         void Guests(Vector3 eye, float dt)
         {
             if (spots == null) { spots = new System.Collections.Generic.List<Spot>(); Transform k = transform.Find("Kisiler"); if (k != null) foreach (Transform q in k) { string w = q.name.Substring(5); spots.Add(new Spot { at = q, inside = w.EndsWith("!"), what = w.TrimEnd('!'), id = spots.Count }); } }
-            if (spots.Count == 0) return; bool city = eye.z < Offset.z + 640f && eye.z > Offset.z - 640f; guestR = Mathf.Clamp(guestR + (guestN > 150 ? -14f : guestN < 120 ? 7f : 0f) * dt, 38f, 110f); guestN = 0; foreach (Spot q in spots) if (q.on) guestN++;
+            if (spots.Count == 0) return; bool city = eye.z < Offset.z + 640f && eye.z > Offset.z - 640f; guestR = Lite ? SmartBoard.On ? 28f : 40f : Mathf.Clamp(guestR + (guestN > 150 ? -14f : guestN < 120 ? 7f : 0f) * dt, 38f, 110f); guestN = 0; foreach (Spot q in spots) if (q.on) guestN++;
             int made = 0; for (int i = 0; i < 160; i++)
             {
                 Spot s = spots[spotNext++ % spots.Count]; Vector3 to = s.at.position - eye; if (s.inside) to.y *= 6f; float d = to.sqrMagnitude * (city ? 2.2f : s.inside ? 2.6f : 1f); bool sand = s.what == "yat" || s.what == "su", want = d < (s.on ? guestR * guestR * 1.3f : guestR * guestR) && (s.inside || fall < 0.12f && !(sand && Night > 0.35f) && (Night < 0.6f || s.id % 3 == 0 || eye.z < Offset.z - 640f));
-                if (want == s.on) continue; if (want && s.who == null) { if (made++ > 0) continue; s.who = NomiInsan.Guest(s.at, s.what, s.id); if (s.who == null) { spots.Clear(); return; } } s.on = want; if (s.who != null) { if (want) s.who.gameObject.SetActive(true); else { Destroy(s.who.gameObject); s.who = null; } }
+                if (want == s.on) continue; if (want && s.who == null) { if (made++ > 0) continue; s.who = NomiInsan.Guest(s.at, s.what, s.id); if (s.who == null) { if (!Lite) spots.Clear(); return; } } s.on = want; if (s.who != null) { if (want) s.who.gameObject.SetActive(true); else { Destroy(s.who.gameObject); s.who = null; } }
             }
             foreach (Spot s in spots) if (s.on && s.who != null && (s.at.position - eye).sqrMagnitude < 55f * 55f) s.who.Live(dt, false);
         }

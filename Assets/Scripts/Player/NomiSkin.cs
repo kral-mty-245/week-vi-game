@@ -200,7 +200,7 @@ namespace ViceCity
         static System.Collections.Generic.Dictionary<string, Clip> clips;
 
         CharacterRig rig; Transform[] b; Vector3 pelvis; float leg, k = 1f, wU, wL, air, t, tp, fade = 1f, rate = 1f, own; Clip cur, prev; string curName; bool formal; Material mat; SkinnedMeshRenderer[] sk; int skip; bool still, shade = true; float pend, limpT; bool cabin; static int eyeFrame = -1; static Vector3 eyeAt;
-        readonly Quaternion[] W = new Quaternion[22], Q = new Quaternion[22];
+        bool light; readonly Quaternion[] W = new Quaternion[22], Q = new Quaternion[22];
 
         public static bool Off;
         static bool Load()
@@ -216,7 +216,7 @@ namespace ViceCity
             return clips.Count > 0;
         }
 
-        static Transform Templates() { Transform t = NomiCity.I != null ? NomiCity.I.transform.Find("Insanlar") : null; return t != null ? t : LaLook.Models; }
+        static Transform Templates() { Transform t = NomiCity.I != null && !NomiCity.Lite ? NomiCity.I.transform.Find("Insanlar") : null; return t != null ? t : LaLook.Models; }
 
         /// <summary>Everybody who was built before the city was there (the player) gets a real body too.</summary>
         public static void UpgradeAll()
@@ -226,31 +226,45 @@ namespace ViceCity
             Wardrobe.Wear();
         }
 
+        /// <summary>Which body and which colours belong to a style (also used by the editor, which bakes the people in the cars).</summary>
+        public class Kit { public string id; public float want, own; public bool me, formal; public Color ust, alt, sac; }
+        public static Kit Choose(CharacterStyle s, string name)
+        {
+            Kit k = new Kit(); System.Random r = new System.Random((int)(s.skin.r * 9973f) ^ (int)(s.shirt.g * 7919f) * 31 ^ (int)(s.hair.r * 104729f) ^ (int)(s.height * 100003f)); float tone = s.skin.maxColorComponent; bool police = s.cop || s.hatOn && s.hat.b < 0.2f && s.shirt.b < 0.4f && s.shirt.r < 0.15f && !s.stripe, me = name == "Leo" || name == "RemoteAvatar", child = s.height < 0.8f; float hh, hs, hv; Color.RGBToHSV(s.hair, out hh, out hs, out hv); bool grey = hs < 0.15f && hv > 0.55f;
+            string id = me ? "kaan" : name == "Teyze" ? Pick(Aunts, r) : name == "Amca" ? Pick(Uncles, r) : child ? Pick(s.female ? Girls : Boys, r) : grey && !police ? (s.female ? (s.jacket ? "k17" : "k5") : s.jacket ? "e12" : "e4") : police ? (s.female ? "p2" : Cops[r.Next(Cops.Length)]) : Pick(s.female ? (tone < 0.55f ? WomenDark : Women) : (tone < 0.55f ? MenDark : Men), r);
+            k.id = id; k.me = me; k.want = child ? -s.height : s.female ? Mathf.Lerp(1.60f, 1.74f, (float)r.NextDouble()) : me ? 1.82f : Mathf.Lerp(1.70f, 1.87f, (float)r.NextDouble()); bool suit = Suits.Contains(id); k.formal = suit || r.NextDouble() < 0.5;
+            if (me) k.alt = Full(s.pants);   // Kaan: white shirt, navy trousers
+            if (!me && !police)
+            {
+                if (child) k.ust = Full(s.shirt * 0.9f); else if (s.jacketColor.r < 0f || r.NextDouble() < (suit ? 0.6 : 0.75)) { Color u = suit ? Color.HSVToRGB((float)r.NextDouble(), 0.18f, 0.10f + 0.22f * (float)r.NextDouble()) : Color.Lerp(s.shirt, Color.grey * s.shirt.grayscale * 2f, 0.35f) * 0.86f; k.ust = Full(u); if (suit) k.alt = Full(u); }
+                if (!suit && r.NextDouble() < 0.6) k.alt = Full(s.pants * 0.95f); k.sac = Full(Hair(id, s.hair, r));
+            }
+            k.own = (float)r.NextDouble(); return k;
+        }
+        static Color Full(Color c) { c.a = 1f; return c; }
+
         public static bool Apply(CharacterRig rig)
         {
-            if (rig == null || rig.style == null || (NomiCity.On ? NomiCity.Lite : !LaLook.Fits(rig)) || rig.name == "Bake" || rig.name.StartsWith("NOMI") || !Load()) return false; Transform all = Templates(); if (all == null) return false;
-            CharacterStyle s = rig.style; System.Random r = new System.Random((int)(s.skin.r * 9973f) ^ (int)(s.shirt.g * 7919f) * 31 ^ (int)(s.hair.r * 104729f) ^ (int)(s.height * 100003f)); float tone = s.skin.maxColorComponent; bool police = s.hatOn && s.hat.b < 0.2f && s.shirt.b < 0.4f && s.shirt.r < 0.15f && !s.stripe, me = rig.name == "Leo" || rig.name == "RemoteAvatar"; float hh, hs, hv; Color.RGBToHSV(s.hair, out hh, out hs, out hv); bool grey = hs < 0.15f && hv > 0.55f;
-            string id = me ? "e1" : rig.name == "Teyze" ? Pick(Aunts, r) : rig.name == "Amca" ? Pick(Uncles, r) : s.height < 0.8f ? Pick(s.female ? Girls : Boys, r) : grey && !police ? (s.female ? (s.jacket ? "k17" : "k5") : s.jacket ? "e12" : "e4") : police ? (s.female ? "p2" : Cops[r.Next(Cops.Length)]) : Pick(s.female ? (tone < 0.55f ? WomenDark : Women) : (tone < 0.55f ? MenDark : Men), r); Transform src = all.Find(id); if (src == null) return false;
+            if (rig == null || rig.style == null || (!NomiCity.On || NomiCity.Lite) && !LaLook.Fits(rig) || rig.name == "Bake" || rig.name.StartsWith("NOMI") || !Load()) return false; Transform all = Templates(); if (all == null) return false;
+            Kit c = Choose(rig.style, rig.name); Transform src = all.Find(c.id); if (src == null && c.me) src = all.Find("e1"); if (src == null) return false; bool me = c.me;
             GameObject g = Instantiate(src.gameObject, rig.transform, false); g.name = "Insan"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.rig = rig; h.Bind();
-            float tall = h.P(5).y + 0.17f, want = s.height < 0.8f ? tall * s.height : s.female ? Mathf.Lerp(1.60f, 1.74f, (float)r.NextDouble()) : me ? 1.82f : Mathf.Lerp(1.70f, 1.87f, (float)r.NextDouble()); h.k = want / tall / Mathf.Max(0.2f, rig.transform.localScale.y); 
+            float tall = h.P(5).y + 0.17f, want = c.want < 0f ? -tall * c.want : c.want; h.k = want / tall / Mathf.Max(0.2f, rig.transform.localScale.y);
             // the joints of the rig move to the real body, so guns, the camera and the ragdoll fit
             Set(rig.hips, h.P(0) * h.k); Set(rig.torso, (h.P(2) - h.P(0)) * h.k); Set(rig.head, (h.P(5) - h.P(2)) * h.k); Set(rig.armL, (h.P(7) - h.P(2)) * h.k); Set(rig.armR, (h.P(15) - h.P(2)) * h.k); Set(rig.elbowL, (h.P(8) - h.P(7)) * h.k); Set(rig.elbowR, (h.P(16) - h.P(15)) * h.k);
             Set(rig.handL, (h.P(9) - h.P(8)) * h.k); Set(rig.handR, (h.P(17) - h.P(16)) * h.k); Set(rig.legL, (h.P(10) - h.P(0)) * h.k); Set(rig.legR, (h.P(18) - h.P(0)) * h.k); Set(rig.kneeL, (h.P(11) - h.P(10)) * h.k); Set(rig.kneeR, (h.P(19) - h.P(18)) * h.k);
             g.transform.localScale = Vector3.one * h.k;
             foreach (Renderer q in rig.GetComponentsInChildren<Renderer>(true)) if (!q.transform.IsChildOf(g.transform)) q.enabled = false; rig.renderers.Clear(); rig.headRenderers.Clear();
             h.mat = new Material(h.sk[0].sharedMaterial); foreach (SkinnedMeshRenderer q in h.sk) { q.sharedMaterial = h.mat; rig.renderers.Add(q); } h.baseUst = h.mat.HasProperty("_Ust") ? h.mat.GetColor("_Ust") : Color.clear; if (me) h.Anchors();
-            bool suit = Suits.Contains(id); h.formal = suit || r.NextDouble() < 0.5;
-            if (!me && !police)
-            {
-                if (s.height < 0.8f) h.Tint("_Ust", s.shirt * 0.9f); else if (s.jacketColor.r < 0f || r.NextDouble() < (suit ? 0.6 : 0.75)) { Color u = suit ? Color.HSVToRGB((float)r.NextDouble(), 0.18f, 0.10f + 0.22f * (float)r.NextDouble()) : Color.Lerp(s.shirt, Color.grey * s.shirt.grayscale * 2f, 0.35f) * 0.86f; h.Tint("_Ust", u); if (suit) h.Tint("_Alt", u); }
-                if (!suit && r.NextDouble() < 0.6) h.Tint("_Alt", s.pants * 0.95f); h.Tint("_Sac", Hair(id, s.hair, r));
-            }
-            h.own = (float)r.NextDouble(); h.t = h.own * 60f; rig.human = h; return true;
+            h.formal = c.formal; if (c.ust.a > 0f) h.Tint("_Ust", c.ust); if (c.alt.a > 0f) h.Tint("_Alt", c.alt); if (c.sac.a > 0f) h.Tint("_Sac", c.sac);
+            h.own = c.own; h.t = h.own * 60f; rig.human = h; if (me) { Outfit.Dress(rig, ""); if (rig.name == "Leo") HairStyler.Again(rig); } return true;
         }
         static string Pick(string[] l, System.Random r) { return l[r.Next(l.Length)]; }
         static void Set(Transform t, Vector3 p) { if (t != null) t.localPosition = p; }
         public void Tint(string what, Color c) { if (mat != null) { c.a = 1f; mat.SetColor(what, c); } }
-        void OnDestroy() { if (mat != null) Destroy(mat); }
+        void OnDestroy() { if (mat != null) Destroy(mat); if (counted) guests--; }
+        bool counted; static int guests;
+        /// <summary>Phones and smart boards: so many people who only sit and stand (benches, buses, rides) at a time.</summary>
+        public static int GuestMax { get { return SmartBoard.On ? 8 : new[] { 10, 24, 40, 60 }[Mathf.Clamp(GameSettings.Quality, 0, 3)]; } }
         /// <summary>The colour of the top without a coat over it.</summary>
         public Color baseUst;
         /// <summary>Until then the joints of the rig are posed by hand (football tricks): the body follows them.</summary>
@@ -281,7 +295,7 @@ namespace ViceCity
         }
         void Bind()
         {
-            b = new Transform[22]; sk = GetComponentsInChildren<SkinnedMeshRenderer>(true); FindFace(); System.Collections.Generic.Dictionary<string, Transform> d = new System.Collections.Generic.Dictionary<string, Transform>(); foreach (Transform q in GetComponentsInChildren<Transform>(true)) d[q.name] = q;
+            b = new Transform[22]; sk = GetComponentsInChildren<SkinnedMeshRenderer>(true); FindFace(); if (GInput.Light && face == null) { light = true; foreach (SkinnedMeshRenderer q in sk) { q.quality = SkinQuality.Bone2; if (SmartBoard.On) q.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } } System.Collections.Generic.Dictionary<string, Transform> d = new System.Collections.Generic.Dictionary<string, Transform>(); foreach (Transform q in GetComponentsInChildren<Transform>(true)) d[q.name] = q;
             for (int i = 0; i < 22; i++) b[i] = d[Bones[i]]; pelvis = P(0); leg = P(10).y; for (int i = 0; i < 22; i++) W[i] = Q[i] = Quaternion.identity;
         }
         Vector3 P(int i) { return transform.InverseTransformPoint(b[i].position); }
@@ -307,8 +321,8 @@ namespace ViceCity
             // far away or behind the camera: a few updates a second are enough
             bool seen = false; for (int i = 0; i < sk.Length; i++) if (sk[i].isVisible) seen = true; if (!seen && !limp && ++skip % 12 != 0) { pend = Mathf.Min(dt, 0.5f); return; }
             if (eyeFrame != Time.frameCount) { eyeFrame = Time.frameCount; Camera ec = Camera.main; if (ec != null) eyeAt = ec.transform.position; }
-            float far = (transform.position - eyeAt).sqrMagnitude; bool sh = far < 60f * 60f; if (sh != shade && sk[0].shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) { shade = sh; foreach (SkinnedMeshRenderer r in sk) r.shadowCastingMode = sh ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
-            int every = limp || far < 28f * 28f ? 1 : far < 60f * 60f ? 2 : 4; if (every > 1 && (Time.frameCount + (int)(own * 97f)) % every != 0) { pend = dt; Hold(rig.handR, 17, 16); Hold(rig.handL, 9, 8); return; }
+            float far = (transform.position - eyeAt).sqrMagnitude; bool sh = far < 60f * 60f; if (sh != shade && sk[0].shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly && !SmartBoard.On) { shade = sh; foreach (SkinnedMeshRenderer r in sk) r.shadowCastingMode = sh ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off; }
+            int every = limp || far < (light ? 18f * 18f : 28f * 28f) ? 1 : far < (light ? 34f * 34f : 60f * 60f) ? 2 : 4; if (every > 1 && (Time.frameCount + (int)(own * 97f)) % every != 0) { pend = dt; Hold(rig.handR, 17, 16); Hold(rig.handL, 9, 8); return; }
             float sp = a.Speed; air = a.Grounded || a.Seated ? 0f : air + dt; string ov = c != null && sp < 0.6f && a.Grounded ? c.BaseOverride : null; bool hand = Time.time < Raw, q = !hand && !limp && !a.Swimming && !a.Seated && !a.Flipping;
             float need = leg * k * rig.transform.lossyScale.y; string n = "idle"; float rt = 1f;
             if (!string.IsNullOrEmpty(ov)) { if (ov == "talk_loop") n = "talk"; else if (ov == "listen_loop" || ov == "wait_idle") n = "idle"; else q = false; }
@@ -368,8 +382,8 @@ namespace ViceCity
         static readonly string[] Beach = { "e1", "k1", "e4", "k4", "e5", "k5", "e6", "k6", "e8", "k8", "e3", "k2", "e9", "k9", "e10", "k11", "e11", "k13", "e14", "k14", "e15", "k15", "e16", "k16", "e17", "k18" }; string guest, id2; float seat, sur, kne;
         public static NomiInsan Guest(Transform at, string what, int seed, string who = null)
         {
-            if (NomiCity.Lite || !Load()) return null; Transform all = Templates(); if (all == null) return null; System.Random r = new System.Random(seed * 7919 + 13); string id = who ?? Beach[r.Next(Beach.Length)]; Transform src = all.Find(id); if (src == null) return null;
-            GameObject g = Instantiate(src.gameObject, at, false); g.name = "Misafir"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = what == "yat" || Still(what) ? Quaternion.identity : Quaternion.Euler(0f, what == "bag" || what == "bin" || what == "yuru" ? 0f : (float)r.NextDouble() * 24f - 12f, 0f); g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.Bind(); h.guest = what; h.id2 = id[0] == 'k' && seed % 2 == 0 ? "walk2" : "walk";
+            if (!Load() || GInput.Light && NomiCity.Lite && guests >= GuestMax) return null; Transform all = Templates(); if (all == null) return null; System.Random r = new System.Random(seed * 7919 + 13); string id = who ?? Beach[r.Next(Beach.Length)]; Transform src = all.Find(id); if (src == null) return null;
+            GameObject g = Instantiate(src.gameObject, at, false); g.name = "Misafir"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = what == "yat" || Still(what) ? Quaternion.identity : Quaternion.Euler(0f, what == "bag" || what == "bin" || what == "yuru" ? 0f : (float)r.NextDouble() * 24f - 12f, 0f); g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.Bind(); h.guest = what; guests++; h.counted = true; h.id2 = id[0] == 'k' && seed % 2 == 0 ? "walk2" : "walk";
             float tall = h.P(5).y + 0.17f, want = id[0] == 'k' ? Mathf.Lerp(1.60f, 1.74f, (float)r.NextDouble()) : Mathf.Lerp(1.70f, 1.87f, (float)r.NextDouble()); h.k = want / tall; g.transform.localScale = Vector3.one * h.k; h.mat = new Material(h.sk[0].sharedMaterial); foreach (SkinnedMeshRenderer q in h.sk) { q.sharedMaterial = h.mat; if (what == "su") q.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
             h.Tint("_Ust", Color.HSVToRGB((float)r.NextDouble(), 0.15f + 0.5f * (float)r.NextDouble(), 0.35f + 0.45f * (float)r.NextDouble())); if (r.NextDouble() < 0.6) h.Tint("_Alt", Color.HSVToRGB((float)r.NextDouble(), 0.12f + 0.25f * (float)r.NextDouble(), 0.25f + 0.45f * (float)r.NextDouble()));
             h.Tint("_Sac", Hair(id, Color.HSVToRGB(0.07f, 0.5f, 0.05f + 0.3f * (float)r.NextDouble() * (float)r.NextDouble()), r)); h.own = (float)r.NextDouble(); h.t = h.own * 60f; h.rate = 0.85f + 0.3f * h.own; h.seat = what == "yat" ? 0.52f : 0.55f; if (what == "yat") h.Lie(r); else { h.Choose(); h.Live(0f, true); } return h;

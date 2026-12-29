@@ -14,7 +14,7 @@ namespace ViceCity
         public Color hair = new Color(0.06f, 0.05f, 0.04f);
         public Color hat = Color.clear;
         public bool sunglasses;
-        public bool hatOn;
+        public bool hatOn, cop;
         public float height = 1f;
         public bool female;
         public bool jacket;

@@ -18,11 +18,14 @@ namespace ViceCity
             new Color(0.8f, 0.8f, 0.82f), new Color(0.2f, 0.4f, 0.95f), new Color(0.95f, 0.4f, 0.7f)
         };
 
+        /// <summary>The colour from the barber on a body that was just made.</summary>
+        public static void Again(CharacterRig rig) { ServiceShops s = ServiceShops.I; if (s != null && s.HairColor != 0) Apply(rig, s.HairStyle, s.HairColor); }
         public static void Apply(CharacterRig rig, int style, int colorIdx)
         {
             if (rig == null || rig.head == null) return;
             style = Mathf.Clamp(style, 0, StyleNames.Length - 1);
             colorIdx = Mathf.Clamp(colorIdx, 0, Colors.Length - 1);
+            if (rig.human != null) { rig.human.Tint("_Sac", Colors[colorIdx] * 0.8f); return; }   // a real head: only the colour changes
             for (int i = rig.head.childCount - 1; i >= 0; i--)
             {
                 Transform c = rig.head.GetChild(i);

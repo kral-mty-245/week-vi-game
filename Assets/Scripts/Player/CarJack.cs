@@ -343,7 +343,7 @@ namespace ViceCity
     {
         public const int Driving = 0, Sitting = 1, DeadDriver = 2, DeadSitting = 3;
         const int Civilians = 12;
-        class Look { public CharacterStyle style; public Mesh[] pose; }
+        class Look { public CharacterStyle style; public Mesh[] pose; public bool real; }
         static readonly Dictionary<int, Look> looks = new Dictionary<int, Look>();
 
         /// <summary>kind: 0 civilian, 1 police, 2 ambulance, 3 fire brigade.</summary>
@@ -353,14 +353,30 @@ namespace ViceCity
         {
             Look l;
             if (looks.TryGetValue(id, out l) && l.pose[0] != null) return l;
-            l = new Look(); int kind = id / 100;
+            l = new Look(); CharacterStyle s = Make(id);
+            l.style = s; l.pose = Real(id); if (l.pose == null) l.pose = Bake(s); else l.real = true; looks[id] = l; return l;
+        }
+        /// <summary>The clothes and colours of a look, without building anybody.</summary>
+        public static CharacterStyle Make(int id)
+        {
+            int kind = id / 100;
             CharacterStyle s = CharacterBuilder.RandomStyle(new System.Random(7001 + id * 37), false, kind == 1);
             s.hatOn = false; s.backpack = false; if (s.hairStyle == 1 || s.hairStyle == 3) s.hairStyle = 4;   // would stick out of the roof and the seat
             if (kind == 2) { s.shirt = new Color(0.85f, 0.2f, 0.15f); s.pants = new Color(0.12f, 0.14f, 0.2f); s.stripe = true; s.stripeColor = Color.white; s.shorts = false; }
             if (kind == 3) { s.shirt = new Color(0.16f, 0.15f, 0.14f); s.pants = s.shirt; s.stripe = true; s.stripeColor = new Color(0.95f, 0.85f, 0.15f); s.shorts = false; }
-            l.style = s; l.pose = Bake(s); looks[id] = l; return l;
+            s.cop = kind == 1; return s;
         }
+        /// <summary>Real bodies, posed and painted in the editor (Resources/NomiInsan/Surucu, NomiBuild.Hafif).</summary>
+        static Mesh[] Real(int id)
+        {
+            if (GraphicsOptions.LaPeople.Index != 0) return null; Mesh[] m = new Mesh[4]; for (int p = 0; p < 4; p++) if ((m[p] = Resources.Load<Mesh>("NomiInsan/Surucu/s" + id + "_" + p)) == null) return null; return m;
+        }
+        /// <summary>The cars shrink the old big-headed figure; a real body is a little bigger, but never above 95 %.</summary>
+        public static float Size(int id, float scale) { return Of(id).real ? Mathf.Min(scale, 0.95f / BodySize) : scale; }
+        public const float BodySize = 1.29f;
         public static CharacterStyle Style(int id) { return Of(id).style; }
+        /// <summary>For the editor: every look there is.</summary>
+        public static IEnumerable<int> Ids() { for (int k = 0; k < 4; k++) for (int i = 0; i < (k == 0 ? Civilians : 3); i++) yield return k * 100 + i; }
         public static Mesh Get(int id, int pose) { return Of(id).pose[pose]; }
 
         static Mesh[] Bake(CharacterStyle s)
@@ -457,7 +473,7 @@ namespace ViceCity
             m.hip = v.body != null && v.body.HasSeat ? v.body.SeatLocal(seat) : RemotePlayer.SeatLocal(v.def, seat) + Vector3.up * 0.98f;
             men.Add(m);
             if (v.body == null || !v.body.HasSeat) return;   // the old models have painted windows: nobody would be seen
-            GameObject g = new GameObject("Crew" + seat); g.layer = gameObject.layer; g.transform.SetParent(space, false); g.transform.localPosition = m.hip; g.transform.localScale = Vector3.one * scale;
+            GameObject g = new GameObject("Crew" + seat); g.layer = gameObject.layer; g.transform.SetParent(space, false); g.transform.localPosition = m.hip; g.transform.localScale = Vector3.one * CrewLook.Size(look, scale);
             m.f = g.AddComponent<MeshFilter>(); m.f.sharedMesh = CrewLook.Get(look, seat == 0 ? CrewLook.Driving : CrewLook.Sitting);
             m.r = g.AddComponent<MeshRenderer>(); m.r.sharedMaterial = CarModels.Person; m.r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             v.body.ShowNear(m.r);

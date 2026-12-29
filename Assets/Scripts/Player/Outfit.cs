@@ -45,6 +45,7 @@ namespace ViceCity
             foreach (OutfitPart o in rig.GetComponentsInChildren<OutfitPart>(true)) { foreach (Renderer r in o.GetComponentsInChildren<Renderer>(true)) { rig.renderers.Remove(r); rig.headRenderers.Remove(r); } o.gameObject.SetActive(false); Object.Destroy(o.gameObject); }
             Fit f = Fit.Of(rig); if (f == null) return; if (f.man) rig.human.Tint("_Ust", rig.human.baseUst); foreach (Renderer r in f.shades) if (r != null) r.gameObject.SetActive(w[1] == 0);
             foreach (Renderer r in f.hair) if (r != null) r.gameObject.SetActive(w[0] == 0 || w[0] == 9 || w[0] == 10);
+            if (f.man && w[1] == 0) w[1] = 1;   // Kaan always wears his sunglasses
             for (int s = 0; s < 6; s++) { Item i = Of(s, w[s]); if (i != null) Make(f, i); }
             if (w[5] == 0 && f.shoe != null) foreach (Renderer r in f.shoes) if (r != null) r.sharedMaterial = f.shoe;
         }
@@ -91,14 +92,14 @@ namespace ViceCity
                     Piece(f, f.head, "Sapka", m, true); break;
                 case 1:
                 {
-                    float y = f.nomi ? NomiSkin.EyeY : f.man ? 0.066f : 0.19f, z = f.nomi ? NomiSkin.EyeZ + 0.012f : f.man ? 0.108f : 0.146f, w = f.nomi ? NomiSkin.EyeW : f.man ? 0.033f : 0.062f, r = f.nomi ? w * 0.95f : f.man ? 0.027f : 0.05f; Color frame = i.value == 2 ? c : i.value == 4 ? c : C(0.03f, 0.03f, 0.03f), lens = i.value == 3 ? C(0.6f, 0.72f, 0.78f) : i.value == 5 ? c : i.value == 4 ? C(0.9f, 0.15f, 0.8f) : C(0.02f, 0.02f, 0.03f); bool round = i.value == 2 || i.value == 3;
-                    if (i.value == 5) { m.Look(C(0.05f, 0.05f, 0.06f), 0f, 0f, 0.3f).Box(new Vector3(k.x, y, z), new Vector3((w + r) * 2.25f, r * 2.1f, 0.03f)); m.Look(lens, 0f, 0.8f, 0.92f).Box(new Vector3(k.x, y, z + 0.012f), new Vector3((w + r) * 2.05f, r * 1.75f, 0.02f)); }
+                    float y = f.nomi ? NomiSkin.EyeY : f.man ? 0.037f : 0.19f, z = f.nomi ? NomiSkin.EyeZ + 0.012f : f.man ? 0.104f : 0.146f, w = f.nomi ? NomiSkin.EyeW : f.man ? 0.0315f : 0.062f, r = f.nomi ? w * 0.95f : f.man ? 0.0255f : 0.05f; Color frame = i.value == 2 ? c : i.value == 4 ? c : C(0.03f, 0.03f, 0.03f), lens = i.value == 3 ? C(0.6f, 0.72f, 0.78f) : i.value == 5 ? c : i.value == 4 ? C(0.9f, 0.15f, 0.8f) : C(0.02f, 0.02f, 0.03f); bool round = i.value == 2 || i.value == 3; float lm = f.man ? 0f : 0.6f, lg = f.man ? 0.68f : 0.92f, fm = f.man ? 0.25f : 0.8f, fg = f.man ? 0.5f : 0.8f;   // flat glass on a real face: no mirror of the sun
+                    if (i.value == 5) { m.Look(C(0.05f, 0.05f, 0.06f), 0f, 0f, 0.3f).Box(new Vector3(k.x, y, z), new Vector3((w + r) * 2.25f, r * 2.1f, 0.03f)); m.Look(lens, 0f, f.man ? 0.1f : 0.8f, lg).Box(new Vector3(k.x, y, z + 0.012f), new Vector3((w + r) * 2.05f, r * 1.75f, 0.02f)); }
                     else foreach (float s in new[] { -1f, 1f })
                     {
-                        Vector3 q = new Vector3(k.x + s * w, y, z); if (round) { m.Look(frame, 0f, 0.8f, 0.8f).Disc(q, r * 1.12f, 0.012f); m.Look(lens, 0f, 0.6f, 0.92f).Disc(q + Vector3.forward * 0.004f, r * 0.95f, 0.014f); }
-                        else { m.Look(frame, 0f, 0f, 0.6f).Box(q, new Vector3(r * 2.1f, r * 1.5f, 0.016f)); m.Look(lens, 0f, 0.6f, 0.92f).Box(q + Vector3.forward * 0.003f, new Vector3(r * 1.8f, r * 1.2f, 0.016f)); }
+                        Vector3 q = new Vector3(k.x + s * w, y, z); if (round) { m.Look(frame, 0f, fm, fg).Disc(q, r * 1.12f, 0.012f); m.Look(lens, 0f, lm, lg).Disc(q + Vector3.forward * 0.004f, r * 0.95f, 0.014f); }
+                        else { m.Look(frame, 0f, 0f, 0.6f).Box(q, new Vector3(r * 2.1f, r * 1.5f, 0.016f)); m.Look(lens, 0f, lm, lg).Box(q + Vector3.forward * 0.003f, new Vector3(r * 1.8f, r * 1.2f, 0.016f)); }
                     }
-                    m.Look(frame, 0f, 0.5f, 0.6f).Box(new Vector3(k.x, y + r * 0.25f, z), new Vector3(w * 0.9f, r * 0.18f, 0.012f)); float side = f.nomi ? e.x * 0.97f : f.man ? 0.082f : 0.128f; foreach (float s in new[] { -1f, 1f }) { Vector3 a = new Vector3(k.x + s * (w + r), y + r * 0.2f, z), b = new Vector3(k.x + s * side, y + r * 0.2f, f.nomi ? k.z + e.z * 0.25f : -0.03f); m.Tube(a, b, r * 0.09f, 5); }
+                    m.Look(frame, 0f, 0.5f, 0.6f).Box(new Vector3(k.x, y + r * 0.25f, z), new Vector3(w * 0.9f, r * 0.18f, 0.012f)); float side = f.nomi ? e.x * 0.97f : f.man ? 0.078f : 0.128f; foreach (float s in new[] { -1f, 1f }) { Vector3 a = new Vector3(k.x + s * (w + r), y + r * 0.2f, z), b = new Vector3(k.x + s * side, y + r * 0.2f, f.nomi ? k.z + e.z * 0.25f : -0.03f); m.Tube(a, b, r * 0.09f, 5); }
                     Piece(f, f.head, "Gozluk", m, true); break;
                 }
                 case 2: if (f.man) f.rig.human.Tint("_Ust", i.c); else Coat(f, i, m); break;

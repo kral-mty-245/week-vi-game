@@ -10,7 +10,8 @@ namespace ViceCity
         public Color Col = Color.white; public float Paint, Metal, Smooth = 0.5f;
         void Quad(Vector3 a, Vector3 b, Vector3 d, Vector3 e)
         {
-            Vector3 m = Vector3.Cross(b - a, d - a); if (m.sqrMagnitude < 1e-12f) m = Vector3.Cross(d - a, e - a); m.Normalize(); int k = v.Count; foreach (Vector3 p in new[] { a, b, d, e }) { v.Add(p); n.Add(m); Color q = Col; q.a = Paint; c.Add(q); u.Add(new Vector4(Metal, Smooth, 0f, 1f)); }
+            // measured in millimetres: Unity gives no direction for tiny faces, and a face without one shines like the sun (NaN in the bloom)
+            const float S = 1000f; Vector3 m = Vector3.Cross((b - a) * S, (d - a) * S); if (m.sqrMagnitude < 1e-6f) m = Vector3.Cross((d - a) * S, (e - a) * S); if (m.sqrMagnitude < 1e-6f) return; m.Normalize(); int k = v.Count; foreach (Vector3 p in new[] { a, b, d, e }) { v.Add(p); n.Add(m); Color q = Col; q.a = Paint; c.Add(q); u.Add(new Vector4(Metal, Smooth, 0f, 1f)); }
             t.Add(k); t.Add(k + 1); t.Add(k + 2); t.Add(k); t.Add(k + 2); t.Add(k + 3);
         }
         public CarMesh Look(Color col, float paint, float metal, float smooth) { Col = col; Paint = paint; Metal = metal; Smooth = smooth; return this; }

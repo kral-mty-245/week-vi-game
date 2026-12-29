@@ -260,11 +260,66 @@ namespace ViceCity.EditorTools
                 PrefabUtility.SaveAsPrefabAsset(R, Dir + "Resources/NomiInsan/Insanlar.prefab"); Debug.Log("[NOMI] insan paketi " + R.transform.childCount); Object.DestroyImmediate(R);
             });
         }
+        // ---------------------------------------------------------------- the light people of phones and smart boards, and the people who sit in cars
+        /// <summary>Resources/NomiInsan/Hafif.prefab: the two simple levels of detail with a cheap material. Resources/NomiInsan/Surucu: everybody who can sit in a car, posed and painted.</summary>
+        public static void Hafif()
+        {
+            Run(() =>
+            {
+                Shader sh = Shader.Find("ViceCity/InsanHafif"); if (sh == null) throw new System.Exception("InsanHafif yok"); GameObject R = new GameObject("Hafif"); Dictionary<string, GameObject> pf = new Dictionary<string, GameObject>();
+                foreach (string f in System.IO.Directory.GetFiles(Mod + "Insan", "*.prefab"))
+                {
+                    string n = System.IO.Path.GetFileNameWithoutExtension(f), mp = Mat + "InsanHafif_" + n + ".mat"; GameObject src = AssetDatabase.LoadAssetAtPath<GameObject>(f.Replace('\\', '/')); pf[n] = src; Material m = AssetDatabase.LoadAssetAtPath<Material>(mp); if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, mp); } m.shader = sh; m.SetTexture("_A", AssetDatabase.LoadAssetAtPath<Texture2D>(Mod + "Insan/" + n + "_A.png")); EditorUtility.SetDirty(m);
+                    GameObject g = Object.Instantiate(src, R.transform); g.name = n; g.SetActive(false); LODGroup lg = g.GetComponent<LODGroup>(); Renderer[] keep = new Renderer[2]; foreach (SkinnedMeshRenderer q in g.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { if (q.name == "LOD1") keep[0] = q; else if (q.name == "LOD2") keep[1] = q; else { q.sharedMesh = null; continue; } q.sharedMaterial = m; }
+                    lg.SetLODs(new[] { new LOD(0.055f, new[] { keep[0] }), new LOD(0.0076f, new[] { keep[1] }) }); lg.size = 1.9f; lg.localReferencePoint = Vector3.up * 0.9f; foreach (SkinnedMeshRenderer q in g.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (q != keep[0] && q != keep[1]) Object.DestroyImmediate(q.gameObject);
+                }
+                PrefabUtility.SaveAsPrefabAsset(R, Dir + "Resources/NomiInsan/Hafif.prefab"); Debug.Log("[NOMI] hafif insan " + R.transform.childCount); Object.DestroyImmediate(R);
+
+                string dir = Dir + "Resources/NomiInsan/Surucu"; System.IO.Directory.CreateDirectory(dir); AssetDatabase.Refresh(); Dictionary<string, Color32[]> pics = new Dictionary<string, Color32[]>(); Dictionary<string, int> wide = new Dictionary<string, int>(); int made = 0, verts = 0;
+                foreach (int id in CrewLook.Ids())
+                {
+                    NomiInsan.Kit k = NomiInsan.Choose(CrewLook.Make(id), "Crew"); GameObject g = Object.Instantiate(pf[k.id]); g.SetActive(true); g.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); SkinnedMeshRenderer sr = null; Transform[] b = new Transform[22]; foreach (Transform q in g.GetComponentsInChildren<Transform>(true)) { int x = System.Array.IndexOf(NomiInsan.Bones, q.name); if (x >= 0) b[x] = q; if (q.name == "LOD2") sr = q.GetComponent<SkinnedMeshRenderer>(); }
+                    Mesh open = Object.Instantiate(sr.sharedMesh); SerializedObject so = new SerializedObject(open); so.FindProperty("m_IsReadable").boolValue = true; so.ApplyModifiedPropertiesWithoutUndo(); sr.sharedMesh = open; float tall = b[5].position.y + 0.17f, size = k.want / tall * CrewLook.BodySize;
+                    if (!pics.ContainsKey(k.id)) { Texture2D t = new Texture2D(2, 2, TextureFormat.RGBA32, false); t.LoadImage(System.IO.File.ReadAllBytes(Mod + "Insan/" + k.id + "_A.png")); pics[k.id] = t.GetPixels32(); wide[k.id] = t.width; Object.DestroyImmediate(t); }
+                    Color32[] px = pics[k.id]; int w = wide[k.id], h = px.Length / w; Vector2[] uv = open.uv, u2 = open.uv2; Color[] vc = open.colors; int nv = open.vertexCount; Color32[] paint = new Color32[nv]; Color32[] gloss = new Color32[nv]; bool[] hole = new bool[nv];
+                    for (int i = 0; i < nv; i++)
+                    {
+                        Vector4 s = Vector4.zero; int cx = Mathf.Clamp((int)(uv[i].x * w), 0, w - 1), cy = Mathf.Clamp((int)(uv[i].y * h), 0, h - 1); for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) { Color32 p = px[Mathf.Clamp(cy + y, 0, h - 1) * w + Mathf.Clamp(cx + x, 0, w - 1)]; s += new Vector4(p.r, p.g, p.b, p.a) / 255f; } s /= 49f;
+                        Color c = new Color(s.x, s.y, s.z).linear; float lum = c.r * 0.2126f + c.g * 0.7152f + c.b * 0.0722f, r = Mathf.Min(2.4f, lum / Mathf.Max(Mathf.Pow(Mathf.Abs(u2[i].x), 2.2f), 0.004f)), m = Mathf.Clamp01((s.w - 0.62f) * 2.8f), skin = Mathf.SmoothStep(0f, 1f, (vc[i].a - 0.72f) / 0.08f);
+                        c = Color.Lerp(c, new Color(c.r * 0.74f, c.g * 0.67f, c.b * 0.62f), skin); if (k.ust.a > 0f) c = Color.Lerp(c, k.ust.linear * r, vc[i].r * m); if (k.alt.a > 0f) c = Color.Lerp(c, k.alt.linear * r, vc[i].g * m); if (k.sac.a > 0f) c = Color.Lerp(c, k.sac.linear * r, vc[i].b * 0.85f); c = c.gamma; c.a = 0f; paint[i] = c; gloss[i] = new Color32(0, (byte)(skin > 0.5f ? 70 : 34), 0, 235); hole[i] = s.w < 0.36f;
+                    }
+                    for (int p = 0; p < 4; p++)
+                    {
+                        Quaternion[] W = Seat(p); b[0].localPosition = new Vector3(0f, 0.111f / size, 0f); b[0].localRotation = W[0]; for (int i = 1; i < 22; i++) b[i].localRotation = Quaternion.Inverse(W[NomiInsan.Parent[i]]) * W[i];
+                        Mesh o = new Mesh(); sr.BakeMesh(o); Vector3[] v = o.vertices, nr = o.normals; int[] tr = o.triangles; if (v.Length != nv) throw new System.Exception("surucu " + id + ": " + v.Length + " / " + nv); List<int> t2 = new List<int>();
+                        for (int i = 0; i < tr.Length; i += 3) { int q = (hole[tr[i]] ? 1 : 0) + (hole[tr[i + 1]] ? 1 : 0) + (hole[tr[i + 2]] ? 1 : 0); if (q > 1) continue; t2.Add(tr[i]); t2.Add(tr[i + 1]); t2.Add(tr[i + 2]); if (vc[tr[i]].b > 0.5f) { t2.Add(tr[i]); t2.Add(tr[i + 2]); t2.Add(tr[i + 1]); } }
+                        for (int i = 0; i < nv; i++) v[i] *= size; Mesh z = new Mesh { name = "s" + id + "_" + p }; z.SetVertices(v); z.SetNormals(nr); z.SetColors(paint); Vector4[] g4 = new Vector4[nv]; for (int i = 0; i < nv; i++) g4[i] = new Vector4(0f, gloss[i].g / 255f, 0f, 0.92f); z.SetUVs(0, g4); z.SetTriangles(t2, 0); z.RecalculateBounds(); MeshUtility.Optimize(z); MeshUtility.SetMeshCompression(z, ModelImporterMeshCompression.Medium); z.UploadMeshData(true); string ap = dir + "/" + z.name + ".asset"; AssetDatabase.DeleteAsset(ap); AssetDatabase.CreateAsset(z, ap); made++; verts += nv; Object.DestroyImmediate(o);
+                        if (p == 0) Debug.Log("[NOMI] surucu " + id + " = " + k.id + ", " + nv + " nokta, ust " + z.bounds.max.y.ToString("0.00") + " on " + z.bounds.max.z.ToString("0.00"));
+                    }
+                    Object.DestroyImmediate(g); Object.DestroyImmediate(open);
+                }
+                Debug.Log("[NOMI] surucu " + made + ", ortalama " + verts / Mathf.Max(1, made) + " nokta");
+            });
+        }
+        /// <summary>0 at the wheel, 1 beside, 2 slumped over the wheel, 3 slumped to the side (directions like NomiInsan.Pose at the wheel).</summary>
+        static Quaternion[] Seat(int p)
+        {
+            Quaternion[] W = new Quaternion[22]; bool dead = p > 1; System.Func<float, float, float, Quaternion> E = (x, y, z) => Quaternion.Euler(x, y, z);
+            if (p == 2) { W[0] = E(-8f, 0f, 0f); W[1] = E(6f, 0f, 2f); W[2] = E(18f, 0f, 5f); W[3] = E(28f, 0f, 7f); W[4] = E(42f, 5f, 9f); W[5] = E(56f, 10f, 12f); } else if (p == 3) { W[0] = E(-12f, 0f, 2f); W[1] = E(-8f, 0f, 6f); W[2] = E(-4f, 0f, 10f); W[3] = E(0f, 0f, 13f); W[4] = E(12f, 0f, 21f); W[5] = E(28f, 0f, 28f); } else { W[0] = E(-16f, 0f, 0f); W[1] = E(-15f, 0f, 0f); W[2] = E(-12f, 0f, 0f); W[3] = E(-9f, 0f, 0f); W[4] = E(-5f, 0f, 0f); W[5] = E(0f, p == 1 ? 12f : 0f, 0f); }
+            for (int s = 0; s < 2; s++)
+            {
+                int o = s * 8; float m = s == 0 ? -1f : 1f; W[6 + o] = W[3]; if (p == 0) { W[7 + o] = E(-44f, 0f, 5f * m); W[8 + o] = E(-88f, -10f * m, 0f); W[9 + o] = E(-78f, -12f * m, 0f); } else if (dead) { W[7 + o] = E(p == 2 ? -34f : -8f, 0f, 6f * m); W[8 + o] = E(p == 2 ? -52f : -20f, 0f, 3f * m); W[9 + o] = E(p == 2 ? -30f : -10f, 0f, 0f); } else { W[7 + o] = E(-8f, 0f, 9f * m); W[8 + o] = E(-62f, -14f * m, 0f); W[9 + o] = E(-76f, -14f * m, 0f); }
+                W[10 + o] = E(-80f, 6f * m, 0f); W[11 + o] = E(-36f, 4f * m, 0f); W[12 + o] = W[13 + o] = E(-22f, 4f * m, 0f);
+            }
+            return W;
+        }
         static readonly Dictionary<string, GameObject> people = new Dictionary<string, GameObject>();
         /// <summary>People: the skeleton is rebuilt so that 'no rotation' means standing with hanging arms (see NomiInsan), three levels of detail, one material each.</summary>
-        static void People()
+        /// <summary>Only these people are made again (their .fbx and pictures changed), then the packages.</summary>
+        public static void Birkac() { Run(() => { People("kaan", "e1"); }); }
+        static void People(params string[] only)
         {
-            string dir = Mod + "Insan/"; string[] fbx = System.IO.Directory.GetFiles(dir, "*.fbx"); AssetDatabase.StartAssetEditing();
+            string dir = Mod + "Insan/"; string[] fbx = System.IO.Directory.GetFiles(dir, "*.fbx"); if (only.Length > 0) fbx = System.Array.FindAll(fbx, f => System.Array.IndexOf(only, System.IO.Path.GetFileNameWithoutExtension(f)) >= 0); AssetDatabase.StartAssetEditing();
             try
             {
                 foreach (string f in System.IO.Directory.GetFiles(dir, "*.png")) { TextureImporter ti = AssetImporter.GetAtPath(f) as TextureImporter; if (ti == null || ti.userData == "insan3") continue; bool nm = f.EndsWith("_N.png"); ti.textureType = nm ? TextureImporterType.NormalMap : TextureImporterType.Default; ti.sRGBTexture = !nm; ti.maxTextureSize = nm ? 512 : 2048; ti.wrapMode = TextureWrapMode.Clamp; ti.filterMode = FilterMode.Trilinear; ti.anisoLevel = 4; ti.alphaIsTransparency = false; ti.mipMapsPreserveCoverage = !nm; ti.alphaTestReferenceValue = 0.36f; ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.userData = "insan3"; ti.SaveAndReimport(); }

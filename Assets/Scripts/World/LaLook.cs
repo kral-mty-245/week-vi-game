@@ -81,10 +81,16 @@ namespace ViceCity
         static bool Able { get { return !GInput.Light && !GInput.Mobile && !SmartBoard.On && (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11 || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12) && SystemInfo.graphicsMemorySize > 2500 && MaterialLibrary.Fancy; } }
         IEnumerator Start()
         {
-            while (CityPlus.Place < 0) yield return new WaitForSeconds(1f); if (!Able) yield break; while (!Wanted) yield return new WaitForSeconds(3f);
+            while (CityPlus.Place < 0) yield return new WaitForSeconds(1f); if (GInput.Light) { while (!Wanted) yield return new WaitForSeconds(3f); yield return LoadLight(); if (models != null) NomiInsan.UpgradeAll(); yield break; } if (!Able) yield break; while (!Wanted) yield return new WaitForSeconds(3f);
             ResourceRequest q = Resources.LoadAsync<GameObject>("NomiInsan/Insanlar"); yield return q; GameObject src = q.asset as GameObject; if (src == null) { Debug.Log("[LA] insan modelleri yok"); yield break; } GameObject g = Instantiate(src); g.name = "InsanModelleri"; DontDestroyOnLoad(g); g.transform.position = new Vector3(0f, -900f, 0f); Sky(); Light7(); models = g.transform; if (!NomiCity.On) NomiInsan.UpgradeAll(); Debug.Log("[LA] gercekci insanlar hazir: " + g.transform.childCount);
         }
-        void LateUpdate() { if (models == null || NomiCity.On || (light -= Time.unscaledDeltaTime) > 0f) return; light = 0.3f; Light7(); }
+        /// <summary>Phones and smart boards: the same people with the two simple levels of detail and a cheap material (Resources/NomiInsan/Hafif, made by NomiBuild.Hafif).</summary>
+        public static IEnumerator LoadLight()
+        {
+            if (models != null || !GInput.Light || !Wanted) yield break; ResourceRequest q = Resources.LoadAsync<GameObject>("NomiInsan/Hafif"); yield return q; GameObject src = q.asset as GameObject; if (models != null) yield break; Shader sh = Resources.Load<Shader>("Fx/InsanHafif");
+            if (src == null || sh == null || !sh.isSupported) { Debug.LogWarning("[LA] hafif insanlar yok"); yield break; } GameObject g = Instantiate(src); g.name = "InsanModelleri"; DontDestroyOnLoad(g); g.transform.position = new Vector3(0f, -900f, 0f); if (!NomiCity.On) Shader.SetGlobalVector("_NomiFogPar", Vector4.zero); models = g.transform; Debug.Log("[LA] hafif insanlar hazir: " + g.transform.childCount);
+        }
+        void LateUpdate() { if (GInput.Light) { if (!NomiCity.On && Time.frameCount % 20 == 0) Shader.SetGlobalVector("_NomiFogPar", Vector4.zero); return; } if (models == null || NomiCity.On || (light -= Time.unscaledDeltaTime) > 0f) return; light = 0.3f; Light7(); }
         static Vector4 L(Color c, float k = 1f) { c = c.linear; return new Vector4(c.r * k, c.g * k, c.b * k, 1f); }
         static void Light7()
         {
