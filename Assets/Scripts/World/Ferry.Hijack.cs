@@ -30,7 +30,7 @@ namespace ViceCity
     public partial class Ferry
     {
         public static bool Stolen { get { return riding != null && riding.state == State.Stolen; } }
-        Transform helm; Vector3 goal; Quaternion homeRot; bool hooked; float beside, hookAt, bootAt, keepAt, bumpAt, turn, thrust, stoleAt; int waves; bool captainDead;
+        Transform helm; Vector3 goal; Quaternion homeRot; bool hooked; float beside, hookAt, bootAt, keepAt, bumpAt, turn, stoleAt; int waves; bool captainDead;
         readonly List<SeaCop> cops = new List<SeaCop>(); readonly List<Pedestrian> boarders = new List<Pedestrian>();
         public static float QaGas, QaRudder; static bool QaOn;
 

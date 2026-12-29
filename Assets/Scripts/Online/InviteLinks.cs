@@ -19,8 +19,10 @@ namespace ViceCity
 
         string pending;
         bool handling;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
         float pollTimer;
         static System.Threading.Mutex mutex;
+#endif
 
         static string RequestFile { get { return Path.Combine(Application.persistentDataPath, "join_request.txt"); } }
 

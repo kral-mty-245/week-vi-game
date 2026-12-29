@@ -101,14 +101,15 @@ namespace ViceCity
             // seesaw, sand pit, benches
             B(t, "TahteraAyak", 4.9f, 0.3f, 2f, 0.3f, 0.6f, 0.3f, blue, true); Transform see = new GameObject("Tahterevalli").transform; see.SetParent(t, false); see.localPosition = new Vector3(4.9f, 0.62f, 2f); B(see, "Kalas", 0f, 0f, 0f, 0.3f, 0.07f, 3.4f, red); swings.Add(new Swing { t = see, off = 0f, slide = true });
             B(t, "Kum", -2.6f, 0.08f, 3f, 3.4f, 0.08f, 3f, M(C(0.85f, 0.74f, 0.52f))); foreach (float z in new[] { 1.45f, 4.55f }) B(t, "KumKenar", -2.6f, 0.14f, z, 3.6f, 0.22f, 0.14f, MaterialLibrary.Wood); foreach (float x in new[] { -4.35f, -0.85f }) B(t, "KumKenar", x, 0.14f, 3f, 0.14f, 0.22f, 3.2f, MaterialLibrary.Wood); MeshFactory.Bench(t, new Vector3(2f, 0.05f, 4.7f), 0f); MeshFactory.StreetLight(t, new Vector3(6.6f, 0f, -5f), 0f);
+            SmartBoard.Cull(t.gameObject, 90f);
             Add(t.TransformPoint(new Vector3(0.35f, 0.1f, -1.5f)), 1.5f, () => Hour > 8f && Hour < 21f ? "[E]  Salıncağı salla" : null, () => { pushed = Time.time + 6f; Say("Çocuk", One(new[] { "Daha yükseğe! Daha yükseğe!", "Vuuuuh! Uçuyorum!", "Abi çok hızlı, dur dur! Yok yok, devam et!" })); });
         }
         float pushed;
         void TickKids(float dt)
         {
-            bool day = Hour > 9f && Hour < 19.5f && !NearWar; float dist = parkOk ? (park - Me).magnitude : 1e9f; bool want = parkOk && day && dist < 130f; if (want && kidRoot == null)
+            bool day = Hour > 9f && Hour < 19.5f && !NearWar; float dist = parkOk ? (park - Me).magnitude : 1e9f; bool want = parkOk && day && dist < (SmartBoard.On ? 60f : 130f); if (want && kidRoot == null)
             {
-                kidRoot = new GameObject("ParkCocuklari").transform; kidRoot.SetParent(root, false); Quaternion q = Quaternion.Euler(0f, parkYaw, 0f); for (int i = 0; i < 7; i++) kids.Add(Child(Feet(park + q * new Vector3((float)dice.NextDouble() * 11f - 5.5f, 0f, (float)dice.NextDouble() * 4f + 0.5f)), dice.Next(360), 300 + i * 13, kidRoot));
+                kidRoot = new GameObject("ParkCocuklari").transform; kidRoot.SetParent(root, false); Quaternion q = Quaternion.Euler(0f, parkYaw, 0f); for (int i = 0; i < (SmartBoard.On ? 3 : 7); i++) kids.Add(Child(Feet(park + q * new Vector3((float)dice.NextDouble() * 11f - 5.5f, 0f, (float)dice.NextDouble() * 4f + 0.5f)), dice.Next(360), 300 + i * 13, kidRoot));
                 for (int i = 0; i < 2; i++) { Swing s = swings[i]; Man k = Child(s.t.position, parkYaw, 500 + i * 7, s.t); k.t.localPosition = new Vector3(0f, -2.28f, 0.05f); k.t.localRotation = Quaternion.identity; k.r.anim.SetSeated(true); s.kid = k; } Man mum = Person(Feet(park + q * new Vector3(2f, 0f, 3.6f)), parkYaw + 180f, null, kidRoot); mum.r.anim.SetTalking(true);
             }
             else if (!want && kidRoot != null && (dist > 150f || !day)) { Destroy(kidRoot.gameObject); kidRoot = null; kids.Clear(); foreach (Swing s in swings) if (s.kid != null) { Destroy(s.kid.t.gameObject); s.kid = null; } }

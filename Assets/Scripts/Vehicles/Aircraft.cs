@@ -414,7 +414,7 @@ namespace ViceCity
         // ------------------------------------------------------------------ the way of an aircraft: a line with a speed at every point
         internal class Route
         {
-            public readonly List<Vector3> p = new List<Vector3>(); public readonly List<float> v = new List<float>(), at = new List<float>(); public float s, now, len, roll; public int push; int hint; public bool loop; public float turnAt = -1f, liftAt, landAt;
+            public readonly List<Vector3> p = new List<Vector3>(); public readonly List<float> v = new List<float>(), at = new List<float>(); public float s, now, len, roll; int hint; public bool loop; public float turnAt = -1f, liftAt, landAt;
             readonly List<float[]> raw = new List<float[]>(); readonly List<int> tag = new List<int>();
             /// <summary>A corner of the way in map metres: height, speed from here on, radius of the bend, tag 1 = leaves the ground here, 2 = touches down.</summary>
             public Route To(float x, float y, float z, float v, float bend, int t = 0) { raw.Add(new[] { x, y, z, v, bend }); tag.Add(t); return this; }
@@ -508,7 +508,7 @@ namespace ViceCity
         public static void Cancel() { if (I == null || I.state == 0 || I.state >= 5) return; G.AddMoney(I.flight.price[I.cls] * (I.palOn ? 2f : 1f) * 0.8f); G.Notify("Bilet iptal edildi, paranın %80'i geri geldi.", UITheme.Amber); I.Clear(); }
         void Clear() { state = 0; flight = null; seat = pal = -1; line.ForEach(p => Kill(p)); line.Clear(); queued = false; }
 
-        class Per { public Transform t; public NomiInsan h; public string pose = "otur"; public int seed; public string who; public float wait; public List<Vector3> path = new List<Vector3>(); public Vector3 seatAt; public float yaw; }
+        class Per { public Transform t; public NomiInsan h; public string pose = "otur"; public int seed; public string who; public float wait; public List<Vector3> path = new List<Vector3>(); }
         void Kill(Per p) { if (p != null && p.t != null) Destroy(p.t.gameObject); if (p != null) { p.t = null; p.h = null; } }
         Per Body(Transform par, Vector3 at, float yaw, string pose, int seed, string who = null) { Per p = new Per { pose = pose, seed = seed, who = who }; p.t = new GameObject("yolcu").transform; p.t.SetParent(par, false); p.t.localPosition = at; p.t.localRotation = Quaternion.Euler(0f, yaw, 0f); p.h = NomiInsan.Guest(p.t, pose, seed, who); return p; }
 

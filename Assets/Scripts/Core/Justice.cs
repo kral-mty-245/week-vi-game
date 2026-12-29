@@ -24,6 +24,7 @@ namespace ViceCity
         public static void AddProfile(float delta, string why)
         {
             if (Mathf.Abs(delta) < 0.001f) return;
+            if (delta > 0f) Kindness.Add(1, "", true);
             int before = ProfileLevel;
             SlotPrefs.SetFloat("vcProf" + Ch, Mathf.Clamp(ProfileValue + delta, -100f, 100f));
             int after = ProfileLevel;

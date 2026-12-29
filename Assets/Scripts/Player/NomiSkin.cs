@@ -337,6 +337,7 @@ namespace ViceCity
                 }
                 if (kn > 0f) { W[0] = Quaternion.Slerp(W[0], Quaternion.identity, kn); W[1] = Quaternion.Slerp(W[1], Quaternion.Euler(3f, 0f, 0f), kn); W[2] = Quaternion.Slerp(W[2], Quaternion.Euler(5f, 0f, 0f), kn); W[3] = Quaternion.Slerp(W[3], Quaternion.Euler(6f, 0f, 0f), kn); }
             }
+            if (!limp && !cab && StreetPlus.Holds(rig)) { W[15] = Quaternion.Euler(-26f, 0f, 7f); W[16] = Quaternion.Euler(-112f, 0f, -5f); W[17] = W[16]; }   // an umbrella in the right hand
             // lying on the ground: legs and arms do not stay up in the air
             limpT = limp ? limpT + dt : 0f; if (limpT > 0.5f) { Vector3 up = inv * Vector3.up; float w = Mathf.Clamp01((limpT - 0.5f) * 1.4f); for (int s = 0; s < 2; s++) { int o = s * 8; W[7 + o] = Fall(W[7 + o], up, w); W[8 + o] = Fall(W[8 + o], up, w); W[9 + o] = W[8 + o]; W[10 + o] = Fall(W[10 + o], up, w); W[11 + o] = Fall(W[11 + o], up, w); W[12 + o] = W[13 + o] = W[11 + o] * Quaternion.Euler(35f * w, 0f, 0f); } }
             Put(cab ? transform.InverseTransformPoint(rig.transform.TransformPoint(new Vector3(0f, 0.78f, 0f)) + rig.transform.up * 0.08f) : Vector3.Lerp(Vector3.Lerp(transform.InverseTransformPoint(rig.hips.position), pelvis + hip * leg, wL), pelvis + Vector3.down * (leg * 0.5f + 0.02f), Mathf.SmoothStep(0f, 1f, kne)));
@@ -346,6 +347,7 @@ namespace ViceCity
             else { bool panic = a.CurrentGesture == CharacterAnimator.Gesture.Panic, hurt = a.CurrentGesture == CharacterAnimator.Gesture.Hurt, angry = a.Aiming || a.CurrentGesture == CharacterAnimator.Gesture.Shove; Face(a.Talking || panic || n == "talk", angry || hurt ? -1f : own > 0.55f ? own - 0.4f : 0f, panic ? 1f : hurt ? 0.4f : 0f, a.Aiming || cab ? 1f : sp > 4.8f ? 0.55f : 0f, dt); }
         }
         static Quaternion Fall(Quaternion q, Vector3 up, float w) { Vector3 d = q * Vector3.down; float h = Vector3.Dot(d, up); if (h < 0.06f) return q; Vector3 f = d - up * (h - 0.03f); return f.sqrMagnitude < 0.01f ? q : Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(d, f.normalized), w) * q; }
+        public Transform Neck { get { return b != null && b.Length > 4 ? b[4] : null; } }
         void Hold(Transform h, int hand, int arm) { if (h == null) return; h.SetPositionAndRotation(b[hand].position + b[hand].rotation * Vector3.down * (0.075f * transform.lossyScale.y), b[arm].rotation); }
         float Rate(string n, float sp, float need) { float v = clips[n].speed * need; return v > 0.2f ? Mathf.Clamp(sp / v, 0.55f, 1.7f) : 1f; }
         void Put(Vector3 hip) { b[0].localPosition = hip; b[0].localRotation = W[0]; for (int i = 1; i < 22; i++) b[i].localRotation = Quaternion.Inverse(W[Parent[i]]) * W[i]; }
@@ -360,7 +362,7 @@ namespace ViceCity
             h.Tint("_Ust", Color.HSVToRGB((float)r.NextDouble(), 0.15f + 0.5f * (float)r.NextDouble(), 0.35f + 0.45f * (float)r.NextDouble())); if (r.NextDouble() < 0.6) h.Tint("_Alt", Color.HSVToRGB((float)r.NextDouble(), 0.12f + 0.25f * (float)r.NextDouble(), 0.25f + 0.45f * (float)r.NextDouble()));
             h.Tint("_Sac", Hair(id, Color.HSVToRGB(0.07f, 0.5f, 0.05f + 0.3f * (float)r.NextDouble() * (float)r.NextDouble()), r)); h.own = (float)r.NextDouble(); h.t = h.own * 60f; h.rate = 0.85f + 0.3f * h.own; h.seat = what == "yat" ? 0.52f : 0.55f; if (what == "yat") h.Lie(r); else { h.Choose(); h.Live(0f, true); } return h;
         }
-        static bool Still(string w) { return w == "otur" || w == "sofor" || w == "telefon2" || w == "git" || w == "tut" || w == "telefon" || w == "bekle"; }
+        static bool Still(string w) { return w == "otur" || w == "sofor" || w == "telefon2" || w == "git" || w == "tut" || w == "telefon" || w == "bekle" || w == "gitar"; }
         static bool Sits(string w) { return w == "otur" || w == "bag" || w == "bin" || w == "sofor" || w == "telefon2"; }
         void Choose() { clips.TryGetValue(guest == "konus" ? "talk" : Sits(guest) ? "sit" : guest == "yuru" || guest == "git" ? id2 : "idle", out cur); if (guest == "yuru") rate = 1f; else if (guest == "git") { float v = clips[id2].speed * leg * k; rate = v > 0.2f ? 1.55f / v : 1f; } else rate = 0.85f + 0.3f * own; }
         /// <summary>A guest starts to do something else: "git" walks (whoever moves it), "tut" holds on to the strap, "telefon" looks at the phone.</summary>
@@ -380,6 +382,7 @@ namespace ViceCity
             t += pend * 30f * rate; pend = 0f; Vector3 hip = Vector3.zero; Sample(cur, t, W, 1f, ref hip); bool sit = Sits(guest); if (!sit && guest != "yuru" && guest != "git") Relax(W, ref hip, 1f); ArmsIn(W); Vector3 p = pelvis + hip * leg; if (sit) p = new Vector3(0f, seat / k, -0.04f);
             if (guest == "bag") { float up = 0.5f + 0.5f * Mathf.Sin(Time.time * 1.7f + own * 9f); up = own < 0.45f ? 1f : up * up; for (int s = 0; s < 2; s++) { int o = s * 8; float m = s == 0 ? -1f : 1f, q = Mathf.Sin(Time.time * 5f + own * 20f + s) * 7f; W[7 + o] = Quaternion.Slerp(W[7 + o], Quaternion.Euler(-158f + q, 0f, 16f * m), up); W[8 + o] = Quaternion.Slerp(W[8 + o], Quaternion.Euler(-170f + q, 0f, 9f * m), up); W[9 + o] = W[8 + o]; } }
             else if (guest == "tut") { float q = Mathf.Sin(Time.time * 1.1f + own * 20f) * 3f; W[15] = Quaternion.Euler(-150f + q, 0f, 14f); W[16] = Quaternion.Euler(-172f + q, 0f, 2f); W[17] = W[16]; }
+            else if (guest == "gitar") { float q = Mathf.Sin(Time.time * 11.6f) * 7f; W[7] = Quaternion.Euler(-34f, 0f, -34f); W[8] = Quaternion.Euler(-92f, -20f, -18f); W[9] = W[8]; W[15] = Quaternion.Euler(6f, 0f, 20f); W[16] = Quaternion.Euler(-64f + q, -46f, 0f); W[17] = W[16]; W[4] = W[4] * Quaternion.Euler(9f, 0f, 0f); }
             else if (guest == "telefon" || guest == "telefon2") { W[15] = Quaternion.Euler(-24f, 0f, 6f); W[16] = Quaternion.Euler(-112f, 0f, -16f); W[17] = W[16]; W[4] = W[4] * Quaternion.Euler(10f, 0f, 0f); W[5] = W[5] * Quaternion.Euler(18f, 0f, 0f); }
             else if (guest == "sofor") for (int s = 0; s < 2; s++) { int o = s * 8; float m = s == 0 ? -1f : 1f; W[7 + o] = Quaternion.Euler(-34f, 0f, 9f * m); W[8 + o] = Quaternion.Euler(-78f, 0f, -7f * m); W[9 + o] = W[8 + o]; }
             else if (guest == "bin") for (int s = 0; s < 2; s++) { int o = s * 8; float m = s == 0 ? -1f : 1f; W[10 + o] = Quaternion.Euler(-42f, 0f, 30f * m); W[11 + o] = Quaternion.Euler(14f, 0f, 9f * m); W[12 + o] = W[13 + o] = Quaternion.Euler(0f, 0f, 0f); W[7 + o] = Quaternion.Euler(-52f, 0f, 4f * m); W[8 + o] = W[9 + o] = Quaternion.Euler(-88f, 0f, -8f * m); }

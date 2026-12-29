@@ -61,7 +61,7 @@ namespace ViceCity
     }
 
     /// <summary>7.7, NOMI City: shops with doors, bank and jeweler, NOMI's house, red tram, metro, races, observatory with cable car, two villages, fishing, boat hire and bay tour, hidden lanterns, basketball.</summary>
-    public class NomiPlus : MonoBehaviour
+    public partial class NomiPlus : MonoBehaviour
     {
         /// <summary>map x, radius, map y: no old trees here.</summary>
         public static readonly List<Vector3> Plots = new List<Vector3> { new Vector3(-800f, 80f, 190f), new Vector3(-800f, 80f, -215f), new Vector3(-838f, 60f, 20f), new Vector3(-1100f, 40f, -712f), new Vector3(-655f, 14f, -585f) };
@@ -77,8 +77,8 @@ namespace ViceCity
         public static void Attach(NomiCity n)
         {
             float t = Time.realtimeSinceStartup; GameObject g = new GameObject("NomiArti"); g.transform.SetParent(n.transform, false); I = g.AddComponent<NomiPlus>(); Physics.SyncTransforms();
-            foreach (Action a in new Action[] { I.Shops, I.House, I.TramLine, I.Metro, I.Races, I.Summit, I.Villages, I.Fishing, I.Marina, I.Lanterns, I.Hoops }) { try { a(); } catch (Exception e) { Debug.LogError("[Nomi+] " + a.Method.Name + ": " + e); } }
-            try { NomiDoors.Attach(n); EarlyWarning.Attach(n); } catch (Exception e) { Debug.LogError("[Nomi+] kapilar: " + e); }
+            foreach (Action a in new Action[] { I.Shops, I.House, I.TramLine, I.Metro, I.Races, I.Summit, I.Villages, I.Fishing, I.Marina, I.Lanterns, I.Hoops, I.Shelter, I.Tower, I.Statue, I.Balloon, I.Glide }) { try { a(); } catch (Exception e) { Debug.LogError("[Nomi+] " + a.Method.Name + ": " + e); } }
+            try { NomiDoors.Attach(n); EarlyWarning.Attach(n); I.Sirens(); } catch (Exception e) { Debug.LogError("[Nomi+] kapilar: " + e); }
             FogColor(); Debug.Log("[Nomi+] yerler " + I.spots.Count + " nokta, " + ((Time.realtimeSinceStartup - t) * 1000f).ToString("0") + " ms");
         }
         void OnDestroy() { if (StreetRaceSystem.I != null) StreetRaceSystem.I.DropRaces(); if (blue0.a > 0f) NomiSkin.Blue.color = blue0; }
@@ -87,7 +87,7 @@ namespace ViceCity
         bool Free { get { return NomiCity.On && G != null && G.Phase == GamePhase.Playing && G.CanControl && !G.IsModalOpen && !G.InVehicle && Pl != null && Pl.FunSeat == null && !InteriorManager.I.Inside; } }
         void Update()
         {
-            if (!NomiCity.On || G == null || Pl == null) return; float dt = Time.deltaTime; MoveTram(dt); MoveCabins(dt); foreach (Transform s in sails) s.Rotate(0f, 0f, 22f * dt, Space.Self); CheckLanterns(); NightRace();
+            if (!NomiCity.On || G == null || Pl == null) return; float dt = Time.deltaTime; MoveTram(dt); MoveCabins(dt); foreach (Transform s in sails) s.Rotate(0f, 0f, 22f * dt, Space.Self); CheckLanterns(); NightRace(); MoveMore(dt);
         }
         void LateUpdate()
         {
@@ -193,23 +193,22 @@ namespace ViceCity
             {
                 Vector3 c = W(at[i * 2], at[i * 2 + 1], 0f), p = c, lane; float yaw; bool ok = false; for (int k = 0; k < 160 && !ok; k++) { float a = k * 2.4f, r = 4f * Mathf.Sqrt(k); p = Feet(c + new Vector3(Mathf.Cos(a) * r, 1f, Mathf.Sin(a) * r)); if (p.y > 1.2f || p.y < -0.3f || Physics.CheckBox(p + Vector3.up * 1.9f, new Vector3(3.4f, 1.6f, 4f), Quaternion.identity, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue; NomiCity.LaneNear(p, out lane, out yaw); lane.y = p.y; ok = (lane - p).magnitude > 6.5f; }
                 NomiCity.LaneNear(p, out lane, out yaw); Vector3 n = lane - p; n.y = 0f; n = n.sqrMagnitude > 0.1f ? n.normalized : Vector3.back; Quaternion q = Quaternion.LookRotation(n); NomiMesh m = new NomiMesh(); m.At(transform.InverseTransformPoint(p), q); m.Box("GranitKoyu", new Vector3(0f, 0.06f, 0f), new Vector3(5.4f, 0.12f, 6.4f)); foreach (float s in new[] { -1f, 1f }) { m.Box("Granit", new Vector3(s * 2.3f, 0.6f, -0.4f), new Vector3(0.25f, 1f, 5.4f)).Box("Celik", new Vector3(s * 2.3f, 1.95f, 2.1f), new Vector3(0.14f, 2.7f, 0.14f)).Box("Celik", new Vector3(s * 2.3f, 1.95f, -2.9f), new Vector3(0.14f, 2.7f, 0.14f)).Box("Cam", new Vector3(s * 2.3f, 2.1f, -0.4f), new Vector3(0.05f, 2f, 5f)); } m.Box("Siyah", new Vector3(0f, 1.6f, -2.95f), new Vector3(4.6f, 3f, 0.1f)).Box("Siyah", new Vector3(0f, 0.125f, -1.2f), new Vector3(4.2f, 0.02f, 3.4f)); for (int k = 0; k < 6; k++) m.Box("Celik", new Vector3(0f, 0.15f, 0.3f - k * 0.55f), new Vector3(4.2f, 0.03f, 0.08f)); m.Box("PanelBeyaz", new Vector3(0f, 3.35f, -0.4f), new Vector3(5.2f, 0.16f, 6f)).Box("LambaIsik", new Vector3(0f, 3.24f, -0.4f), new Vector3(3f, 0.05f, 0.3f)); m.Make(transform, "Metro " + stationName[i], true);
-                Sign("M  METRO · " + stationName[i], new Color(0.25f, 0.6f, 1f), p + Vector3.up * 3.85f + n * 2.6f, n, 5f, 0.75f); NomiCity.AddLamp(transform.InverseTransformPoint(p) + Vector3.up * 3.1f); station[i] = p + n * 1.6f + Vector3.up * 0.15f; stationYaw[i] = Mathf.Atan2(n.x, n.z) * Mathf.Rad2Deg; int me = i; NomiCity.AddPlace(NomiCity.TransitKind, "Metro: " + stationName[i], station[i]); Add(station[i], 2.6f, () => "[E]  Metro · " + stationName[me] + " · $2", () => Tickets(me));
+                Sign("M  METRO · " + stationName[i], new Color(0.25f, 0.6f, 1f), p + Vector3.up * 3.85f + n * 2.6f, n, 5f, 0.75f); NomiCity.AddLamp(transform.InverseTransformPoint(p) + Vector3.up * 3.1f); station[i] = p + n * 1.6f + Vector3.up * 0.15f; stationYaw[i] = Mathf.Atan2(n.x, n.z) * Mathf.Rad2Deg; int me = i; NomiCity.AddPlace(NomiCity.TransitKind, "Metro: " + stationName[i], station[i]); Add(station[i], 2.6f, () => "[E]  Metro · " + stationName[me] + " · perona in", () => Down(me));
             }
         }
-        void Tickets(int from) { List<InteriorManager.ChoiceOption> l = new List<InteriorManager.ChoiceOption>(); for (int i = 0; i < 4; i++) if (i != from) { int to = i; l.Add(O(stationName[i], () => Board(from, to), UITheme.Cyan)); } l.Add(O("VAZGEÇ", null, UITheme.Muted)); InteriorManager.I.ShowChoice("NOMI METRO", "Nereye?  ·  Bilet $2 (NomiKart bakiyen $" + NomiCity.Card.ToString("0") + ")", l); }
         public void Board(int from, int to)
         {
-            if (!Pay(2f)) return; if (train == null) Train(); train.SetActive(true); goal = to; trip = 12f + 4f * Mathf.Abs(to - from); InteriorManager.I.BeginExternal(station[from], TrainTick); Pl.Teleport(TrainAt + new Vector3(0f, 0.08f, 0f), 0f); if (CameraRig.Instance != null) { eyes = CameraRig.Instance.FirstPerson; CameraRig.Instance.FirstPerson = true; CameraRig.Instance.Yaw = 60f; } Sound(Sfx.Door); Subtitles.Say("Anons", "Kapılar kapanıyor. Sonraki istasyon: " + stationName[to] + ".");
+            if (!Pay(2f)) return; bool below = here >= 0; if (below) { InteriorManager.I.EndExternal(); Leave7(); } if (train == null) Train(); train.SetActive(true); goal = to; trip = 12f + 4f * Mathf.Abs(to - from); InteriorManager.I.BeginExternal(station[from], TrainTick); Pl.Teleport(TrainAt + new Vector3(0f, 0.08f, 0f), 0f); if (!below) Eyes(true); if (CameraRig.Instance != null) CameraRig.Instance.Yaw = 60f; Sound(Sfx.Door); Subtitles.Say("Anons", "Kapılar kapanıyor. Sonraki istasyon: " + stationName[to] + ".");
         }
         string TrainTick(bool can, Vector3 p)
         {
             float dt = Time.deltaTime; trip -= dt; float v = 24f * Mathf.Clamp01(trip / 3f); foreach (Transform t in tunnel) { Vector3 q = t.localPosition; q.z -= v * dt; if (q.z < -24f) q.z += 48f; t.localPosition = q; } if (trip > 0f) return "Sonraki istasyon: " + stationName[goal] + "   ·   " + Mathf.CeilToInt(trip) + " sn";
-            InteriorManager.I.EndExternal(); if (CameraRig.Instance != null && !eyes) { CameraRig.Instance.FirstPerson = false; Pl.Avatar.SetFirstPerson(false); } Pl.Teleport(station[goal], stationYaw[goal]); train.SetActive(false); Sound(Sfx.Door); Subtitles.Say("Anons", stationName[goal] + " istasyonu. İyi günler dileriz."); return "";
+            InteriorManager.I.EndExternal(); train.SetActive(false); Down(goal, true); Subtitles.Say("Anons", stationName[goal] + " istasyonu. İyi günler dileriz."); return "";
         }
         void Train()
         {
             train = new GameObject("MetroTreni"); train.transform.position = TrainAt; Transform r = train.transform; Material grey = MaterialLibrary.Cloth(new Color(0.75f, 0.78f, 0.82f)), blue = MaterialLibrary.Cloth(new Color(0.12f, 0.3f, 0.75f)), dark = MaterialLibrary.Cloth(new Color(0.05f, 0.05f, 0.06f)), met = MaterialLibrary.Metal; Material lamp = MaterialLibrary.Neon(new Color(1f, 0.97f, 0.88f), "metro_isik"), out7 = MaterialLibrary.Neon(new Color(1f, 0.75f, 0.35f), "metro_tunel");
-            MeshFactory.Box(r, "Zemin", new Vector3(0f, -0.05f, 0f), new Vector3(3f, 0.1f, 18f), MaterialLibrary.Concrete, true); MeshFactory.Box(r, "Tavan", new Vector3(0f, 2.4f, 0f), new Vector3(3f, 0.1f, 18f), grey, true); MeshFactory.Box(r, "Isik", new Vector3(0f, 2.33f, 0f), new Vector3(0.3f, 0.04f, 16f), lamp); foreach (float s in new[] { -1f, 1f })
+            MeshFactory.Box(r, "Zemin", new Vector3(0f, -0.05f, 0f), new Vector3(3f, 0.1f, 18f), MaterialLibrary.Cloth(new Color(0.3f, 0.31f, 0.34f)), true); MeshFactory.Box(r, "Tavan", new Vector3(0f, 2.4f, 0f), new Vector3(3f, 0.1f, 18f), grey, true); MeshFactory.Box(r, "Isik", new Vector3(0f, 2.33f, 0f), new Vector3(0.3f, 0.04f, 16f), lamp); foreach (float s in new[] { -1f, 1f })
             {
                 MeshFactory.Box(r, "Alt", new Vector3(s * 1.5f, 0.45f, 0f), new Vector3(0.1f, 0.9f, 18f), grey, true); MeshFactory.Box(r, "Ust", new Vector3(s * 1.5f, 2.15f, 0f), new Vector3(0.1f, 0.5f, 18f), blue, true); MeshFactory.Box(r, "Uc", new Vector3(0f, 1.2f, s * 9f), new Vector3(3f, 2.4f, 0.1f), blue, true); for (int i = 0; i < 9; i++) MeshFactory.Box(r, "Direk", new Vector3(s * 1.5f, 1.4f, -8f + i * 2f), new Vector3(0.1f, 1f, i % 3 == 1 ? 1.1f : 0.16f), grey, true); MeshFactory.Box(r, "Tunel", new Vector3(s * 2.8f, 1.2f, 0f), new Vector3(0.1f, 5f, 40f), dark); BoxCollider cam = new GameObject("Cam").AddComponent<BoxCollider>(); cam.transform.SetParent(r, false); cam.center = new Vector3(s * 1.5f, 1.4f, 0f); cam.size = new Vector3(0.1f, 1.2f, 18f);
                 for (int i = 0; i < 5; i++) { float z = -6.8f + i * 3.4f; MeshFactory.Box(r, "Koltuk", new Vector3(s * 1.15f, 0.42f, z), new Vector3(0.55f, 0.1f, 1.9f), blue, true); MeshFactory.Box(r, "Sirtlik", new Vector3(s * 1.4f, 0.75f, z), new Vector3(0.06f, 0.6f, 1.9f), blue); if ((i + (s > 0f ? 1 : 0)) % 2 == 0) { Transform g = new GameObject("Yolcu").transform; g.SetParent(r, false); g.localPosition = new Vector3(s * 1.1f, 0f, z); g.localRotation = Quaternion.Euler(0f, -90f * s, 0f); NomiInsan.Guest(g, i == 2 ? "telefon2" : "otur", 420 + i * 3 + (int)s); } }

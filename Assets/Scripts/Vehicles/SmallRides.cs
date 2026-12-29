@@ -65,6 +65,7 @@ namespace ViceCity
         /// <summary>Legs and arms of the player on one of these, after the clip and before the skin follows.</summary>
         public static void Pose(CharacterRig rig)
         {
+            StreetPlus.Arm(rig);
             PlayerController p = GameManager.I != null ? GameManager.I.Player : null; if (p == null || p.Avatar != rig || p.CurrentVehicle == null || !Is(p.CurrentVehicle.def.id)) return; string id = p.CurrentVehicle.def.id; float sp = p.CurrentVehicle.SpeedKmh;
             if (id == "bicycle")
             {

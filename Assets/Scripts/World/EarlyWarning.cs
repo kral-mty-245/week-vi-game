@@ -39,6 +39,15 @@ namespace ViceCity
                 default: return "Yollar kapanabilir, yavaş sür ya da içeride bekle!";
             }
         }
+        // 7.10: every siren can be repaired once; the more of them work, the more often the warning comes (never always)
+        static int Mask { get { return SlotPrefs.GetInt("siren.tamir"); } }
+        public static bool IsFixed(int i) { return (Mask & 1 << i) != 0; }
+        public static void Fix(int i) { SlotPrefs.SetInt("siren.tamir", Mask | 1 << i); }
+        public static int Chance { get { int n = 0; for (int i = 0; i < 5; i++) if (IsFixed(i)) n++; return 66 + n * 6; } }
+        /// <summary>The foot of the box on the pole.</summary>
+        public static Vector3 Box(int i) { return I == null || I.pole[i] == null ? Vector3.zero : I.pole[i].position + new Vector3(0f, 0.1f, 1f); }
+        /// <summary>A disaster is announced or going on.</summary>
+        public static bool Danger7 { get { return I != null && I.left >= 0f && I.works || WeatherSystem.I != null && Danger(WeatherSystem.I.Current); } }
         /// <summary>Tests: a warning for this kind now, with or without the system working.</summary>
         public static void Qa(WeatherType w, bool ok, float seconds) { if (I == null) return; I.Start7(w, ok, seconds); I.force = true; }
         bool force;
@@ -51,7 +60,7 @@ namespace ViceCity
             if (left < 0f && failAt < 0f && asked != slot && to < 45f)
             {
                 asked = slot; uint h = (uint)((slot + 1) * 2246822519L); h ^= h >> 13; h *= 3266489917u; h ^= h >> 16;
-                if (!FilmSet.Active && Danger(next) && next != WeatherSystem.I.Current) Start7(next, h % 100 < 66, Mathf.Min(to, 25f + h / 100 % 20));
+                if (!FilmSet.Active && Danger(next) && next != WeatherSystem.I.Current) Start7(next, h % 100 < Chance, Mathf.Min(to, 25f + h / 100 % 20));
             }
             if (left >= 0f)
             {

@@ -9,7 +9,7 @@ namespace ViceCity
     /// The "bitterSweet" phone: green shell, big clock, a 3x3 grid of app icons on the home screen, a green "+" (open) and a
     /// red back key. Apps: messages, missions, cheats (250+), bank, stocks, careers, camera, map, settings.
     /// </summary>
-    public class PhoneUI : MonoBehaviour
+    public partial class PhoneUI : MonoBehaviour
     {
         public string LastOpenedApp { get; private set; }
         public string ActiveCareerId { get; private set; }
@@ -42,6 +42,9 @@ namespace ViceCity
             new AppDef("kart", "KRT", "NomiKart", "NomiKart · Ulaşım", new Color(0.15f, 0.75f, 0.85f)),
             new AppDef("bilet", "UÇK", "Uçak Bileti", "Uçak Bileti", new Color(1f, 0.62f, 0.15f)),
             new AppDef("bag", "ÇNT", "Çantam", "Çantam", new Color(0.45f, 0.75f, 0.35f)),
+            new AppDef("crazy", "☄", "Çılgın Modlar", "Çılgın Modlar", new Color(1f, 0.25f, 0.75f)),
+            new AppDef("news", "HBR", "Haberler", "Haberler", new Color(0.9f, 0.25f, 0.25f)),
+            new AppDef("notes", "NOT", "Notlar", "Notlar", new Color(1f, 0.82f, 0.3f)),
             new AppDef("settings", "AYR", "Ayarlar", "Ayarlar", new Color(0.62f, 0.64f, 0.7f)),
         };
 
@@ -210,7 +213,7 @@ namespace ViceCity
 
         private RectTransform body;
         // 6.0: the two do not carry the same phone. Kaan: green rubber shell. NOMI: orange and violet, stickers, its own colours.
-        Image shellImg, innerImg, glow; Text brand; RectTransform screen; GameObject stickers; int lookFor = -1;
+        Image shellImg, innerImg, glow; RectTransform screen; GameObject stickers; int lookFor = -1;
         void BuildStickers(RectTransform inner)
         {
             stickers = new GameObject("Stickers", typeof(RectTransform)); RectTransform r = (RectTransform)stickers.transform; r.SetParent(inner, false); r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
@@ -322,7 +325,7 @@ namespace ViceCity
         {
             WeatherSystem w = WeatherSystem.I; if (w == null) { AddInfo("Hava durumu alınamadı."); return; }
             AddInfo("<size=24><b><color=#FFFFFF>" + w.CurrentName + "</color></b></size>\n\n" + (NomiCity.On ? "NOMI City" : OrtakoyMap.GameMode ? "İstanbul · Ortaköy" : "Los Angeles") + "\nBulut: %" + Mathf.RoundToInt(w.CloudAmount * 100f) + "\nYağmur: %" + Mathf.RoundToInt(w.RainIntensity * 100f));
-            AddInfo(w.RainIntensity > 0.2f ? "Yollar ıslak, frene erken bas." : w.Icy > 0.1f ? "Yollarda buz var, yavaş sür." : "Yollar kuru. Gezmek için güzel bir gün.");
+            Forecast(w); AddInfo(w.RainIntensity > 0.2f ? "Yollar ıslak, frene erken bas." : w.Icy > 0.1f ? "Yollarda buz var, yavaş sür." : "Yollar kuru. Gezmek için güzel bir gün.");
         }
 
         /// <summary>QA helper: opens the phone straight on an app.</summary>
@@ -389,6 +392,9 @@ namespace ViceCity
             else if (app == "bilet") BuildTickets();
             else if (app == "bag") BuildBag();
             else if (app == "friends") BuildFriends();
+            else if (app == "crazy") BuildCrazy();
+            else if (app == "news") BuildNews();
+            else if (app == "notes") BuildNotes();
             else BuildSettings();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         }
@@ -398,7 +404,7 @@ namespace ViceCity
         void BuildSocial()
         {
             Color pc = Justice.ProfileColor;
-            AddInfo("<b>" + CharacterSwitch.ActiveName + "</b>   <color=#" + ColorUtility.ToHtmlStringRGB(pc) + ">" + Justice.ProfileName + "</color>\n<color=#8A97AB>" + SocialFeed.Followers.ToString("N0") + " takipçi</color>"); AddInfo(Skills.Text());
+            AddInfo("<b>" + CharacterSwitch.ActiveName + "</b>   <color=#" + ColorUtility.ToHtmlStringRGB(pc) + ">" + Justice.ProfileName + "</color>\n<color=#8A97AB>" + SocialFeed.Followers.ToString("N0") + " takipçi</color>"); AddInfo("<color=#4EE38E>İyilik: " + Kindness.Points + "</color>  ·  " + Kindness.Rank + "\nBahşiş ver, tamir et, komşuna yardım et."); AddInfo(Skills.Text());
             AddAction("↺ KİŞİLİĞİ SIFIRLA (NORMAL'e dön)", () => { Justice.ResetProfile(CharacterSwitch.ActiveIndex); if (GameManager.I != null) GameManager.I.Notify(CharacterSwitch.ActiveName + " profili sıfırlandı: " + Justice.ProfileName, Justice.ProfileColor); Rebuild(); }, UITheme.Amber);
             if (SocialFeed.Posts.Count == 0) { AddInfo("Akış henüz boş. Şehirde biraz dolaş."); return; }
             for (int i = 0; i < SocialFeed.Posts.Count; i++)
@@ -412,6 +418,7 @@ namespace ViceCity
 
         void BuildMissions()
         {
+            Chapters(); if (StoryMode.On) return;
             MissionSystem ms = GameManager.I != null ? GameManager.I.Missions : null;
             if (ms == null) { AddInfo("Görevler şu anda yok."); return; }
             int cur = ms.CurrentMissionIndex;

@@ -189,7 +189,7 @@ namespace ViceCity
             Vehicle v = Pl.CurrentVehicle; Transform t = bud.t; if (v != null)
             {
                 if (!bud.inCar) { float d = (t.position - v.transform.position).magnitude; if (v.def.cls == VehicleClass.Bike || v.isTank || v.air != null) { t.gameObject.SetActive(false); bud.inCar = true; t.SetParent(null, true); return; } if (d > 6f && d < 60f && v.SpeedKmh < 12f) { Go(v.transform.position, 6f, dt); return; } bud.inCar = true; bool seat = v.body != null && v.body.HasSeat; float k = seat ? v.body.SeatScale : 1f; t.SetParent(seat ? v.body.Car : v.transform, false); t.localRotation = Quaternion.identity; t.localScale = Vector3.one * k; t.localPosition = seat ? v.body.SeatLocal(1) - Vector3.up * 0.98f * k : RemotePlayer.SeatLocal(v.def, 1); bud.r.anim.SetSeated(true, 8f); Subtitles.Say(bud.name, "Bindim, bas gaza!", UITheme.Cyan, 3f); }
-                if (Time.time > bud.lines) { bud.lines = Time.time + 35f + dice.Next(25); Subtitles.Say(bud.name, Drive[dice.Next(Drive.Length)], UITheme.Cyan, 3f); } return;
+                if (Time.time > bud.lines) { bud.lines = Time.time + 35f + dice.Next(25); Subtitles.Say(bud.name, Drive[dice.Next(Drive.Length)], UITheme.Cyan, 3f); } Talk(v); return;
             }
             if (bud.inCar) { bud.inCar = false; t.gameObject.SetActive(true); t.SetParent(null, true); t.localScale = Vector3.one; t.rotation = Quaternion.identity; t.position = Me + Pl.transform.right * 1.8f; bud.r.anim.SetSeated(false); }
             if (racing > 0)
@@ -199,6 +199,13 @@ namespace ViceCity
             Vector3 to = Me - t.position; to.y = 0f; if (to.magnitude > 60f) t.position = Me - Pl.transform.forward * 4f; else if (to.magnitude > 2.4f) Go(Me, to.magnitude > 9f ? 6.4f : to.magnitude > 5f ? 4.2f : 1.7f, dt); else { bud.r.anim.SetMove(0f, true); if (to.sqrMagnitude > 0.1f) t.rotation = Quaternion.Slerp(t.rotation, Quaternion.LookRotation(to), dt * 4f); }
             if (Time.time > bud.lines) { bud.lines = Time.time + 40f + dice.Next(30); Subtitles.Say(bud.name, Chat[dice.Next(Chat.Length)], UITheme.Cyan, 3.5f); }
             if (free && to.magnitude < 2.6f && Pl.StandingStill) { G.Hud.SetPrompt("[E]  " + bud.name + " ile konuş"); if (GInput.GetKeyDown(KeyCode.E)) Menu(); }
+        }
+        // 7.10: the passenger talks about how you drive
+        float talkAt, fast; float lastV; static readonly string[] Fast = { "Oğlum uçuyoruz, yavaşla biraz!", "Hızımız kaç? Yok yok, söyleme!", "Annem beni böyle görse eve almaz!" }, Bump = { "Ay! Dikkat etsene!", "Arabayı da yamulttun be!", "Kemer hayat kurtarır, gördün mü?" }, Slow = { "Yürüsek daha hızlı varırdık.", "Bu manzaraya bak, iyi ki çıkmışız.", "Ne güzel sürüyorsun, uykum geldi." }, Rain = { "Yağmurda yavaş git, yol kayıyor.", "Silecekleri açtın mı? Hah, tamam." };
+        void Talk(Vehicle v)
+        {
+            float k = v.SpeedKmh, drop = lastV - k; lastV = k; if (Time.time < talkAt) return; string[] l = null; if (drop > 28f) l = Bump; else if (k > 135f) { fast += Time.deltaTime; if (fast > 2.5f) l = Fast; } else { fast = 0f; if (WeatherSystem.I != null && WeatherSystem.I.RainIntensity > 0.3f && k > 20f && dice.Next(900) == 0) l = Rain; else if (k > 12f && k < 45f && dice.Next(2400) == 0) l = Slow; }
+            if (l == null) return; fast = 0f; talkAt = Time.time + 14f; bud.lines = Mathf.Max(bud.lines, Time.time + 12f); Subtitles.Say(bud.name, l[dice.Next(l.Length)], UITheme.Cyan, 3.5f);
         }
         void Go(Vector3 at, float s, float dt) { Transform t = bud.t; Vector3 d = at - t.position; d.y = 0f; if (d.magnitude < 0.2f) return; d.Normalize(); RaycastHit h; if (Physics.Raycast(t.position + Vector3.up * 0.6f, d, out h, 1f, GroundMask, QueryTriggerInteraction.Ignore)) d = Vector3.Cross(Vector3.up, h.normal) * (Vector3.Dot(Vector3.Cross(Vector3.up, h.normal), d) >= 0f ? 1f : -1f); Vector3 p = t.position + d * s * dt; if (Physics.Raycast(p + Vector3.up * 1.4f, Vector3.down, out h, 5f, GroundMask, QueryTriggerInteraction.Ignore)) p.y = h.point.y; t.position = p; t.rotation = Quaternion.Slerp(t.rotation, Quaternion.LookRotation(new Vector3(d.x, 0f, d.z)), dt * 9f); bud.r.anim.SetMove(s, true); }
         static InteriorManager.ChoiceOption O(string s, Action a, Color c) { return new InteriorManager.ChoiceOption(s, () => { InteriorManager.I.CloseChoice(); a(); }, c); }

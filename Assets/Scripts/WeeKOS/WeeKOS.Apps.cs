@@ -101,10 +101,9 @@ namespace ViceCity
         // ------------------------------------------------------------------ browser (real internet)
 
         Win browserWin;
-        Text browserTitle, browserText;
+        Text browserTitle;
         InputField browserUrl;
         RectTransform browserLinks;
-        RawImage browserImage;
         ScrollRect browserScroll;
         readonly List<string> backStack = new List<string>(), fwdStack = new List<string>();
         string browserCur = "weekos://baslangic";

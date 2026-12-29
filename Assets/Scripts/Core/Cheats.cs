@@ -185,7 +185,7 @@ namespace ViceCity
             C = Categories[0];
             Add(C, "Ölümsüzlük", () => { G.GodMode = !G.GodMode; Say("Ölümsüzlük " + (G.GodMode ? "açık" : "kapalı")); }, () => G.GodMode);
             Add(C, "NPC diyaloğu", () => { NpcTalk = !NpcTalk; Say(NpcTalk ? "NPC diyaloğu açık" : "NPC diyaloğu kapalı: çarptığın kişi sadece kaçar"); }, () => NpcTalk);
-            Add(C, "Şiddetsiz mod", () => { string no = Calm.Set(!Calm.On); Say(no ?? (Calm.On ? "Şiddetsiz mod açık: yumruk, silah ve soygun yok" : "Şiddetsiz mod kapalı")); }, () => Calm.On);
+            Add(C, "Şiddetsiz mod", () => Calm.Toggle(no => Say(no ?? (Calm.On ? "Şiddetsiz mod açık: yumruk, silah ve soygun yok" : "Şiddetsiz mod kapalı"))), () => Calm.On);
             Add(C, "Canı doldur", () => G.HealPlayer(100));
             Add(C, "Zırhı doldur", () => G.HealPlayer(100, true));
             Add(C, "Can + zırh tam", () => { G.HealPlayer(100); G.HealPlayer(100, true); });

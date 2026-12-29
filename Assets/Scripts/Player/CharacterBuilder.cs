@@ -247,6 +247,7 @@ namespace ViceCity
                 cap.radius = 0.28f;
             }
             rig.SetLayerRecursive(root.layer);
+            SmartBoard.Cull(root, 65f);
             return rig;
         }
 

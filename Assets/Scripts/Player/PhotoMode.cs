@@ -30,7 +30,6 @@ namespace ViceCity
         private float fov = 55f;
         private float speed = 8f;
         private bool frozen;
-        private bool savedTimescale;
         private float savedTimescaleValue = 1f;
 
         private float exposure;

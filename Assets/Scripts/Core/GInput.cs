@@ -165,7 +165,7 @@ namespace ViceCity
         static Vector2 lookFrame; static int lookLatch = -1;
         static readonly HashSet<KeyCode> held = new HashSet<KeyCode>();
         static readonly Dictionary<KeyCode, int> pressed = new Dictionary<KeyCode, int>();
-        static bool fireHeld, aimHeld, phoneTap;
+        static bool fireHeld, aimHeld;
         static int firePress = -10, phonePress = -10;
 
         public static void SetHeld(KeyCode k, bool on) { if (on) held.Add(k); else held.Remove(k); }
@@ -279,6 +279,7 @@ namespace ViceCity
                     if (InCar) v += g.rightTrigger.ReadValue() - g.leftTrigger.ReadValue();
                 }
             }
+            if (FunModes.Mirror && axis == "Horizontal") v = -v;
             return Mathf.Clamp(v, -1f, 1f);
         }
 
@@ -290,7 +291,7 @@ namespace ViceCity
             if (!x && !y) return Input.GetAxis(axis);
             LatchLook();
             if (LookBlocked) return 0f;
-            return (UseMouse ? Input.GetAxis(axis) : 0f) + (x ? lookFrame.x : lookFrame.y);
+            float look = (UseMouse ? Input.GetAxis(axis) : 0f) + (x ? lookFrame.x : lookFrame.y); return x && FunModes.Mirror ? -look : look;
         }
 
         /// <summary>While the radio wheel is open the mouse / right stick pick a station instead of turning the camera.</summary>

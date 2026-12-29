@@ -30,7 +30,6 @@ namespace ViceCity
         private float lastFallSpeed;
         private bool wasGrounded = true;
         private float stepTimer;
-        private float staminaDrain;
         private CharacterStyle style;
         private Vector3 spawnPos;
         private float spawnYaw;
@@ -200,7 +199,7 @@ namespace ViceCity
             fallY = y;
             if (!cc.isGrounded) { fallTop = falling ? Mathf.Max(fallTop, y) : y; falling = true; return; }
             if (!falling) return; falling = false; float drop = fallTop - y, byspeed = verticalVelocity * verticalVelocity / 52f + 0.6f, hurt = FallHurt(Mathf.Min(drop, byspeed));
-            if (hurt <= 0f || Cheats.JumpMul > 1.01f || Cheats.Gravity < 0.99f || GameManager.I == null) return;
+            if (hurt <= 0f || FunModes.SoftFall || Cheats.JumpMul > 1.01f || Cheats.Gravity < 0.99f || GameManager.I == null) return;
             GameManager.I.DamagePlayer(hurt, "düşme"); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Hit, 0.8f, 0.7f);
             if (CameraRig.Instance != null) CameraRig.Instance.Shake(Mathf.Clamp01(hurt / 60f) * 0.6f);
         }
@@ -249,6 +248,7 @@ namespace ViceCity
             Vector3 moveDir = forward * input.z + right * input.x;
 
             if (climbT >= 0f) { Climb(); return; }
+            if (FunModes.Fly(this, cc, input, ref verticalVelocity)) return;
             if (Parachute.Tick(this, cc, moveDir, input, ref verticalVelocity)) return;
 
             // Q = take cover (toggle): crouched behind whatever is in front, slow movement
@@ -259,7 +259,7 @@ namespace ViceCity
             IsSprinting = GInput.GetKey(KeyCode.LeftShift) && !IsCrouching && Stamina > 1f && input.magnitude > 0.1f;
             float speed = IsCrouching ? 2.4f : (IsSprinting ? 9.2f : 5.3f);
             if (IsAiming) speed = Mathf.Min(speed, 3.5f);
-            speed *= Cheats.SpeedMul;
+            speed *= Cheats.SpeedMul * FunModes.Stride;
 
             if (IsSprinting)
             {
@@ -288,7 +288,7 @@ namespace ViceCity
             if (GInput.GetKeyDown(KeyCode.Space) && TryClimb()) return;
             if (cc.isGrounded && GInput.GetKeyDown(KeyCode.Space))
             {
-                verticalVelocity = 8.2f * Cheats.JumpMul;
+                verticalVelocity = 8.2f * Cheats.JumpMul * FunModes.Leap;
                 if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Footstep, 0.25f, 0.7f);
             }
             verticalVelocity += -26f * Cheats.Gravity * Time.deltaTime;

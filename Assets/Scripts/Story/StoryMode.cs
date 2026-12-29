@@ -111,7 +111,7 @@ namespace ViceCity
             }
             StoryUI.Get.Fade(0f, 0.8f);
             chilling = NextMain != null;
-            g.Notify("Hikâye kaldığı yerden devam ediyor  ·  %" + Percent, UITheme.Cyan);
+            g.Notify("Hikâye kaldığı yerden devam ediyor  ·  %" + Percent, UITheme.Cyan); Recap();
             if (pending != null && !string.IsNullOrEmpty(pending.storyMission))
             {
                 StoryMission m = Find(pending.storyMission);
@@ -268,13 +268,14 @@ namespace ViceCity
             Debug.Log("[Story] complete " + m.id);
             done.Add(m.id); cur = null; run++;
             Teardown(false);
-            if (m.id != "vapur")
+            if (again) { G.AddXp(m.xp / 4); G.Hud.ShowMissionComplete(m.title, 0, m.xp / 4); }
+            else if (m.id != "vapur")
             {
                 G.AddMoney(m.money); G.AddXp(m.xp); G.TotalMissions++;
                 G.Hud.ShowMissionComplete(m.title, Mathf.RoundToInt(m.money), m.xp);
             }
             G.SaveGame(false);
-            freeAt = Time.time + 1.5f; PlanNext();
+            freeAt = Time.time + 1.5f; if (again) { ReplayOver(); return; } PlanNext(); PlanCall(m.id);
             if (auto) { StoryMission n = NextMain; if (n != null && Array.IndexOf(Environment.GetCommandLineArgs(), "-vcStoryChain") >= 0) StartMission(n, 0, true); }
         }
 
@@ -295,7 +296,7 @@ namespace ViceCity
             List<InteriorManager.ChoiceOption> o = new List<InteriorManager.ChoiceOption>();
             o.Add(new InteriorManager.ChoiceOption("TEKRAR DENE  ·  son kontrol noktası", () => { InteriorManager.I.CloseChoice(); Retry(); }, UITheme.Good));
             if (cur.id != "soygun" && cur.id != "kacis" && cur.id != "vapur")
-                o.Add(new InteriorManager.ChoiceOption("GÖREVİ BIRAK", () => { InteriorManager.I.CloseChoice(); cur = null; failText = null; asking = false; CharacterSwitch.StoryHold = false; freeAt = Time.time + 1f; }, UITheme.Muted));
+                o.Add(new InteriorManager.ChoiceOption("GÖREVİ BIRAK", () => { InteriorManager.I.CloseChoice(); cur = null; failText = null; asking = false; CharacterSwitch.StoryHold = false; freeAt = Time.time + 1f; if (again) ReplayOver(); }, UITheme.Muted));
             InteriorManager.I.ShowChoice("GÖREV BAŞARISIZ", "<size=26>" + cur.title + "</size>\n\n" + failText, o);
         }
 
@@ -328,7 +329,7 @@ namespace ViceCity
                 if (ReplyPrompt.PadPressed(1)) skip = true;
                 if (g.Phase == GamePhase.Playing) g.SetPhase(GamePhase.Cutscene);
             }
-            if (cur == null) { FreeTick(g); if (cur == null) NextTick(g); return; }
+            if (cur == null) { FreeTick(g); if (cur == null) { NextTick(g); CallTick(g); } return; }
             if (nextHint != null) Hint(false, null);
             if (failText != null)
             {

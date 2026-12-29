@@ -575,7 +575,7 @@ namespace ViceCity
             if (g == null || g.Player == null || g.Phase != GamePhase.Playing) return;
             Vector3 w = g.Player.transform.position;
             if (!PlayerInside) return;
-            Glow(w); DuckTick(w); CarTick(w); SkyTick(); CullTick(w);
+            Glow(w); DuckTick(w); CarTick(w); SkyTick(); CullTick(w); MoreTick(w);
             Vector2 p = Loc(w); MapTick(g, p);
             if (Time.time > nameAt)
             {

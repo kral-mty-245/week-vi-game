@@ -13,8 +13,10 @@ namespace ViceCity
     [DefaultExecutionOrder(500)]
     public class CubeAnimator : MonoBehaviour
     {
+#pragma warning disable 0649   // filled by JsonUtility
         [Serializable] class ClipData { public string name; public bool loop; public int frames; public float[] rot; public float[] hips; }
         [Serializable] class LibData { public int fps; public string[] bones; public ClipData[] clips; }
+#pragma warning restore 0649
 
         static Dictionary<string, ClipData> lib;
         static int fps = 30;

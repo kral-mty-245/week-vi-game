@@ -108,7 +108,6 @@ namespace ViceCity
 
         private List<WheelVisual> wheels = new List<WheelVisual>();
         private float steerAngle;
-        private float engineSoundTimer;
         private float sirenTimer;
         private bool sirenOn;
         private bool exploded;

@@ -116,28 +116,28 @@ namespace ViceCity
             }
             if (FirstPerson && GameManager.I.Player != null && GameManager.I.Player.Avatar != null) GameManager.I.Player.Avatar.SetFirstPerson(true, PhoneView);
             float sensitivitySmooth = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);
-            float targetDistance = fp ? 0f : (Aiming ? 2.05f : 4.6f);
+            float big = FunModes.View, targetDistance = fp ? 0f : (Aiming ? 2.05f : 4.6f) * (FunModes.IsAnimal ? 0.7f : big);   // 7.10: a giant, a mouse or an animal
             Distance = Mathf.Lerp(Distance, targetDistance, sensitivitySmooth);
             bool low = GameManager.I.Player != null && GameManager.I.Player.IsCrouching;
             eyeLow = Mathf.Lerp(eyeLow, low ? 0.55f : 0f, 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime)); aimUp = Mathf.Lerp(aimUp, Aiming && !fp ? 1f : 0f, sensitivitySmooth);
-            float anchorHeight = fp ? 1.64f : 1.5f + aimUp * (0.42f - eyeLow);
+            float anchorHeight = (fp ? 1.64f : 1.5f + aimUp * (0.42f - eyeLow)) * big;
             Vector3 anchor = Target.position + Vector3.up * anchorHeight;
             Quaternion rot = Quaternion.Euler(PhoneView ? Mathf.Clamp(Pitch, 16f, 34f) : Pitch, Yaw, 0f);
 
             Vector3 desired;
             if (fp)
             {
-                desired = PhoneView ? Target.position + Vector3.up * 1.64f + rot * new Vector3(0.08f, 0f, 0.12f) : Target.position + Vector3.up * (1.82f - eyeLow) + Quaternion.Euler(0f, Yaw, 0f) * new Vector3(0f, 0f, 0.1f);
+                desired = PhoneView ? Target.position + Vector3.up * 1.64f + rot * new Vector3(0.08f, 0f, 0.12f) : Target.position + Vector3.up * (1.82f - eyeLow) * big + Quaternion.Euler(0f, Yaw, 0f) * new Vector3(0f, 0f, 0.1f * big);
             }
             else
             {
                 float shoulder = Mathf.Lerp(0.48f, 0.60f, aimUp);
-                desired = anchor + rot * new Vector3(shoulder, 0.05f, -Distance);
+                desired = anchor + rot * new Vector3(shoulder * big, 0.05f * big, -Distance);
                 Vector3 dir = desired - anchor;
                 RaycastHit hit;
-                if (!ShopPortals.ThroughDoor(anchor, desired) && Physics.SphereCast(anchor, 0.28f, dir.normalized, out hit, Distance, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                if (!ShopPortals.ThroughDoor(anchor, desired) && Physics.SphereCast(anchor, 0.28f * Mathf.Min(1f, big), dir.normalized, out hit, Distance, ~(1 << 2), QueryTriggerInteraction.Ignore))
                 {
-                    desired = anchor + dir.normalized * Mathf.Max(0.4f, hit.distance - 0.15f);
+                    desired = anchor + dir.normalized * Mathf.Max(0.4f * Mathf.Min(1f, big), hit.distance - 0.15f * Mathf.Min(1f, big));
                 }
             }
 
@@ -339,12 +339,12 @@ namespace ViceCity
         {
             Pitch -= amount * 1.6f;
             Pitch = Mathf.Clamp(Pitch, -30f, 72f);
-            shake = Mathf.Max(shake, amount * 0.18f);
+            shake = Mathf.Max(shake, amount * 0.18f * Feel.ShakeMul);
         }
 
         public void Shake(float amount)
         {
-            shake = Mathf.Max(shake, amount);
+            amount *= Feel.ShakeMul; shake = Mathf.Max(shake, amount);
             // big hits (crashes, explosions) also punch the image
             if (amount > 0.25f && GameManager.I != null && GameManager.I.PostFX != null) GameManager.I.PostFX.Kick(amount);
         }
@@ -612,7 +612,7 @@ namespace ViceCity
             WeaponDef def = GameData.Weapon(id == "rude" ? "fist" : id); bool melee = def.cls == WeaponClass.Melee, canAds = !melee && def.cls != WeaponClass.Thrown;
             bool moving = car == null && p.IsSprinting && !aiming && Time.time - PlayerCombat.LastShotTime > 0.4f;
             ads = Mathf.MoveTowards(ads, aiming && canAds && !p.Combat.IsReloading ? 1f : 0f, dt * 5.5f); run = Mathf.MoveTowards(run, moving ? 1f : 0f, dt * 5f); reload = Mathf.MoveTowards(reload, p.Combat.IsReloading ? 1f : 0f, dt * 4.5f);
-            kickVel += (-kick * 190f - kickVel * 19f) * dt; kick = Mathf.Clamp(kick + kickVel * dt, -0.02f, 0.14f);
+            for (float rest = Mathf.Min(dt, 0.12f); rest > 0f; rest -= 0.02f) { float h = Mathf.Min(rest, 0.02f); kickVel += (-kick * 190f - kickVel * 19f) * h; kick = Mathf.Clamp(kick + kickVel * h, -0.02f, 0.14f); }
             Vector3 v = (p.transform.position - lastPos) / Mathf.Max(0.001f, dt); lastPos = p.transform.position; v.y = 0f; float sp = car != null ? 0f : Mathf.Clamp(v.magnitude, 0f, 10f); bob += dt * (sp > 0.3f ? 5.2f + sp * 0.75f : 1.4f);
             float a = ads * ads * (3f - 2f * ads), amp = (0.0022f + Mathf.Min(sp, 9f) * 0.0021f) * (1f - a * 0.88f);
             sway = Vector2.Lerp(sway, new Vector2(Mathf.Clamp(GInput.GetAxis("Mouse X"), -3f, 3f), Mathf.Clamp(GInput.GetAxis("Mouse Y"), -3f, 3f)), 1f - Mathf.Exp(-9f * dt));
@@ -630,7 +630,7 @@ namespace ViceCity
                 if (id == "fist") pos += new Vector3(-0.12f * s, 0.09f * s - (1f - q) * 0.2f, 0.24f * s); else { pos += new Vector3(-0.30f * s, 0.05f * s, 0.12f * s); rot = Quaternion.Euler(46f * s, -26f * s, 34f * s) * rot; }
             }
             if (id == "bat") rot *= Quaternion.Euler(-58f, -8f, 0f); else if (id == "knife") rot *= Quaternion.Euler(-24f, -14f, 0f);
-            gun.localPosition = pos; gun.localRotation = rot;
+            Feel.Inspect(ref pos, ref rot); gun.localPosition = pos; gun.localRotation = rot;
             bool sc = Scoped; if (scope != null && scope.gameObject.activeSelf != sc) scope.gameObject.SetActive(sc); if (gun.gameObject.activeSelf == sc) gun.gameObject.SetActive(!sc);
             // the gun is inside the player's own shadow: only let shadows fall on it when the player stands in the shade
             if ((sunIn -= dt) > 0f) return;

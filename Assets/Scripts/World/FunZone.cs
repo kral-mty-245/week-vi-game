@@ -371,7 +371,7 @@ namespace ViceCity
         {
             public int no; string Key(Transform m) { return "bin:" + no + (s.t == "carpisan" ? "/c" : "/") + mine.IndexOf(m); } int mc; float evictAt; string[] carKey; bool Pals { get { return NetSession.Playing && OnlineFun.With("bin:" + no).Count > 0; } }
             readonly NomiNorth n; public readonly Spot s; readonly Transform root; readonly List<Transform> move = new List<Transform>(); readonly List<Rider> seats = new List<Rider>(); readonly List<Transform> mine = new List<Transform>();
-            float t, wait = 6f, a, w, len = 45f; bool run, me, want, near; int price; public Vector3 gate; Vector2[] pos, vel; float[] dir, turn; AudioSource music;
+            float t, wait = 6f, a, w, len = 45f; bool run, me, want, near; int price; public Vector3 gate; Vector2[] pos, vel; float[] dir, turn; 
             static readonly float[] CupA = { 0f, 45f, 90f, 135f, 180f, 225f, 270f, 315f };
             public Ride(NomiNorth n, Spot s)
             {
@@ -605,7 +605,7 @@ namespace ViceCity
             bool hit = Mathf.Abs(Mathf.PingPong(gameT, 1f) - gameZone) < 0.075f; if (hit) gameHit++; AudioManager.I.PlaySfx2D(hit ? game.tip == "stant_balon" ? Sfx.GunPistol : Sfx.Pickup : Sfx.Fail, 0.5f, hit ? 1.6f : 1f); gameTry--; gameZone = Random.Range(0.15f, 0.85f); gameSpeed += 0.25f; if (gameTry > 0) return;
             game = null; if (gameHit == 3) { g.AddMoney(60f); g.Notify("3'te 3! Büyük peluş ayı senin, satıcı $60 verip geri aldı.", UITheme.Good); AudioManager.I.PlaySfx2D(Sfx.Success); } else if (gameHit == 2) { g.AddMoney(12f); g.Notify("2 isabet! Küçük ödül: $12", UITheme.Good); } else g.Notify(gameHit == 1 ? "1 isabet, ödül yok. Bir daha dene!" : "Hiç tutturamadın kanka.", UITheme.Amber);
         }
-        Transform steps; Transform[] step; Material stepMat; CharacterController body; PlayerController bodyOf;
+        CharacterController body; PlayerController bodyOf;
         void Stairs(PlayerController p, Vector3 eye, float dt)
         {
             Vector3 me = p.transform.position; if (bodyOf != p) { bodyOf = p; body = p.GetComponent<CharacterController>(); }

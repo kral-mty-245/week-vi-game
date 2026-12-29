@@ -95,6 +95,7 @@ namespace ViceCity
 
         void Accept()
         {
+            if (GInput.UsbEdition) { stage = Stage.Idle; return; }   // 7.10: the stick is renewed on a computer, never by the game itself
             if (Application.platform == RuntimePlatform.LinuxPlayer) { Application.OpenURL("https://week-vi.vercel.app/#indir"); stage = Stage.Idle; return; }   // Linux: the site, the new package is unpacked by hand
             if (Application.platform == RuntimePlatform.Android)
             {
@@ -216,7 +217,8 @@ namespace ViceCity
                 case Stage.Asking:
                     GUI.Label(new Rect(x, y + 22, w, 46), "GÜNCELLEME VAR!", title);
                     GUI.Label(new Rect(x + 30, y + 80, w - 60, 90), "WeeK VII <b>" + newVersion + "</b> çıktı (sende " + GameData.Version + ").\n" +
-                        (android ? "Yeni APK iner, telefon kurmak ister misin diye sorar." : "İndirip kendisi kurar, oyun kapanıp yeni sürümle açılır" + (sizeBytes > 0 ? "  (" + (sizeBytes / 1048576) + " MB)" : "") + "."), body);
+                        (GInput.UsbEdition ? "Bellekteki oyun kendini güncelleyemez. Belleği bir bilgisayara tak, yeni USB paketini üstüne kopyala. Kayıtların silinmez." : android ? "Yeni APK iner, telefon kurmak ister misin diye sorar." : "İndirip kendisi kurar, oyun kapanıp yeni sürümle açılır" + (sizeBytes > 0 ? "  (" + (sizeBytes / 1048576) + " MB)" : "") + "."), body);
+                    if (GInput.UsbEdition) { if (ReplyPrompt.TapButton(new Rect(x + (w - 300) * 0.5f, y + 200, 300, 64), new GUIContent("TAMAM"), btn)) stage = Stage.Idle; break; }
                     if (ReplyPrompt.TapButton(new Rect(x + 90, y + 200, 300, 64), new GUIContent("GÜNCELLE"), btn)) Accept();
                     if (ReplyPrompt.TapButton(new Rect(x + w - 390, y + 200, 300, 64), new GUIContent("SONRA"), btn)) stage = Stage.Idle;
                     break;

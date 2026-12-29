@@ -31,8 +31,10 @@ namespace ViceCity
                 if (c.GetComponent<Collider>() != null) continue;
                 c.SetParent(go.transform, true);
             }
+            SmartBoard.MergeCar(go.transform, v.def.id);
             BodyLean b = v.gameObject.AddComponent<BodyLean>();
             b.v = v; b.lean = go.transform;
+            SmartBoard.Cull(v.gameObject, 150f);
             b.bike = v.def.cls == VehicleClass.Bike && !(own && v.def.id == "atv");
         }
 
@@ -70,9 +72,15 @@ namespace ViceCity
             float targetSag = Mathf.Clamp(-la.y * 0.006f, -0.12f, 0.05f);        // landings and kerbs compress the springs
 
             const float k = 120f, c = 16f;   // spring stiffness / damping (slightly under-damped: one small rebound)
-            rollVel += ((targetRoll - roll) * (bike ? 60f : k) - rollVel * c) * dt; roll += rollVel * dt;
-            pitchVel += ((targetPitch - pitch) * k - pitchVel * c) * dt; pitch += pitchVel * dt;
-            sagVel += ((targetSag - sag) * 180f - sagVel * 18f) * dt; sag += sagVel * dt;
+            // 7.10: in small steps. Below about 12 frames a second one big step made the springs explode: the body flew away and only the wheels were left (smart board)
+            if (float.IsNaN(roll + pitch + sag + rollVel + pitchVel + sagVel) || float.IsInfinity(roll + pitch + sag + rollVel + pitchVel + sagVel) || Mathf.Abs(roll) > 60f || Mathf.Abs(pitch) > 30f || Mathf.Abs(sag) > 0.6f) { roll = pitch = sag = rollVel = pitchVel = sagVel = 0f; accel = Vector3.zero; }
+            float left = Mathf.Min(dt, 0.12f); int steps = Mathf.Clamp(Mathf.CeilToInt(left / 0.02f), 1, 6); float h = left / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                rollVel += ((targetRoll - roll) * (bike ? 60f : k) - rollVel * c) * h; roll += rollVel * h;
+                pitchVel += ((targetPitch - pitch) * k - pitchVel * c) * h; pitch += pitchVel * h;
+                sagVel += ((targetSag - sag) * 180f - sagVel * 18f) * h; sag += sagVel * h;
+            }
             lean.localRotation = Quaternion.Euler(pitch, 0f, roll);
             Vector3 lp = lean.localPosition; lp.y = (bike ? 0.05f : 0.45f) + sag; lean.localPosition = lp;
         }

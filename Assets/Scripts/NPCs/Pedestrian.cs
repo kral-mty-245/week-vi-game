@@ -670,7 +670,7 @@ namespace ViceCity
         /// <summary>Hit by a car / blast: the body goes limp and flies with this velocity; it gets up again if it survives.</summary>
         // ---- 4.3.1 street reactions: hands up at gunpoint, shoved when bumped, angry at the middle finger
         static readonly string[] SurrenderLines = { "Tamam tamam, vurma!", "Sakin ol kardeşim, bir şey yapmıyorum!", "Al ne istiyorsan, yeter ki vurma!", "Ellerim havada, bak!", "Lütfen, çocuklarım var!" };
-        float surrenderTimer, provoke, nextBump, brawlTimer, nextPunch, nextComplain;
+        float surrenderTimer, provoke, nextBump, brawlTimer, nextComplain;
         bool kneel;
         static readonly string[] Complaints = { "Sen ne yapıyon lan?", "Önüne baksana!", "Kardeşim bir sorun mu var?", "Ne bakıyon öyle?", "Ayıp ama!" };
 

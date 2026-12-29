@@ -253,6 +253,10 @@ namespace ViceCity
             }
         }
 
+        /// <summary>7.10, the graphics that tune themselves: 1 = as chosen, less = drawn smaller.</summary>
+        public static float Auto = 1f; static float full = 1f;
+        public static void Tune(float k) { if (Mathf.Approximately(k, Auto) || runtimeAsset == null || Dlss.On) return; Auto = k; runtimeAsset.renderScale = Mathf.Max(0.35f, full * k); }
+
         /// <summary>Applies a tier to the render pipeline, camera, frame rate and world density.</summary>
         public static void Apply(int q)
         {
@@ -283,7 +287,7 @@ namespace ViceCity
                 }
                 if (GraphicsOptions.Has(GraphicsOptions.RenderScale)) scale = GraphicsOptions.RenderScale.Value;
                 if (Comfort.Saver) scale = Mathf.Max(0.35f, Mathf.Min(scale, 0.62f) * HeatGuard.Scale);
-                runtimeAsset.renderScale = scale;
+                full = scale; runtimeAsset.renderScale = scale * Auto;
                 runtimeAsset.shadowDistance = t.shadowDistance;
                 runtimeAsset.shadowCascadeCount = t.cascades;
                 runtimeAsset.mainLightShadowmapResolution = t.shadowRes;
@@ -396,6 +400,111 @@ namespace ViceCity
             return n;
         }
 
+        // ---------------------------------------------------------------- NOMI City: 3000 draw calls a frame became a few hundred
+        class Tile { public Vector3 c; public float half; public bool small; public readonly List<Renderer> near = new List<Renderer>(), far = new List<Renderer>(), both = new List<Renderer>(); public int now = -1; }
+        class Pile { public Material m; public int layer; public Tile tile; public bool far; public readonly List<CombineInstance> l = new List<CombineInstance>(); }
+        static readonly List<Tile> tiles = new List<Tile>(); static int tileAt;
+
+        /// <summary>Houses, street furniture and ground of NOMI City: one mesh per material and square. Every square has a middle picture for close by and a simple one for far away.</summary>
+        public static IEnumerator MergeNomi(Transform city)
+        {
+            tiles.Clear(); if (!On || city == null) yield break; float t0 = Time.realtimeSinceStartup; Dictionary<string, Tile> at7 = new Dictionary<string, Tile>(); Dictionary<string, Pile> piles = new Dictionary<string, Pile>(); int took = 0, left = 0; float turn0 = t0;
+            Transform home = new GameObject("TahtaSehir").transform; home.SetParent(city, false); home.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Dictionary<Mesh, Mesh[]> parts7 = new Dictionary<Mesh, Mesh[]>();   // every material of a house as its own small mesh (joining copies all points of a mesh, also the unused ones)
+            System.Func<Mesh, Mesh[]> split = m =>
+            {
+                Mesh[] o; if (parts7.TryGetValue(m, out o)) return o; o = parts7[m] = new Mesh[m.subMeshCount]; Vector3[] v = m.vertices, n = m.normals; Vector2[][] uv = { m.uv, m.uv2, m.uv3 }; int[] map = new int[v.Length];
+                for (int i = 0; i < o.Length; i++)
+                {
+                    if (m.GetTopology(i) != MeshTopology.Triangles) continue; int[] t = m.GetTriangles(i); if (t.Length == 0) continue; for (int j = 0; j < map.Length; j++) map[j] = -1; List<int> use = new List<int>(); for (int j = 0; j < t.Length; j++) { int q = t[j]; if (map[q] < 0) { map[q] = use.Count; use.Add(q); } t[j] = map[q]; }
+                    Mesh x = new Mesh { indexFormat = use.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; Vector3[] a = new Vector3[use.Count]; for (int j = 0; j < a.Length; j++) a[j] = v[use[j]]; x.vertices = a; a = new Vector3[use.Count]; for (int j = 0; j < a.Length; j++) a[j] = n.Length > 0 ? n[use[j]] : Vector3.up; x.normals = a;
+                    for (int c = 0; c < 3; c++) { Vector2[] b = new Vector2[use.Count]; if (uv[c] != null && uv[c].Length > 0) for (int j = 0; j < b.Length; j++) b[j] = uv[c][use[j]]; if (c == 0) x.uv = b; else if (c == 1) x.uv2 = b; else x.uv3 = b; } x.triangles = t; o[i] = x;
+                }
+                return o;
+            };
+            System.Action<Renderer, Tile, bool> put = (r, tile, far) =>
+            {
+                Mesh m = r.GetComponent<MeshFilter>().sharedMesh; Material[] ms = r.sharedMaterials; Matrix4x4 w = r.transform.localToWorldMatrix; Mesh[] cut = split(m);
+                for (int i = 0; i < m.subMeshCount && i < ms.Length; i++)
+                {
+                    if (ms[i] == null || cut[i] == null) continue; string key = tile.GetHashCode() + "|" + ms[i].GetEntityId() + "|" + r.gameObject.layer + (far ? "f" : "n"); Pile p; if (!piles.TryGetValue(key, out p)) piles[key] = p = new Pile { m = ms[i], layer = r.gameObject.layer, tile = tile, far = far };
+                    p.l.Add(new CombineInstance { mesh = cut[i], transform = w });
+                }
+            };
+            System.Func<Renderer, bool> fit = r => { MeshFilter f = r != null ? r.GetComponent<MeshFilter>() : null; return f != null && f.sharedMesh != null && f.sharedMesh.isReadable && r.enabled && r is MeshRenderer; };
+            System.Func<Bounds, Tile> tileOf = b => { bool small = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) < 9f; float cell = small ? 80f : 120f; int x = Mathf.FloorToInt(b.center.x / cell), z = Mathf.FloorToInt(b.center.z / cell); string key = (small ? "s" : "b") + x + "," + z; Tile t; if (!at7.TryGetValue(key, out t)) { at7[key] = t = new Tile { c = new Vector3((x + 0.5f) * cell, 0f, (z + 0.5f) * cell), half = cell * 0.5f, small = small }; tiles.Add(t); } return t; };
+            foreach (string part in new[] { "Binalar", "Sokak", "Zemin" })
+            {
+                Transform g = city.Find(part); if (g == null) continue; List<Transform> kids = new List<Transform>(); foreach (Transform t in g) kids.Add(t);
+                foreach (Transform t in kids)
+                {
+                    if (Time.realtimeSinceStartup - turn0 > 0.25f) { yield return null; turn0 = Time.realtimeSinceStartup; } if (t == null || !t.gameObject.activeSelf || t.GetComponentInChildren<MonoBehaviour>(true) != null || t.GetComponentInChildren<Animator>(true) != null || t.GetComponentInChildren<Rigidbody>(true) != null) { left++; continue; }
+                    HashSet<Renderer> done = new HashSet<Renderer>();
+                    foreach (LODGroup x in t.GetComponentsInChildren<LODGroup>())
+                    {
+                        LOD[] l = x.GetLODs(); bool ok = l.Length > 0; foreach (LOD q in l) foreach (Renderer r in q.renderers) if (!fit(r)) ok = false; foreach (LOD q in l) foreach (Renderer r in q.renderers) if (r != null) done.Add(r); if (!ok) { left++; continue; }
+                        LOD low = l[l.Length - 1], mid = l[Mathf.Min(1, l.Length - 1)]; if (low.renderers.Length == 0) { left++; continue; } Tile tile = tileOf(low.renderers[0].bounds); took++; Renderer[] finest = l[0].renderers;
+                        if (tile.small) { foreach (Renderer r in mid.renderers) put(r, tile, false); foreach (LOD q in l) foreach (Renderer r in q.renderers) r.enabled = false; Object.Destroy(x); }
+                        else
+                        {
+                            // a house: joined and simple from far away, itself (middle picture) when the player stands next to it
+                            foreach (Renderer r in low.renderers) put(r, tile, true); foreach (LOD q in l) foreach (Renderer r in q.renderers) { r.enabled = false; if (l.Length < 3 || q.renderers != finest) tile.near.Add(r); }
+                            if (l.Length > 2) { LOD[] rest = new LOD[l.Length - 1]; for (int i = 1; i < l.Length; i++) rest[i - 1] = l[i]; rest[0].screenRelativeTransitionHeight *= 0.3f; x.SetLODs(rest); }
+                        }
+                        if (l.Length > 2) foreach (Renderer r in finest) { MeshFilter f = r.GetComponent<MeshFilter>(); Object.Destroy(r); Object.Destroy(f); }   // the finest pictures are never shown here: give their memory back
+                    }
+                    foreach (MeshRenderer r in t.GetComponentsInChildren<MeshRenderer>()) { if (done.Contains(r)) continue; if (!fit(r)) { left++; continue; } Tile tile = tileOf(r.bounds); put(r, tile, false); r.enabled = false; took++; }
+                }
+            }
+            long verts = 0, vFar = 0, vSmall = 0; float turn = Time.realtimeSinceStartup;
+            foreach (Pile p in piles.Values)
+            {
+                if (Time.realtimeSinceStartup - turn > 0.25f) { yield return null; turn = Time.realtimeSinceStartup; } Mesh m = new Mesh { name = p.far ? "TahtaUzak" : p.tile.small ? "TahtaKucuk" : "TahtaZemin", indexFormat = IndexFormat.UInt32 }; m.CombineMeshes(p.l.ToArray(), true, true); verts += m.vertexCount; m.UploadMeshData(true);
+                GameObject g = new GameObject("Kare"); g.layer = p.layer; g.transform.SetParent(home, false); g.AddComponent<MeshFilter>().sharedMesh = m; MeshRenderer r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = p.m; Plain(r); r.enabled = false; (p.far ? p.tile.far : p.tile.both).Add(r); if (p.far) vFar += m.vertexCount; else if (p.tile.small) vSmall += m.vertexCount;
+            }
+            foreach (Mesh[] o in parts7.Values) foreach (Mesh x in o) if (x != null) Object.Destroy(x); parts7.Clear(); all = false;
+            yield return null; yield return Resources.UnloadUnusedAssets(); Debug.Log("[Tahta] NOMI birlesti: " + took + " parca -> " + piles.Count + " (" + tiles.Count + " kare), kalan " + left + ", " + verts / 1000 + "K nokta (uzak " + vFar / 1000 + "K, kucuk " + vSmall / 1000 + "K), " + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s");
+        }
+        static void ShowTile(Tile t, int s) { if (t.now == s) return; t.now = s; foreach (Renderer r in t.both) if (r != null) r.enabled = s > 0; foreach (Renderer r in t.near) if (r != null) r.enabled = s == 1; foreach (Renderer r in t.far) if (r != null) r.enabled = s == 2; }
+        static void Tiles(Vector3 eye, float far, int n)
+        {
+            for (; n > 0; n--)
+            {
+                tileAt = tileAt + 1 < tiles.Count ? tileAt + 1 : 0; Tile t = tiles[tileAt]; float dx = Mathf.Max(0f, Mathf.Abs(eye.x - t.c.x) - t.half), dz = Mathf.Max(0f, Mathf.Abs(eye.z - t.c.z) - t.half), d = Mathf.Sqrt(dx * dx + dz * dz + Mathf.Max(0f, eye.y - 40f) * Mathf.Max(0f, eye.y - 40f));
+                if (t.small) ShowTile(t, d < Mathf.Min(85f, far * 0.24f) ? 1 : 0); else ShowTile(t, d > far ? 0 : d < (t.now == 1 ? 30f : 22f) ? 1 : 2);
+            }
+        }
+
+        // ---------------------------------------------------------------- people, cars and rooms far away are not drawn (the engine's own test, no script)
+        public static void Cull(GameObject g, float reach)
+        {
+            if (!On || g == null || g.GetComponentInChildren<LODGroup>(true) != null) return; Renderer[] rs = g.GetComponentsInChildren<Renderer>(true); if (rs.Length == 0) return;
+            LODGroup l = g.AddComponent<LODGroup>(); l.SetLODs(new[] { new LOD(0.5f, rs) }); l.RecalculateBounds(); float size = l.size * Mathf.Max(g.transform.lossyScale.x, g.transform.lossyScale.y); l.SetLODs(new[] { new LOD(Mathf.Clamp(size * 0.3f / (2f * reach * 0.577f), 0.0005f, 0.9f), rs) });
+        }
+
+        // ---------------------------------------------------------------- box cars: one mesh per paint instead of about 25 boxes
+        static readonly Dictionary<string, Mesh> carMesh = new Dictionary<string, Mesh>();
+        public static void MergeCar(Transform lean, string id)
+        {
+            if (!On || lean == null) return; Dictionary<Material, List<MeshFilter>> by = new Dictionary<Material, List<MeshFilter>>();
+            foreach (MeshRenderer r in lean.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                MeshFilter f = r.GetComponent<MeshFilter>(); if (!r.enabled || r.name.StartsWith("Siren") || r.transform.parent != lean || r.transform.childCount > 0 || r.sharedMaterials.Length != 1 || r.sharedMaterial == null || f == null || f.sharedMesh == null || !f.sharedMesh.isReadable || f.sharedMesh.subMeshCount != 1 || r.GetComponent<MonoBehaviour>() != null || r.GetComponent<Collider>() != null) continue;
+                List<MeshFilter> l; if (!by.TryGetValue(r.sharedMaterial, out l)) by[r.sharedMaterial] = l = new List<MeshFilter>(); l.Add(f);
+            }
+            foreach (KeyValuePair<Material, List<MeshFilter>> k in by)
+            {
+                if (k.Value.Count < 2) continue; string key = id + "|" + k.Value.Count; foreach (MeshFilter f in k.Value) key += "|" + f.name; Mesh m;
+                if (!carMesh.TryGetValue(key, out m) || m == null)
+                {
+                    CombineInstance[] c = new CombineInstance[k.Value.Count]; for (int i = 0; i < c.Length; i++) { Transform t = k.Value[i].transform; c[i] = new CombineInstance { mesh = k.Value[i].sharedMesh, transform = Matrix4x4.TRS(t.localPosition, t.localRotation, t.localScale) }; }
+                    m = new Mesh { name = "BoardCar" }; m.CombineMeshes(c, true, true); m.UploadMeshData(false); carMesh[key] = m;
+                }
+                string n = k.Value[0].name; foreach (MeshFilter f in k.Value) if (f.name == "Body" || f.name == "Hull" || f.name == "Frame") n = f.name;   // repainting looks the parts up by name
+                GameObject g = new GameObject(n); g.layer = k.Value[0].gameObject.layer; g.transform.SetParent(lean, false); g.AddComponent<MeshFilter>().sharedMesh = m; MeshRenderer q = g.AddComponent<MeshRenderer>(); q.sharedMaterial = k.Key; Plain(q); foreach (MeshFilter f in k.Value) Object.DestroyImmediate(f.gameObject);
+            }
+        }
+
         // ---------------------------------------------------------------- the merged city
         class Chunk { public Renderer r; public Vector3 c; public float reach, size; }
         static readonly List<Chunk> chunks = new List<Chunk>(); static int at; static bool all = true;
@@ -449,10 +558,10 @@ namespace ViceCity
         /// <summary>size 0 small things, 1 middle, 2 houses and ground: how far away a piece is still drawn.</summary>
         static void Track(Renderer r, float size) { chunks.Add(new Chunk { r = r, c = r.bounds.center, reach = new Vector2(r.bounds.extents.x, r.bounds.extents.z).magnitude, size = size }); }
         /// <summary>The map picture needs the whole city.</summary>
-        public static void ShowAll(bool v) { all = v; if (v) foreach (Chunk c in chunks) if (c.r != null) c.r.enabled = true; }
+        public static void ShowAll(bool v) { all = v; if (v) foreach (Tile t in tiles) ShowTile(t, t.small ? 0 : 2); if (v) foreach (Chunk c in chunks) if (c.r != null) c.r.enabled = true; }
 
         // ---------------------------------------------------------------- measuring and adjusting
-        float sum, slow, calm, saveAt, hold; int frames, steps; int[] tried = new int[tables.Length]; Camera cam;
+        float sum, slow, calm, saveAt, hold, roomAt = 3f; Transform rooms; int frames, steps; int[] tried = new int[tables.Length]; Camera cam;
         public static void Begin(GameObject host)
         {
             if (!On || I != null) return; I = host.AddComponent<SmartBoard>(); Time.maximumDeltaTime = 0.1f; Physics.defaultSolverIterations = 4; QualitySettings.skinWeights = SkinWeights.TwoBones; QualitySettings.realtimeReflectionProbes = false; QualitySettings.softParticles = false; QualitySettings.billboardsFaceCameraPosition = false;
@@ -469,6 +578,8 @@ namespace ViceCity
         {
             if (burn > 0f) { float e = Time.realtimeSinceStartup + burn * (0.25f + 0.75f * (tables.Length - Level) / tables.Length) / 1000f; while (Time.realtimeSinceStartup < e) { } }   // QA: a slow machine
             if (cam == null) cam = Camera.main; if (cam == null) return; Vector3 eye = cam.transform.position; float far = Now.far;
+            if (!all && tiles.Count > 0 && NomiCity.On) Tiles(eye, far, tiles.Count / 10 + 1);
+            if ((roomAt -= Time.unscaledDeltaTime) < 0f) { roomAt = 2f; if (rooms == null) { GameObject o = GameObject.Find("Interiors"); rooms = o != null ? o.transform : null; } if (rooms != null) foreach (Transform t in rooms) if (t.name.StartsWith("WalkIn_") && t.gameObject.activeInHierarchy) Cull(t.gameObject, 60f); }
             if (!all && chunks.Count > 0) for (int i = chunks.Count / 12 + 1; i > 0; i--)
             {
                 at = at + 1 < chunks.Count ? at + 1 : 0; Chunk c = chunks[at]; if (c.r == null) continue; float dx = c.c.x - eye.x, dz = c.c.z - eye.z, reach = (c.size < 0.5f ? Mathf.Min(75f, far * 0.2f) : c.size < 1.5f ? far * 0.5f : far) + c.reach; bool v = dx * dx + dz * dz < reach * reach; if (c.r.enabled != v) c.r.enabled = v;

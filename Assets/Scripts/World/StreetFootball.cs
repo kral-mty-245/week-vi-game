@@ -16,13 +16,13 @@ namespace ViceCity
         public static StreetFootball I;
         const float A = 10.1f, B = 5.5f, GoalW = 1.6f, GoalH = 2.05f, R = 0.13f;
 
-        class Kid { public CharacterRig rig; public CubeAnimator anim; public BodyPose pose; public Vector2 p, v, want; public int team; public bool keeper; public string name; public float think, dive; public Transform t { get { return rig.transform; } } }
+        class Kid { public CharacterRig rig; public CubeAnimator anim; public BodyPose pose; public Vector2 p, v, want; public int team; public bool keeper; public string name; public float think; public Transform t { get { return rig.transform; } } }
         readonly List<Kid> kids = new List<Kid>();
         static readonly string[] Names = { "Yusuf", "Emir", "Kaan", "Mert", "Deniz", "Arda" };
 
         Transform root, ball, goalNet; Vector3 c, u, v; bool built, joined, show; int score, against, games;
         Vector2 bp, bv; float bh, bhv; Kid owner; float holdUntil, nextPass; bool mine, passing; float outAt;
-        GameObject button; float slowLeft; string banner; float bannerUntil; GUIStyle big; bool wasFirst;
+        GameObject button; string banner; float bannerUntil; bool wasFirst;
         public bool Joined { get { return joined; } }
 
         void Awake() { I = this; }

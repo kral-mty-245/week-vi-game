@@ -74,6 +74,11 @@ namespace ViceCity
         public static readonly Opt Fuel = K("yakit", "Benzin", "AÇIK iken benzin azalır ve biter: benzinliklerde dur, depoyu doldur.", "KAPALI", "AÇIK");
         public static readonly Opt Quick = K("hizli", "Hızlı başlat", "Açılış videosu oynamaz, menü hemen gelir.", "KAPALI", "AÇIK");
 
+        public static readonly Opt Hard = K("zorluk", "Zorluk", "KOLAY: yarı hasar alırsın. ZOR: çok daha fazla hasar alırsın.", "NORMAL", "KOLAY", "ZOR");
+        public static readonly Opt ShakeAmount = K("sallanti", "Ekran sallantısı", "Patlama ve çarpmalarda ekranın sallanması. Miden bulanıyorsa kapat.", "NORMAL", "AZ", "KAPALI");
+        public static readonly Opt Buzz = K("titresim", "Telefon titreşimi", "Hasar alınca, çarpınca ve patlamada telefon titrer.", "AÇIK", "KAPALI");
+        public static readonly Opt SelfTune = K("otoayar", "Kendini ayarlayan grafik", "Oyun takılırsa görüntü biraz hafifler, rahatlayınca geri netleşir. DLSS açıkken çalışmaz.", "KAPALI", "AÇIK");
+
         public static void ResetAll() { foreach (Opt o in All) if (!o.kept) PlayerPrefs.DeleteKey("gfx." + o.key); PlayerPrefs.Save(); }
         public static bool Has(Opt o) { return o.Index != 0; }
         public static int Int(Opt o) { return Mathf.RoundToInt(o.values[o.Index]); }
@@ -195,7 +200,7 @@ namespace ViceCity
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() { GameObject go = new GameObject("FpsOverlay"); DontDestroyOnLoad(go); go.AddComponent<FpsOverlay>(); }
-        float fps, t; GUIStyle style;
+        float fps; GUIStyle style;
         System.Collections.IEnumerator Start()
         {
             // QA: -vcGfx opens the graphics menu after the game started
@@ -253,7 +258,8 @@ namespace ViceCity
             {
                 RectTransform r = Row(96); UIFactory.Panel(r, "Bg", new Color(0.3f, 0.8f, 1f, Calm.On ? 0.16f : 0.07f), 12);
                 Text l = UIFactory.Label(r, "L", "<b>Şiddetsiz mod</b>\n<size=15><color=#96A3BA>Yumruk, tekme, silah, silah dükkânı ve soygun yok. Kimse zarar görmez. Hikâyede açılamaz.</color></size>", 21, UITheme.White, TextAnchor.MiddleLeft); l.supportRichText = true; l.rectTransform.offsetMin = new Vector2(20, 0); l.rectTransform.offsetMax = new Vector2(-210, 0);
-                Btn(r, 0, Calm.On ? "AÇIK" : "KAPALI", Calm.On ? UITheme.Good : UITheme.Muted, () => { string no = Calm.Set(!Calm.On); said = no != null ? "<color=#FF4A5C>" + no + "</color>" : "Şiddetsiz mod " + (Calm.On ? "açıldı." : "kapatıldı."); Fill(); });
+                Btn(r, 0, Calm.On ? "AÇIK" : "KAPALI", Calm.On ? UITheme.Good : UITheme.Muted, () => Calm.Toggle(no => { said = no != null ? "<color=#FF4A5C>" + no + "</color>" : "Şiddetsiz mod " + (Calm.On ? "açıldı." : "kapatıldı."); Fill(); }));
+                Btn(r, 1, Calm.HasLock ? "KİLİTLİ" : "KİLİT KUR", Calm.HasLock ? UITheme.Amber : UITheme.Violet, () => Calm.Lock(no => { said = no != null ? "<color=#FF4A5C>" + no + "</color>" : Calm.HasLock ? "Ebeveyn kilidi kuruldu." : "Ebeveyn kilidi kaldırıldı."; Fill(); }));
             }
             if (Mods.All.Count == 0) { RectTransform e = Row(120); UIFactory.Label(e, "E", "Klasörde henüz mod yok.\nMOD BİLGİSİ ekranının fotoğrafını çekip bir yapay zekâya ver, sana mod yapsın.", 22, UITheme.White, TextAnchor.MiddleCenter); }
             foreach (ModInfo m0 in Mods.All)

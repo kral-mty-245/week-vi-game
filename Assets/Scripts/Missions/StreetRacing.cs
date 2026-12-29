@@ -48,12 +48,10 @@ namespace ViceCity
         private int playerIndex;
         private int playerPlace = 1;
         private float resultTimer;
-        private bool resultWin;
 
         private readonly List<Racer> rivals = new List<Racer>();
         private readonly List<GameObject> startMarkers = new List<GameObject>();
         private GameObject checkpointRoot;
-        private GameObject startLine;
 
         private Transform canvas;
         private GameObject hudRoot;

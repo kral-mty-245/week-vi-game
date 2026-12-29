@@ -277,6 +277,9 @@ namespace ViceCity
             if (wings != null) FlapWings(dt, 0f);
         }
 
+        /// <summary>7.10: moved by the player, only the legs and the tail are done here.</summary>
+        public void Puppet(float dt, bool moving, bool fast) { Animate(dt, moving, fast); }
+
         void FlapWings(float dt, float amp)
         {
             if (wings == null) return;
@@ -459,6 +462,13 @@ namespace ViceCity
                 MeshFactory.Box(w, "Tip", new Vector3(side * 0.65f, 0, -0.04f), new Vector3(0.22f, 0.02f, 0.2f), grey, false, false);
                 wings[i] = w;
             }
+        }
+
+        /// <summary>7.10: the player is the gull; folded on the ground, beating when it climbs, gliding else.</summary>
+        public void Puppet(float dt, float climb, bool inAir)
+        {
+            flapPhase += dt * (climb > 1f ? 15f : 7f); float a = !inAir ? 62f : climb > 1f ? Mathf.Sin(flapPhase) * 38f : Mathf.Sin(flapPhase * 0.5f) * 7f;
+            wings[0].localRotation = Quaternion.Euler(0, 0, inAir ? -a : a); wings[1].localRotation = Quaternion.Euler(0, 0, inAir ? a : -a);
         }
 
         public void Recenter(Vector3 around, System.Random rng)

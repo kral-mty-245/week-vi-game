@@ -667,7 +667,6 @@ namespace ViceCity
             return b + Mathf.RoundToInt(Mathf.Max(0, CpuTemp() - 50) * 25 + Mathf.Sin(Time.unscaledTime * 3f) * 30);
         }
 
-        RectTransform biosBody;
         Text biosHelp;
 
         void ShowBios()

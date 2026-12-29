@@ -9,7 +9,6 @@ namespace ViceCity
         private CanvasGroup group;
         private Image backdrop;
         private Image bottomGradient;
-        private Image fill;
         private Image spinner;
         private RawImage art;
         private Text title;

@@ -579,7 +579,7 @@ namespace ViceCity
         {
             Fresh("wait", null); Backdrop(Acc, new Color(0.25f, 0.1f, 0.4f)); Txt(page, "WeeK Play 5", 0, 390, 1920, 120, 92, Color.white, TextAnchor.MiddleCenter); Txt(page, "Kanepeye otur ve oynamaya başla", 0, 520, 1920, 60, 34, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, false); Tune("menu", 21, 78, false);
         }
-        Image back1, back2;
+        Image back1;
         void Backdrop(Color a, Color b)
         {
             Image g = UIFactory.Img(page, "Back", UIFactory.Gradient(Color.Lerp(a, Ink, 0.55f), Color.Lerp(b, Ink, 0.75f)), Color.white); g.transform.SetAsFirstSibling(); back1 = g;
@@ -818,9 +818,9 @@ namespace ViceCity
     {
         class Pl { public Transform t; public Vector3 p, half, axis, at, last; public int kind; public float amp, ph, fall; public Transform flag; }
         class Foe { public Transform t; public Pl on; public float a; public bool dead; }
-        class Pick { public Transform t; public Vector3 p; public bool star, gone; }
-        class Other { public CharacterRig r; public Vector3 p, v; public float yaw, sp, fin = -1f; public bool ground; public Text tag; }
-        readonly List<Pl> pls = new List<Pl>(); readonly List<Foe> foes = new List<Foe>(); readonly List<Pick> picks = new List<Pick>(); Other[] others; CharacterRig man; Vector3 p, v, save; float yaw, pitch = 18f, time, coyote, buffer, hurt, done = -1f, sendT, endT; int jumps, coins, stars, deaths, level, flags; bool ground; Pl stand; Text tHud, tMid; float midT; float camD = 6f;
+        class Pick { public Transform t; public bool star, gone; }
+        class Other { public CharacterRig r; public Vector3 p; public float yaw, sp, fin = -1f; public bool ground; public Text tag; }
+        readonly List<Pl> pls = new List<Pl>(); readonly List<Foe> foes = new List<Foe>(); readonly List<Pick> picks = new List<Pick>(); Other[] others; CharacterRig man; Vector3 p, v, save; float yaw, pitch = 18f, time, coyote, buffer, hurt, done = -1f, sendT, endT; int jumps, coins, stars, deaths, level; bool ground; Pl stand; Text tHud, tMid; float midT; float camD = 6f;
         static readonly string[] Themes = { "Çimen Adaları", "Gün Batımı", "Şeker Diyarı", "Buz Tepeleri", "Gece Yıldızları" };
         public override string[] OnlineModes { get { return new[] { "Kısa parkur", "Uzun parkur", "Zor parkur" }; } }
 
@@ -918,11 +918,11 @@ namespace ViceCity
     // ---------------------------------------------------------------------------------- TURBO LİGA
     public class WpRace : WpGame
     {
-        class Kart { public Transform t; public string name; public int car, idx, lap, place = 1, pid = -1; public float yaw, vyaw, v, steer, boost, drift, nitro = 1f, fin = -1f, line, skill, top, acc, grip, lat, roll, stuck, netT; public Vector3 p, np; public bool mine, human, sliding, boosting; public Text tag; public ParticleSystem smoke; public float prog { get { return lap * 10000f + idx; } } }
+        class Kart { public Transform t; public string name; public int car, idx, lap, place = 1, pid = -1; public float yaw, vyaw, v, steer, boost, drift, nitro = 1f, fin = -1f, line, skill, top, acc, grip, lat, roll, stuck; public Vector3 p, np; public bool mine, human, sliding, boosting; public Text tag; public float prog { get { return lap * 10000f + idx; } } }
         static readonly string[] CarId = { "sedan", "coupe", "taxi", "suv", "pickup", "luxury", "sport", "motorcycle" }, CarName = { "Klasik", "Kuzgun", "Sarı Hız", "Dağcı", "Boğa", "Asil", "Şimşek", "Rüzgâr" };
         static readonly int[] CarPrice = { 0, 800, 1200, 1600, 2000, 3500, 6000, 9000 }; static readonly float[] Top = { 47f, 50f, 49f, 48f, 50f, 53f, 57f, 59f }, Acc = { 17f, 18f, 19f, 18f, 21f, 19f, 21f, 25f }, Grip = { 1f, 1.05f, 1.1f, 1.15f, 1.0f, 1.08f, 1.12f, 1.02f };
         static readonly string[] Track = { "SAHİL YOLU", "ÇÖL FIRTINASI", "KAR ZİRVESİ", "NEON ŞEHİR", "ORMAN YOLU", "ATEŞ DAĞI", "LİMAN", "GÖKKUŞAĞI" };
-        readonly List<Kart> karts = new List<Kart>(); Kart my; Vector3[] pt, tg; float[] wd; int N; const float Half = 9f; int track, laps = 3, cupAt = -1; float clock, countT, sendT, endT; int lastBeep; bool racing; Text tPos, tLap, tSpd, tMid, tTime; Image nBar; RectTransform map; Image[] dots; float midT; readonly List<int> pads = new List<int>(); int[] cup = new int[8]; string[] cupName = new string[8]; float camYaw; Vector2 mapMin; float mapK;
+        readonly List<Kart> karts = new List<Kart>(); Kart my; Vector3[] pt, tg; int N; const float Half = 9f; int track, laps = 3, cupAt = -1; float clock, countT, sendT, endT; int lastBeep; bool racing; Text tPos, tLap, tSpd, tMid, tTime; Image nBar; RectTransform map; Image[] dots; float midT; readonly List<int> pads = new List<int>(); int[] cup = new int[8]; string[] cupName = new string[8]; float camYaw; Vector2 mapMin; float mapK;
         public override string[] OnlineModes { get { return new[] { "Rastgele pist", "Sahil Yolu", "Çöl Fırtınası", "Kar Zirvesi", "Neon Şehir", "Orman Yolu", "Ateş Dağı", "Liman", "Gökkuşağı" }; } }
         int Car { get { return (int)Get("car"); } } bool Has(int c) { return CarPrice[c] == 0 || Get("c" + c) > 0f; }
 
@@ -1057,7 +1057,7 @@ namespace ViceCity
     public class WpFoot : WpGame
     {
         class Pl { public CharacterRig r; public Vector3 p, v, np; public float yaw, wait, dive, stam = 1f; public int team, num, ctl = -1; public Vector2 home; public bool gk; public Transform ring; public Text tag; }
-        class In { public Vector2 mv; public bool run, shotHeld; public float charge; public bool pass, shot, tackle, sw; public float power; }
+        class In { public Vector2 mv; public bool run; public float charge; public bool pass, shot, tackle, sw; public float power; }
         static readonly string[] Teams = { "İSTANBUL", "ANKARA", "İZMİR", "TRABZON", "ADANA", "BURSA", "ANTALYA", "SAMSUN", "KONYA", "ESKİŞEHİR", "GAZİANTEP", "SİVAS" };
         static readonly Color[] Kit = { new Color(0.9f, 0.75f, 0.1f), new Color(0.15f, 0.25f, 0.7f), new Color(0.95f, 0.95f, 0.95f), new Color(0.45f, 0.1f, 0.25f), new Color(0.2f, 0.6f, 0.85f), new Color(0.1f, 0.55f, 0.3f), new Color(0.85f, 0.15f, 0.15f), new Color(0.6f, 0.1f, 0.1f), new Color(0.05f, 0.45f, 0.2f), new Color(0.1f, 0.1f, 0.12f), new Color(0.75f, 0.1f, 0.35f), new Color(0.8f, 0.3f, 0.1f) };
         const float HX = 27f, HZ = 16f, GZ = 3f, GH = 2.4f; readonly List<Pl> pl = new List<Pl>(); readonly In[] ins = new In[10]; Vector3 b, bv, nb; Transform ball; Pl own; int lastTeam; float kickT, clock, sendT, ko, cel, stealT, half = 100f; int ga, gb, teamA, teamB = 1, diff = 1, per; bool over; Text tSc, tCl, tMid; Image pow; float midT; int[] goalsBy = new int[10]; int cupRound = -1; List<int> cup; int[] lig; int ligWeek = -1; float gkHold; Vector3 camP;
@@ -1201,7 +1201,7 @@ namespace ViceCity
         class Who { public string name; public CharacterStyle st; public float pow, spd, hp; public int sp; public Color c; }
         class Fi { public Who w; public CharacterRig r; public float x, y, vx, vy, hp, show, meter, t, stun, down, comboT, inv, nx; public int face = 1, atk = -1, combo, wins, anim, cnt, seen, hits; public bool hit, block, ai; }
         class In { public float mx; public bool block, jump, p, k, h, s; }
-        class Shot { public Transform t; public int by; public float x, y, v, life; public Color c; }
+        class Shot { public Transform t; public int by; public float x, y, v, life; }
         struct At { public string clip; public float rate, a, b, end, dmg, reach, kb; public int kind; public At(string c, float r, float a0, float b0, float e, float d, float re, float k, int kd) { clip = c; rate = r; a = a0; b = b0; end = e; dmg = d; reach = re; kb = k; kind = kd; } }
         // kind: 0 normal, 1 launches, 2 knocks down
         static readonly At[] Ats = { new At("punch_jab", 1.7f, 0.08f, 0.16f, 0.27f, 5f, 1.35f, 2f, 0), new At("punch_cross", 1.7f, 0.09f, 0.18f, 0.3f, 6f, 1.45f, 2.4f, 0), new At("punch_hook", 1.6f, 0.11f, 0.2f, 0.36f, 7f, 1.45f, 3f, 0), new At("uppercut", 1.5f, 0.12f, 0.24f, 0.46f, 10f, 1.4f, 4f, 1), new At("kick_front", 1.5f, 0.16f, 0.28f, 0.48f, 9f, 1.75f, 5f, 0), new At("roundhouse", 1.45f, 0.28f, 0.42f, 0.74f, 16f, 1.8f, 7f, 2), new At("knee_strike", 1.5f, 0.12f, 0.24f, 0.4f, 9f, 1.2f, 4f, 0), new At("push", 1.2f, 0.2f, 0.3f, 0.6f, 0f, 0f, 0f, 0), new At("shove_back", 1.3f, 0.06f, 0.5f, 0.75f, 20f, 1.6f, 9f, 2), new At("uppercut", 0.9f, 0.1f, 0.45f, 0.9f, 22f, 1.7f, 6f, 1), new At("angry_shout", 1.6f, 0.4f, 0.55f, 0.95f, 24f, 3.4f, 8f, 2) };

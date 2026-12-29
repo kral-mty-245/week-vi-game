@@ -227,11 +227,12 @@ namespace ViceCity
         }
 
         // ------------------------------------------------------------------ footprints
-        const int Max = 260; Mesh prints; Vector3[] pv; Color[] pc; int pAt; float fade; class Walk { public Vector3 last; public int side; public float seen; }
-        readonly Dictionary<int, Walk> walks = new Dictionary<int, Walk>(); float walkCheck; bool dirty;
+        const int Max = 260; Mesh prints; Vector3[] pv; int pAt; class Walk { public Vector3 last; public int side; }
+        readonly Dictionary<int, Walk> walks = new Dictionary<int, Walk>(); float walkCheck, keep; bool dirty;
         void Prints(Vector3 pos, bool foot)
         {
-            if (snow < 0.4f) { if (prints != null && dirty) { for (int i = 0; i < pv.Length; i++) pv[i] = Vector3.zero; prints.vertices = pv; dirty = false; } return; }
+            if (snow < 0.4f && StreetPlus.Soft) { if (foot && G.Player.isActiveAndEnabled) Step(0, pos); return; }   // sand, wet shoes: only the player
+            if (snow < 0.4f) { if (Time.time < keep) return; if (prints != null && dirty) { for (int i = 0; i < pv.Length; i++) pv[i] = Vector3.zero; prints.vertices = pv; dirty = false; } return; }
             if (foot && G.Player.isActiveAndEnabled) Step(0, pos); walkCheck -= Time.deltaTime; if (walkCheck > 0f) return; walkCheck = 0.12f; int n = Physics.OverlapSphereNonAlloc(pos, 18f, near, 1 << Pedestrian.PedestrianLayer, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++) { Pedestrian q = near[i].GetComponentInParent<Pedestrian>(); if (q != null) Step(q.gameObject.GetHashCode(), q.transform.position); } if (walks.Count > 90) walks.Clear();
         }
@@ -239,7 +240,7 @@ namespace ViceCity
         void Step(int id, Vector3 p)
         {
             Walk w; if (!walks.TryGetValue(id, out w)) { walks[id] = new Walk { last = p }; return; } Vector3 d = p - w.last; d.y = 0f; float l = d.magnitude; if (l < 0.62f) return; if (l > 4f) { w.last = p; return; } RaycastHit h; w.last = p; w.side = 1 - w.side; if (!Physics.Raycast(p + Vector3.up * 0.6f, Vector3.down, out h, 1.6f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore) || h.normal.y < 0.8f || h.rigidbody != null || h.collider.GetComponentInParent<Vehicle>() != null) return;
-            d /= l; Vector3 s = Vector3.Cross(h.normal, d); d = Vector3.Cross(s, h.normal); Vector3 c = h.point + h.normal * 0.018f + s * (w.side == 0 ? -0.10f : 0.10f); if (prints == null) MakePrints(); int k = pAt * 4; pAt = (pAt + 1) % Max; pv[k] = c - s * 0.075f - d * 0.17f; pv[k + 1] = c + s * 0.075f - d * 0.17f; pv[k + 2] = c + s * 0.075f + d * 0.17f; pv[k + 3] = c - s * 0.075f + d * 0.17f; prints.vertices = pv; prints.bounds = new Bounds(p, Vector3.one * 400f); dirty = true;
+            d /= l; Vector3 s = Vector3.Cross(h.normal, d); d = Vector3.Cross(s, h.normal); Vector3 c = h.point + h.normal * 0.018f + s * (w.side == 0 ? -0.10f : 0.10f); if (prints == null) MakePrints(); int k = pAt * 4; pAt = (pAt + 1) % Max; pv[k] = c - s * 0.075f - d * 0.17f; pv[k + 1] = c + s * 0.075f - d * 0.17f; pv[k + 2] = c + s * 0.075f + d * 0.17f; pv[k + 3] = c - s * 0.075f + d * 0.17f; prints.vertices = pv; prints.bounds = new Bounds(p, Vector3.one * 400f); dirty = true; keep = Time.time + 25f;
         }
         void MakePrints()
         {

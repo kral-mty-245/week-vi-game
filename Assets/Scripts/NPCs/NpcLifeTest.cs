@@ -13,12 +13,12 @@ namespace ViceCity
     public class NpcLifeTest : MonoBehaviour
     {
         string dir;
-        bool camOn; Vector3 camPos; Transform camT; Vector3 camLook;
+        bool camOn; Vector3 camPos; Transform camT;
 
         void LateUpdate()
         {
             if (!camOn || Camera.main == null) return;
-            Vector3 look = camT != null ? camT.position + Vector3.up * 1.1f : camLook;
+            Vector3 look = camT != null ? camT.position + Vector3.up * 1.1f : Vector3.zero;
             Camera.main.transform.position = camPos;
             Camera.main.transform.LookAt(look);
         }
@@ -509,7 +509,7 @@ namespace ViceCity
                     case "araba": car = VehicleFactory.Spawn(q[1], me + fo * 4f + Vector3.up * 0.3f, pl.transform.eulerAngles.y + (q.Length > 2 ? N(q[2]) : 90f), false, false); yield return new WaitForSecondsRealtime(0.8f); break;
                     case "bin": pl.EnterVehicle(car); yield return new WaitForSecondsRealtime(0.6f); Debug.Log("[Senaryo] bin " + (car == null ? "araba yok" : car.name + " canli=" + car.IsAlive + " yer=" + (car.transform.position - me)) + " icinde=" + (pl.CurrentVehicle != null)); break;
                     case "imzala": Justice.I.QaSign(); break;
-                    case "uzak": { string t = ""; foreach (RemotePlayer rp in NetSession.I.Remotes) if (rp != null) t += " " + rp.transform.position.ToString("0"); int cp = 0, pp = 0; float near = 9999f; foreach (PedProxy x in FindObjectsByType<PedProxy>(FindObjectsSortMode.None)) { pp++; near = Mathf.Min(near, Vector3.Distance(x.transform.position, GameManager.I.Player.transform.position)); } foreach (CarProxy x in FindObjectsByType<CarProxy>(FindObjectsSortMode.None)) cp++; Debug.Log("[Senaryo] uzak ben " + GameManager.I.Player.transform.position.ToString("0") + " nomi " + NomiCity.On + " arkadas" + t + " insan " + pp + " en yakin " + near.ToString("0") + " araba " + cp + " bizim araclar " + (TrafficSystem.I != null ? TrafficSystem.I.traffic.Count : 0)); } break;
+                    case "uzak": { string t = ""; foreach (RemotePlayer rp in NetSession.I.Remotes) if (rp != null) t += " " + rp.transform.position.ToString("0"); int cp = 0, pp = 0; float near = 9999f; foreach (PedProxy x in FindObjectsByType<PedProxy>()) { pp++; near = Mathf.Min(near, Vector3.Distance(x.transform.position, GameManager.I.Player.transform.position)); } foreach (CarProxy x in FindObjectsByType<CarProxy>()) cp++; Debug.Log("[Senaryo] uzak ben " + GameManager.I.Player.transform.position.ToString("0") + " nomi " + NomiCity.On + " arkadas" + t + " insan " + pp + " en yakin " + near.ToString("0") + " araba " + cp + " bizim araclar " + (TrafficSystem.I != null ? TrafficSystem.I.traffic.Count : 0)); } break;
                     case "sehir": Debug.Log("[Senaryo] sehir " + ViceCityBootstrap.I.SwitchOnline(q[1] == "nomi")); break;
                     case "vapur": { Ferry fy = OrtakoyMap.PlayerInside ? Ferry.InOrtakoy : Ferry.InLosAngeles; if (q[1] == "bin") fy.QaBoard(new Vector3(0f, 4.7f, 9.4f), true); else fy.QaPirate(q[1]); } break;
                     case "ulasim": NomiCity.QaBus(q[1], q[2]); break;
@@ -572,6 +572,51 @@ namespace ViceCity
         IEnumerator SenaryoEk(string[] q)
         {
             GameManager g = GameManager.I;
+            if (q[1] == "hud") { foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsInactive.Include)) c.enabled = N(q[2]) > 0f; yield break; }   // clean pictures
+            // gorunen: what the camera draws, by shader and by kind of thing
+            if (q[1] == "gorunen")
+            {
+                Dictionary<string, Vector2Int> by = new Dictionary<string, Vector2Int>(); long tris = 0; int n = 0; HashSet<Material> mats = new HashSet<Material>();
+                foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
+                {
+                    if (!r.enabled || !r.isVisible) continue; MeshFilter f = r.GetComponent<MeshFilter>(); SkinnedMeshRenderer s = r as SkinnedMeshRenderer; Mesh m = f != null ? f.sharedMesh : s != null ? s.sharedMesh : null; int t = 0; if (m != null) for (int i = 0; i < m.subMeshCount; i++) t += (int)(m.GetIndexCount(i) / 3); n += r.sharedMaterials.Length; tris += t;
+                    foreach (Material x in r.sharedMaterials) if (x != null) mats.Add(x); Transform top = r.transform; string path = r.name; List<string> up = new List<string>(); while (top.parent != null) { top = top.parent; up.Insert(0, top.name); } if (up.Count > 0) path = string.Join(">", up.GetRange(0, Mathf.Min(up.Count, q.Length > 2 ? (int)N(q[2]) : 1)).ToArray()); string a = "S:" + (r.sharedMaterial != null ? r.sharedMaterial.shader.name : "-"), b = "K:" + path + "/" + (m != null ? new string(System.Array.FindAll(m.name.ToCharArray(), c => !char.IsDigit(c))) : r.GetType().Name); foreach (string k in new[] { a, b }) { Vector2Int v; by.TryGetValue(k, out v); by[k] = new Vector2Int(v.x + r.sharedMaterials.Length, v.y + t); }
+                }
+                List<string> l = new List<string>(by.Keys); l.Sort((x, y) => by[y].y.CompareTo(by[x].y)); string o = ""; for (int i = 0; i < l.Count && i < 26; i++) o += "\n   " + l[i] + " cizim=" + by[l[i]].x + " ucgen=" + by[l[i]].y / 1000 + "K"; l.Sort((x, y) => by[y].x.CompareTo(by[x].x)); o += "\n  -- cizime gore"; for (int i = 0; i < l.Count && i < 40; i++) o += "\n   " + l[i] + " cizim=" + by[l[i]].x + " ucgen=" + by[l[i]].y / 1000 + "K"; Debug.Log("[Gorunen] cizim=" + n + " ucgen=" + tris / 1000 + "K malzeme=" + mats.Count + o); yield break;
+            }
+            if (q[1] == "lodlar")
+            {
+                Dictionary<string, int> c = new Dictionary<string, int>(); Dictionary<string, string> d = new Dictionary<string, string>(); HashSet<string> pairs = new HashSet<string>(); int inst = 0; long low = 0, mem = 0; HashSet<Mesh> ms = new HashSet<Mesh>();
+                foreach (LODGroup x in FindObjectsByType<LODGroup>(FindObjectsInactive.Exclude))
+                {
+                    LOD[] l = x.GetLODs(); string n = x.name.Split(' ')[0], s = ""; int k; c.TryGetValue(n, out k); c[n] = k + 1; for (int i = 0; i < l.Length; i++) { int t = 0, su = 0; long v = 0; foreach (Renderer r in l[i].renderers) { MeshFilter f = r != null ? r.GetComponent<MeshFilter>() : null; if (f == null || f.sharedMesh == null) continue; for (int j = 0; j < f.sharedMesh.subMeshCount; j++) { t += (int)(f.sharedMesh.GetIndexCount(j) / 3); su++; if (i == l.Length - 1) pairs.Add(f.sharedMesh.name + j + r.sharedMaterials[Mathf.Min(j, r.sharedMaterials.Length - 1)].name); } v += f.sharedMesh.vertexCount; if (i == l.Length - 1) { low += f.sharedMesh.vertexCount; if (ms.Add(f.sharedMesh)) mem += f.sharedMesh.vertexCount; } } s += " | " + l[i].screenRelativeTransitionHeight.ToString("0.000") + ":" + l[i].renderers.Length + "r " + su + "m " + t + "u " + v + "v"; } d[n] = s + (l[0].renderers.Length > 0 && l[0].renderers[0] != null ? " " + l[0].renderers[0].GetComponent<MeshFilter>().sharedMesh.isReadable : ""); inst++;
+                }
+                List<string> names = new List<string>(c.Keys); names.Sort((a, b) => c[b].CompareTo(c[a])); string o = "[Lod] grup=" + inst + " dusukNokta=" + low / 1000 + "K tekNokta=" + mem / 1000 + "K cift=" + pairs.Count; foreach (string n in names) o += "\n   " + n + " x" + c[n] + d[n]; Debug.Log(o);
+                Dictionary<int, int> h = new Dictionary<int, int>(); Vector3 e = Camera.main.transform.position; foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude)) if (r.enabled && r.isVisible) { int b = (int)(Mathf.Sqrt(r.bounds.SqrDistance(e)) / 50f); int v; h.TryGetValue(b, out v); h[b] = v + r.sharedMaterials.Length; } o = "[Lod] uzaklik"; for (int i = 0; i < 40; i++) if (h.ContainsKey(i)) o += " " + i * 50 + "m=" + h[i]; Transform w = NomiCity.I.transform; o += " kok:"; foreach (Transform t in w) o += " " + t.name + "(" + t.childCount + ")"; Debug.Log(o); yield break;
+            }
+            // takil [seconds]: long pictures, with the garbage collector's runs
+            if (q[1] == "takil")
+            {
+                float end = Time.unscaledTime + N(q[2]), sum = 0f; int n = 0, gc = System.GC.CollectionCount(0); long mem = System.GC.GetTotalMemory(false), got = 0; string o = ""; List<float> all = new List<float>(); while (Time.unscaledTime < end) { yield return null; float ms = Time.unscaledDeltaTime * 1000f; sum += ms; n++; all.Add(ms); long now = System.GC.GetTotalMemory(false); if (now > mem) got += now - mem; mem = now; }
+                all.Sort(); for (int i = 1; i <= 12 && i <= n; i++) o += all[n - i].ToString("0.0") + " "; Debug.Log("[Takil] kare=" + n + " ort=" + (sum / n).ToString("0.00") + " en uzunlar: " + o + " cop=" + (got / 1024 / Mathf.Max(1, n)) + "KB/kare toplama=" + (System.GC.CollectionCount(0) - gc)); yield break;
+            }
+            // tara: what every kind of script costs per frame at 30 pictures a second (each Update is called once more by hand and timed)
+            if (q[1] == "tara")
+            {
+                Dictionary<string, double> ms = new Dictionary<string, double>(); Dictionary<string, int> many = new Dictionary<string, int>(); System.Diagnostics.Stopwatch w = new System.Diagnostics.Stopwatch(); const int Frames = 25; string[] what = { "Update", "LateUpdate", "FixedUpdate" };
+                List<System.Action>[] run = { new List<System.Action>(), new List<System.Action>(), new List<System.Action>() }; List<string>[] who = { new List<string>(), new List<string>(), new List<string>() };
+                foreach (MonoBehaviour b in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude))
+                {
+                    if (b == this || !b.enabled || b.GetType().Namespace != "ViceCity") continue; string n = b.GetType().Name; int c; many.TryGetValue(n, out c); many[n] = c + 1;
+                    for (int i = 0; i < 3; i++) { System.Reflection.MethodInfo m = null; for (System.Type t = b.GetType(); t != null && m == null && t != typeof(MonoBehaviour); t = t.BaseType) m = t.GetMethod(what[i], System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly, null, System.Type.EmptyTypes, null); if (m == null || m.ReturnType != typeof(void)) continue; run[i].Add((System.Action)System.Delegate.CreateDelegate(typeof(System.Action), b, m)); who[i].Add(n + (i == 0 ? "" : i == 1 ? "/L" : "/F")); }
+                }
+                for (int f = 0; f < Frames; f++)
+                {
+                    yield return null;
+                    for (int i = 0; i < 3; i++) for (int j = 0; j < run[i].Count; j++) { if ((MonoBehaviour)run[i][j].Target == null) continue; w.Restart(); try { run[i][j](); } catch (System.Exception) { } double t = w.Elapsed.TotalMilliseconds * (i == 2 ? 0.0333 / Time.fixedDeltaTime : 1.0) / Frames, was; ms.TryGetValue(who[i][j], out was); ms[who[i][j]] = was + t; }
+                }
+                List<string> names = new List<string>(ms.Keys); names.Sort((x, y) => ms[y].CompareTo(ms[x])); double all = 0; foreach (double d in ms.Values) all += d; string o = ""; for (int i = 0; i < names.Count && i < 34; i++) { int c; many.TryGetValue(names[i].Split('/')[0], out c); o += names[i] + "x" + c + "=" + ms[names[i]].ToString("0.000") + " "; } Debug.Log("[Fps] tara toplam=" + all.ToString("0.00") + "ms: " + o); yield break;
+            }
             // 7.7 stage 3
             if (q[1] == "ekstra") { Vehicle v = g.Player.CurrentVehicle; CarExtras x = CarExtras.Of(v); x.rim = (int)N(q[2]); x.film = (int)N(q[3]); x.wing = (int)N(q[4]); x.pipe = (int)N(q[5]); x.plate = q[6].Replace('_', ' '); x.dirt = N(q[7]); x.snow = N(q[8]); x.scratch = N(q[9]); x.Dress(); Debug.Log("[Senaryo] ekstra " + CarExtras.Tunable(v)); }
             if (q[1] == "kiyafet") { string[] w = q[2].Split(','); for (int i = 0; i < 6; i++) Outfit.Put(i, int.Parse(w[i])); Debug.Log("[Senaryo] kiyafet " + Outfit.Mine + " parca=" + g.Player.Avatar.GetComponentsInChildren<OutfitPart>().Length); }
@@ -583,6 +628,12 @@ namespace ViceCity
             if (q[1] == "barikat") { RoadBlock.QaNow(); yield return new WaitForSecondsRealtime(0.6f); }
             if (q[1] == "is") { CareerSystem.I.Unlock(q[2]); RealJobs.Begin(q[2]); yield return new WaitForSecondsRealtime(1f); Debug.Log("[Senaryo] is " + q[2] + " suruyor=" + RealJobs.Busy + " " + RealJobs.Now); }
             if (q[1] == "arti") yield return NomiPlus.I.Qa(q);
+            if (q[1] == "arti7") Debug.Log("[Senaryo] nomi+ " + NomiPlus.I.Qa7(q));
+            if (q[1] == "orta7") Debug.Log("[Senaryo] orta+ " + OrtakoyMap.I.Qa7(q));
+            if (q[1] == "hikaye7") Debug.Log("[Senaryo] hikaye+ " + StoryMode.I.Qa7(q));
+            if (q[1] == "mod") Debug.Log("[Senaryo] mod " + FunModes.Qa(q[2], q.Length > 3 ? N(q[3]) : 0f) + " satir=" + FunModes.Line());
+            if (q[1] == "sokak7") Debug.Log("[Senaryo] sokak " + StreetPlus.I.Qa());
+            if (q[1] == "bul") { GInput.Tap(KeyCode.M); yield return new WaitForSecondsRealtime(0.6f); Debug.Log("[Senaryo] bul " + g.MapScreen.Find(q[2].Replace('_', ' '))); }
             if (q[1] == "e") { if (N(q[2]) <= 0f) GInput.Tap(KeyCode.E); else { GInput.SetHeld(KeyCode.E, true); yield return new WaitForSecondsRealtime(N(q[2])); GInput.SetHeld(KeyCode.E, false); } }
             if (q[1] == "dukkangir") { foreach (ShopInstance s in g.City.Shops) if (s.kind == ShopKind.Museum && (s.entrance - g.Player.transform.position).sqrMagnitude < 900f) { WalkIns.I.Enter(s); break; } }
             if (q[1] == "hedefe") StoryMode.I.QaNear(N(q[2]));

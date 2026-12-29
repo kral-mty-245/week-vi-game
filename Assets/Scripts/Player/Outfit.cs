@@ -52,7 +52,7 @@ namespace ViceCity
         // ---- the body it goes on, in the standing pose with the feet at the origin
         class Fit
         {
-            public CharacterRig rig; public bool nomi; public Transform head, body, armL, armR; public Bounds h, b; public readonly List<Renderer> shades = new List<Renderer>(), hair = new List<Renderer>(), shoes = new List<Renderer>(); public Material shoe;
+            public CharacterRig rig; public bool nomi; public Transform head, body; public Bounds h, b; public readonly List<Renderer> shades = new List<Renderer>(), hair = new List<Renderer>(), shoes = new List<Renderer>(); public Material shoe;
             public static Fit Of(CharacterRig rig)
             {
                 if (rig.head == null || rig.torso == null || rig.human != null) return null; Fit f = new Fit { rig = rig, nomi = NomiSkin.Is(rig) };

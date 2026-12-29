@@ -151,6 +151,7 @@ namespace ViceCity
             SetRect(bg.rectTransform, new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(2, -top - 12), new Vector2(0, -top - 6));
         }
 
+        Text modeText;   // 7.10: the modes that are on
         Image profileIcon; Text profileText; Image[] memIcons;
         RectTransform minimapNorth; Text minimapDist;
         public const float MiniAhead = 24f, MiniRange = 78f;
@@ -186,6 +187,8 @@ namespace ViceCity
             SetRect(weatherText.rectTransform, new Vector2(0.6f, 1), new Vector2(1, 1), new Vector2(0, -154), new Vector2(-28, -136));
             zoneText = UIFactory.Label(root, "Zone", "VENICE BEACH", 13, UITheme.Muted, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(zoneText.rectTransform, new Vector2(0, 1), new Vector2(0.4f, 1), new Vector2(28, -192), new Vector2(0, -174));
+            modeText = UIFactory.Label(root, "Modes", "", 15, UITheme.Cyan, TextAnchor.UpperRight, UITheme.Display);
+            SetRect(modeText.rectTransform, new Vector2(0.4f, 1), new Vector2(1, 1), new Vector2(0, -166), new Vector2(-28, -144));
             // clean screen: only the clock and the area name stay; day part and weather are in the phone
             dayText.gameObject.SetActive(false);
             weatherText.gameObject.SetActive(false);
@@ -429,6 +432,7 @@ namespace ViceCity
                 };
                 weatherText.text = emoji + " " + WeatherSystem.I.CurrentName.ToUpperInvariant() + (WeatherSystem.Winter ? "  ·  -3°C" : "  ·  27°C");
             }
+            if (modeText != null) { string mode = FunModes.Line(); if (modeText.text != mode) modeText.text = mode; }
             if (g.Player != null)
             {
                 ZoneDef z = GameData.ZoneAt(MapBlips.MapPos(g.Player.transform.position, true));   // "Catalina Island" was shown inside flats
@@ -607,6 +611,7 @@ namespace ViceCity
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            if (modeText != null && modeText.text.Length > 0 && FunModes.Line().Length == 0) modeText.text = "";   // also while the phone is open
             if (damageImage != null)
             {
                 damageAlpha = Mathf.MoveTowards(damageAlpha, 0f, dt * 1.6f);

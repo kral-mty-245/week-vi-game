@@ -4,8 +4,8 @@ Shader "ViceCity/Tahta"
 {
     Properties
     {
-        _BaseMap ("Map", 2D) = "white" {}
-        _BaseColor ("Colour", Color) = (1,1,1,1)
+        [MainTexture] _BaseMap ("Map", 2D) = "white" {}
+        [MainColor] _BaseColor ("Colour", Color) = (1,1,1,1)
         [HDR] _EmissionColor ("Emission", Color) = (0,0,0,0)
         _EmissionMap ("Emission map", 2D) = "white" {}
         _Cutoff ("Cutoff", Range(0,1)) = 0.5

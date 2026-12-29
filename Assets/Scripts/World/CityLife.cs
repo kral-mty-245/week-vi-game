@@ -228,6 +228,7 @@ namespace ViceCity
                     if (kmh > rec + 1f) { PlayerPrefs.SetFloat("life.cam" + i, kmh); int pay = Mathf.RoundToInt(kmh * 2f); g.AddMoney(pay, false); msg += "  ·  YENİ REKOR! +" + UIFactory.Money(pay); }
                     else msg += "  ·  rekor " + Mathf.RoundToInt(rec);
                     g.Notify(msg, UITheme.Amber);
+                    if (kmh > 90f && !g.OnlineMode && !StoryMode.InMission) { int fine = Mathf.FloorToInt(Mathf.Min(kmh > 150f ? 300f : 120f, g.Money)); g.SpendMoney(fine); g.Notify("HIZ CEZASI  ·  sınır 90, sen " + Mathf.RoundToInt(kmh) + " km/s  ·  -$" + fine, UITheme.Bad); if (ViceCityBootstrap.I != null && ViceCityBootstrap.I.UI.Phone != null) ViceCityBootstrap.I.UI.Phone.AddMessage("Trafik", "Hız kamerasına " + Mathf.RoundToInt(kmh) + " km/s ile girdin. Fotoğrafın çok güzel çıkmış ama cezası $" + fine + "."); }
                     if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Click, 0.8f, 0.6f);
                 }
 

@@ -188,9 +188,11 @@ namespace ViceCity
             if (player == null || GameManager.I == null) return;
             if (!GameManager.I.CanControl || (player.CurrentVehicle != null && !player.VehicleAim)) return;
             if (Calm.On) { if (pressed) Calm.Tell("kimseye vurulmaz, ateş edilmez."); return; }
+            if (FunModes.IsAnimal) return;   // an animal only makes its voice
             if (reloading) return;
             WeaponDef def = Equipped;
             if (def == null) return;
+            if (FunModes.Paint && def.cls == WeaponClass.Thrown) { if (pressed) GameManager.I.Notify("Boyalı top modunda bomba atılmaz.", UITheme.Muted); return; }
             if (Time.time < nextFire) return;
             if (def.cls == WeaponClass.Melee)
             {
@@ -244,6 +246,7 @@ namespace ViceCity
                 Ray ray = new Ray(origin, dir);
                 RaycastHit hit;
                 Vector3 end = origin + dir * def.range;
+                if (FunModes.Paint) { if (CastIgnoringPlayer(origin, dir, def.range, out hit)) { end = hit.point; FunModes.Splash(hit); } VFX.Tracer(muzzlePos, end, FunModes.Ink()); continue; }
                 if (ShootCars(ray, def, p == 0, out hit, ref end)) { }
                 else if (hit.collider != null)
                 {
@@ -266,12 +269,15 @@ namespace ViceCity
                 VFX.Tracer(muzzlePos, end, def.tracer);
             }
 
+            if (FunModes.Paint) { SpreadBloom = Mathf.Max(0f, SpreadBloom - 0.03f); return; }   // nobody is afraid of paint
             if (def.cls == WeaponClass.Heavy && def.id == "rpg")
             {
                 RaycastHit hit; passed.Clear();
                 if (CastIgnoringPlayer(origin, direction, def.range, out hit))
+                {
                     VFX.Explosion(hit.point, 8f, def.damage, true);
                     NetSession.World(NetSession.WorldEv.Blast, hit.point, Vector3.zero, 8f, null);
+                }
             }
 
             if (GameManager.I.Npcs != null) GameManager.I.Npcs.OnGunshot(transform.position);

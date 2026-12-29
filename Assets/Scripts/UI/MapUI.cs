@@ -94,6 +94,8 @@ namespace ViceCity
             cr.anchorMin = cr.anchorMax = new Vector2(0, 1); cr.pivot = new Vector2(0, 1);
             cr.sizeDelta = new Vector2(150, 62); cr.anchoredPosition = new Vector2(24, -24);
 
+            RectTransform sr = UIFactory.Button(root, "Search", "YER ARA", Search, UITheme.Cyan, 22).GetComponent<RectTransform>(); sr.anchorMin = sr.anchorMax = new Vector2(0, 1); sr.pivot = new Vector2(0, 1); sr.sizeDelta = new Vector2(170, 62); sr.anchoredPosition = new Vector2(188, -24);
+
             scaleBar = UIFactory.Img(root, "Scale", UIFactory.White, Color.white).rectTransform;
             scaleBar.anchorMin = scaleBar.anchorMax = new Vector2(0, 0); scaleBar.pivot = new Vector2(0, 0);
             scaleBar.anchoredPosition = new Vector2(30, 112); scaleBar.sizeDelta = new Vector2(200, 3);
@@ -342,6 +344,15 @@ namespace ViceCity
             int ei = FirstShown() + rowIndex;
             if (ei == sel) { RouteToSelection(); return; }
             Select(ei);
+        }
+
+        // 7.10: a place by its name
+        static string Plain(string s) { System.Text.StringBuilder b = new System.Text.StringBuilder(); foreach (char c in (s ?? "").ToLower(new System.Globalization.CultureInfo("tr-TR"))) b.Append(c == 'ı' ? 'i' : c == 'ş' ? 's' : c == 'ğ' ? 'g' : c == 'ü' || c == 'û' ? 'u' : c == 'ö' ? 'o' : c == 'ç' ? 'c' : c == 'â' ? 'a' : c == 'î' ? 'i' : c); return b.ToString(); }
+        void Search() { OverlayDialog.Show("YER ARA", "Gitmek istediğin yerin adını yaz (örnek: hastane, market, metro).", "Yer adı...", "", new OverlayDialog.Choice("BUL", UITheme.Good, () => { string s = OverlayDialog.InputText; OverlayDialog.Close(); Find(s); }), new OverlayDialog.Choice("VAZGEÇ", UITheme.Muted, () => OverlayDialog.Close())); }
+        public bool Find(string what)
+        {
+            string s = Plain(what.Trim()); if (s.Length == 0) return false; Vector3 me = GameManager.I.Player.transform.position; int best = -1, at = 0, hits = 0; float bd = 1e9f; for (int i = 0; i < entries.Count; i++) { Entry e = entries[i]; if (e.type == 0) continue; bool kind = Plain(e.label).Contains(s); for (int k = 0; k < e.pos.Count; k++) { bool name = k < e.names.Count && Plain(e.names[k]).Contains(s); if (!kind && !name) continue; hits++; float d = (e.pos[k] - me).magnitude + (name ? 0f : 400f); if (d < bd) { bd = d; best = i; at = k; } } }
+            if (best < 0) { GameManager.I.Notify("\"" + what.Trim() + "\" bulunamadı.", UITheme.Bad); return false; } entries[best].idx = at; Select(best); RouteToSelection(); if (hits > 1) GameManager.I.Notify(hits + " sonuç var, en yakını seçildi.", UITheme.Muted); return true;
         }
 
         void Select(int i)
@@ -643,7 +654,7 @@ namespace ViceCity
 
         void HandleInput()
         {
-            if (PlaceBox.Open) return;
+            if (PlaceBox.Open || OverlayDialog.IsOpen) return;
             float dt = Time.unscaledDeltaTime;
             if (GInput.GetKey(KeyCode.Equals) || GInput.GetKey(KeyCode.KeypadPlus) || GInput.GetKey(KeyCode.PageUp)) ZoomBy(Mathf.Pow(2.2f, dt));
             if (GInput.GetKey(KeyCode.Minus) || GInput.GetKey(KeyCode.KeypadMinus) || GInput.GetKey(KeyCode.PageDown)) ZoomBy(Mathf.Pow(2.2f, -dt));

@@ -561,6 +561,7 @@ namespace ViceCity
         public void DamagePlayer(float amount, string source = null)
         {
             if (GodMode || OnlineFun.NoHarm || Phase != GamePhase.Playing) return;
+            amount *= Feel.HurtMul; Feel.Buzz(amount > 20f ? 120 : 45);
             TraceLog("[Damage] " + amount + " src=" + source + " hp=" + Health);
             PadSupport.Rumble(Mathf.Clamp01(amount / 40f) + 0.2f, 0.3f, 0.18f);
             LastDamageSource = source;

@@ -80,6 +80,24 @@ namespace ViceCity
             Vector3 f = PlayerHead != null ? PlayerHead.position - transform.position : transform.forward; f.y = 0f; if (f.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(f); destination = transform.position; stateTimer = 3.5f; double r = rng.NextDouble();
             if (r < 0.62) { Anim("laugh"); StartCoroutine(SnowBack(rng.NextDouble() < 0.35 ? 2 : 1)); } else if (r < 0.85) Anim("brush_off"); else Anim("shake_head"); Say(Pick(SnowLines), UITheme.Cyan, 26f, true);
         }
+        static readonly string[] PaintLines = { "Gömleğim! Daha yeni yıkamıştım!", "Hahaha, renkli oldum!", "Bu ne be, boya mı?", "Anneme ne diyeceğim ben şimdi?", "Tam da bu renk bana yakışmıştı!", "Dur dur, telefonuma gelmesin!" };
+        /// <summary>7.10: a paint ball of the player. Nobody is hurt.</summary>
+        public void OnPaint(Color c)
+        {
+            if (dead || Ragdolled) return; VFX.Impact(transform.position + Vector3.up * 1.2f, Vector3.up, c); if (rig != null && rig.shirtRenderer != null) rig.shirtRenderer.material.SetColor("_BaseColor", c); if (hostile || crime != Crime.None || brawlTimer > 0f) return;
+            if (activity != Act.None) EndActivity(true); if (Cube != null) Cube.LookAt(PlayerHead, 4f); destination = transform.position; stateTimer = 3f; Anim(rng.NextDouble() < 0.6 ? "laugh" : "shake_head"); Say(Pick(PaintLines), UITheme.Cyan, 26f, false);
+        }
+        /// <summary>7.10: runs away from something big; nobody calls the police for it.</summary>
+        public void RunFrom(Vector3 from)
+        {
+            if (dead || Ragdolled || hostile || isPolice) return; if (activity != Act.None) EndActivity(true); if (brawlTimer > 0f) { brawlTimer = 0f; Loop(null); } fleeTimer = 5f; reactTimer = 0f;
+        }
+        /// <summary>7.10: stops and films what is there with the phone. False when this one has no time.</summary>
+        public bool FilmThat(Vector3 at)
+        {
+            if (dead || Ragdolled || hostile || isPolice || crime != Crime.None || brawlTimer > 0f || fleeTimer > 0f || activity == Act.Watch || activity == Act.BenchSit || activity == Act.BusWait) return false; if (activity != Act.None) EndActivity(true);
+            StartWatch(at, 6f + (float)rng.NextDouble() * 4f); ShowPhone(true); Loop("phone_text"); return true;
+        }
         System.Collections.IEnumerator SnowBack(int n)
         {
             yield return new WaitForSeconds(1.1f + (float)rng.NextDouble() * 0.7f);

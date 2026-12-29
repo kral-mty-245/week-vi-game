@@ -19,7 +19,7 @@ namespace ViceCity
         /// <summary>Houses that may get a street door: the filler buildings of the new city.</summary>
         public static IEnumerable<Shell> Houses() { foreach (Shell s in all) if (s.t != null && s.t.parent != null && s.t.parent.name.StartsWith("NF") && s.h > 9f && (s.t.name == "A" || s.t.name == "S0")) yield return s; }
 
-        const float Near = 210f, Far = 260f; float next; int cursor; Material dark, glassFin; readonly Dictionary<Material, Material> trims = new Dictionary<Material, Material>();
+        const float Near = 210f, Far = 260f; int cursor; Material dark, glassFin; readonly Dictionary<Material, Material> trims = new Dictionary<Material, Material>();
         public static int Made;
 
         void Update()

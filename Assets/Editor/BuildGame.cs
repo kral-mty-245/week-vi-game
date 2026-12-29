@@ -104,7 +104,7 @@ namespace ViceCity.EditorTools
         {
             PlayerSettings.productName = ProductName;
             PlayerSettings.companyName = "WeeK";
-            PlayerSettings.bundleVersion = "7.9.0";
+            PlayerSettings.bundleVersion = "7.10.0";
             Texture2D icon = PrepareIcon();
             // The Windows exe is NOT patched with an icon: patching changes the file hash and Windows Smart App Control
             // then refuses to start it. The Windows icon is applied through the shortcut instead (see WeeK VI.lnk).
@@ -321,7 +321,7 @@ namespace ViceCity.EditorTools
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.week.vi");
-            PlayerSettings.Android.bundleVersionCode = 44; PlayerSettings.runInBackground = false;
+            PlayerSettings.Android.bundleVersionCode = 45; PlayerSettings.runInBackground = false;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

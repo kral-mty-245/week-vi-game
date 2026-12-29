@@ -201,7 +201,7 @@ namespace ViceCity
         void Dropped(int k, ulong by) { if (mode != Mode.Cops || k < 0 || k >= drops.Count || !done.Add(k)) return; if (k < marks.Count && marks[k] != null) marks[k].SetActive(false); Waypoint.Clear(); string s = (by == Me ? "Teslim ettin!" : Name(by) + " bir teslimat yaptı!") + "  " + done.Count + "/" + drops.Count; Big(s, 2f); Note(s, UITheme.Amber); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.7f); }
 
         // ================================================================== messages
-        bool hooked; NetSession hookedTo;
+        NetSession hookedTo;
         void Hook() { if (hookedTo == N) return; hookedTo = N; N.FunReceived += Got; }
         void Got(ulong from, string text)
         {

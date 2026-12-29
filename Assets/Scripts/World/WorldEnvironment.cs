@@ -175,7 +175,6 @@ namespace ViceCity
         public float Icy { get { return Winter && IcyRoads && !FilmSet.Active ? snowCover : 0f; } }
         public static bool PlayerIndoors { get { return (InteriorManager.I != null && InteriorManager.I.Inside) || BigBuildingZones.PlayerInside || MosqueLife.PlayerInside; } }
         private float wet;
-        private float timer;
         private long lastSlot = -1;
         private bool manualOverride;
         /// <summary>0 = dry, 1 = soaked; roads lose grip while wet.</summary>
@@ -186,6 +185,8 @@ namespace ViceCity
         public static long Slot { get { return (long)Clock / 240L; } }
         static uint Pick(long slot) { uint h = (uint)(slot * 2654435761L) ^ 0x9E3779B9u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return h; }
         /// <summary>NOMI City: the weather of the next slot and the seconds until then.</summary>
+        /// <summary>7.10, the forecast: the weather k slots ahead, now and then wrong (the same mistake for everybody who looks).</summary>
+        public WeatherType NomiAhead(int k, out float seconds) { double c = Clock; long s = (long)c / 240L; seconds = (float)((s + k) * 240L - c); WeatherType[] pool = NomiCity.Lite ? NomiCity.LitePool : NomiCity.Pool; uint h = Pick(s + k); return pool[(Pick(s + k + 77777L) % 6u == 0u ? h / 7u + 1u : h) % (uint)pool.Length]; }
         public WeatherType NextNomi(out float seconds) { double c = Clock; long s = (long)c / 240L; seconds = (float)((s + 1) * 240L - c); WeatherType[] pool = NomiCity.Lite ? NomiCity.LitePool : NomiCity.Pool; return pool[Pick(s + 1) % (uint)pool.Length]; }
         public void Force(WeatherType w) { manualOverride = true; SetWeather(w); }
         private float lightningTimer;
@@ -570,7 +571,7 @@ namespace ViceCity
         /// <summary>The materials of the city are drawn with the phone shaders (Resources/Fx/NomiHafif*). The full ones only exist for Windows.</summary>
         static void Lighten()
         {
-            System.Collections.Generic.Dictionary<string, Shader> map = new System.Collections.Generic.Dictionary<string, Shader>(); int n = 0; Near3 = 50f;
+            System.Collections.Generic.Dictionary<string, Shader> map = new System.Collections.Generic.Dictionary<string, Shader>(); int n = 0; Near3 = SmartBoard.On ? 30f : 50f;
             foreach (string k in new[] { "Yuzey", "Yaprak", "Leke", "Cam", "CamSeffaf", "Deniz", "Gok" }) map["NOMI/" + k] = Resources.Load<Shader>("Fx/NomiHafif" + k); map["NOMI/Arac"] = Resources.Load<Shader>("CarBody");
             foreach (Material m in Resources.FindObjectsOfTypeAll<Material>()) { Shader s; if (m.shader == null || !map.TryGetValue(m.shader.name, out s)) continue; if (s == null || !s.isSupported) { Debug.LogWarning("[Nomi] hafif shader yok: " + m.shader.name); continue; } bool inst = m.enableInstancing; if (!GInput.Linux) heavy[m] = m.shader; m.shader = s; m.renderQueue = -1; m.enableInstancing = inst; n++; }
             Debug.Log("[Nomi] hafif: " + n + " malzeme");
@@ -581,6 +582,7 @@ namespace ViceCity
             On = true; UnityEngine.SceneManagement.Scene s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName);
             if (!s.isLoaded) { AsyncOperation op = UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneName, UnityEngine.SceneManagement.LoadSceneMode.Additive); while (!op.isDone) yield return null; s = UnityEngine.SceneManagement.SceneManager.GetSceneByName(SceneName); }
             ChooseLook(); if (Lite) Lighten(); if (SmartBoard.On) SmartBoard.Lighten(); if (GInput.Light) DeviceProfile.Apply(GameSettings.Quality); NomiCity n = Attach(s.GetRootGameObjects()[0]); n.Outside(); n.Traffic(); n.OpenHarbour(); NomiNorth.Attach(n); NomiAir.Attach(n); n.transit = new Transit(n); NomiPlus.Attach(n); CarModels.Relook();
+            if (SmartBoard.On) yield return n.StartCoroutine(SmartBoard.MergeNomi(n.transform));
             if (WeatherSystem.I != null) { WeatherSystem.I.Again(); WeatherSystem.I.Force(WeatherType.Clear); }
             Debug.Log("[Nomi] acildi, lamba " + n.lamps.Length + ", araba " + n.movers.Count + " hareketli, " + n.parked.Count + " park");
         }
@@ -805,7 +807,7 @@ namespace ViceCity
         public static Vector3 QuarterAt(int i) { return Offset + L0(quarterAt[i * 2], quarterAt[i * 2 + 1]); }
 
         // ---- traffic: every lane is a line, junctions are short lines between two lanes; one side goes at a time
-        class Mover { public Transform t; public Transform[] wheels; public Quaternion[] rest; public float s, v, max, len, r, roll, stuck; public int hint; public Mover next; public Rigidbody rb; public Lane lane, go; public Turn way; public Bus bus; }
+        class Mover { public Transform t; public Transform[] wheels; public Quaternion[] rest; public float s, v, max, len, r, roll, stuck; public int hint; public Mover next; public Rigidbody rb; public Lane lane; public Turn way; public Bus bus; }
         class Lane : Road { public int from, to, side, edge, gate; public float weight; public bool alley; public Turn turn; public readonly System.Collections.Generic.List<Turn> outs = new System.Collections.Generic.List<Turn>(); }
         class Turn { public Lane from, to, path; }
         class Cross { public Vector3 p; public int kind, ways, own = -1, inside, prio = -1; public float since, off, prioTill; }
@@ -945,7 +947,7 @@ namespace ViceCity
             System.Collections.Generic.Dictionary<string, GameObject> by = new System.Collections.Generic.Dictionary<string, GameObject>(); foreach (Transform t in depot) by[t.name] = t.gameObject;
             for (int i = 0; i < kinds3.Length; i++)
             {
-                Kind3 k = kinds3[i] = new Kind3 { name = r.ReadString() }; k.src = by[k.name]; k.car = k.name.StartsWith("car:"); bool tree = k.name.StartsWith("agac") || k.name.StartsWith("palmiye"); k.reach = tree ? 640f : k.car || k.name == "lamba" || k.name == "trafik" ? 300f : k.name == "heykel" || k.name == "saat" ? 500f : k.name == "bufe" || k.name == "durak" || k.name == "masa" || k.name == "tezgah" || k.name == "cali" ? 210f : 0f; if (Lite) k.reach *= 0.4f;
+                Kind3 k = kinds3[i] = new Kind3 { name = r.ReadString() }; k.src = by[k.name]; k.car = k.name.StartsWith("car:"); bool tree = k.name.StartsWith("agac") || k.name.StartsWith("palmiye"); k.reach = tree ? 640f : k.car || k.name == "lamba" || k.name == "trafik" ? 300f : k.name == "heykel" || k.name == "saat" ? 500f : k.name == "bufe" || k.name == "durak" || k.name == "masa" || k.name == "tezgah" || k.name == "cali" ? 210f : 0f; if (Lite) k.reach *= SmartBoard.On ? 0.26f : 0.4f;
                 LODGroup g = k.src.GetComponent<LODGroup>(); if (g != null && k.reach > 0f) { LOD[] q = g.GetLODs(); foreach (Renderer x in q[q.Length - 1].renderers) { MeshFilter f = x != null ? x.GetComponent<MeshFilter>() : null; if (f == null || k.far != null && k.far.vertexCount >= f.sharedMesh.vertexCount) continue; k.far = f.sharedMesh; k.mats = x.sharedMaterials; k.local = k.src.transform.worldToLocalMatrix * x.transform.localToWorldMatrix; k.layer = x.gameObject.layer; } }
             }
             things = new Thing[r.ReadInt32()]; System.Collections.Generic.Dictionary<long, Cell> map = new System.Collections.Generic.Dictionary<long, Cell>();
@@ -990,8 +992,20 @@ namespace ViceCity
             }
             GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (Cell c in cells)
             {
-                if (c.on && c.made >= c.ix.Count) continue; float d = Gap(c.b, q); if (d > 640f) continue; Bounds w = c.b; w.center += transform.position; if (!GeometryUtility.TestPlanesAABB(planes, w)) continue;
+                if (c.on && c.made >= c.ix.Count) continue; float d = Gap(c.b, q); if (d > 640f) continue; Bounds w = c.b; w.center += transform.position; if (!GeometryUtility.TestPlanesAABB(planes, w)) continue; if (Lite) { for (int i = 0; i < c.far.Count; i++) if (d <= kinds3[c.farKind[i]].reach) { System.Collections.Generic.List<Matrix4x4> s; if (!heap.TryGetValue(c.farKind[i], out s)) heap[c.farKind[i]] = s = new System.Collections.Generic.List<Matrix4x4>(); s.AddRange(c.far[i]); } continue; }
                 for (int i = 0; i < c.far.Count; i++) { Kind3 k = kinds3[c.farKind[i]]; if (d > k.reach) continue; for (int s = 0; s < k.far.subMeshCount && s < k.mats.Length; s++) { RenderParams rp = new RenderParams(k.mats[s]) { layer = k.layer, worldBounds = w, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = false, matProps = single }; Graphics.RenderMeshInstanced(rp, k.far, s, c.far[i]); } }
+            }
+            if (Lite) Heap(cam.transform.position);
+        }
+
+        readonly System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<Matrix4x4>> heap = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<Matrix4x4>>();
+        /// <summary>Phones and the smart board: the far pictures of all squares together, one call per kind instead of one per square.</summary>
+        void Heap(Vector3 eye)
+        {
+            Bounds w = new Bounds(eye, new Vector3(1400f, 600f, 1400f)); foreach (System.Collections.Generic.KeyValuePair<int, System.Collections.Generic.List<Matrix4x4>> e in heap)
+            {
+                if (e.Value.Count == 0) continue; Kind3 k = kinds3[e.Key]; for (int s = 0; s < k.far.subMeshCount && s < k.mats.Length; s++) { RenderParams rp = new RenderParams(k.mats[s]) { layer = k.layer, worldBounds = w, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = false, matProps = single }; for (int i = 0; i < e.Value.Count; i += 500) Graphics.RenderMeshInstanced(rp, k.far, s, e.Value, Mathf.Min(500, e.Value.Count - i), i); }
+                e.Value.Clear();
             }
         }
 
@@ -1342,6 +1356,14 @@ namespace ViceCity
             pos = near; yaw = 0f; if (I == null || I.lanes.Count == 0) return false; Vector3 q = near - Offset; for (int k = 0; k < 400; k++) { Lane l = I.lanes[I.dice.Next(I.lanes.Count)]; if (l.alley || l.len < 24f) continue; int i = I.dice.Next(l.p.Length - 1); Vector3 a = l.p[i], d = l.p[i + 1] - a; float m = Flat2(a, q); if (m < min || m > max || d.sqrMagnitude < 0.01f) continue; Vector3 w = Offset + a + Vector3.up * 0.2f; if (Physics.CheckSphere(w + Vector3.up * 1.4f, 1.1f, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue; pos = w; yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; return true; } return false;
         }
         /// <summary>7.7: the nearest point of any driving lane and which way it goes.</summary>
+        /// <summary>The direction with the longest free view from here: no tree within 3.5 m of the line of sight.</summary>
+        public static Quaternion OpenView(Vector3 p, float far = 34f)
+        {
+            NomiCity c = I; if (c == null || c.things == null || c.stage == null) return Quaternion.identity; System.Collections.Generic.List<Vector3> near = new System.Collections.Generic.List<Vector3>();
+            foreach (Thing t in c.things) { string n = c.kinds3[t.k].name; if (t.gone || !n.StartsWith("agac") && !n.StartsWith("palmiye")) continue; Vector3 d = c.stage.TransformPoint(t.p) - p; d.y = 0f; if (d.sqrMagnitude < far * far) near.Add(d); }
+            float best = -1f; Quaternion q = Quaternion.identity; for (int a = 0; a < 36; a++) { Quaternion r = Quaternion.Euler(0f, a * 10f, 0f); Vector3 f = r * Vector3.forward, s = r * Vector3.right; float free = far, side = 9f; foreach (Vector3 d in near) { float z = Vector3.Dot(d, f), x = Mathf.Abs(Vector3.Dot(d, s)); if (z < 2f) continue; if (x < 3.5f) free = Mathf.Min(free, z); else side = Mathf.Min(side, x); } if (free + side * 0.5f > best) { best = free + side * 0.5f; q = r; } }
+            return q;
+        }
         public static bool LaneNear(Vector3 p, out Vector3 at, out float yaw)
         {
             at = p; yaw = 0f; if (I == null || I.lanes.Count == 0) return false; Vector3 q = p - Offset; float best = 1e9f; foreach (Lane l in I.lanes) { if (l.alley) continue; for (int i = 0; i + 1 < l.p.Length; i++) { Vector3 a = l.p[i], d = l.p[i + 1] - a; float x = q.x - a.x, z = q.z - a.z; if (x * x + z * z > 6400f) continue; float k = Mathf.Clamp01((x * d.x + z * d.z) / Mathf.Max(0.001f, d.x * d.x + d.z * d.z)); x -= d.x * k; z -= d.z * k; float m = x * x + z * z; if (m >= best) continue; best = m; at = Offset + a + d * k; yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; } } return best < 1e8f;
@@ -1562,7 +1584,7 @@ c.Clear(p, f, s.right, kerb); return s;
             }
 
             // ------------------------------------------------------------------ the player on board
-            public Bus my; int mySeat = -1, myStand = -1, auntIn = 1, shame; Transform anchor, view; readonly System.Collections.Generic.List<Vector3> steps = new System.Collections.Generic.List<Vector3>(); System.Action then; bool paid, sneaked, thrown; float evt = 14f, calm; Per aunt, mark; int ridden; string mood = "";
+            public Bus my; int mySeat = -1, myStand = -1, auntIn = 1, shame; Transform anchor, view; readonly System.Collections.Generic.List<Vector3> steps = new System.Collections.Generic.List<Vector3>(); System.Action then; bool paid, sneaked, thrown; float evt = 14f; Per aunt, mark; int ridden; string mood = "";
             bool Asking(Bus b, Vector3 me) { return my == null && b.dwell > -6f && Flat(me, b.root.TransformPoint(b.Door(0))) < 4f && GameManager.I.Player.FunSeat == null || b == my && steps.Count > 0 && b.dwell > -8f; }
             void Board(Bus b, int door)
             {

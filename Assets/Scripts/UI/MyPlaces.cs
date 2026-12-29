@@ -74,7 +74,7 @@ namespace ViceCity
         /// <summary>The same box for any short text.</summary>
         public static void Ask(string head, string text, System.Action<string> done)
         {
-            Canvas c = null; foreach (Canvas q in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) if (q.isRootCanvas && q.renderMode != RenderMode.WorldSpace && (c == null || q.sortingOrder > c.sortingOrder) && q.GetComponent<GraphicRaycaster>() != null) c = q; if (c == null) return;
+            Canvas c = null; foreach (Canvas q in FindObjectsByType<Canvas>()) if (q.isRootCanvas && q.renderMode != RenderMode.WorldSpace && (c == null || q.sortingOrder > c.sortingOrder) && q.GetComponent<GraphicRaycaster>() != null) c = q; if (c == null) return;
             Show(c.transform, null, Vector3.zero); I.ask = done; I.title.text = head; I.field.text = text; I.share.gameObject.SetActive(false);
         }
         public static void Hide() { if (Open) I.root.SetActive(false); }

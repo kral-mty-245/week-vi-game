@@ -254,6 +254,7 @@ namespace ViceCity
         public static void Explosion(Vector3 pos, float radius, float damage, bool hurtPlayer)
         {
             if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Explosion, pos, 1f);
+            Feel.Blast(pos, radius);
             if (Camera.main != null)
             {
                 CameraRig rig = Camera.main.GetComponent<CameraRig>();
