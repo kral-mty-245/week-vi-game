@@ -42,6 +42,8 @@ namespace ViceCity
         public int TotalKills;
         public int TotalMissions;
         public float TotalDistance;
+        /// <summary>7.11: the day of this game; it goes up at midnight and after a night's sleep.</summary>
+        public int Day = 1;
 
         public UIManager UI;
         public PlayerController Player;
@@ -78,10 +80,10 @@ namespace ViceCity
         {
             get
             {
-                return Phase == GamePhase.Playing && !PhoneOpen && !ShopOpen && !MapOpen && !ChoiceOpen && !SwitchOpen && !ChatOpen && !PcOpen && !AdminOpen && !AdminPanel.Frozen && !InCutscene && !InMenu && !PhotoModeOpen && !RaceLock;
+                return Phase == GamePhase.Playing && !OverlayDialog.IsOpen && !PhoneOpen && !ShopOpen && !MapOpen && !ChoiceOpen && !SwitchOpen && !ChatOpen && !PcOpen && !AdminOpen && !AdminPanel.Frozen && !InCutscene && !InMenu && !PhotoModeOpen && !RaceLock;
             }
         }
-        public bool IsModalOpen { get { return SwitchOpen || PhoneOpen || ShopOpen || MapOpen || ChoiceOpen || ChatOpen || PcOpen || AdminOpen; } }
+        public bool IsModalOpen { get { return OverlayDialog.IsOpen || SwitchOpen || PhoneOpen || ShopOpen || MapOpen || ChoiceOpen || ChatOpen || PcOpen || AdminOpen; } }
         public HudUI Hud { get { return UI != null ? UI.Hud : null; } }
         public PhoneUI Phone { get { return UI != null ? UI.Phone : null; } }
         public ShopUI Shop { get { return UI != null ? UI.Shop : null; } }
@@ -95,8 +97,7 @@ namespace ViceCity
             I = this;
             if (!GInput.Light) Application.targetFrameRate = 120;   // phones: DeviceProfile picks the frame rate per tier
             QualitySettings.vSyncCount = GInput.Light ? 0 : 1;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            if (!Hidden) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; } else Application.runInBackground = true;
             GodMode = false;
         }
 
@@ -111,6 +112,7 @@ namespace ViceCity
 
         void Update()
         {
+            if (Hidden) AudioListener.volume = 0f;
             PadSupport.Ensure();
             WheelSupport.Ensure();
             StreetEvents.Ensure();
@@ -139,6 +141,21 @@ namespace ViceCity
 
             HandleGlobalKeys();
             EnsureMusic();
+            KeepGround();
+        }
+
+        // ------------------------------------------------------------------ 7.11: nothing is lost when the game is closed
+        void OnApplicationQuit() { if (AutoSaveNow()) Debug.Log("[Save] kapanirken kaydedildi"); }
+        void OnApplicationPause(bool away) { if (away && GInput.Mobile && AutoSaveNow()) Debug.Log("[Save] arka plana gecerken kaydedildi"); }
+        bool AutoSaveNow() { autosaveTimer = 0f; return SaveGame(false); }
+
+        /// <summary>The last place with ground under the feet: a save made in the air or on the sea opens there.</summary>
+        Vector3 groundAt; float groundTimer; bool groundOk;
+        void KeepGround()
+        {
+            if (Phase != GamePhase.Playing || Player == null) return; groundTimer -= Time.unscaledDeltaTime; if (groundTimer > 0f) return; groundTimer = 1f;
+            Vector3 p = Player.transform.position; RaycastHit h; groundOk = Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out h, 5f, ~((1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer) | (1 << 2)), QueryTriggerInteraction.Ignore) || InteriorManager.I != null && InteriorManager.I.Inside;
+            if (groundOk && !(InteriorManager.I != null && InteriorManager.I.Inside)) groundAt = p;
         }
 
         /// <summary>
@@ -175,7 +192,7 @@ namespace ViceCity
                 return;
             }
             if (GInput.GetKeyDown(KeyCode.F5) && Phase == GamePhase.Playing) SaveGame(true);
-            if (GInput.GetKeyDown(KeyCode.F9) && !FilmSet.Active && SaveSystem.Exists(SaveSystem.Slot) && Phase == GamePhase.Playing) { LoadGame(); }
+            if (GInput.GetKeyDown(KeyCode.F9) && !FilmSet.Active && Phase == GamePhase.Playing && !IsModalOpen && !InCutscene) AskLoad();
 
             if (GInput.GetKeyDown(KeyCode.Escape) && (Application.isFocused || WheelQa.On))
             {
@@ -250,8 +267,13 @@ namespace ViceCity
             UpdateCursor();
         }
 
+        static int hidden = -1;
+        /// <summary>QA (-vcGizli): the test runs where nobody sees it: no sound, and the mouse of the user is left alone.</summary>
+        public static bool Hidden { get { if (hidden < 0) hidden = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vcGizli") >= 0 ? 1 : 0; return hidden == 1; } }
+
         public void UpdateCursor()
         {
+            if (Hidden) return;
             bool shouldLock = Phase == GamePhase.Playing && !IsModalOpen && !InCutscene && !InMenu;
             if (shouldLock && !cursorLocked)
             {
@@ -307,7 +329,7 @@ namespace ViceCity
         public void PauseGame()
         {
             if (Phase != GamePhase.Playing) return;
-            SetPhase(GamePhase.Paused);
+            SetPhase(GamePhase.Paused); PhoneGuard.Tidy();
             if (PauseScreen != null) PauseScreen.Show();
         }
 
@@ -350,6 +372,9 @@ namespace ViceCity
             if (OnStatsChanged != null) OnStatsChanged();
         }
 
+        /// <summary>7.11, online: the common level.</summary>
+        public void SetLevel(int level, int xp) { if (Level == level && Xp == xp) return; if (level > Level) Notify("Seviye atladınız! Seviye " + level, UITheme.Cyan); Level = level; Xp = xp; if (OnStatsChanged != null) OnStatsChanged(); }
+
         public int XpForNextLevel(int level)
         {
             return 500 + (level - 1) * 350;
@@ -360,7 +385,8 @@ namespace ViceCity
             int old = Wanted;
             if (Calm.On) stars = Mathf.Min(stars, 1);
             if (Cheats.NeverWanted || OnlineFun.NoHarm) stars = 0;   // robberies, missions and the police themselves all come through here
-            Wanted = Mathf.Clamp(stars, 0, 5);
+            stars = NetSession.Stars(Mathf.Clamp(stars, 0, 5));   // 7.11, online: the stars are common
+            Wanted = Mathf.Clamp(stars, 0, Calm.On ? 1 : 5);
             wantedDecayTimer = 0f;
             if (Wanted <= 0) heat = 0f;
             else if (heat < HeatForStar[Wanted]) heat = HeatForStar[Wanted];
@@ -407,7 +433,7 @@ namespace ViceCity
             heat = Mathf.Min(heat + amount * 0.55f, HeatForStar[5] + 40f);   // stars fill slower (4.3.1)
             wantedDecayTimer = 0f;
             int want = StarsForHeat(heat);
-            while (Wanted < want) SetWanted(Wanted + 1, true);
+            if (Wanted < want) SetWanted(want, true);   // once: calm mode and online rounds keep the stars down, a loop never ended there
             if (!string.IsNullOrEmpty(reason)) Notify(reason, UITheme.Bad);
         }
 
@@ -436,7 +462,7 @@ namespace ViceCity
             {
                 // en route or in sight: the chase is on
                 PoliceSearching = false;
-                wantedDecayTimer = 0f;
+                wantedDecayTimer = 0f; if (policeSeesPlayer && Time.time >= PoliceEta) NetSession.SeenByPolice();
             }
             else
             {
@@ -446,7 +472,8 @@ namespace ViceCity
                 {
                     wantedDecayTimer = 0f;
                     PoliceSearching = false;
-                    ClearWanted();
+                    bool mine = NetSession.MyStars > 0; ClearWanted();
+                    if (Wanted > 0) { if (mine) Notify("Sen izini kaybettirdin. Arkadaşların hâlâ aranıyor.", UITheme.Amber); return; }
                     Notify("Polisi atlattın!", UITheme.Good);
                     if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.5f);
                     return;
@@ -560,7 +587,7 @@ namespace ViceCity
 
         public void DamagePlayer(float amount, string source = null)
         {
-            if (GodMode || OnlineFun.NoHarm || Phase != GamePhase.Playing) return;
+            if (GodMode || OnlineFun.NoHarm || NetSession.NoDamage || NetSession.Watching || Phase != GamePhase.Playing) return;
             amount *= Feel.HurtMul; Feel.Buzz(amount > 20f ? 120 : 45);
             TraceLog("[Damage] " + amount + " src=" + source + " hp=" + Health);
             PadSupport.Rumble(Mathf.Clamp01(amount / 40f) + 0.2f, 0.3f, 0.18f);
@@ -643,7 +670,7 @@ namespace ViceCity
             Health = 100;
             Armor = 0;
             ClearWanted();
-            if (!StoryMode.InMission) Money = Mathf.Floor(Money * 0.9f);
+            if (!StoryMode.InMission) Money = NetSession.Common ? Mathf.Max(0f, Money - Mathf.Min(500f, Mathf.Floor(Money * 0.1f))) : Mathf.Floor(Money * 0.9f);   // the common purse is not emptied by one unlucky friend
             Vector3 pos = CityStart;
             if (!LastDeathWasArrest && !NomiCity.On && !OrtakoyMap.GameMode && CityGenerator.HospitalDoor != Vector3.zero) pos = CityGenerator.HospitalDoor;
             if (Player != null && Player.Avatar != null) { Ragdoll rd = Player.Avatar.GetComponent<Ragdoll>(); if (rd != null && rd.Active) rd.Deactivate(Player.transform); }
@@ -668,6 +695,9 @@ namespace ViceCity
             PlayerPrefs.SetInt("vc_tip_" + id, 1);
             Notify(text);
         }
+
+        /// <summary>Shown even when the notifications are switched off: something the player has to know.</summary>
+        public void NotifyMust(string text, Color color) { if (Hud != null) Hud.Notify(text, color); if (OnNotification != null) OnNotification(text); }
 
         public void Notify(string text, Color color = default(Color))
         {
@@ -791,19 +821,29 @@ namespace ViceCity
             return s.missionIndex;
         }
 
-        public void SaveGame(bool manual)
+        /// <summary>What the last try to save came to, for the pause menu.</summary>
+        public string SaveNote = "";
+        bool NoSave(bool manual, string why) { SaveNote = why; if (manual) NotifyMust(why, UITheme.Amber); return false; }
+        public bool SaveGame(bool manual)
         {
-            if (Phase != GamePhase.Playing || Player == null) return;
-            if (FilmSet.Active && !StoryMode.On) { if (manual) Notify("Çekim modunda oyun kaydedilmez.", UITheme.Muted); return; }   // the shoot leaves the player's own save alone
-            if (!manual && !GameSettings.AutoSave) return;
-            if (OnlineMode) { if (manual) Notify("Online oyunda hikâye kaydı yapılmaz.", UITheme.Muted); return; }
-            if (StoryMode.InMission && !StoryMode.Checkpointing) { if (manual) Notify("Görev sürerken kayıt yapılmaz. Son kontrol noktan kayıtlı.", UITheme.Muted); return; }
+            if (Phase != GamePhase.Playing && Phase != GamePhase.Paused || Player == null) { SaveNote = "Şu an kaydedilemez."; return false; }
+            if (FilmSet.Active && !StoryMode.On) return NoSave(manual, "Çekim modunda oyun kaydedilmez.");   // the shoot leaves the player's own save alone
+            if (!manual && !GameSettings.AutoSave) return false;
+            if (OnlineMode) return NoSave(manual, "Online oyunda hikâye kaydı yapılmaz.");
+            if (StoryMode.InMission && !StoryMode.Checkpointing) return NoSave(manual, "Görev sürerken kayıt yapılmaz. Son kontrol noktan kayıtlı.");
             GameSave s = BuildSave();
-            if (SaveSystem.Save(s))
-            {
-                if (manual) Notify("Kayıt tamamlandı.", UITheme.Good);
-            }
-            else Notify("Kayıt başarısız oldu.", UITheme.Bad);
+            if (SaveSystem.Save(s)) { SaveNote = "Kayıt tamamlandı"; if (manual) Notify("Kayıt tamamlandı.", UITheme.Good); else SaveIcon.Show(); return true; }
+            SaveNote = "KAYIT YAPILAMADI. Diskte yer kalmamış olabilir."; NotifyMust("Kayıt yapılamadı! Diskte yer kalmamış olabilir. Son kaydın duruyor.", UITheme.Bad); return false;
+        }
+
+        /// <summary>F9: only outside the online game, and never without asking.</summary>
+        public void AskLoad()
+        {
+            if (OnlineMode) { Notify("Online oyunda kayıt yüklenmez.", UITheme.Amber); return; }
+            GameSave s = SaveSystem.Exists(SaveSystem.Slot) ? SaveSystem.Load() : null; if (s == null) { Notify("Yüklenecek kayıt yok.", UITheme.Amber); return; }
+            string when = s.savedAtTicks > 0 ? new DateTime(s.savedAtTicks, DateTimeKind.Utc).ToLocalTime().ToString("d MMMM HH:mm", new System.Globalization.CultureInfo("tr-TR")) : "bilinmiyor";
+            OverlayDialog.Show("KAYDI GERİ YÜKLE", "Son kayıttan sonra yaptıkların silinir.\n\nSon kayıt: " + when + "  ·  " + UIFactory.Money(s.money), null, null,
+                new OverlayDialog.Choice("GERİ YÜKLE", UITheme.Amber, () => { OverlayDialog.Close(); LoadGame(); }), new OverlayDialog.Choice("VAZGEÇ", UITheme.Muted, OverlayDialog.Close));
         }
 
         public GameSave BuildSave()
@@ -816,6 +856,7 @@ namespace ViceCity
             if (Player != null)
             {
                 Vector3 sp = (InteriorManager.I != null && InteriorManager.I.Inside) ? InteriorManager.I.ReturnPosition : Ferry.PierOf(Player.transform.position);
+                if (!(InteriorManager.I != null && InteriorManager.I.Inside) && !groundOk && groundAt != Vector3.zero && (sp - Player.transform.position).sqrMagnitude < 1f) sp = groundAt;
                 s.playerX = sp.x;
                 s.playerY = sp.y;
                 s.playerZ = sp.z;
@@ -847,7 +888,7 @@ namespace ViceCity
             if (Phone != null) s.messages = Phone.CopyMessages();
             s.totalKills = TotalKills; s.totalMissions = TotalMissions; s.totalDistance = TotalDistance;
             s.introSeen = true;
-            s.playTime = PlayTime;
+            s.playTime = PlayTime; s.day = Day;
             StoryMode.WriteSave(s);
             if (Economy != null) Economy.KeepPrices(); SlotPrefs.Write(s); Garage.Write(s);
             if (ServiceShops.I != null) { s.hairStyle = ServiceShops.I.HairStyle; s.hairColor = ServiceShops.I.HairColor; }
@@ -863,7 +904,7 @@ namespace ViceCity
             Money = s.money; Xp = s.xp; Level = s.level;
             Health = s.health; Armor = s.armor; Wanted = s.wanted;
             LastSafePosition = new Vector3(s.playerX, s.playerY, s.playerZ);
-            TotalKills = s.totalKills; TotalMissions = s.totalMissions; PlayTime = s.playTime;
+            TotalKills = s.totalKills; TotalMissions = s.totalMissions; PlayTime = s.playTime; Day = s.Day; groundAt = Vector3.zero; if (SaveSystem.FromCopy) NotifyMust("Son kaydın bozuktu, bir önceki kaydın açıldı.", UITheme.Amber);
             if (DayNight != null) DayNight.SetTime(s.timeOfDay);
             if (Economy != null) Economy.Restore(s.bankBalance, s.debt, s.properties, s.stocks); Wardrobe.Wear();
             if (Careers != null) Careers.Restore(s.careers);

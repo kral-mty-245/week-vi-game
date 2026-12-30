@@ -363,7 +363,7 @@ namespace ViceCity
         {
             RectTransform root = Full(parent, name);
             Image bg = root.gameObject.AddComponent<Image>();
-            bg.sprite = Rounded; bg.type = Image.Type.Sliced; bg.color = new Color(1, 1, 1, 0.08f);
+            bg.sprite = Rounded; bg.type = Image.Type.Sliced; bg.color = Tabela.On ? new Color(0.10f, 0.15f, 0.27f, 1f) : new Color(1, 1, 1, 0.08f);
             InputField f = TouchKeyboard.Needed ? root.gameObject.AddComponent<TouchField>() : root.gameObject.AddComponent<InputField>();
 
             Text text = Label(root, "Text", value, 26, UITheme.White, TextAnchor.MiddleLeft);

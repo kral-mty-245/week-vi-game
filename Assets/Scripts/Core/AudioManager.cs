@@ -34,7 +34,9 @@ namespace ViceCity
         private AudioSource musicA, musicB, engine, siren, ocean, rain, city, ui, skid, crowd, crickets;
         private AudioSource[] pool;
         private int poolIndex;
-        private float musicFade = 1f;
+        AudioSource live;
+        float MusicLoud { get { return GameSettings.MusicVolume * musicVolumeTarget * (currentStation >= 0 ? GameSettings.RadioVolume * Score.Duck : 1f); } }
+        public bool RadioOn { get { return currentStation >= 0 && musicRequested; } }
         private Coroutine musicRoutine;
         private int currentStation = -1;
         private bool musicRequested;
@@ -57,6 +59,7 @@ namespace ViceCity
             BuildSfx();
             Debug.Log("[Audio] sound bank synthesised in " + sw.ElapsedMilliseconds + " ms");
             ApplyVolumes();
+            StartCoroutine(LoadOwn());
         }
 
         void CreateSources()
@@ -94,11 +97,8 @@ namespace ViceCity
         void ApplyVolumes()
         {
             AudioListener.volume = GameSettings.MasterVolume;
-            if (musicA != null) musicA.volume = GameSettings.MusicVolume * musicVolumeTarget * musicFade;
-            if (musicB != null) musicB.volume = GameSettings.MusicVolume * musicVolumeTarget * (1f - musicFade);
-            if (ocean != null) ocean.volume = GameSettings.SfxVolume * 0.16f;
-            if (rain != null) rain.volume = GameSettings.SfxVolume * 0.22f;
-            if (city != null) city.volume = GameSettings.SfxVolume * 0.08f;
+            // only the source that is really playing: the other one is silent on purpose
+            if (live != null && live.isPlaying) live.volume = MusicLoud;
         }
 
         void BuildSfx()
@@ -402,6 +402,30 @@ namespace ViceCity
             PlaySfx(sfx, Vector3.zero, volume, pitch);
         }
 
+        // ------------------------------------------------------------------ Taha's own sounds: a mission is done, the player died
+        AudioSource own; readonly AudioClip[] ownClips = new AudioClip[2]; static readonly string[] OwnFiles = { "gorev_bitti.mp3", "olum.mp3" };
+        IEnumerator LoadOwn()
+        {
+            for (int i = 0; i < OwnFiles.Length; i++)
+            {
+                string p = System.IO.Path.Combine(Application.streamingAssetsPath, "Sesler/" + OwnFiles[i]).Replace('\\', '/'), url = p.Contains("://") ? p : new System.Uri(p).AbsoluteUri;
+                using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.MPEG))
+                {
+                    yield return req.SendWebRequest();
+                    if (req.result == UnityWebRequest.Result.Success) ownClips[i] = DownloadHandlerAudioClip.GetContent(req); else Debug.LogWarning("[Audio] " + OwnFiles[i] + ": " + req.error);
+                }
+            }
+            Debug.Log("[Audio] kendi sesleri: gorev=" + (ownClips[0] != null) + " olum=" + (ownClips[1] != null));
+        }
+        void PlayOwn(int i, Sfx instead, float vol)
+        {
+            if (ownClips[i] == null) { PlaySfx2D(instead, vol); return; }
+            if (own == null) own = NewSource("KendiSesi", false, 0f);
+            own.Stop(); own.clip = ownClips[i]; own.volume = GameSettings.SfxVolume; own.Play(); Debug.Log("[Audio] caldi: " + OwnFiles[i]);
+        }
+        public void MissionDone() { PlayOwn(0, Sfx.Success, 0.8f); }
+        public void Died() { PlayOwn(1, Sfx.Fail, 0.8f); }
+
         public void UiClick() { PlaySfx2D(Sfx.Click, 0.55f); }
         public void UiHover() { PlaySfx2D(Sfx.Hover, 0.35f); }
 
@@ -553,7 +577,24 @@ namespace ViceCity
             musicRequested = true;
             musicVolumeTarget = 0.55f;
             if (musicRoutine != null) StopCoroutine(musicRoutine);
-            musicRoutine = StartCoroutine(CrossfadeMusic(MakeMusic(3)));
+            musicRoutine = StartCoroutine(PlayTheme());
+        }
+
+        AudioClip theme;
+        /// <summary>7.11: the composed theme of the main menu (Sesler/tema.ogg); the old synth tune if it cannot be read.</summary>
+        IEnumerator PlayTheme()
+        {
+            if (theme == null)
+            {
+                string p = System.IO.Path.Combine(Application.streamingAssetsPath, "Sesler/tema.ogg").Replace('\\', '/'), url = p.Contains("://") ? p : new System.Uri(p).AbsoluteUri;
+                using (UnityWebRequest req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.OGGVORBIS))
+                {
+                    yield return req.SendWebRequest();
+                    if (req.result == UnityWebRequest.Result.Success) theme = DownloadHandlerAudioClip.GetContent(req); else Debug.LogWarning("[Audio] tema: " + req.error);
+                }
+                Debug.Log("[Audio] tema=" + (theme != null ? theme.length.ToString("0.0") : "yok"));
+            }
+            if (MenuMusicOn) yield return CrossfadeMusic(theme != null ? theme : MakeMusic(3));
         }
 
         public void StopMenuMusic(float fade = 0.6f)
@@ -661,11 +702,11 @@ namespace ViceCity
             src.time = (float)(Clock() % clip.length);   // seek after Play: before it the position does not stick
             Debug.Log("[Radio] " + StationNames[station] + " at " + src.time.ToString("0.0") + "s / " + clip.length.ToString("0") + "s");
             musicA.Stop();
-            musicFade = 1f;
+            live = src;
             float resync = 0f;
             while (currentStation == station)
             {
-                src.volume = Mathf.Lerp(src.volume, GameSettings.MusicVolume * musicVolumeTarget, Time.unscaledDeltaTime * 4f);
+                src.volume = Mathf.Lerp(src.volume, MusicLoud, Time.unscaledDeltaTime * 4f);
                 // stay on the broadcast clock (hitches, another player's clock in an online game)
                 resync += Time.unscaledDeltaTime;
                 if (resync > 2f)
@@ -682,24 +723,23 @@ namespace ViceCity
 
         IEnumerator CrossfadeMusic(AudioClip clip)
         {
-            AudioSource from = musicFade > 0.5f ? musicA : musicB;
-            AudioSource to = from == musicA ? musicB : musicA;
+            AudioSource from = live == musicB ? musicB : musicA;
+            AudioSource to = from == musicA ? musicB : musicA; live = to;
             to.clip = clip; to.volume = 0; to.loop = true; to.Play();
             float t = 0;
             while (t < 1f)
             {
                 t += Time.unscaledDeltaTime * 1.8f;
                 from.volume = Mathf.Lerp(from.volume, 0f, Time.unscaledDeltaTime * 4f);
-                to.volume = Mathf.Lerp(to.volume, GameSettings.MusicVolume * musicVolumeTarget, Time.unscaledDeltaTime * 4f);
+                to.volume = Mathf.Lerp(to.volume, MusicLoud, Time.unscaledDeltaTime * 4f);
                 yield return null;
             }
             from.Stop();
-            musicFade = 1f;
         }
 
         IEnumerator FadeOutMusic(float duration)
         {
-            float a = musicA.volume, b = musicB.volume;
+            live = null; float a = musicA.volume, b = musicB.volume;
             float t = 0;
             while (t < duration)
             {
@@ -754,9 +794,11 @@ namespace ViceCity
 
         void Update()
         {
+            Score.Ensure();
             if (GameManager.I == null || GameManager.I.Phase != GamePhase.Playing || GameManager.I.Player == null)
             {
-                // menus / loading: keep the bed quiet
+                // menus / loading: no sea, wind or rain behind the music
+                foreach (AudioSource s in new[] { ocean, city, rain }) if (s != null && s.volume > 0f) s.volume = Mathf.MoveTowards(s.volume, 0f, Time.unscaledDeltaTime);
                 if (crowd != null && crowd.volume > 0f) crowd.volume = Mathf.MoveTowards(crowd.volume, 0f, Time.unscaledDeltaTime);
                 if (crickets != null && crickets.volume > 0f) crickets.volume = Mathf.MoveTowards(crickets.volume, 0f, Time.unscaledDeltaTime);
                 if (skid != null && skid.volume > 0f) skid.volume = 0f;

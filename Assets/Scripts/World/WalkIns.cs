@@ -537,14 +537,7 @@ namespace ViceCity
                     break;
                 case VType.CarDealer:
                     body = "Araba seç, kapının önüne getirelim. Nakit: " + UIFactory.Money(GameManager.I.Money);
-                    string[] ids = { "sedan", "coupe", "sport", "luxury", "suv", "super" };
-                    for (int i = 0; i < ids.Length; i++)
-                    {
-                        VehicleDef d = GameData.Vehicle(ids[i]);
-                        if (d == null) continue;
-                        string id = ids[i];
-                        o.Add(new InteriorManager.ChoiceOption(d.name + "  ·  " + UIFactory.Money(d.price), () => BuyCar(id), UITheme.Cyan));
-                    }
+                    o.Add(new InteriorManager.ChoiceOption("Arabalara bak", () => { im.CloseChoice(); GameManager.I.Shop.Open(current); }, UITheme.Good));
                     break;
                 case VType.Tattoo:
                     body = "\"Ne yaptıralım? Acıtır ama değer.\"";
@@ -607,28 +600,6 @@ namespace ViceCity
                 case VType.Library: return "\"Sessiz olun lütfen. Kitapları rafa geri koyun.\"";
                 default: return "\"Müzemize hoş geldiniz. Flaş kullanmayın, eserlere dokunmayın.\"";
             }
-        }
-
-        void BuyCar(string id)
-        {
-            InteriorManager.I.CloseChoice();
-            VehicleDef d = GameData.Vehicle(id);
-            if (d == null) return;
-            if (!GameManager.I.OnlineMode && Garage.Full) { GameManager.I.Notify("Garajın dolu (" + Garage.Max + " araba). Önce telefondan birini sat.", UITheme.Bad); return; }
-            if (!GameManager.I.SpendMoney(d.price)) { GameManager.I.Notify("Paran yetmiyor.", UITheme.Bad); return; }
-            Vector3 e = current.entrance;
-            Vector3 c = current.center; c.y = e.y;
-            Vector3 outDir = (e - c); outDir.y = 0f;
-            if (outDir.sqrMagnitude < 0.01f) outDir = Vector3.back;
-            outDir.Normalize();
-            Vector3 p = e + outDir * 6f;
-            RaycastHit gh;
-            if (Physics.Raycast(p + Vector3.up * 20f, Vector3.down, out gh, 60f, ~((1 << 2) | (1 << Pedestrian.PedestrianLayer) | (1 << Pedestrian.VehicleLayer)), QueryTriggerInteraction.Ignore)) p.y = gh.point.y + 0.4f; else p.y = e.y + 0.6f;
-            Vehicle v = VehicleFactory.Spawn(id, p, Quaternion.LookRotation(Vector3.Cross(Vector3.up, outDir)).eulerAngles.y, true, false);
-            if (v != null) v.claimed = true;
-            if (!GameManager.I.OnlineMode) Garage.Add(v, d.price);
-            GameManager.I.Notify(d.name + " senin! Kapının önünde seni bekliyor. Telefonundaki GARAJIM'dan da çağırabilirsin.", UITheme.Good);
-            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.8f);
         }
 
         void Bowl()

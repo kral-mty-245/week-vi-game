@@ -146,6 +146,7 @@ namespace ViceCity
         /// <summary>Two blue towers, two cables, hangers and a string of lights.</summary>
         void Towers(Vector3[] p, Vector3[] r, int ta, int tb, float edge, Transform root)
         {
+            int b0 = Mathf.Max(0, ta - 36), b1 = Mathf.Min(p.Length, tb + 37); bridge7 = new Vector3[b1 - b0]; System.Array.Copy(p, b0, bridge7, 0, b1 - b0);
             Vector3 U = Vector3.up; const float H = 78f; NomiMesh k = new NomiMesh(); float x = edge + 1.3f;
             foreach (int t in new[] { ta, tb })
             {

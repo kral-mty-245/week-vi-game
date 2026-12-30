@@ -62,8 +62,8 @@ namespace ViceCity
     /// </summary>
     public class CarExtras : MonoBehaviour
     {
-        public int rim, film, wing, pipe, spare = 1; public bool drift; public string plate = "";
-        public float dirt, snow, scratch, fuel = -1f;
+        public int rim, film, wing, pipe, spare = 1, horn; public bool drift; public string plate = "";
+        public float dirt, snow, scratch, fuel = -1f; public bool OffRoad { get { return off; } }
         public Vehicle v; readonly List<GameObject> rims = new List<GameObject>(); GameObject wingGo; readonly List<GameObject> plates = new List<GameObject>(); float shown = -1f, tick; Vector3 last; bool off;
 
         public static readonly string[] RimNames = { "Orijinal", "5 Kollu Gümüş", "10 Kollu Siyah", "Altın Örgü", "Kapalı Disk" };
@@ -124,17 +124,18 @@ namespace ViceCity
 
         // ---- number plates
         static readonly Dictionary<int, Mesh> slab = new Dictionary<int, Mesh>();
-        void Plates()
+        void Plates() { if (!Tunable(v)) { foreach (GameObject g in plates) if (g != null) Destroy(g); plates.Clear(); return; } PlateOn(v.body, v.def, plate, gameObject.layer, plates); }
+        public static void PlateOn(CarBody body, VehicleDef def, string plate, int layer, List<GameObject> plates)
         {
-            foreach (GameObject g in plates) if (g != null) Destroy(g); plates.Clear(); if (plate.Length == 0 || !Tunable(v)) return; Transform car = v.body.Car;
+            foreach (GameObject g in plates) if (g != null) Destroy(g); plates.Clear(); if (plate.Length == 0) return; Transform car = body.Car;
             foreach (float s in new[] { -1f, 1f })
             {
-                float len = v.def.length * 0.5f + 1f, d, y = 0.5f; Vector3 nrm, best = Vector3.zero; bool ok = false;
-                foreach (float h in new[] { 0.52f, 0.44f, 0.6f, 0.7f, 0.36f }) { Ray r = new Ray(car.TransformPoint(new Vector3(0f, h, s * len)), car.TransformDirection(new Vector3(0f, 0f, -s))); if (v.body.Trace(r, 2f, out d, out nrm) && Mathf.Abs(car.InverseTransformDirection(nrm).z) > 0.75f) { best = new Vector3(0f, h, s * (len - d + 0.012f)); y = h; ok = true; break; } }
-                if (!ok) best = new Vector3(0f, y, s * (v.def.length * 0.5f + 0.02f)); Mesh m; if (!slab.TryGetValue(0, out m) || m == null) { CarMesh b = new CarMesh(); b.Look(new Color(0.95f, 0.95f, 0.93f), 0f, 0f, 0.5f).Box(Vector3.zero, new Vector3(0.52f, 0.13f, 0.016f)); b.Look(new Color(0.1f, 0.25f, 0.75f), 0f, 0f, 0.5f).Box(new Vector3(0.24f, 0f, 0.001f), new Vector3(0.042f, 0.13f, 0.017f)); m = slab[0] = b.Make("Plaka"); }
-                GameObject g = new GameObject("Plaka"); g.layer = gameObject.layer; g.transform.SetParent(car, false); g.transform.localPosition = best; g.transform.localRotation = Quaternion.Euler(0f, s > 0f ? 0f : 180f, 0f); g.AddComponent<MeshFilter>().sharedMesh = m; MeshRenderer mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = CarModels.Paint(Color.white); mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; v.body.ShowNear(mr); plates.Add(g);
+                float len = def.length * 0.5f + 1f, d, y = 0.5f; Vector3 nrm, best = Vector3.zero; bool ok = false;
+                foreach (float h in new[] { 0.52f, 0.44f, 0.6f, 0.7f, 0.36f }) { Ray r = new Ray(car.TransformPoint(new Vector3(0f, h, s * len)), car.TransformDirection(new Vector3(0f, 0f, -s))); if (body.Trace(r, 2f, out d, out nrm) && Mathf.Abs(car.InverseTransformDirection(nrm).z) > 0.75f) { best = new Vector3(0f, h, s * (len - d + 0.012f)); y = h; ok = true; break; } }
+                if (!ok) best = new Vector3(0f, y, s * (def.length * 0.5f + 0.02f)); Mesh m; if (!slab.TryGetValue(0, out m) || m == null) { CarMesh b = new CarMesh(); b.Look(new Color(0.95f, 0.95f, 0.93f), 0f, 0f, 0.5f).Box(Vector3.zero, new Vector3(0.52f, 0.13f, 0.016f)); b.Look(new Color(0.1f, 0.25f, 0.75f), 0f, 0f, 0.5f).Box(new Vector3(0.24f, 0f, 0.001f), new Vector3(0.042f, 0.13f, 0.017f)); m = slab[0] = b.Make("Plaka"); }
+                GameObject g = new GameObject("Plaka"); g.layer = layer; g.transform.SetParent(car, false); g.transform.localPosition = best; g.transform.localRotation = Quaternion.Euler(0f, s > 0f ? 0f : 180f, 0f); g.AddComponent<MeshFilter>().sharedMesh = m; MeshRenderer mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = CarModels.Paint(Color.white); mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; body.ShowNear(mr); plates.Add(g);
                 if (UITheme.Display == null) continue; GameObject t = new GameObject("Yazi"); t.layer = g.layer; t.transform.SetParent(g.transform, false); t.transform.localPosition = new Vector3(-0.02f, 0f, 0.011f); t.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                TextMesh tm = t.AddComponent<TextMesh>(); tm.font = UITheme.Display; tm.fontSize = 96; tm.characterSize = 1f; tm.anchor = TextAnchor.MiddleCenter; tm.color = new Color(0.05f, 0.05f, 0.07f); tm.text = plate; MeshRenderer q = t.GetComponent<MeshRenderer>(); q.sharedMaterial = MeshFactory.SignTextMaterial(tm.font); t.AddComponent<WorldTextFit>().Target = new Vector2(0.42f, 0.1f); v.body.ShowNear(q);
+                TextMesh tm = t.AddComponent<TextMesh>(); tm.font = UITheme.Display; tm.fontSize = 96; tm.characterSize = 1f; tm.anchor = TextAnchor.MiddleCenter; tm.color = new Color(0.05f, 0.05f, 0.07f); tm.text = plate; MeshRenderer q = t.GetComponent<MeshRenderer>(); q.sharedMaterial = MeshFactory.SignTextMaterial(tm.font); t.AddComponent<WorldTextFit>().Target = new Vector2(0.42f, 0.1f); body.ShowNear(q);
             }
         }
         public static string CleanPlate(string s)
@@ -193,7 +194,7 @@ namespace ViceCity
         /// <summary>Called by the car with the player's own pedals; changes them while the cruise control is on.</summary>
         public static void Drive(Vehicle v, ref float thr, ref float steer, float brake)
         {
-            CarExtras e = v.extras; if (e != null && e.Empty) { thr = Mathf.Min(0f, thr); Stop(null); } if (Cruise <= 0f) return;
+            CarExtras e = v.extras; if (e != null && e.Empty) { thr = Mathf.Min(0f, thr); Stop(null); } CarMore.Limp(v, ref thr); if (Cruise <= 0f) return;
             if (thr < -0.1f || brake > 0.1f || v.FlatTyres > 0) { Stop("Hız sabitleyici kapandı."); return; }
             RaycastHit h; float want = Cruise, sp = v.SpeedKmh; Vector3 f = v.transform.forward;
             if (Physics.SphereCast(v.transform.position + Vector3.up * 0.9f + f * (v.def.length * 0.5f + 0.4f), 0.7f, f, out h, 8f + sp * 0.35f, ~(1 << 2), QueryTriggerInteraction.Ignore) && h.normal.y < 0.6f) { Vehicle o = h.collider.GetComponentInParent<Vehicle>(); want = Mathf.Min(want, (o != null ? o.SpeedKmh : 0f) + Mathf.Max(0f, h.distance - 7f) * 2.4f); }

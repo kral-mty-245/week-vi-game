@@ -28,7 +28,7 @@ namespace ViceCity
 
         public static void Ensure() { if (I == null) I = new GameObject("BigHome").AddComponent<BigHome>(); }
         /// <summary>May this home be used now? Online everybody has a flat in the shared house, and missions play in the old one.</summary>
-        public static bool Can(int at) { return I != null && G != null && !G.OnlineMode && !(StoryMode.On && StoryMode.InMission) && CityPlus.Place == at && at >= 0; }
+        public static bool Can(int at) { return I != null && G != null && (!G.OnlineMode || at != 1 && NetSession.Playing) && !(StoryMode.On && StoryMode.InMission) && CityPlus.Place == at && at >= 0; }
         /// <summary>The street door of the home of this city (Los Angeles: Sahil Apartmanı, handled by HomeManager).</summary>
         public static bool IsDoor(Vector3 p) { int a = CityPlus.Place; if (a < 1 || !Can(a)) return false; Vector3 d = Specs[a].door - p; d.y = 0f; Vector3 q = extra - p; q.y = 0f; return d.magnitude < 1.7f || a == 1 && extra != Vector3.zero && q.magnitude < 0.5f; }
         public static int Look { get { return Specs[Mathf.Max(1, CityPlus.Place)].look; } }
@@ -105,7 +105,14 @@ namespace ViceCity
         static Vector3 extra;
         /// <summary>In the staircase the player is far away from the city: remembered from the street door.</summary>
         public static int Goal = -1;
-        public static void Up() { int a = CityPlus.Place; if (a >= 0) Goal = a; if (I == null) return; if (G.OnlineMode || StoryMode.On && StoryMode.InMission || Goal < 0) { if (Goal > 0) { I.place = Goal; I.k = Specs[Goal]; I.Street(); } return; } I.StartCoroutine(I.Come()); }
+        public static void Up() { int a = CityPlus.Place; if (a >= 0) Goal = a; if (I == null) return; if (G.OnlineMode && (Goal == 1 || !NetSession.Playing) || StoryMode.On && StoryMode.InMission || Goal < 0) { if (Goal > 0) { I.place = Goal; I.k = Specs[Goal]; I.Street(); } return; } I.StartCoroutine(I.Come()); }
+        /// <summary>7.11: straight home from the street (a friend's invitation, the phone). Null = on the way, otherwise why not.</summary>
+        public static string Visit()
+        {
+            int a = CityPlus.Place; if (inTheWay()) return "Şu an olmaz."; if (!Can(a) || a == 1) return "Bu şehirde şu an eve girilemiyor."; if (In) return "Zaten evdesin."; if (G.InVehicle || Pl.FunSeat != null || Pl.RideWith != null) return "Önce araçtan in."; if (InteriorManager.I.Inside) return "Önce bulunduğun yerden çık."; if (G.Wanted > 0) return "Polis peşindeyken eve gidilmez.";
+            Goal = a; I.StartCoroutine(I.Come()); return null;
+        }
+        static bool inTheWay() { return I == null || G == null || Pl == null || G.Phase != GamePhase.Playing || HomeManager.I == null || InteriorManager.I == null || NetSession.Watching || I.busy; }
         IEnumerator Come() { if (busy) yield break; busy = true; HomeManager h = HomeManager.I; yield return h.Dark(1f, 0.3f); Show(Goal); InteriorManager.I.BeginExternal(place == 0 ? h.EntrancePos : k.door + k.doorN * 1.2f, Tick); Pl.Teleport(root.TransformPoint(new Vector3((kx + sx) * 0.5f, 0.08f, 1f)), root.eulerAngles.y); if (CameraRig.Instance != null) { CameraRig.Instance.FirstPerson = true; CameraRig.Instance.Yaw = root.eulerAngles.y; CameraRig.Instance.SnapBehind(); } yield return h.Dark(0f, 0.4f); G.Notify("Evin  ·  " + k.name + "  ·  " + (k.big ? "4+1, 200 m²" : "3+1, 150 m²"), UITheme.Cyan); busy = false; }
         IEnumerator Go() { if (busy) yield break; busy = true; HomeManager h = HomeManager.I; yield return h.Dark(1f, 0.3f); int at = place; Hide(); if (CameraRig.Instance != null) { CameraRig.Instance.FirstPerson = false; if (Pl.Avatar != null) Pl.Avatar.SetFirstPerson(false); } if (at == 0) h.BackToCorridor(); else if (CityPlus.I == null || !CityPlus.I.BackOnLanding()) Street(); yield return h.Dark(0f, 0.4f); busy = false; }
         void Street() { InteriorManager.I.EndExternal(); if (place == 0) HomeManager.I.StreetNow(); else Pl.Teleport(k.door + k.doorN * 1.2f + Vector3.up * 0.2f, Mathf.Atan2(k.doorN.x, k.doorN.z) * Mathf.Rad2Deg); }

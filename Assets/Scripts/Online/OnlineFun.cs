@@ -10,9 +10,9 @@ namespace ViceCity
     /// 7.7: what friends do together online: a race, hide-and-seek, cops and robbers, a robbery with roles, and riding the same
     /// roller coaster, bus and aircraft. Everything travels as short texts through NetSession.SendFun; the clock is NetSession.Now.
     /// </summary>
-    public class OnlineFun : MonoBehaviour
+    public partial class OnlineFun : MonoBehaviour
     {
-        public enum Mode { None, Race, Hide, Cops }
+        public enum Mode { None, Race, Hide, Cops, Flag }
         public static OnlineFun I;
         public static Mode Now0 { get { return I != null ? I.mode : Mode.None; } }
         /// <summary>Players do not hurt each other during a round.</summary>
@@ -46,7 +46,7 @@ namespace ViceCity
         /// <summary>Who may not be seen by name or on the map right now.</summary>
         public static bool Hidden(ulong id)
         {
-            if (!Busy || I.mode == Mode.Race || I.endAt > 0f) return false; Man a = I.Mine, b = I.Get(id); if (a == null || b == null || a.role != 1) return false;
+            if (!Busy || I.mode == Mode.Race || I.mode == Mode.Flag || I.endAt > 0f) return false; Man a = I.Mine, b = I.Get(id); if (a == null || b == null || a.role != 1) return false;
             return b.role == 0;
         }
         /// <summary>Robbers show up on the police map only every now and then.</summary>
@@ -65,7 +65,7 @@ namespace ViceCity
             string no = Cannot(); if (no != null) { Note(no, UITheme.Amber); return; } if (P == null) return;
             List<ulong> ids = new List<ulong> { Me }; foreach (RemotePlayer r in N.Remotes) if (r != null && r.HasState) ids.Add(r.Id);
             System.Random d = new System.Random(); for (int i = ids.Count - 1; i > 0; i--) { int k = d.Next(i + 1); ulong t = ids[i]; ids[i] = ids[k]; ids[k] = t; }
-            int special = m == Mode.Hide ? ids.Count >= 6 ? 2 : 1 : m == Mode.Cops ? Mathf.Max(1, ids.Count - Mathf.Max(1, ids.Count / 3)) : 0;   // seekers / cops
+            int special = m == Mode.Hide ? ids.Count >= 6 ? 2 : 1 : m == Mode.Cops ? Mathf.Max(1, ids.Count - Mathf.Max(1, ids.Count / 3)) : m == Mode.Flag ? ids.Count / 2 : 0;   // seekers / cops
             string who = ""; for (int i = 0; i < ids.Count; i++) who += (i > 0 ? ";" : "") + ids[i] + ":" + (i < special ? 1 : 0);
             Vector3 c = ShopPortals.StreetPlayerPos; string pts = "";
             if (m == Mode.Cops)
@@ -73,23 +73,28 @@ namespace ViceCity
                 Vector3 at; float yaw; if (StreetSpot.Find(c, 0f, 90f, true, out at, out yaw)) c = at; Vector3 from = c;
                 for (int i = 0; i < 3; i++) { if (!StreetSpot.Find(from, 170f, 420f, true, out at, out yaw)) { Note("Burada yol yok, caddeye çıkıp yeniden dene.", UITheme.Amber); return; } pts += (i > 0 ? ";" : "") + V(at); from = at; }
             }
+            if (m == Mode.Flag)
+            {
+                Vector3 a, b; float yaw; if (!StreetSpot.Find(c, 0f, 110f, true, out a, out yaw)) { Note("Burada yol yok, caddeye çıkıp yeniden dene.", UITheme.Amber); return; } bool ok = false; b = a; for (int i = 0; i < 6 && !ok; i++) ok = StreetSpot.Find(a, 170f, 380f, true, out b, out yaw) && FlatD(a, b) > 130f; if (!ok) { Note("Burada iki üs için yer yok, daha açık bir yerde dene.", UITheme.Amber); return; } pts = V(a) + ";" + V(b);
+            }
             string msg = "S|" + (int)m + "|" + raceId + "|" + (N.Now + 9.0).ToString("0.000", C) + "|" + who + "|" + V(c) + "|" + pts; Send(msg); I.Start0(msg.Split('|'));
         }
 
         void Start0(string[] q)
         {
             if (mode != Mode.None || !NetSession.Playing || P == null || q.Length < 7) return; Mode m = (Mode)(int)N0(q[1]); double at; if (!double.TryParse(q[3], NumberStyles.Float, C, out at)) return;
-            race = null; if (m == Mode.Race) { race = StreetRaceSystem.I != null ? StreetRaceSystem.I.Races.Find(r => r.id == q[2]) : null; if (race == null) return; } else if (m != Mode.Hide && m != Mode.Cops) return;
+            race = null; if (m == Mode.Race) { race = StreetRaceSystem.I != null ? StreetRaceSystem.I.Races.Find(r => r.id == q[2]) : null; if (race == null) return; } else if (m != Mode.Hide && m != Mode.Cops && m != Mode.Flag) return; if (m == Mode.Flag && q[6].Split(';').Length != 2) return; if (NetSession.Watching) return;
             men.Clear(); foreach (string s in q[4].Split(';')) { string[] k = s.Split(':'); ulong id; if (k.Length == 2 && ulong.TryParse(k[0], out id)) men.Add(new Man { id = id, role = k[1] == "1" ? 1 : 0, order = men.Count }); }
             Man me = Mine; if (me == null) { men.Clear(); return; }
             mode = m; start = Math.Max(at, N.Now); centre = V(q[5]); drops.Clear(); done.Clear(); if (q[6].Length > 0) foreach (string s in q[6].Split(';')) drops.Add(V(s));
-            told.Clear(); endAt = firstDone = lastBeep = -1f; outside = touch = 0f; over = ""; sendAt = pingAt = 0f; limit = m == Mode.Race ? 420f : m == Mode.Hide ? HideTime + 240f : 300f;
+            told.Clear(); endAt = firstDone = lastBeep = -1f; outside = touch = 0f; over = ""; sendAt = pingAt = 0f; limit = m == Mode.Race ? 420f : m == Mode.Hide ? HideTime + 240f : m == Mode.Flag ? 480f : 300f;
             if (G.PhoneOpen) G.Phone.Close(); if (InteriorManager.I != null && InteriorManager.I.Inside) InteriorManager.I.ForceLeave(); if (P.RideWith != null) P.StopRide(); P.ForceExitVehicle(); if (P.FunSeat != null) { P.FunTilt = false; CameraRig.Ride(null, null, 0f, 0f); P.EndRide(centre, 0f); }
             G.HealPlayer(999); G.SetWanted(0);
             if (m == Mode.Race)
             {
                 Quaternion r = Quaternion.Euler(0f, race.startYaw, 0f); Vector3 p = race.start + r * new Vector3(me.order % 2 == 0 ? -2.6f : 2.6f, 0.35f, -5f - me.order / 2 * 7f); Drive(race.id == "kart" ? "kart" : "super", p, race.startYaw); G.RaceLock = true;
             }
+            else if (m == Mode.Flag) FlagSetup(me);
             else if (m == Mode.Hide) { float a = me.order * Mathf.PI * 2f / Mathf.Max(1, men.Count); P.Teleport(WorldGuard.SafeSpot(centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 2.5f), a * Mathf.Rad2Deg); }
             else
             {
@@ -97,7 +102,7 @@ namespace ViceCity
                 Drive(me.role == 1 ? "police" : "sport", at0 + Vector3.up * 0.35f, yaw); G.RaceLock = true;
             }
             holdAt = P.transform.position; Marks(); if (CameraRig.Instance != null) CameraRig.Instance.SnapBehind(); Ui().SetActive(true); black.color = Color.clear;
-            string t = m == Mode.Race ? "YARIŞ: " + race.name : m == Mode.Hide ? me.role == 1 ? "EBE SENSİN! Herkes saklanırken gözlerin kapalı." : "SAKLAN! 30 saniyen var, daireden çıkma." : me.role == 1 ? "POLİSSİN! Hırsızları yakala, yanlarında 3 saniye dur." : "HIRSIZSIN! 3 noktaya uğra ya da 5 dakika kaçmayı başar.";
+            string t = m == Mode.Race ? "YARIŞ: " + race.name : m == Mode.Flag ? TeamName[me.role] + " TAKIMDASIN! Rakip bayrağı kap, üssüne getir. 3 sayı kazanır." : m == Mode.Hide ? me.role == 1 ? "EBE SENSİN! Herkes saklanırken gözlerin kapalı." : "SAKLAN! 30 saniyen var, daireden çıkma." : me.role == 1 ? "POLİSSİN! Hırsızları yakala, yanlarında 3 saniye dur." : "HIRSIZSIN! 3 noktaya uğra ya da 5 dakika kaçmayı başar.";
             Big(t, 6f); Note(t, UITheme.Cyan); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.6f); Debug.Log("[Eglence] basladi " + m + " " + (race != null ? race.id : "") + " oyuncu=" + men.Count + " rolum=" + me.role + " sira=" + me.order);
         }
         void Drive(string id, Vector3 p, float yaw) { car = VehicleFactory.Spawn(id, p, yaw, false, false); if (car == null) { P.Teleport(p, yaw); return; } P.Teleport(p + Quaternion.Euler(0f, yaw, 0f) * Vector3.left * 2f, yaw); P.EnterVehicle(car); }
@@ -106,6 +111,7 @@ namespace ViceCity
         {
             foreach (GameObject g in marks) if (g != null) Destroy(g); marks.Clear();
             if (mode == Mode.Race) { ring = Pillar(race.route[0], new Color(0.2f, 1f, 0.65f), 6f); marks.Add(ring); }
+            else if (mode == Mode.Flag) FlagMarks();
             else if (mode == Mode.Cops && Mine.role == 0) foreach (Vector3 d in drops) marks.Add(Pillar(d, new Color(1f, 0.75f, 0.2f), 4f));
             else if (mode == Mode.Hide) for (int i = 0; i < 40; i++) { float a = i * Mathf.PI / 20f; Vector3 p = centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Area; RaycastHit h; if (Physics.Raycast(p + Vector3.up * 60f, Vector3.down, out h, 160f, ~(1 << 2), QueryTriggerInteraction.Ignore)) p.y = h.point.y; else p.y = centre.y; GameObject g = new GameObject("Sinir"); g.transform.position = p; MeshFactory.Cylinder(g.transform, "Isik", new Vector3(0f, 3f, 0f), 0.16f, 6f, MaterialLibrary.Neon(new Color(1f, 0.35f, 0.3f), "fun_sinir"), 6); Clean(g); marks.Add(g); }
         }
@@ -135,7 +141,7 @@ namespace ViceCity
             Shared(); LobbyStart(); Heist(); if (mode == Mode.None || P == null) return; Man me = Mine; if (me == null) { Close(); return; }
             foreach (Man m in men) if (m.id != Me && !m.gone && N.Find(m.id) == null) m.gone = true;
             float t = T; Texts(t, me); if (endAt > 0f) { if (Time.unscaledTime > endAt) Close(); return; } Count(t);
-            if (mode == Mode.Race) Racing(t, me); else if (mode == Mode.Hide) Hiding(t, me); else Chasing(t, me);
+            if (mode == Mode.Race) Racing(t, me); else if (mode == Mode.Hide) Hiding(t, me); else if (mode == Mode.Flag) Flagging(t, me); else Chasing(t, me);
         }
         void Count(float t) { int n = Mathf.CeilToInt(-t); if (t < 0f && n <= 3 && n != (int)lastBeep) { lastBeep = n; Big(n.ToString(), 1f); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Hover, 0.8f); } if (t >= 0f && lastBeep != 0f) { lastBeep = 0f; if (mode != Mode.Hide) Big("BAŞLA!", 1.4f); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Horn, 0.5f, 1.4f); if (mode != Mode.Cops || Mine.role == 0) G.RaceLock = false; } }
 
@@ -215,6 +221,8 @@ namespace ViceCity
                 case "C": { ulong id; if (m != null && q.Length > 1 && ulong.TryParse(q[1], out id) && (id == from || m.role == 1)) Caught(id, from); break; }
                 case "D": if (m != null && m.role == 0 && q.Length > 1) Dropped((int)N0(q[1]), from); break;
                 case "G": if (m != null && m.role == 0 && q.Length > 1) { m.seen = V(q[1]); m.pinged = true; if (Mine != null && Mine.role == 1 && AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Hover, 0.6f); } break;
+                case "M": if (q.Length > 2) CityPlus.Told(NetSession.I.NameOf(from), q[1], N0(q[2])); break;
+                case "Y": if (q.Length > 3 && q[2].Length > 0) FlagGot(from, (int)N0(q[1]), q[2][0], V(q[3])); break;
                 case "R": Rides(from, q); break;
                 case "V": if (q.Length > 2 && LeaderOf(q[1]) != Me) Shared0(q[1], q, from); break;
                 case "K": if (q.Length > 1) { NomiNorth.NetPick(from, (int)N0(q[1]), q.Length > 2 ? (int)N0(q[2]) : -1); } break;
@@ -307,7 +315,7 @@ namespace ViceCity
         int known; void Heist() { int n = 0; foreach (RemotePlayer r in N.Remotes) if (r != null) n++; if (n != known) { known = n; if (MyRole > 0) Send("H|rol|" + MyRole); } }
 
         // ================================================================== picked in the lobby
-        public static int LobbyPick; public static readonly string[] LobbyNames = { "SERBEST", "YARIŞ", "SAKLAMBAÇ", "HIRSIZ POLİS" }; float lobbyAt = -1f; bool lobbyDone;
+        public static int LobbyPick; public static readonly string[] LobbyNames = { "SERBEST", "YARIŞ", "SAKLAMBAÇ", "HIRSIZ POLİS", "BAYRAK KAPMACA" }; float lobbyAt = -1f; bool lobbyDone;
         public static void LobbyReset() { if (I != null) { I.lobbyDone = false; I.lobbyAt = -1f; } }
         void LobbyStart()
         {
@@ -332,10 +340,10 @@ namespace ViceCity
         void Texts(float t, Man me)
         {
             if (Time.unscaledTime > bigTill) big.text = ""; float left = t < 0f ? -t : mode == Mode.Hide && t < HideTime ? HideTime - t : mode == Mode.Race ? t : limit - t; clock.text = (int)(Mathf.Max(0f, left) / 60f) + ":" + ((int)Mathf.Max(0f, left) % 60).ToString("00");
-            title.text = mode == Mode.Race ? race.name : mode == Mode.Hide ? "SAKLAMBAÇ  ·  " + (me.role == 1 ? "EBE" : "SAKLANAN") : "HIRSIZ POLİS  ·  " + (me.role == 1 ? "POLİS" : me.role == 0 ? "HIRSIZ" : "YAKALANDIN");
-            if (outside <= 0f && touch <= 0f) line.text = t < 0f ? "Hazırlan…" : mode == Mode.Race ? "Nokta " + Mathf.Min(me.cp, race.route.Length) + "/" + race.route.Length + "   ·   " + Place(me) + ". sıra" : mode == Mode.Hide ? t < HideTime ? me.role == 1 ? "Gözler kapalı, say!" : "Saklan!" : me.role == 1 ? "Dokunacak kadar yaklaş" : "Kıpırdama, bulunma!" : me.role == 1 ? t < Head ? "Hırsızlar kaçıyor…" : "Yanında 3 saniye dur" : me.role == 0 ? "Teslimat " + done.Count + "/" + drops.Count : "Tur bitene kadar izle";
+            title.text = mode == Mode.Race ? race.name : mode == Mode.Flag ? FlagTitle(me) : mode == Mode.Hide ? "SAKLAMBAÇ  ·  " + (me.role == 1 ? "EBE" : "SAKLANAN") : "HIRSIZ POLİS  ·  " + (me.role == 1 ? "POLİS" : me.role == 0 ? "HIRSIZ" : "YAKALANDIN");
+            if (outside <= 0f && touch <= 0f && (mode != Mode.Flag || t < 0f)) line.text = t < 0f ? "Hazırlan…" : mode == Mode.Race ? "Nokta " + Mathf.Min(me.cp, race.route.Length) + "/" + race.route.Length + "   ·   " + Place(me) + ". sıra" : mode == Mode.Hide ? t < HideTime ? me.role == 1 ? "Gözler kapalı, say!" : "Saklan!" : me.role == 1 ? "Dokunacak kadar yaklaş" : "Kıpırdama, bulunma!" : me.role == 1 ? t < Head ? "Hırsızlar kaçıyor…" : "Yanında 3 saniye dur" : me.role == 0 ? "Teslimat " + done.Count + "/" + drops.Count : "Tur bitene kadar izle";
             string s = ""; if (mode == Mode.Race) { int i = 1; foreach (Man m in Order()) { s += i++ + ".  " + (m.id == Me ? "<color=#00E5FF>SEN</color>" : Name(m.id)) + (m.time > 0f ? "  " + (int)(m.time / 60f) + ":" + (m.time % 60f).ToString("00.0", C) : m.gone ? "  çıktı" : "") + "\n"; } }
-            else foreach (Man m in men) s += (m.id == Me ? "<color=#00E5FF>SEN</color>" : Name(m.id)) + "  " + (m.gone ? "çıktı" : mode == Mode.Hide ? m.role == 1 ? "<color=#FF4A5C>ebe</color>" : "<color=#5BE08A>saklı</color>" : m.role == 1 ? "<color=#4C9BFF>polis</color>" : m.role == 0 ? "<color=#FFB020>hırsız</color>" : "<color=#8FA0B8>yakalandı</color>") + "\n"; list.text = s;
+            else foreach (Man m in men) s += (m.id == Me ? "<color=#00E5FF>SEN</color>" : Name(m.id)) + "  " + (m.gone ? "çıktı" : mode == Mode.Flag ? FlagRow(m) : mode == Mode.Hide ? m.role == 1 ? "<color=#FF4A5C>ebe</color>" : "<color=#5BE08A>saklı</color>" : m.role == 1 ? "<color=#4C9BFF>polis</color>" : m.role == 0 ? "<color=#FFB020>hırsız</color>" : "<color=#8FA0B8>yakalandı</color>") + "\n"; list.text = s;
         }
         /// <summary>For the tests.</summary>
         public static void Qa(string[] q)
@@ -343,7 +351,7 @@ namespace ViceCity
             string a = q.Length > 2 ? q[2] : ""; float v = q.Length > 3 ? N0(q[3]) : 0f; string s = "";
             switch (a)
             {
-                case "yaris": Begin(Mode.Race, q.Length > 3 ? q[3] : FirstRace()); break; case "sakla": Begin(Mode.Hide); break; case "polis": Begin(Mode.Cops); break; case "cik": Quit(); break;
+                case "yaris": Begin(Mode.Race, q.Length > 3 ? q[3] : FirstRace()); break; case "sakla": Begin(Mode.Hide); break; case "polis": Begin(Mode.Cops); break; case "bayrak": Begin(Mode.Flag); break; case "cik": Quit(); break;
                 case "git": { Vector3 t = QaGoal(); if (t != Vector3.zero) { Vehicle c = P.CurrentVehicle; if (c != null) { c.transform.position = t + Vector3.up * 0.5f; if (c.rb != null) { c.rb.position = c.transform.position; c.rb.linearVelocity = Vector3.zero; } } else P.Teleport(t, 0f); } break; }
                 case "bin": NomiNorth.I.QaRide(q[3]); break; case "rol": Role((int)v); break; case "is": AtJob("Deneme Bankası", P.transform.position); break; case "kes": Cut(); break; case "pay": G.AddMoney(Share((int)v, P.transform.position), true); break; case "ucak": NomiAir.JoinFriend(); break;
                 case "acik": N.FindGames((l, why) => Debug.Log("[Eglence] acik oyun " + (l != null ? l.Count.ToString() : why))); break; case "yanina": foreach (RemotePlayer r in N.Remotes) if (r != null) P.Teleport(r.transform.position + Vector3.right * 1.6f, 0f); break;
@@ -351,6 +359,6 @@ namespace ViceCity
             foreach (RemotePlayer r in N.Remotes) if (r != null) s += " | " + r.DisplayName + " " + Vector3.Distance(r.transform.position, P.transform.position).ToString("0.0", C) + "m"; Debug.Log("[Eglence] " + a + " " + QaState() + s + " tren=" + NomiNorth.QaNet() + " para=" + G.Money + " oturum=" + N.Status + " kurucu=" + N.IsHost);
         }
         public static string QaState() { return Now0 + " t=" + (Busy ? I.T.ToString("0.0", C) : "-") + " adam=" + (I != null ? I.men.Count : 0) + " rol=" + (Busy && I.Mine != null ? I.Mine.role : -1) + " cp=" + (Busy && I.Mine != null ? I.Mine.cp : -1) + " binen=" + (I != null ? I.riders.Count : 0) + " ben=" + (I != null ? I.myKey : ""); }
-        public static Vector3 QaGoal() { if (I == null || !Busy) return Vector3.zero; if (I.mode == Mode.Race) return I.race.route[Mathf.Min(I.Mine.cp, I.race.route.Length - 1)]; if (I.mode == Mode.Cops && I.Mine.role == 0) for (int i = 0; i < I.drops.Count; i++) if (!I.done.Contains(i)) return I.drops[i]; foreach (RemotePlayer r in N.Remotes) if (r != null && I.Mine.role == 1) return r.transform.position + Vector3.right * 1.5f; return Vector3.zero; }
+        public static Vector3 QaGoal() { if (I == null || !Busy) return Vector3.zero; if (I.mode == Mode.Race) return I.race.route[Mathf.Min(I.Mine.cp, I.race.route.Length - 1)]; if (I.mode == Mode.Flag) { int k = I.Mine.role & 1; return I.flags[1 - k].by == Me ? I.drops[k] : I.flags[1 - k].at; } if (I.mode == Mode.Cops && I.Mine.role == 0) for (int i = 0; i < I.drops.Count; i++) if (!I.done.Contains(i)) return I.drops[i]; foreach (RemotePlayer r in N.Remotes) if (r != null && I.Mine.role == 1) return r.transform.position + Vector3.right * 1.5f; return Vector3.zero; }
     }
 }

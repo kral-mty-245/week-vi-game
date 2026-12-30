@@ -579,7 +579,7 @@ namespace ViceCity
             {
                 foreach (RemotePlayer rp in NetSession.I.Remotes)
                 {
-                    if (rp == null || !rp.HasState || OnlineFun.Hidden(rp.Id)) continue;
+                    if (rp == null || !rp.HasState || rp.Watching || OnlineFun.Hidden(rp.Id)) continue;
                     while (friendNames.Count <= used)
                     {
                         Text t = UIFactory.Label(overlay, "FriendName", "", 16, new Color(0.45f, 1f, 0.55f), TextAnchor.MiddleLeft, UITheme.Display);
@@ -590,9 +590,14 @@ namespace ViceCity
                     }
                     Text label = friendNames[used++];
                     label.gameObject.SetActive(true);
-                    label.text = rp.DisplayName.Split('#')[0];
+                    label.color = new Color(0.45f, 1f, 0.55f); label.text = rp.DisplayName.Split('#')[0];
                     label.rectTransform.anchoredPosition = ToView(WorldToMap(rp.transform.position)) + new Vector2(14f, 0f);
                 }
+            }
+            foreach (MyPlaces.Place mp in MyPlaces.Here())
+            {
+                if (mp.car == 0) continue; while (friendNames.Count <= used) { Text t = UIFactory.Label(overlay, "FriendName", "", 16, Color.white, TextAnchor.MiddleLeft, UITheme.Display); t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(0.5f, 0.5f); t.rectTransform.pivot = new Vector2(0f, 0.5f); t.rectTransform.sizeDelta = new Vector2(420, 26); friendNames.Add(t); }
+                Text l = friendNames[used++]; l.gameObject.SetActive(true); l.text = mp.name; l.color = mp.car == 1 ? new Color(0.45f, 0.93f, 1f) : new Color(1f, 0.7f, 0.35f); l.rectTransform.sizeDelta = new Vector2(420, 26); l.rectTransform.anchoredPosition = ToView(WorldToMap(mp.pos)) + new Vector2(16f, 0f);
             }
             for (int i = used; i < friendNames.Count; i++) if (friendNames[i].gameObject.activeSelf) friendNames[i].gameObject.SetActive(false);
         }

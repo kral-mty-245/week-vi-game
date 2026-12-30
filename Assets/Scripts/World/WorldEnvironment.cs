@@ -65,7 +65,7 @@ namespace ViceCity
             if (Running && GameManager.I != null && GameManager.I.Phase == GamePhase.Playing)
             {
                 TimeOfDay += Time.deltaTime * 24f / DayLengthSeconds;
-                if (TimeOfDay >= 24f) TimeOfDay -= 24f;
+                if (TimeOfDay >= 24f) { TimeOfDay -= 24f; GameManager.I.Day++; }
             }
             // Re-applying ambient colours every frame forces a spherical-harmonics probe rebuild;
             // 10 Hz is visually identical because a full day takes 15 minutes.
@@ -473,7 +473,7 @@ namespace ViceCity
             Vector3 key = day ? T : new Vector3(0.030f, 0.042f, 0.070f) * open; Vector3 dir = day ? new Vector3(s.x, Mathf.Max(s.y, 0.03f), s.z).normalized : moon;
             if (sun != null)
             {
-                sun.transform.rotation = Quaternion.LookRotation(-dir); float mx = Mathf.Max(0.0001f, Mathf.Max(key.x, Mathf.Max(key.y, key.z))); sun.useColorTemperature = false; sun.color = C(key / mx).gamma; sun.intensity = mx; sun.shadows = noShade ? LightShadows.None : LightShadows.Soft; sun.shadowStrength = 1f; RenderSettings.sun = sun;
+                sun.transform.rotation = Quaternion.LookRotation(-(dir.y < 0.19f ? new Vector3(dir.x, 0.19f, dir.z).normalized : dir)); float mx = Mathf.Max(0.0001f, Mathf.Max(key.x, Mathf.Max(key.y, key.z))); sun.useColorTemperature = false; sun.color = C(key / mx).gamma; sun.intensity = mx; sun.shadows = noShade ? LightShadows.None : LightShadows.Soft; sun.shadowStrength = 1f; RenderSettings.sun = sun;
             }
             // light from the sky, looked up in a few directions
             Vector3 u = Vector3.zero, h = Vector3.zero; for (int i = 0; i < 6; i++) { float a = i * Mathf.PI / 3f; Vector3 q = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); u += Air(q * 0.5f + Vector3.up * 0.86f, s) / 6f; h += Air(q * 0.94f + Vector3.up * 0.34f, s) / 6f; }
@@ -963,6 +963,22 @@ namespace ViceCity
             }
             stage = new GameObject("Sahne") { hideFlags = HideFlags.DontSave }.transform; stage.SetParent(transform, false); single = new MaterialPropertyBlock(); single.SetFloat("_NomiInstanced", 1f);
         }
+        /// <summary>7.11: how many trees, benches and parked cars stand inside a piece of ground (lamps and lights count as many); with away they are taken out of the city.</summary>
+        public int Things7(Vector3 w, Quaternion q, float hw, float hd, bool away)
+        {
+            if (things == null) return 0; int n = 0; Vector3 o = w - transform.position; Quaternion back = Quaternion.Inverse(q); float far = Mathf.Sqrt(hw * hw + hd * hd) + 3f;
+            foreach (Cell c in cells)
+            {
+                if (Mathf.Abs(c.b.center.x - o.x) > c.b.extents.x + far || Mathf.Abs(c.b.center.z - o.z) > c.b.extents.z + far) continue; bool hit = false;
+                foreach (int i in c.ix)
+                {
+                    Thing t = things[i]; if (t.gone) continue; Vector3 d = back * (t.p - o); string k = kinds3[t.k].name; float pad = kinds3[t.k].car ? 2f : k.StartsWith("agac") ? 1.6f : 0.6f; if (Mathf.Abs(d.x) > hw + pad || Mathf.Abs(d.z) > hd + pad || Mathf.Abs(d.y) > 6f) continue;
+                    n += k == "lamba" || k == "trafik" || k == "fener" || k == "durak" || k == "heykel" || k == "saat" || k == "bufe" ? 100 : 1; if (!away) continue;
+                    if (!hit) { hit = true; if (c.made > 0) Drop(c); } things[i].gone = true; int f = c.farKind.IndexOf(t.k); if (f < 0) continue; Vector3 at = transform.position + t.p; Matrix4x4 m = Matrix4x4.TRS(at, Quaternion.Euler(0f, t.yaw, 0f), Vector3.one * t.s) * kinds3[t.k].local; c.far[f] = System.Array.FindAll(c.far[f], x => (x.GetPosition() - m.GetPosition()).sqrMagnitude > 0.01f); if (c.far[f].Length == 0) { c.far.RemoveAt(f); c.farKind.RemoveAt(f); }
+                }
+            }
+            return n;
+        }
         static float Gap(Bounds b, Vector3 q) { float x = Mathf.Max(0f, Mathf.Abs(q.x - b.center.x) - b.extents.x), z = Mathf.Max(0f, Mathf.Abs(q.z - b.center.z) - b.extents.z), y = Mathf.Max(0f, q.y - 14f); return Mathf.Sqrt(x * x + z * z + y * y); }
         void Make(Cell c)
         {
@@ -976,7 +992,7 @@ namespace ViceCity
             {
                 GameObject g = c.live[j]; c.live[j] = null; if (g == null) continue; Kind3 k = kinds3[things[c.ix[j]].k];
                 if (k.car) { int q = real.FindIndex(e => e.deco == g.transform); if (q >= 0) { if (real[q].v != null && real[q].v.driver == null) Destroy(real[q].v.gameObject); real.RemoveAt(q); } else if (!g.activeSelf) things[c.ix[j]].gone = true; parked.Remove(g.transform); }
-                g.SetActive(false); k.free.Push(g);
+                g.SetActive(false); if (k.free.Count < 60) k.free.Push(g); else Destroy(g);
             }
             c.made = 0; c.on = false;
         }
@@ -1024,7 +1040,7 @@ namespace ViceCity
         void Update()
         {
             Shader.SetGlobalFloat(FrameId, Time.frameCount % 8); if (!Application.isPlaying) return; Nature(Time.deltaTime, false);
-            if (!On) return; if (Time.timeScale > 0f) { MoveCars(Time.deltaTime); if (transit != null) transit.Tick(Time.deltaTime); if (GameManager.I != null && GameManager.I.Player != null) SwapParked(GameManager.I.Player.transform.position); }
+            if (!On) return; if (Time.timeScale > 0f && !CityPlus.Frozen) { MoveCars(Time.deltaTime); if (transit != null) transit.Tick(Time.deltaTime); if (GameManager.I != null && GameManager.I.Player != null) SwapParked(GameManager.I.Player.transform.position); }
             Camera c = Camera.main; if (c == null) return; if (Lite) { Decor(c, false); Lamps(c.transform.position, GameSettings.Quality >= 2 ? 8 : 0); return; } if (c.farClipPlane < 6000f) c.farClipPlane = 6000f;   // the sea reaches the horizon
             cubeTimer -= Time.unscaledDeltaTime;
             if (cityCube == null) Reflect(Eye(c), 63); else if (cubeTimer <= 0f) { Reflect(Eye(c), 1 << face); face = (face + 1) % 6; cubeTimer = Ultra ? 0.5f : 0.2f; }
@@ -1040,7 +1056,7 @@ namespace ViceCity
             bool on = Night > 0.25f && lamps != null; if (!on) { foreach (Light l in pool) if (l != null) l.enabled = false; return; }
             while (pool.Count < count) { GameObject g = new GameObject("NomiLamp") { hideFlags = HideFlags.HideAndDontSave }; Light l = g.AddComponent<Light>(); l.type = LightType.Spot; l.spotAngle = 158f; l.innerSpotAngle = 84f; l.range = 32f; l.shadows = LightShadows.None; l.color = new Color(1f, 0.80f, 0.55f); g.transform.rotation = Quaternion.LookRotation(Vector3.down); pool.Add(l); }
             Vector3 b = transform.position; lampIx.Clear(); lampD.Clear(); for (int i = 0; i < lamps.Length; i++) { float k = ((Vector3)lamps[i] + b - eye).sqrMagnitude / (lamps[i].w > 2f ? 5f : 1f); if (k < 172f * 172f) { lampIx.Add(i); lampD.Add(k); } } int[] ix = lampIx.ToArray(); float[] d = lampD.ToArray(); System.Array.Sort(d, ix);
-            for (int i = 0; i < pool.Count; i++) { bool use = i < ix.Length; pool[i].enabled = use; if (!use) continue; Vector4 lq = lamps[ix[i]]; pool[i].transform.position = (Vector3)lq + b; pool[i].range = lq.w > 2f ? 78f : 32f; float far = Mathf.Sqrt(d[i]); pool[i].intensity = 175f * lq.w * Night * power * Mathf.Clamp01((170f - far) / 40f); }
+            for (int i = 0; i < pool.Count; i++) { bool use = i < ix.Length; pool[i].enabled = use; if (!use) continue; Vector4 lq = lamps[ix[i]]; pool[i].transform.position = (Vector3)lq + b; pool[i].range = lq.w > 2f ? 78f : 32f; float far = Mathf.Sqrt(d[i]); pool[i].intensity = 175f * lq.w * Night * power * Dim * Mathf.Clamp01((170f - far) / 40f); }
         }
     }
 }
@@ -1099,7 +1115,7 @@ namespace ViceCity
             if (quakeNow > 0.55f && !now) dark = Mathf.Max(dark, 9f); dark = Mathf.Max(0f, dark - dt); power = dark <= 0f ? Mathf.MoveTowards(power, 1f, dt * 1.5f) : dark > 1f && dark < 8.5f && quake > 0.1f ? 0f : (Mathf.PerlinNoise(t * 17f, 0.3f) > 0.47f ? 0.85f : 0.05f); if (now) { power = 1f; dark = 0f; }
             slow = Mathf.Clamp01(1f - 1.3f * flood - 0.9f * quakeNow - 0.35f * twist - 0.25f * dust - 0.15f * snow); bolt = Mathf.MoveTowards(bolt, 0f, dt * 2.6f);
             Camera c = Camera.main; Vector3 cp = c != null ? c.transform.position : transform.position; Vector3 v = dt > 1e-4f ? (cp - camWas) / dt : Vector3.zero; camWas = cp; if (v.sqrMagnitude > 90f * 90f) v = Vector3.zero;
-            float ground = transform.position.y; Shader.SetGlobalVector(YagId, new Vector4(fall, hail, snow, power)); Shader.SetGlobalVector(RuzId, new Vector4(dir.x, dir.y, s0, phase)); Shader.SetGlobalVector(AkisId, new Vector4(air.x, air.y, hailLie, dust)); Shader.SetGlobalVector(KamId, new Vector4(v.x, v.y, v.z, ground + flood)); Shader.SetGlobalVector(BoltId, new Vector4(boltAz, boltSeed, bolt * (0.6f + 0.4f * Mathf.Sin(t * 60f)), 0f)); Shader.SetGlobalVector(SkyId, new Vector4(bow, meteor, 0f, 0f));
+            float ground = transform.position.y; Shader.SetGlobalVector(YagId, new Vector4(fall, hail, snow, power * Dim)); Shader.SetGlobalVector(RuzId, new Vector4(dir.x, dir.y, s0, phase)); Shader.SetGlobalVector(AkisId, new Vector4(air.x, air.y, hailLie, dust)); Shader.SetGlobalVector(KamId, new Vector4(v.x, v.y, v.z, ground + flood)); Shader.SetGlobalVector(BoltId, new Vector4(boltAz, boltSeed, bolt * (0.6f + 0.4f * Mathf.Sin(t * 60f)), 0f)); Shader.SetGlobalVector(SkyId, new Vector4(bow, meteor, 0f, 0f));
             if (Lite) { if (Application.isPlaying) { Harbour(dt, s0); Sounds(s0); } return; }
             Parts(); if (fx == null) return; bool wetFx = fall > 0.01f && !(Application.isPlaying && WeatherSystem.PlayerIndoors);
             rainGo.SetActive(wetFx); hailGo.SetActive(hail > 0.01f); splashGo.SetActive(wetFx || hail > 0.01f); bitsGo.SetActive(s0 > 0.36f); floodGo.SetActive(flood > 0.004f); twistGo.SetActive(twist > 0.01f); floodGo.transform.position = new Vector3(transform.position.x, ground + flood, transform.position.z);

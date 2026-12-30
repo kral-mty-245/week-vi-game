@@ -327,10 +327,12 @@ namespace ViceCity
             return go;
         }
 
+        /// <summary>7.11: every palm of the city, for the storm that bends them.</summary>
+        public static readonly System.Collections.Generic.List<Transform> Palms = new System.Collections.Generic.List<Transform>();
         public static GameObject Palm(Transform parent, Vector3 pos, float scale, int seed)
         {
             System.Random r = new System.Random(seed);
-            GameObject root = Empty(parent, "Palm", pos);
+            GameObject root = Empty(parent, "Palm", pos); if (Application.isPlaying) Palms.Add(root.transform);
             float h = (5.2f + (float)r.NextDouble() * 3f) * scale;
             float lean = (float)(r.NextDouble() * 0.5 - 0.25);
             GameObject trunk = Cylinder(root.transform, "Trunk", new Vector3(0, h * 0.5f, 0), 0.22f * scale, h, MaterialLibrary.PalmTrunk, 7);

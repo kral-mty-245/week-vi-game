@@ -180,6 +180,20 @@ namespace ViceCity
                 new OverlayDialog.Choice("VAZGEÇ", UITheme.Bad, OverlayDialog.Close));
         }
 
+        /// <summary>7.11: KABUL ET on the card: out of the game that is running (saved first) and into the friend's room, without a second question.</summary>
+        public static void Accept(string code)
+        {
+            if (I == null || string.IsNullOrEmpty(code)) return; GameManager g = GameManager.I; if (g == null) return; if (string.IsNullOrEmpty(GameSettings.ProfileName)) { I.AskAccount(code); return; }
+            if (g.Phase == GamePhase.Playing || g.Phase == GamePhase.Paused || g.Phase == GamePhase.Dead) { if (!g.OnlineMode && !g.SaveGame(true)) { OverlayDialog.Show("OYUN KAYDEDİLEMEDİ", "Şu an kayıt yapılamıyor. Arkadaşına gidersen son kaydından sonrası kaybolur.", null, null, new OverlayDialog.Choice("YİNE DE GİT", UITheme.Amber, () => { OverlayDialog.Close(); I.StartCoroutine(I.Leave(code)); }), new OverlayDialog.Choice("OYUNDA KAL", UITheme.Good, OverlayDialog.Close)); return; } }
+            else if (g.Phase != GamePhase.Menu) { g.Notify("Şu an gidilemiyor. Biraz sonra kodla katıl: " + code, UITheme.Amber); return; }
+            I.StartCoroutine(I.Leave(code));
+        }
+        IEnumerator Leave(string code)
+        {
+            GameManager g = GameManager.I; handling = true; if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave(); if (g.Phase != GamePhase.Menu && ViceCityBootstrap.I != null) ViceCityBootstrap.I.ReturnToMenu();
+            for (float t = 0f; t < 6f && (t < 1.5f || Unity.Netcode.NetworkManager.Singleton != null && (Unity.Netcode.NetworkManager.Singleton.IsListening || Unity.Netcode.NetworkManager.Singleton.ShutdownInProgress)); t += Time.unscaledDeltaTime) yield return null; yield return Join(code);
+        }
+
         IEnumerator Join(string code)
         {
             handling = true;

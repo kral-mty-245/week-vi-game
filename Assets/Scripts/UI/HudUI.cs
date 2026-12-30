@@ -39,7 +39,7 @@ namespace ViceCity
         private Text objectiveKicker;
         private Text objectiveTitle;
         private Text objectiveProgress;
-        private RawImage minimap;
+        private RawImage minimap; public static Texture MiniTex;
         private RectTransform minimapArrow;
         private BlipPool minimapBlips;
         private RectTransform minimapRect;
@@ -472,6 +472,7 @@ namespace ViceCity
                                 : "";
                     }
                 }
+                MiniTex = minimap.texture;
                 if (minimap.texture == null)
                 {
                     if (g.City != null && g.City.MinimapRT != null) minimap.texture = g.City.MinimapRT;
@@ -595,7 +596,7 @@ namespace ViceCity
             missionSub.text = title.ToUpperInvariant() + "\n<color=#4EE38E>+" + UIFactory.Money(money) + "</color>    <color=#00E5FF>+" + xp + " XP</color>";
             missionTimer = 4.5f;
             UI3D.Play(missionPanel, new Vector3(85f, 0f, 0f), 0.6f, 1.5f);
-            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.8f);
+            if (AudioManager.I != null) AudioManager.I.MissionDone();
         }
 
         public void ShowMissionFailed(string reason)

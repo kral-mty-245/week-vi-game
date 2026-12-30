@@ -519,7 +519,7 @@ namespace ViceCity
                     ? ""
                     : nearRace && raceDef != null
                         ? "[E]  Yarışa katıl · " + raceDef.name + "     [H]  Korna"
-                        : (GInput.Mobile ? "[İN]  Araçtan in" : "[E]  Araçtan in   [H]  Korna   [Q]  Radyo   [B]  Kamera   [Sağ tık]  Nişan");
+                        : (GInput.Mobile ? "[İN]  Araçtan in" : "[E]  Araçtan in   [H]  Korna   [O]  Uzun far   [Q]  Radyo   [B]  Kamera   [Sağ tık]  Nişan");
                 GameManager.I.Hud.SetPrompt(CurrentVehicle != null && GameManager.I.CanControl ? prompt : "");
             }
             if (Avatar != null) Avatar.anim.SetMove(0f, true, false, false);

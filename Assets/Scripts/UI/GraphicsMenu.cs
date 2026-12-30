@@ -112,7 +112,7 @@ namespace ViceCity
             UIFactory.EnsureEventSystem();
             root = c.gameObject;
             RectTransform r = UIFactory.Full(c.transform, "Root");
-            Image bg = r.gameObject.AddComponent<Image>(); bg.color = new Color(0.02f, 0.03f, 0.05f, 0.98f);
+            Image bg = r.gameObject.AddComponent<Image>(); bg.color = Tabela.On ? new Color(0.045f, 0.075f, 0.135f, 1f) : new Color(0.02f, 0.03f, 0.05f, 0.98f); Tabela.Keep(r.gameObject);
             Text title = UIFactory.Label(r, "Title", "GRAFİK AYARLARI", 38, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
             title.rectTransform.offsetMin = new Vector2(48, 0); title.rectTransform.offsetMax = new Vector2(0, -28);
             info = UIFactory.Label(r, "Info", "", 18, UITheme.Cyan, TextAnchor.UpperRight);
@@ -239,7 +239,7 @@ namespace ViceCity
 
         void Build()
         {
-            Canvas c = UIFactory.CreateCanvas("ModCanvas", 985); DontDestroyOnLoad(c.gameObject); UIFactory.EnsureEventSystem(); root = c.gameObject; RectTransform r = UIFactory.Full(c.transform, "Root"); r.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.03f, 0.05f, 0.98f);
+            Canvas c = UIFactory.CreateCanvas("ModCanvas", 985); DontDestroyOnLoad(c.gameObject); UIFactory.EnsureEventSystem(); root = c.gameObject; RectTransform r = UIFactory.Full(c.transform, "Root"); r.gameObject.AddComponent<Image>().color = Tabela.On ? new Color(0.045f, 0.075f, 0.135f, 1f) : new Color(0.02f, 0.03f, 0.05f, 0.98f); Tabela.Keep(r.gameObject);
             Text title = UIFactory.Label(r, "Title", "MODLAR", 38, UITheme.White, TextAnchor.UpperLeft, UITheme.Display); title.rectTransform.offsetMin = new Vector2(48, 0); title.rectTransform.offsetMax = new Vector2(0, -28);
             info = UIFactory.Label(r, "Info", "", 18, UITheme.Muted, TextAnchor.UpperLeft); info.rectTransform.offsetMin = new Vector2(48, 0); info.rectTransform.offsetMax = new Vector2(-48, -84); info.supportRichText = true;
             RectTransform listRt = UIFactory.Rect(r, "List", Vector2.zero, Vector2.one, new Vector2(48, 120), new Vector2(-48, -150)); ScrollRect sr; content = UIFactory.ScrollList(listRt, "L", out sr);

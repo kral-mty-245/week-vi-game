@@ -19,7 +19,9 @@ namespace ViceCity
         public static Justice I;
 
         // ------------------------------------------------------------------ profile
-        static int Ch { get { return CharacterSwitch.ActiveIndex; } }
+        static int Ch { get { return NetSession.Common ? 0 : CharacterSwitch.ActiveIndex; } }
+        /// <summary>7.11, online: the personality that counts for everybody.</summary>
+        public static void SetShared(float v) { int before = ProfileLevel; SlotPrefs.SetFloat("vcProf" + Ch, Mathf.Clamp(v, -100f, 100f)); if (ProfileLevel != before && GameManager.I != null) GameManager.I.Notify("Ortak kişilik: " + ProfileName, ProfileColor); }
         public static float ProfileValue { get { return SlotPrefs.GetFloat("vcProf" + Ch, 0f); } }
         public static void AddProfile(float delta, string why)
         {

@@ -38,6 +38,7 @@ namespace ViceCity
         }
 
         public readonly List<StreetRaceDef> Races = new List<StreetRaceDef>();
+        public float Clock { get { return raceTime; } }
         public bool Racing { get { return state == RaceState.Countdown || state == RaceState.Running; } }
 
         private RaceState state = RaceState.Idle;
@@ -427,7 +428,7 @@ namespace ViceCity
             if (GameManager.I != null) GameManager.I.RaceLock = true;
 
             UpdateCheckpointVisual();
-            SpawnRivals(def);
+            SpawnRivals(def); Ghost.Begin(def.id, GameManager.I.Player != null ? GameManager.I.Player.CurrentVehicle : null);
             FreezeRivals(true);
             UpdateHud();
 
@@ -564,7 +565,7 @@ namespace ViceCity
 
         void CompleteRace()
         {
-            state = RaceState.Done;
+            state = RaceState.Done; Ghost.Done(raceTime);
             resultTimer = 6.5f;
             if (checkpointRoot != null) checkpointRoot.SetActive(false);
             if (GameManager.I != null) GameManager.I.RaceLock = false;

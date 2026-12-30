@@ -8,7 +8,7 @@ namespace ViceCity
         static Material markMat;
         TrailRenderer[] marks = new TrailRenderer[2];
         Vehicle v;
-        float slip; bool wasSnowy; static Material trackMat;
+        float slip; bool wasSnowy, wasMud; static Material trackMat, mudMat;
 
         public static void Feed(Vehicle v, float slip)
         {
@@ -63,6 +63,7 @@ namespace ViceCity
             bool grounded = Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, 1.4f, ~(1 << 2), QueryTriggerInteraction.Ignore);
             bool on = player && grounded && slip > 0.35f && v.SpeedKmh > 12f;
             bool snowy = player && WinterFun.Snow > 0.4f && !GInput.Linux; if (snowy != wasSnowy) { wasSnowy = snowy; if (trackMat == null) trackMat = WinterFun.Track(null); foreach (TrailRenderer m in marks) if (m != null) { m.sharedMaterial = snowy ? trackMat : markMat; m.time = snowy ? 24f : 9f; } }
+            bool mud = player && !snowy && v.extras != null && v.extras.OffRoad && !GInput.Linux; if (mud != wasMud) { wasMud = mud; if (mudMat == null) { mudMat = new Material(markMat); mudMat.SetColor("_BaseColor", new Color(0.2f, 0.13f, 0.07f, 0.6f)); } if (!snowy) foreach (TrailRenderer m in marks) if (m != null) { m.Clear(); m.sharedMaterial = mud ? mudMat : markMat; } } if (mud) on = grounded && Mathf.Abs(v.SpeedKmh) > 2f;
             if (snowy) on = grounded && Mathf.Abs(v.SpeedKmh) > 1.5f;
             for (int i = 0; i < 2; i++) if (marks[i] != null) marks[i].emitting = on;
             if (!player) slip = 0f;

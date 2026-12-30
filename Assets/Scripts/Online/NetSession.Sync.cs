@@ -197,7 +197,7 @@ namespace ViceCity
 
         void OnPeds(ulong sender, FastBufferReader r)
         {
-            if (nm.IsServer) return;
+            if (nm.IsServer || sender != NetworkManager.ServerClientId) return;
             r.ReadValueSafe(out uint tick); r.ReadValueSafe(out byte n);
             if (GameManager.I == null || GameManager.I.Phase == GamePhase.Boot) return;
             lastSnapshotAt = Time.unscaledTime;
@@ -219,7 +219,7 @@ namespace ViceCity
 
         void OnCars(ulong sender, FastBufferReader r)
         {
-            if (nm.IsServer) return;
+            if (nm.IsServer || sender != NetworkManager.ServerClientId) return;
             r.ReadValueSafe(out uint tick); r.ReadValueSafe(out byte n);
             if (GameManager.I == null || GameManager.I.Phase == GamePhase.Boot) return;
             lastSnapshotAt = Time.unscaledTime;

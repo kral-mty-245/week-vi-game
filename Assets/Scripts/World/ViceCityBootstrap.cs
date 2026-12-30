@@ -88,7 +88,7 @@ namespace ViceCity
 
             SetupCamera();
             SetupSystems();
-            ApplyMobileProfile(); SmartBoard.Begin(gameObject); PhoneGuard.Begin(gameObject);
+            ApplyMobileProfile(); SmartBoard.Begin(gameObject); PhoneGuard.Begin(gameObject); ProblemReport.Begin();
             SetupUI();
 
             Debug.Log("[Bootstrap] Los Angeles çekirdeği hazır.");
@@ -288,6 +288,7 @@ namespace ViceCity
 
             if (!string.IsNullOrEmpty(Arg("-vcMenuShot"))) StartCoroutine(MenuShot(Arg("-vcMenuShot")));   // QA: picture of the main menu
             string senArg = Arg("-vcSenaryo"); if (!string.IsNullOrEmpty(senArg)) { Senaryo sn = new GameObject("Senaryo").AddComponent<Senaryo>(); sn.file = senArg; sn.dir = Arg("-vcSenaryoOut") ?? "."; }
+            if (!string.IsNullOrEmpty(Arg("-vcMenuTur"))) StartCoroutine(MenuTour(Arg("-vcMenuTur"), Arg("-vcSenaryoOut") ?? "."));
             string shot = Arg("-vcShot");
             if (!string.IsNullOrEmpty(shot)) StartCoroutine(CaptureRoutine(shot));
             if (HasFlag("-vcPosLog")) StartCoroutine(PosLogRoutine());
@@ -1113,10 +1114,29 @@ namespace ViceCity
             if (UI.Menu != null)
             {
                 UI.Menu.OnStart = OnMenuStart;
-                UI.Menu.OnOrtakoy = OnMenuOrtakoy; UI.Menu.OnNomi = () => { wantNomi = true; if (!starting) { if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave(); if (OnlineService.I != null) OnlineService.I.Disconnect(); SaveSystem.Slot = SaveSystem.FreeSlot(); StartCoroutine(StartGameRoutine(false, false)); } };
+                UI.Menu.OnOrtakoy = OnMenuOrtakoy; UI.Menu.OnNomi = () => { wantNomi = true; if (!starting) { if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave(); if (OnlineService.I != null) OnlineService.I.GoQuiet(); fresh = SaveSystem.SandboxSlot; StartCoroutine(StartGameRoutine(false, false)); } };
                 UI.Menu.OnStoryStart = OnMenuStory;
                 UI.Menu.Open();
             }
+        }
+
+        /// <summary>QA (-vcMenuTur=page,page...): a picture of every page of the main menu into -vcSenaryoOut.</summary>
+        IEnumerator MenuTour(string pages, string dir)
+        {
+            while (Game == null || Game.Phase != GamePhase.Menu || UI == null || UI.Menu == null) yield return null; yield return new WaitForSecondsRealtime(3f);
+            if (!SaveSystem.HasSave) { SaveSystem.Slot = SaveSystem.StorySlot; SaveSystem.Save(new GameSave { storyMode = true, map = 2, money = 12450f, day = 6, playTime = 8400f, timeOfDay = 17.4f }); SaveSystem.Slot = SaveSystem.SandboxSlot; SaveSystem.Save(new GameSave { map = 3, money = 84200f, day = 11, playTime = 19000f, timeOfDay = 21.2f }); UI.Menu.Open(); }
+            foreach (string p in pages.Split(','))
+            {
+                if (p == "eski") RestyleMenu(false); else if (p == "yeni") RestyleMenu(true); else if (p == "grafik") GraphicsMenu.Show(); else if (p == "mod") ModMenu.Show(); else if (p == "teker") WheelSupport.OpenWheel(); else if (p == "kutu") OverlayDialog.Show("DAVET", "Bora seni oyununa çağırıyor.", null, null, new OverlayDialog.Choice("KABUL ET", UITheme.Good, OverlayDialog.Close), new OverlayDialog.Choice("REDDET", UITheme.Bad, OverlayDialog.Close)); else if (p == "kutukapat") OverlayDialog.Close(); else UI.Menu.QaPage(p);
+                yield return new WaitForSecondsRealtime(p == "film" ? 14f : 1.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(dir + "/" + p + ".png"); yield return null; yield return null; Debug.Log("[Tur] " + p);
+            }
+            yield return new WaitForSecondsRealtime(0.5f); Debug.Log("[Tur] bitti"); Application.Quit();
+        }
+
+        /// <summary>7.11: the other design of the main menu, at once.</summary>
+        public void RestyleMenu(bool now)
+        {
+            Tabela.On = now; if (Backdrop != null) DestroyImmediate(Backdrop.gameObject); Backdrop = null; UI.Menu.Rebuild(); ShowMenu();
         }
 
         /// <summary>The intro / spawn code still places the player during the first second: move to Ortaköy after it.</summary>
@@ -1126,13 +1146,13 @@ namespace ViceCity
             OrtakoyMap.Activate(true);
         }
 
-        bool wantNomi;
+        bool wantNomi; int fresh;   // fresh: the save that a game from the start replaces, emptied only when it really starts
         void OnMenuOrtakoy()
         {
             if (starting) return;
             if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave();
-            if (OnlineService.I != null) OnlineService.I.Disconnect();
-            SaveSystem.Slot = SaveSystem.FreeSlot();
+            if (OnlineService.I != null) OnlineService.I.GoQuiet();
+            fresh = SaveSystem.SandboxSlot;
             StartCoroutine(StartGameRoutine(false, false, true));
         }
 
@@ -1140,8 +1160,8 @@ namespace ViceCity
         {
             if (starting) return;
             if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave();
-            if (OnlineService.I != null) OnlineService.I.Disconnect();
-            SaveSystem.Slot = SaveSystem.FreeSlot();
+            if (OnlineService.I != null) OnlineService.I.GoQuiet();
+            fresh = SaveSystem.StorySlot;
             StartCoroutine(StartGameRoutine(false, false, false, true));
         }
 
@@ -1159,8 +1179,8 @@ namespace ViceCity
             if (starting) return;
             // story mode / continue: no chat or online parts
             if (NetSession.I != null && NetSession.I.Status != NetSession.State.None) NetSession.I.Leave();
-            if (OnlineService.I != null) OnlineService.I.Disconnect();
-            if (!loadFromSave) SaveSystem.Slot = SaveSystem.FreeSlot();
+            if (OnlineService.I != null) OnlineService.I.GoQuiet();
+            if (!loadFromSave) fresh = SaveSystem.SandboxSlot;
             StartCoroutine(StartGameRoutine(loadFromSave, false));
         }
 
@@ -1174,7 +1194,8 @@ namespace ViceCity
 
         IEnumerator StartGameRoutine(bool loadFromSave, bool online, bool ortakoy = false, bool story = false)
         {
-            if ((HasFlag("-vcStory") || !string.IsNullOrEmpty(Arg("-vcStory"))) && !online) { story = true; loadFromSave = false; SaveSystem.Slot = SaveSystem.MaxSlots; }
+            if ((HasFlag("-vcStory") || !string.IsNullOrEmpty(Arg("-vcStory"))) && !online) { story = true; loadFromSave = false; fresh = 0; SaveSystem.Slot = SaveSystem.MaxSlots; }
+            int empty = online || loadFromSave ? 0 : fresh; fresh = 0;
             if (HasFlag("-vcOrtakoy") && arrived < 0) ortakoy = true;
             bool nomi = (HasFlag("-vcNomi") && arrived < 0 || wantNomi) && !online && !ortakoy && !story && NomiCity.Available; wantNomi = false;
             if (!online && Calm.On)
@@ -1188,6 +1209,7 @@ namespace ViceCity
                 if (story || peek != null && peek.storyMode) { ModMenu.StoryBlocked(); if (UI.Menu != null && !UI.Menu.gameObject.activeInHierarchy) UI.Menu.Open(); yield break; }
             }
             starting = true;
+            if (empty > 0) { SaveSystem.Reset(empty); SaveSystem.Slot = empty; }
             Game.OnlineMode = online;
             if (online) loadFromSave = false;
             if (UI.Menu != null) UI.Menu.Close();
@@ -1282,7 +1304,7 @@ namespace ViceCity
             UI.Hud.Show();
             if (story) StoryMode.I.WorldReady(load);
             if (!story) Game.Notify(nomi ? "NOMI City · Merkez   ·   park etmiş arabaların hepsine binebilirsin" : ortakoy ? "İpucu: kumpirciler meydanda  ·  iskeleden vapurla Los Angeles'a dönebilirsin" : "İpucu: Ocean Avenue'da sokak yarışı  ·  P ile fotoğraf modu", UITheme.Cyan);
-            starting = false;
+            starting = false; Promo.PayWaiting();
             Debug.Log("[Bootstrap] Oyun başladı. Kayıt: " + load);
         }
 

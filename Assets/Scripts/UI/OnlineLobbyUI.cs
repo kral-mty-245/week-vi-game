@@ -16,7 +16,7 @@ namespace ViceCity
         Text status, players, codeText, inviteText;
         Button linkBtn;
         InputField codeInput;
-        Button startBtn, inviteJoinBtn, modeBtn;
+        Button startBtn, inviteJoinBtn, modeBtn; readonly Button[] ruleBtn = new Button[4];
         RectTransform friendsList;
         GameObject friendsPanel;
         string inviteCode;
@@ -29,7 +29,7 @@ namespace ViceCity
         {
             root = UIFactory.Full(parent, "OnlineLobby").gameObject;
             Image dim = root.AddComponent<Image>();
-            dim.color = new Color(0.01f, 0.02f, 0.04f, 0.94f);
+            dim.color = Tabela.On ? new Color(0.045f, 0.075f, 0.135f, 1f) : new Color(0.01f, 0.02f, 0.04f, 0.94f);
 
             Text title = UIFactory.Label(root.transform, "Title", "ONLINE LOBİ", 46, UITheme.Cyan, TextAnchor.UpperLeft, UITheme.Display);
             Rect(title.rectTransform, 0, 1, 1, 1, new Vector2(80, -110), new Vector2(-80, -40));
@@ -67,6 +67,9 @@ namespace ViceCity
             players = UIFactory.Label(pp, "List", "", 24, UITheme.White, TextAnchor.UpperLeft);
             players.rectTransform.offsetMin = new Vector2(26, 20); players.rectTransform.offsetMax = new Vector2(-26, -20);
 
+            // 7.11: the rules of the room (only the founder changes them) and coming in to watch
+            for (int i = 0; i < 4; i++) { int k = i; float w = 0.45f / 4f; RectTransform rb = UIFactory.Rect(root.transform, "Kural", new Vector2(0.5f + w * i, 0.795f), new Vector2(0.5f + w * (i + 1), 0.855f), new Vector2(3, 0), new Vector2(-3, 0)); ruleBtn[i] = UIFactory.Button(rb, "K", "", () => { if (k == 3) NetSession.WatchPick = !NetSession.WatchPick; else NetSession.RulePick ^= 1 << k; refresh = 0f; }, UITheme.Violet, 17); }
+
             // invite list (online friends in the city chat)
             RectTransform fp = UIFactory.Panel(root.transform, "Friends", new Color(0.07f, 0.04f, 0.08f, 0.98f), 14f);
             fp.anchorMin = new Vector2(0.5f, 0.12f); fp.anchorMax = new Vector2(0.95f, 0.78f); fp.offsetMin = fp.offsetMax = Vector2.zero;
@@ -92,7 +95,7 @@ namespace ViceCity
         public void Open()
         {
             root.SetActive(true);
-            root.transform.SetAsLastSibling();
+            root.transform.SetAsLastSibling(); if (Tabela.On) transform.SetAsLastSibling();
             OnlineService svc = OnlineService.Ensure();
             if (svc.Status == OnlineService.State.Off || svc.Status == OnlineService.State.Failed) svc.Connect();
             refresh = 0f;
@@ -123,11 +126,12 @@ namespace ViceCity
 
         void BuildFriends()
         {
-            UIFactory.Clear(friendsList);
+            UIFactory.Clear(friendsList); List<Friends.Person> away = new List<Friends.Person>();
             OnlineService svc = OnlineService.I;
             NetSession net = NetSession.Ensure();
             if (net.Status != NetSession.State.InSession) { Row("Önce bir oyun kur ya da HIZLI OYUN'a bas, sonra davet et.", null); return; }
-            if (svc == null || svc.Players.Count == 0) { Row("Şu an çevrimiçi kimse yok. Arkadaşın oyunu açınca burada görünür.\nYa da kodu söyle: " + net.Code, null); return; }
+            foreach (Friends.Person fr in Friends.All) if (!Friends.Online(fr.id)) { Friends.Person q = fr; away.Add(q); }
+            if (away.Count == 0 && (svc == null || svc.Players.Count == 0)) { Row("Şu an çevrimiçi kimse yok. Arkadaşın oyunu açınca burada görünür.\nYa da kodu söyle: " + net.Code, null); return; }
             Row("Davet etmek için birine dokun (mesaj + telefon bildirimi gider):", null);
             foreach (OnlinePlayer p in svc.Players)
             {
@@ -139,6 +143,8 @@ namespace ViceCity
                     friendsPanel.SetActive(false);
                 });
             }
+            if (away.Count > 0) Row("Lobide olmayan arkadaşların (tek başına oynuyorsa davet yine çıkar):", null);
+            foreach (Friends.Person f in away) { Friends.Person q = f; Row("►  " + Friends.Short(f.name), () => { svc.SendPrivate(q.id, q.name, "[DAVET] Online oyuna gel! KOD: " + net.Code + "  " + InviteLinks.LinkFor(net.Code)); svc.AddSystem(Friends.Short(q.name) + " davet edildi."); friendsPanel.SetActive(false); }); }
         }
 
         void Row(string text, Action tap)
@@ -167,7 +173,7 @@ namespace ViceCity
             status.text = online ? (inGame ? net.StatusText : "Bağlı · " + svc.MyName + "  ·  bir oyun kur ya da katıl") : svc.StatusText;
             codeText.text = inGame ? "OYUN KODU:  " + net.Code + (net.IsHost ? "   (kurucu sensin)" : "") : "";
             startBtn.interactable = inGame && net.IsHost; modeBtn.interactable = !inGame || net.IsHost; UIFactory.ButtonText(modeBtn).text = "OYUN TÜRÜ:  " + OnlineFun.LobbyNames[OnlineFun.LobbyPick];
-            if (linkBtn != null) linkBtn.interactable = inGame;
+            if (linkBtn != null) linkBtn.interactable = inGame; int rl = inGame && !net.IsHost ? net.Rules : NetSession.RulePick; for (int i = 0; i < 4; i++) { bool on = i == 3 ? NetSession.WatchPick : (rl & 1 << i) != 0; ruleBtn[i].interactable = i == 3 || !inGame || net.IsHost; UIFactory.ButtonText(ruleBtn[i]).text = (on ? "✓ " : "") + (i == 3 ? "İZLEYİCİ GİR" : i == 1 ? "ÇARPMA YOK" : NetSession.RuleNames[i].ToUpper(SaveSlotsUI.Tr)); }
             UIFactory.ButtonText(startBtn).text = !inGame ? "BAŞLAT" : net.IsHost ? "BAŞLAT  ·  herkes evde başlar" : "BAŞLAT  ·  kurucu başlatacak";
 
             string list = "<color=#00E5FF>OYUNCULAR</color>  " + (inGame ? net.PlayerCount + "/" + NetSession.MaxPlayers : "") + "\n\n";

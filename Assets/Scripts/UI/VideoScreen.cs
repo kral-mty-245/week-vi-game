@@ -322,7 +322,7 @@ namespace ViceCity
         }
 
         /// <summary>Local paths with spaces or non-ASCII characters must become file:// URIs for the player.</summary>
-        static string LocalUrl(string path)
+        public static string LocalUrl(string path)
         {
 #if UNITY_ANDROID
             return path;   // already a jar:file:// URL

@@ -113,6 +113,15 @@ namespace ViceCity
             WeeKPlay.Ensure().PowerOn(tv, flatIndex);
             GameManager.I.Notify("WeeK Play 5 açıldı. Kanepeye otur ve oyna.", UITheme.Cyan);
         }
+        /// <summary>7.11: home, console on, down on the sofa (KABUL ET on a WeeK Play 5 invitation). Null = on the way.</summary>
+        public string GoPlay()
+        {
+            if (busy) return "Şu an eve gidilemiyor."; bool here = BigHome.In || Current == Space.Apartment; if (!here) { string no = BigHome.Visit(); if (no != null) return no; } StartCoroutine(PlayLater(here ? 0f : 1.6f)); return null;
+        }
+        IEnumerator PlayLater(float t)
+        {
+            yield return new WaitForSecondsRealtime(t); for (float w = 0f; w < 4f && !tvs.ContainsKey(flatIndex); w += Time.unscaledDeltaTime) yield return null; if (!BigHome.In && Current != Space.Apartment) yield break; if (WeeKPlay.I == null || !WeeKPlay.I.On || WeeKPlay.I.Flat != flatIndex) PlayOn(); yield return new WaitForSecondsRealtime(0.4f); SitPlay();
+        }
         /// <summary>Down on the sofa with the controller: the same seat as watching TV, a little closer.</summary>
         public void SitPlay()
         {
@@ -533,6 +542,7 @@ namespace ViceCity
                         if (i == OwnFlat)
                         {
                             if (!Online && BigHome.Can(0)) { if (e) { Sound5(); Current = Space.None; BigHome.Up(); return ""; } return "[E]  Daire 5  ·  evine gir"; }
+                            if (Online && BigHome.Can(0)) { if (e) { Sound5(); Current = Space.None; BigHome.Up(); return ""; } return "[E]  Daire " + (i + 1) + "  ·  evine gir"; }
                             if (!Online) return "Daire 5  ·  senin evin";
                             if (e) { if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Door, 0.6f); GameManager.I.Notify("Anahtarınla kapıyı açtın.", UITheme.Good); flatIndex = door; StartCoroutine(GoRoutine(Space.Apartment, false)); return ""; }
                             return "[E]  Daire " + (i + 1) + "  ·  evine gir";
@@ -611,19 +621,13 @@ namespace ViceCity
         {
             busy = true;
             yield return Fade(1f, 0.8f);
-            if (GameManager.I.DayNight != null) GameManager.I.DayNight.SetTime(7.2f);
+            if (GameManager.I.DayNight != null) { if (GameManager.I.DayNight.TimeOfDay > 7.2f) GameManager.I.Day++; GameManager.I.DayNight.SetTime(7.2f); }
             GameManager.I.Health = 100;
             GameManager.I.HealPlayer(100);
             yield return new WaitForSecondsRealtime(0.6f);
             if (!GameManager.I.OnlineMode)
             {
-                // 6.0: sleeping opens the save slots
-                bool done = false; int go = -1;
-                GameManager.I.OpenModal("pc");   // freezes the game and frees the cursor; Escape belongs to the slot screen
-                SaveSlotsUI.Show(true, n => { go = n; done = true; }, () => done = true);
-                while (!done) yield return null;
-                GameManager.I.CloseModal();
-                if (go >= 0) { busy = false; fade.color = new Color(0, 0, 0, 0); ViceCityBootstrap.I.LoadSlot(go); yield break; }
+                GameManager.I.SaveGame(true);   // 7.11: one save for the story, one for the sandbox: sleeping writes it
             }
             yield return Fade(0f, 0.8f);
             GameManager.I.Notify("Güne dinlenmiş başladın.", UITheme.Good);

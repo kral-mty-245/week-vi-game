@@ -514,12 +514,12 @@ namespace ViceCity
         {
             if (!Active || currentMission == null) return;
             if (GameManager.I.Hud != null) GameManager.I.Hud.PulseObjective();
-            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.55f);
             if (CurrentObjectiveIndex + 1 >= currentMission.objectives.Count)
             {
                 CompleteMission();
                 return;
             }
+            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.55f);
             BeginObjective(CurrentObjectiveIndex + 1);
         }
 
@@ -546,7 +546,6 @@ namespace ViceCity
             CleanupMissionVehicles();
             killCount = 0; stealCount = 0;
             if (GameManager.I.Hud != null) GameManager.I.Hud.ShowMissionComplete(done.title, done.rewardMoney, done.rewardXp);
-            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Success, 0.8f);
             StartCoroutine(CompleteRoutine(done));
         }
 

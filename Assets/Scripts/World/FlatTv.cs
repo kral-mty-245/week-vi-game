@@ -635,7 +635,7 @@ namespace ViceCity
         int homeSel;
         public void Home()
         {
-            StopGame(); Fresh("home", null); if (music.clip == null || !music.clip.name.EndsWith("menu")) Tune("menu", 21, 78, false); else if (!music.isPlaying) music.Play();
+            StopGame(); if (Wanted()) return; Fresh("home", null); if (music.clip == null || !music.clip.name.EndsWith("menu")) Tune("menu", 21, 78, false); else if (!music.isPlaying) music.Play();
             RectTransform bg = UIFactory.Full(page, "Bg"); Bar("Oyunlar"); RectTransform info = UIFactory.Full(page, "Info"); List<WpInfo> l = new List<WpInfo>(); foreach (WpInfo g in Games) if (Owned(g)) l.Add(g); float x = 70;
             for (int i = 0; i < l.Count; i++)
             {
@@ -761,8 +761,9 @@ namespace ViceCity
                 {
                     char k = (char)r.ReadByte(); Peer p; if (!peers.TryGetValue(from, out p)) peers[from] = p = new Peer { id = from }; p.seen = Time.unscaledTime;
                     if (k == 'P') { bool was = p.on; ulong old = p.room; p.on = r.ReadBoolean(); p.name = r.ReadString(); p.game = r.ReadString(); p.room = r.ReadUInt64(); if (!on) return; if (was && (!p.on || old != p.room && old != 0)) Gone(from); if (p.on && !was && user != null) Toast(p.name, "WeeK Play 5'te çevrimiçi"); if (p.room != old && p.room != 0 && p.room == Me + 1 && room == Me + 1) Toast(p.name, "odana katıldı"); }
+                    else if (k == 'I') { string gid = r.ReadString(), nm = r.ReadString(); r.Close(); Called(from, gid); return; }
+                    else if (k == 'N') { if (GameManager.I != null) GameManager.I.Notify(OnlineFun.Name(from) + " WeeK Play 5 davetini kabul etmedi.", UITheme.Muted); return; }
                     else if (!on) return;
-                    else if (k == 'I') { string gid = r.ReadString(), nm = r.ReadString(); if (user != null) { Toast(nm + " seni çağırıyor", Info(gid) != null ? Info(gid).name : gid); invite = from; } }
                     else if (k == 'S')
                     {
                         string gid = r.ReadString(); int sd = r.ReadInt32(); int md = r.ReadByte(); int n = r.ReadByte(); ulong[] ids = new ulong[n]; string[] nm = new string[n]; int me = -1; for (int i = 0; i < n; i++) { ids[i] = r.ReadUInt64(); nm[i] = r.ReadString(); if (ids[i] == Me) me = i; }
@@ -773,7 +774,23 @@ namespace ViceCity
             }
             catch (Exception e) { Debug.LogWarning("[WP5] " + e.Message); }
         }
-        ulong invite; static ulong Me { get { return NetSession.I != null ? NetSession.I.MyId : 0; } }
+        // 7.11: the invitation is a card, also when the own console is off
+        ulong wantRoom; string wantGame = "";
+        public void HookNet() { if (NetSession.I == hooked) return; hooked = NetSession.I; if (hooked != null) { hooked.PlayReceived -= OnPlay; hooked.PlayReceived += OnPlay; } }
+        void Called(ulong from, string gid)
+        {
+            WpInfo g = Info(gid); if (g == null) return; InviteCard.Show("wp" + from, OnlineFun.Name(from) + " seni WeeK Play 5'e çağırıyor", g.name, () =>
+            {
+                wantRoom = from + 1; wantGame = gid; if (on && seated) { if (user != null) Home(); return; } string no = HomeManager.I == null ? "Şu an eve gidilemiyor." : HomeManager.I.GoPlay(); if (no != null) GameManager.I.Notify(no + " Evindeki konsola oturunca odaya kendin girersin.", UITheme.Amber);
+            }, () => { if (Live) NetSession.I.SendPlay(from, new[] { (byte)'N' }, true); });
+        }
+        /// <summary>Straight into the friend's room after signing in to the console.</summary>
+        bool Wanted()
+        {
+            if (wantRoom == 0 || user == null) return false; ulong r = wantRoom; wantRoom = 0; WpInfo g = Info(wantGame); if (g == null || !Live) return false; if (!Owned(g)) { Toast(g.name, "bu oyun sende yok"); Detail(g); return true; }
+            Create(g); SetRoom(r, g.id); Lobby(); return true;
+        }
+        static ulong Me { get { return NetSession.I != null ? NetSession.I.MyId : 0; } }
         // a room is named after its owner's number + 1, so that 0 can mean "none"
         void StartOnline(WpInfo g, int sd, int md, ulong[] ids, string[] nm, int me)
         {

@@ -332,6 +332,7 @@ namespace ViceCity
 
         static void MakeLods(GameObject root, Renderer[] model, Renderer[] boxes, float cull, float near = 0.05f, bool hideLamps = false)
         {
+            if (GInput.Light) near = Mathf.Max(near, 0.4f);   // phones: a street lamp of 20000 triangles only from close by, the simple one behind it
             LODGroup g = root.GetComponent<LODGroup>();
             if (g == null) g = root.AddComponent<LODGroup>();
             List<Renderer> far = new List<Renderer>();

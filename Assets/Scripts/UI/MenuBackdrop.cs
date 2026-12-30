@@ -5,7 +5,7 @@ namespace ViceCity
     /// <summary>Neon-soaked main-menu backdrop: ocean, skyline, palms and a slow cinematic dolly.</summary>
     public class MenuBackdrop : MonoBehaviour
     {
-        private Camera cam;
+        private Camera cam; bool flat; int mask; CameraClearFlags flags; Color back;
         private Light sun;
         private float t;
         private Vector3 target;
@@ -21,6 +21,7 @@ namespace ViceCity
                 cgo.tag = "MainCamera";
                 cam = cgo.GetComponent<Camera>();
             }
+            mask = cam.cullingMask; flags = cam.clearFlags; back = cam.backgroundColor;
             cam.transform.position = new Vector3(0f, 12f, -60f);
             cam.transform.rotation = Quaternion.Euler(6f, 0f, 0f);
             cam.fieldOfView = 47f;
@@ -29,6 +30,7 @@ namespace ViceCity
             baseCamRot = cam.transform.rotation;
             if (CameraRig.Instance != null) CameraRig.Instance.SetCinematic(true);
 
+            if (Tabela.On) { cam.cullingMask = 0; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; flat = true; if (AudioManager.I != null) AudioManager.I.StartMusic(3, 0.55f); return; }   // 7.11: the film of the cities covers everything
             SetupSky();
             SetupLights();
             BuildOcean();
@@ -142,7 +144,7 @@ namespace ViceCity
 
         void Update()
         {
-            if (cam == null) return;
+            if (cam == null || flat) return;
             t += Time.unscaledDeltaTime;
             float sway = Mathf.Sin(t * 0.22f) * 5f;
             cam.transform.position = Vector3.Lerp(cam.transform.position, new Vector3(sway, 12.5f + Mathf.Sin(t * 0.3f) * 0.5f, -58f + Mathf.Cos(t * 0.18f) * 4f), Time.unscaledDeltaTime * 1.4f);
@@ -153,6 +155,7 @@ namespace ViceCity
 
         void OnDestroy()
         {
+            if (flat && cam != null) { cam.cullingMask = mask; cam.clearFlags = flags; cam.backgroundColor = back; }
             // the menu goes away while the new-game morning is already filming: that scene keeps the camera
             if (CameraRig.Instance != null && !(HomeManager.I != null && HomeManager.I.InIntro)) CameraRig.Instance.SetCinematic(false);
         }

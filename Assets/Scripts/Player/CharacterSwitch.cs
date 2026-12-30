@@ -414,6 +414,7 @@ namespace ViceCity
 
         static void LoadState(int ch, GameManager g)
         {
+            if (NetSession.Common) return;   // online: one purse, one set of stars
             if (SlotPrefs.HasKey("vcSwMoney" + ch)) g.Money = SlotPrefs.GetFloat("vcSwMoney" + ch);
             else g.Money = 5000f;   // a fresh character starts with their own pocket money
             g.AddMoney(0f, false);

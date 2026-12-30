@@ -55,7 +55,7 @@ namespace ViceCity
             {
                 mouseX = GInput.GetAxis("Mouse X");
                 mouseY = GInput.GetAxis("Mouse Y");
-                float sens = GameSettings.Sensitivity * 2.2f * (FpView.Scoped ? 0.22f : Glass > 0f ? Mathf.Clamp(Glass / 60f, 0.08f, 1f) : 1f);
+                float sens = GameSettings.Sensitivity * 2.2f * (FpView.Scoped ? 0.22f : Glass > 0f ? Mathf.Clamp(Glass / 60f, 0.08f, 1f) : GameManager.I.Player != null && GameManager.I.Player.IsAiming ? GameSettings.AimSpeed : 1f);
                 Yaw += mouseX * sens;
                 float pitchDelta = -mouseY * sens;
                 if (GameSettings.InvertY) pitchDelta = -pitchDelta;
@@ -641,7 +641,7 @@ namespace ViceCity
         }
 
         // ------------------------------------------------------------------ at the wheel
-        readonly Quaternion[] rest = new Quaternion[2]; Vehicle wheelOf; Transform turn, dash, nSpeed, nRev, nFuel, nHeat; float rev, spd; Material wheelShirt; CharacterRig wheelWho;
+        readonly Quaternion[] rest = new Quaternion[2]; Vehicle wheelOf; Transform turn, dash, screen, sFuel; Material sMap; TextMesh sText; float sAt; float sWide; Transform nSpeed, nRev, nFuel, nHeat; float rev, spd; Material wheelShirt; CharacterRig wheelWho;
         static Texture2D dials;
         static void Plate(Transform parent, Vector3 at, Vector2 size, float roll, Material m)
         {
@@ -658,7 +658,7 @@ namespace ViceCity
         {
             CarBody b = v != null ? v.body : null; if (b != null && (b.Steer == null || p == null || p.Avatar == null)) b = null;
             Material sm = b != null && p.Avatar.shirtRenderer != null ? p.Avatar.shirtRenderer.sharedMaterial : null;
-            if (b == null || v != wheelOf || sm != wheelShirt || p.Avatar != wheelWho) { if (turn != null) HandMesh.Drop(turn); if (dash != null) Destroy(dash.gameObject); turn = dash = null; wheelOf = null; }
+            if (b == null || v != wheelOf || sm != wheelShirt || p.Avatar != wheelWho) { if (turn != null) HandMesh.Drop(turn); if (dash != null) Destroy(dash.gameObject); if (screen != null) Destroy(screen.gameObject); turn = dash = screen = null; wheelOf = null; }
             if (b == null) return;
             bool cab = b.HasSeat && !b.Astride && v.def.cls != VehicleClass.Bike;
             if (turn == null) Sit(v, p, b, cab, sm);
@@ -673,6 +673,19 @@ namespace ViceCity
             rev = Mathf.Lerp(rev, want, 1f - Mathf.Exp(-9f * dt)); spd = Mathf.Lerp(spd, kmh, 1f - Mathf.Exp(-12f * dt));
             nSpeed.localRotation = Quaternion.Euler(0f, 0f, 135f - 270f * Mathf.Clamp01(spd / 320f)); nRev.localRotation = Quaternion.Euler(0f, 0f, 135f - 270f * Mathf.Clamp01((rev + Mathf.Sin(Time.time * 31f) * 0.03f) / 8f));
             nFuel.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(54f, -66f, v.extras != null ? v.extras.Gauge : 0.72f)); nHeat.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Lerp(126f, 204f, hp));   // a damaged engine runs hot
+            if (screen == null || (sAt -= dt) > 0f) return; sAt = 0.25f; float fu = v.extras != null ? v.extras.Gauge : 0.72f; if (sMap.mainTexture != HudUI.MiniTex) { sMap.mainTexture = HudUI.MiniTex; sMap.SetTexture("_BaseMap", HudUI.MiniTex); }
+            sFuel.localScale = new Vector3(Mathf.Max(0.02f, fu), 1f, 1f); string say = "YAKIT %" + Mathf.RoundToInt(fu * 100f) + "\nMOTOR " + (hp > 0.75f ? "İYİ" : hp > 0.4f ? "YIPRANMIŞ" : hp > 0.15f ? "HASARLI" : "SERVİSE!") + "\nLASTİK " + (v.FlatTyres > 0 ? v.FlatTyres + " PATLAK" : "İYİ") + "\n" + Mathf.RoundToInt(kmh) + " KM/S"; if (sText.text != say) { sText.text = say; sText.color = hp < 0.4f || v.FlatTyres > 0 || fu < 0.12f ? new Color(1f, 0.55f, 0.3f) : new Color(0.86f, 0.94f, 1f); }
+        }
+        /// <summary>7.11: the screen in the middle of the dashboard: the small map, the fuel and how the car is.</summary>
+        void Middle(Vehicle v, CarBody b, Vector3 eye, float k)
+        {
+            float x = -b.Steer.localPosition.x; screen = new GameObject("FpScreen").transform; screen.SetParent(b.Car, false); Vector3 d = dash.localPosition; screen.localPosition = new Vector3(d.x + Mathf.Clamp(x, 0.30f, 0.42f) * (d.x < 0f ? 1f : -1f), d.y - 0.012f, d.z - (v.def.id == "sport" ? 0.026f : 0f)); Vector3 to = screen.localPosition - eye; to.x *= v.def.id == "sport" ? 0f : 0.45f; to.y *= 0.4f; screen.localRotation = Quaternion.LookRotation(to);
+            float w = 0.235f, h = 0.125f; sWide = 0.086f; Plate(screen, new Vector3(0f, 0f, 0.0012f), new Vector2(w + 0.012f, h + 0.012f), 0f, Flat(new Color(0.02f, 0.02f, 0.025f))); Plate(screen, Vector3.zero, new Vector2(w, h), 0f, Flat(new Color(0.045f, 0.07f, 0.12f)));
+            if (sMap == null) sMap = new Material(MaterialLibrary.UnlitShader) { name = "FpMap" }; sMap.SetColor("_BaseColor", new Color(0.8f, 0.82f, 0.86f)); Plate(screen, new Vector3(-0.056f, 0f, -0.0008f), new Vector2(0.113f, 0.113f), 0f, sMap);
+            float up = -HudUI.MiniAhead / HudUI.MiniRange * 0.0565f; Plate(screen, new Vector3(-0.056f, up, -0.0016f), new Vector2(0.0062f, 0.0062f), 45f, Flat(new Color(1f, 0.3f, 0.68f)));
+            Plate(screen, new Vector3(0.0585f, -0.050f, -0.0008f), new Vector2(sWide + 0.004f, 0.010f), 0f, Flat(new Color(0.02f, 0.03f, 0.05f))); sFuel = new GameObject("Yakit").transform; sFuel.SetParent(screen, false); sFuel.localPosition = new Vector3(0.0585f - sWide / 2f, -0.050f, -0.0014f); Plate(sFuel, new Vector3(sWide / 2f, 0f, 0f), new Vector2(sWide, 0.007f), 0f, Flat(new Color(0.98f, 0.78f, 0.25f)));
+            sText = ApartmentHouse.Text(screen, "", new Vector3(0.0165f, 0.010f, -0.0016f), 0f, 0.0125f, Color.white); sText.anchor = TextAnchor.MiddleLeft; sText.alignment = TextAlignment.Left; sText.lineSpacing = 1.15f; sAt = 0f;
+            foreach (Renderer r in screen.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         /// <summary>Handlebars: the middle of the right grip, seen from the steering head, and the direction the grip points.</summary>
@@ -710,6 +723,7 @@ namespace ViceCity
                 System.Func<float, float, Vector2> px = (x, y) => new Vector2((x / 1024f - 0.5f) * w, (0.5f - y / 420f) * h);
                 nSpeed = Needle(dash, px(512f, 212f), 178f * u); nRev = Needle(dash, px(170f, 232f), 138f * u); nFuel = Needle(dash, px(854f, 232f), 124f * u); nHeat = Needle(dash, px(854f, 232f), 124f * u);
                 foreach (Renderer r in dash.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                Middle(v, b, eye, k);
             }
         }
     }

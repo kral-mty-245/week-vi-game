@@ -91,7 +91,7 @@ namespace ViceCity
             RectTransform br = UIFactory.Rect(box, "Buttons", new Vector2(0.08f, 0f), new Vector2(0.92f, 0f), new Vector2(0f, 40f), new Vector2(0f, 130f));
             HorizontalLayoutGroup h = br.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.spacing = 30f; h.childForceExpandWidth = true; h.childForceExpandHeight = true; h.childControlWidth = true; h.childControlHeight = true;
-            buttons = br.gameObject;
+            buttons = br.gameObject; Tabela.Keep(box.gameObject);
         }
 
         static void Place(RectTransform r, float top, float height)

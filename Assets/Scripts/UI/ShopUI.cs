@@ -92,7 +92,7 @@ namespace ViceCity
                 ShopItemDef it = item;
                 Button buy = UIFactory.Button(row, "Buy", item.button ?? "SATIN AL", () =>
                 {
-                    if (GameManager.I == null || GameManager.I.Economy == null) return;
+                    if (GameManager.I == null || GameManager.I.Economy == null) return; if (it.kind == "car") { CarShop.Pick(shop, it); return; }
                     if (GameManager.I.Economy.BuyShopItem(shop, it))
                     {
                         if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.6f);
@@ -115,6 +115,7 @@ namespace ViceCity
                 case ShopKind.Pharmacy: return "ECZANE";
                 case ShopKind.Clothing: return "BUTİK";
                 case ShopKind.Mechanic: return "TAMİRCİ";
+                case ShopKind.CarDealer: return "OTO GALERİ";
                 case ShopKind.Bar: return "BAR";
                 case ShopKind.Cafe: return "KAFE";
                 case ShopKind.Hospital: return "HASTANE";

@@ -457,7 +457,7 @@ namespace ViceCity
 
         public static void SetNight(float night01)
         {
-            night = Mathf.Clamp01(night01); if (snowSwapped) ApplySurfaces();
+            rawNight = night01; night = Mathf.Clamp01(night01) * Lights; if (snowSwapped) ApplySurfaces();
             foreach (var kv in facades)
             {
                 Color c = facadeEmissive[kv.Key];
@@ -470,7 +470,9 @@ namespace ViceCity
             }
         }
 
-        public static float Night { get { return night; } }
+        public static float Night { get { return night; } } static float rawNight;
+        /// <summary>7.11: the power of the city: 0 = a black-out, 1 = as always.</summary>
+        public static float Lights = 1f; public static void SetLights(float k) { Lights = k; SetNight(rawNight); }
 
         static int ColorKey(Color c)
         {

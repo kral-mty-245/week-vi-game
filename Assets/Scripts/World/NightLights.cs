@@ -93,7 +93,7 @@ namespace ViceCity
             if (g == null || g.Player == null || g.DayNight == null || g.Phase != GamePhase.Playing) return;
             if (InteriorManager.I != null && InteriorManager.I.Inside && !BigHome.In && !ShopPortals.Inside) { SetAll(false); return; }
 
-            float night = g.DayNight.NightAmount;
+            float night = CityPlus.PowerCut ? 0f : g.DayNight.NightAmount;
             strength = Mathf.MoveTowards(strength, night > 0.25f ? 1f : 0f, Time.deltaTime * 0.5f);
             // fake ground pools disabled: the radial texture was lost in builds and they drew as yellow squares on the roads
             if (poolMat != null && Mathf.Abs(poolShown - strength) > 0.02f)

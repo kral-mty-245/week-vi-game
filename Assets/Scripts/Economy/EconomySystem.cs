@@ -382,8 +382,10 @@ namespace ViceCity
                     for (int i = 1; i < 4; i++) list.Add(new ShopItemDef("wing" + i, "Kanat · " + CarExtras.WingNames[i], 500 + i * 600, "wing", i)); list.Add(new ShopItemDef("wing0", "Kanadı sök", 50, "wing", 0));
                     for (int i = 1; i < 4; i++) list.Add(new ShopItemDef("pipe" + i, "Egzoz · " + CarExtras.PipeNames[i], 600 + i * 500, "pipe", i)); list.Add(new ShopItemDef("pipe0", "Egzoz · Orijinal", 100, "pipe", 0));
                     list.Add(new ShopItemDef("plate", "Özel plaka (yazıyı sen seç)", 750, "plate", 0)); list.Add(new ShopItemDef("spare", "Yedek lastik", 180, "spare", 1)); list.Add(new ShopItemDef("drift1", "Drift ayarı tak", 2200, "drift", 1)); list.Add(new ShopItemDef("drift0", "Drift ayarını sök", 100, "drift", 0));
-                    foreach (ShopItemDef d in list) d.cat = d.kind == "repair" ? "TAMİR" : d.kind == "paint" ? "BOYA" : d.kind == "tune" ? "MOTOR" : d.kind == "neon" ? "NEON" : d.kind == "rim" ? "JANT" : d.kind == "film" ? "CAM" : d.kind == "wing" ? "KANAT" : d.kind == "pipe" ? "EGZOZ" : "DİĞER";
+                    for (int i = 0; i < CarMore.HornNames.Length; i++) list.Add(new ShopItemDef("horn" + i, "Korna · " + CarMore.HornNames[i], i == 0 ? 50 : 200 + i * 150, "horn", i));
+                    foreach (ShopItemDef d in list) d.cat = d.kind == "repair" ? "TAMİR" : d.kind == "paint" ? "BOYA" : d.kind == "tune" ? "MOTOR" : d.kind == "neon" ? "NEON" : d.kind == "rim" ? "JANT" : d.kind == "film" ? "CAM" : d.kind == "wing" ? "KANAT" : d.kind == "pipe" ? "EGZOZ" : d.kind == "horn" ? "KORNA" : "DİĞER";
                     break;
+                case ShopKind.CarDealer: CarShop.List(list); break;
                 case ShopKind.Gym:
                     list.Add(new ShopItemDef("gym", "Antrenman (+40 HP, +stamina)", 80, "heal", 40));
                     break;
@@ -494,12 +496,12 @@ namespace ViceCity
                     }
                 case "parachute": SlotPrefs.SetInt("parasut", 1); break;
                 case "outfit": { Outfit.Item o = Outfit.All[(int)item.value]; Outfit.Put(o.slot, Outfit.Worn(CharacterSwitch.ActiveIndex, o.slot) == o.value ? 0 : o.value); break; }
-                case "rim": case "film": case "wing": case "pipe": case "plate": case "drift": case "spare":
+                case "rim": case "film": case "wing": case "pipe": case "plate": case "drift": case "spare": case "horn":
                     {
-                        Vehicle cv = GameManager.I.Player != null ? GameManager.I.Player.CurrentVehicle : null; bool needs = item.kind != "pipe" && item.kind != "drift" && item.kind != "spare";
+                        Vehicle cv = GameManager.I.Player != null ? GameManager.I.Player.CurrentVehicle : null; bool needs = item.kind != "pipe" && item.kind != "drift" && item.kind != "spare" && item.kind != "horn";
                         if (cv == null || cv.def.boat || cv.air != null || SmallRides.Is(cv.def.id) || needs && !CarExtras.Tunable(cv)) { GameManager.I.Money += item.price; GameManager.I.Notify(cv == null ? "Modifiye için aracınla garaja gel." : "Bu araca takılamıyor.", UITheme.Bad); break; }
                         CarExtras x = CarExtras.Of(cv); int k = (int)item.value;
-                        if (item.kind == "rim") x.rim = k; else if (item.kind == "film") x.film = k; else if (item.kind == "wing") x.wing = k; else if (item.kind == "pipe") x.pipe = k; else if (item.kind == "drift") x.drift = k == 1; else if (item.kind == "spare") x.spare = 1;
+                        if (item.kind == "rim") x.rim = k; else if (item.kind == "film") x.film = k; else if (item.kind == "wing") x.wing = k; else if (item.kind == "pipe") x.pipe = k; else if (item.kind == "drift") x.drift = k == 1; else if (item.kind == "spare") x.spare = 1; else if (item.kind == "horn") { x.horn = k; cv.Horn(); }
                         else { PlaceBox.Ask("PLAKA YAZISI", x.plate, s => { string t = CarExtras.CleanPlate(s); x.plate = t; x.Dress(); GameManager.I.Notify(t.Length > 0 ? "Yeni plakan: " + t : "Özel plaka söküldü.", UITheme.Good); }); break; }
                         x.Dress(); GameManager.I.Notify("Takıldı: " + item.name, UITheme.Good); break;
                     }

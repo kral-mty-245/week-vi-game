@@ -183,6 +183,8 @@ namespace ViceCity
             if (Free && tramV < 0.3f && (Me - at).sqrMagnitude < 36f) { if (G.Hud != null) G.Hud.SetPrompt("[E]  Kırmızı tramvaya bin · $1"); if (GInput.GetKeyDown(KeyCode.E)) RideTram(); }
         }
         float bell; void Sound7(Vector3 at) { if (AudioManager.I != null && (at - Me).sqrMagnitude < 900f) Sound(Sfx.MetalPing, 0.35f); }
+        /// <summary>7.11: where the metro stations stand, in the world.</summary>
+        public static List<Vector3> Stations() { List<Vector3> l = new List<Vector3>(); if (I != null) foreach (Vector3 p in I.station) if (p != Vector3.zero) l.Add(p); return l; }
         public void RideTram() { if (tram == null || !Pay(1f)) return; riding = true; wantOut = false; Sit(bench[0], false, tram, 9f, 2.6f); }
 
         // ------------------------------------------------------------------ 36 metro

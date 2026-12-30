@@ -106,6 +106,25 @@ namespace ViceCity
             StartCoroutine(DownloadAndInstall());
         }
 
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        static extern bool GetDiskFreeSpaceEx(string dir, out ulong mine, out ulong total, out ulong free);
+        static long Free(string dir) { ulong a, b, c; return GetDiskFreeSpaceEx(dir, out a, out b, out c) ? (long)System.Math.Min(a, (ulong)long.MaxValue) : -1; }
+#else
+        static long Free(string dir) { return -1; }
+#endif
+        /// <summary>7.11: is there room for the package, for what comes out of it and for the copy? Null = yes (or it cannot be known).</summary>
+        string Room(long already)
+        {
+            if (sizeBytes <= 0) return null; string game = Directory.GetParent(Application.dataPath).FullName; bool one = Path.GetPathRoot(game).ToLowerInvariant() == Path.GetPathRoot(Work).ToLowerInvariant();
+            long unpack = System.Math.Max(0, sizeBytes - already) + (long)(sizeBytes * 2.4), copy = 400L << 20, a = Free(Work), b = Free(game); if (one) unpack += copy;
+            UnityEngine.Debug.Log("[Update] bos yer: " + (a >> 20) + " MB, gereken " + (unpack >> 20) + " MB");
+            if (a >= 0 && a < unpack) return "Diskte yer yok: " + Path.GetPathRoot(Work) + " sürücüsünde " + Gb(unpack) + " boş yer lazım, sende " + Gb(a) + " var. Biraz yer açıp tekrar dene.";
+            if (!one && b >= 0 && b < copy) return "Oyunun olduğu " + Path.GetPathRoot(game) + " sürücüsünde yer kalmamış. En az " + Gb(copy) + " aç, tekrar dene.";
+            return null;
+        }
+        static string Gb(long v) { return (v / 1073741824f).ToString("0.0") + " GB"; }
+
         string Work { get { return Path.Combine(Path.GetTempPath(), "WeeKVI_update"); } }
 
         IEnumerator DownloadAndInstall()
@@ -120,6 +139,7 @@ namespace ViceCity
                 if (sizeBytes > 0 && File.Exists(zip) && new FileInfo(zip).Length > sizeBytes) File.Delete(zip);
             }
             catch (System.Exception e) { Fail("Geçici klasör açılamadı: " + e.Message); yield break; }
+            string full = Room(File.Exists(zip) ? new FileInfo(zip).Length : 0); if (full != null) { Fail(full); yield break; }
             string err = null;
             for (int dry = 0; ; )
             {
@@ -165,17 +185,34 @@ namespace ViceCity
             s.AppendLine("\"%SYS%\\tasklist.exe\" /FI \"PID eq " + pid + "\" 2>nul | \"%SYS%\\find.exe\" \"" + pid + "\" >nul && (\"%SYS%\\timeout.exe\" /t 1 /nobreak >nul & goto wait)");
             s.AppendLine("mkdir \"" + Work + "\\x\" 2>nul");
             s.AppendLine("\"%SYS%\\tar.exe\" -xf \"" + zip + "\" -C \"" + Work + "\\x\"");
+            s.AppendLine("if errorlevel 1 goto bad");
             s.AppendLine("set SRC=");
             s.AppendLine("for /f \"delims=\" %%F in ('dir /s /b \"" + Work + "\\x\\" + exeName + "\"') do if not defined SRC set \"SRC=%%~dpF\"");
             s.AppendLine("if not defined SRC goto bad");
+            s.AppendLine("set TRY=0");
+            s.AppendLine(":copy");
             s.AppendLine("\"%SYS%\\robocopy.exe\" \"%SRC%.\" \"" + gameDir + "\" /E /R:3 /W:1 /NFL /NDL /NJH /NJS /NP >nul");
+            s.AppendLine("if not errorlevel 8 goto done");
+            s.AppendLine("set /a TRY+=1");
+            s.AppendLine("if %TRY% LSS 3 (\"%SYS%\\timeout.exe\" /t 3 /nobreak >nul & goto copy)");
+            s.AppendLine("color 4F");
+            s.AppendLine("echo.");
+            s.AppendLine("echo Bazi dosyalar kopyalanamadi. Disk dolu olabilir ya da bir program dosyayi tutuyor.");
+            s.AppendLine("echo Oyunu ve acik klasorlerini kapat, sonra bir tusa bas: tekrar denenecek.");
+            s.AppendLine("start \"\" /wait cmd /c \"echo WeeK VII kurulamadi: dosyalar kopyalanamadi. Yer ac ya da acik programlari kapat, sonra bir tusa bas. & pause >nul\"");
+            s.AppendLine("color 07");
+            s.AppendLine("set TRY=0");
+            s.AppendLine("goto copy");
+            s.AppendLine(":done");
             s.AppendLine("start \"\" \"" + Path.Combine(gameDir, exeName) + "\"");
             s.AppendLine("rmdir /s /q \"" + Work + "\\x\"");
             s.AppendLine("del \"" + zip + "\"");
             s.AppendLine("exit");
             s.AppendLine(":bad");
-            s.AppendLine("echo Guncelleme dosyasi bozuk. Oyunu siteden indir.");
-            s.AppendLine("pause");
+            s.AppendLine("start \"\" cmd /c \"echo Guncelleme dosyasi acilamadi, eski surum duruyor. Disk dolu olabilir. Oyunu acip tekrar dene ya da siteden indir. & pause\"");
+            s.AppendLine("rmdir /s /q \"" + Work + "\\x\"");
+            s.AppendLine("start \"\" \"" + Path.Combine(gameDir, exeName) + "\"");
+            s.AppendLine("exit");
             try
             {
                 File.WriteAllText(bat, s.ToString(), new UTF8Encoding(false));

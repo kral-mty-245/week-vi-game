@@ -40,13 +40,13 @@ namespace ViceCity
         {
             if (G == null || G.Player == null || G.Phase != GamePhase.Playing) return; float dt = Time.deltaTime; int now = Place;
             if (now != place) { settle += dt; if (settle > 1.2f) { settle = 0f; Leave(); place = now; if (now >= 0) Build(); } return; } settle = 0f; if (place < 0) return;
-            TickKids(dt); TickEvent(dt); TickShutters(dt); TickSounds(dt); TickSet(dt); TickSeason(dt);
+            TickKids(dt); TickEvent(dt); TickShutters(dt); TickSounds(dt); TickSet(dt); TickSeason(dt); TickDealer(); TickFun(Frozen ? 0f : dt); TickFreeze(dt);
         }
-        void Leave() { EndEvent(); spots.Clear(); homeDoors.Clear(); kids.Clear(); swings.Clear(); horns.Clear(); foreach (Shutter s in shutters) if (s.g != null) Destroy(s.g); shutters.Clear(); if (root != null) Destroy(root.gameObject); root = null; airbag = null; crane = null; kite = null; }
+        void Leave() { LeaveFun(); EndEvent(); spots.Clear(); homeDoors.Clear(); kids.Clear(); swings.Clear(); horns.Clear(); foreach (Shutter s in shutters) if (s.g != null) Destroy(s.g); shutters.Clear(); if (root != null) Destroy(root.gameObject); root = null; airbag = null; crane = null; kite = null; lotOk = false; lotRoot = null; shown.Clear(); }
         void Build()
         {
             float t = Time.realtimeSinceStartup; root = new GameObject("SehirArti").transform; Physics.SyncTransforms();
-            foreach (Action a in new Action[] { Doors, Playground, Kumpir, School, FilmPlace, Season, Horns }) { try { a(); } catch (Exception e) { Debug.LogError("[Sehir+] " + a.Method.Name + ": " + e); } }
+            foreach (Action a in new Action[] { Doors, Playground, Kumpir, School, FilmPlace, Season, Horns, Dealer, BuildFun }) { try { a(); } catch (Exception e) { Debug.LogError("[Sehir+] " + a.Method.Name + ": " + e); } }
             nextEvent = Time.time + 80f; Debug.Log("[Sehir+] yer " + place + " nokta " + spots.Count + " kapi " + doors + " " + ((Time.realtimeSinceStartup - t) * 1000f).ToString("0") + " ms");
         }
 
@@ -58,13 +58,20 @@ namespace ViceCity
         }
 
         /// <summary>A free, flat piece of ground near a point.</summary>
-        bool Plot(Vector3 near, float r0, float r1, float hw, float hd, out Vector3 at, out float yaw, int tries = 260)
+        /// <summary>A free piece of ground. In NOMI City never on the asphalt; if there is none near, it looks further away.</summary>
+        bool Plot(Vector3 near, float r0, float r1, float hw, float hd, out Vector3 at, out float yaw, int tries = 260, float edge = 0f)
+        {
+            if (Plot1(near, r0, r1, hw, hd, out at, out yaw, place == 2 ? tries * 3 : tries, edge)) return true; return place == 2 && Plot1(near, r0, Mathf.Max(520f, r1 * 2f), hw, hd, out at, out yaw, tries * 6, 0f);
+        }
+        /// <summary>NOMI City: the asphalt is the plate at height 0, pavements, grass and squares lie a little higher.</summary>
+        bool Asphalt7(Vector3 p) { return place == 2 && Mathf.Abs(p.y - NomiCity.Offset.y) < 0.06f; }
+        bool Plot1(Vector3 near, float r0, float r1, float hw, float hd, out Vector3 at, out float yaw, int tries, float edge)
         {
             System.Random r = new System.Random(77 + (int)(near.x + near.z) + place * 31); at = near; yaw = 0f; for (int i = 0; i < tries; i++)
             {
-                float a = (float)r.NextDouble() * Mathf.PI * 2f, d = Mathf.Lerp(r0, r1, (i + (float)r.NextDouble()) / tries); Vector3 p = near + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d); RaycastHit h; if (!Physics.Raycast(p + Vector3.up * 60f, Vector3.down, out h, 90f, GroundMask, QueryTriggerInteraction.Ignore) || h.normal.y < 0.97f) continue; p = h.point; if (Mathf.Abs(p.y - Feet(near).y) > 14f) continue;
-                if (Road(p, Mathf.Max(hw, hd) + 2f)) continue; Quaternion q = Quaternion.Euler(0f, yaw = r.Next(4) * 90f, 0f); bool ok = true; for (int k = 0; k < 9 && ok; k++) { Vector3 c = p + q * new Vector3((k % 3 - 1) * hw, 0f, (k / 3 - 1) * hd); RaycastHit g; ok = Physics.Raycast(c + Vector3.up * 40f, Vector3.down, out g, 60f, GroundMask, QueryTriggerInteraction.Ignore) && Mathf.Abs(g.point.y - p.y) < 0.35f && !Swimmers.OverWater(c + Vector3.up * 0.2f); }
-                if (!ok || Physics.CheckBox(p + Vector3.up * 2.6f, new Vector3(hw, 2f, hd), q, GroundMask, QueryTriggerInteraction.Ignore)) continue; at = p; return true;
+                float a = (float)r.NextDouble() * Mathf.PI * 2f, d = Mathf.Lerp(r0, r1, (i + (float)r.NextDouble()) / tries); Vector3 p = near + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d); RaycastHit h; if (!Physics.Raycast(p + Vector3.up * 60f, Vector3.down, out h, 90f, GroundMask, QueryTriggerInteraction.Ignore) || h.normal.y < 0.97f) continue; p = h.point; if (Asphalt7(p) || Mathf.Abs(p.y - Feet(near).y) > 14f) continue;
+                if (Road(p, Mathf.Max(hw, hd) + 2f) || edge > 0f && !Road(p, Mathf.Max(hw, hd) + 2f + edge)) continue; Quaternion q = Quaternion.Euler(0f, yaw = r.Next(4) * 90f, 0f); bool ok = true; for (int k = 0; k < 9 && ok; k++) { Vector3 c = p + q * new Vector3((k % 3 - 1) * hw, 0f, (k / 3 - 1) * hd); RaycastHit g; ok = Physics.Raycast(c + Vector3.up * 40f, Vector3.down, out g, 60f, GroundMask, QueryTriggerInteraction.Ignore) && Mathf.Abs(g.point.y - p.y) < 0.35f && !Asphalt7(g.point) && !Swimmers.OverWater(c + Vector3.up * 0.2f); }
+                if (!ok || Physics.CheckBox(p + Vector3.up * 2.6f, new Vector3(hw, 2f, hd), q, GroundMask, QueryTriggerInteraction.Ignore)) continue; if (clutter >= 0 && Clutter(p, q, hw, hd) > clutter) continue; at = p; return true;
             }
             return false;
         }

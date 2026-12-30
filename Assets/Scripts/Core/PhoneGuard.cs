@@ -91,6 +91,10 @@ namespace ViceCity
 #endif
         }
 
+        static float tidyAt;
+        /// <summary>7.11: memory that nothing uses any more is given back while the game is paused, at most every four minutes.</summary>
+        public static void Tidy() { if (Time.realtimeSinceStartup - tidyAt < 240f) return; tidyAt = Time.realtimeSinceStartup; Resources.UnloadUnusedAssets(); }
+
         bool away, was;
         void OnApplicationPause(bool p) { if (!Phone || p == away) return; away = p; if (p) { was = AudioListener.pause; AudioListener.pause = true; } else AudioListener.pause = was; }
     }

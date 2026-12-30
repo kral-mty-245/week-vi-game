@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace ViceCity
 {
-    public class MainMenuUI : MonoBehaviour
+    public partial class MainMenuUI : MonoBehaviour
     {
         public Action<bool> OnStart;
         /// <summary>Starts a new story in the Ortaköy map.</summary>
@@ -33,7 +33,8 @@ namespace ViceCity
         public void Build(Transform canvas)
         {
             RectTransform root = UIFactory.Full(canvas, "MainMenu");
-            group = root.gameObject.AddComponent<CanvasGroup>();
+            group = root.gameObject.AddComponent<CanvasGroup>(); menuRoot = root;
+            if (Tabela.On) { BuildTabela(root); BuildModals(root); return; }
             Texture2D bgTex = Resources.Load<Texture2D>("menu_bg");
             if (bgTex != null)
             {
@@ -62,6 +63,11 @@ namespace ViceCity
             BuildMenu(root);
             BuildSidePanel(root);
             BuildBottom(root);
+            BuildModals(root);
+        }
+
+        void BuildModals(RectTransform root)
+        {
             BuildProfileModal(root);
             BuildSettingsModal(root);
             BuildCreditsModal(root);
@@ -72,6 +78,7 @@ namespace ViceCity
             lr.anchorMin = Vector2.zero; lr.anchorMax = Vector2.one; lr.offsetMin = lr.offsetMax = Vector2.zero;
             Lobby = lobbyGo.AddComponent<OnlineLobbyUI>();
             Lobby.Build(lobbyGo.transform);
+            if (Tabela.On) { Tabela.Keep(lobbyGo); Tabela.Keep(confirmModal); confirmModal.transform.SetAsLastSibling(); }
             group.alpha = 0;
             gameObject.SetActive(false);
         }
@@ -223,6 +230,8 @@ namespace ViceCity
                 Button mod = UIFactory.Button(card, "Mods", "MODLAR ►", ModMenu.Show, UITheme.Good, 20);
                 SetRect(mod.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -330 - 0.35f * 400), new Vector2(-44, -280 - 0.35f * 400));
             }
+            Button look = UIFactory.Button(card, "Look", "YENİ MENÜ TASARIMI ►", () => ViceCityBootstrap.I.RestyleMenu(true), UITheme.Cyan, 20);
+            SetRect(look.GetComponent<RectTransform>(), new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -330 - 0.46f * 400), new Vector2(-44, -280 - 0.46f * 400));
             RefreshSettingsLabels();
 
             Button close = UIFactory.Button(card, "Close", "KAPAT", () => settingsModal.SetActive(false), UITheme.Cyan, 24);
@@ -268,6 +277,12 @@ namespace ViceCity
         }
         /// <summary>QA (-vcOsk): the login box with the on-screen keyboard, then the controls question.</summary>
         public void QaKeyboard() { ShowProfile(true); UIFactory.Focus(nameInput); }
+        /// <summary>QA: opens a page of the new menu by name.</summary>
+        public void QaPage(string p)
+        {
+            ClosePage(); SaveSlotsUI.Hide(); if (Lobby != null) Lobby.Close();
+            switch (p) { case "oyna": PagePlay(); break; case "sehir": PageCity(); break; case "promo": PagePromo(); break; case "kredi": PageCredits(); break; case "yenilik": PageNews(); break; case "gunluk": PageDaily(); break; case "ayar": PageSettings(); break; case "ayar2": settingsAt = 0f; PageSettings(); break; case "profil": PageProfile(false); break; case "profil1": PageProfile(true); break; case "foto": PagePhoto(false); break; case "kayit": OnSaves(); break; case "online": OnOnline(); break; case "cikis": AskQuit(); break; }
+        }
         public void QaControls() { TouchKeyboard.Close(); profileModal.SetActive(false); AskControls(true); }
         public string QaName { get { return nameInput != null ? nameInput.text : ""; } }
 
@@ -362,11 +377,11 @@ namespace ViceCity
             UIFactory.Panel(playModal.transform, "Dim", new Color(0, 0, 0, 0.86f), 0f);
             Text head = UIFactory.Label(playModal.transform, "Head", "NE OYNAMAK İSTERSİN?", 34, UITheme.White, TextAnchor.UpperCenter, UITheme.Display);
             SetRect(head.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -90));
-            Text note = UIFactory.Label(playModal.transform, "Note", "Her yeni oyun kendi kayıt slotunu açar, eski kayıtların silinmez.", 17, UITheme.Muted, TextAnchor.UpperCenter);
+            Text note = UIFactory.Label(playModal.transform, "Note", "Bir hikâye ve bir sandbox kaydın olur. Yeni oyun aynı türdeki eski oyunun yerine geçer.", 17, UITheme.Muted, TextAnchor.UpperCenter);
             SetRect(note.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -190), new Vector2(0, -152));
             CityCard(playModal.transform, 0.06f, 0.49f, "SANDBOX", "Serbest oyun. Los Angeles ya da Ortaköy'de istediğini yap: işler, yarışlar, soygunlar, gezinti.", UITheme.Cyan, () => { playModal.SetActive(false); OpenCityChoice(); });
             CityCard(playModal.transform, 0.51f, 0.94f, "HİKÂYE MODU", "Kaan ve Nomi. Büyük bir soygun, beklenmedik bir ortaklık, Ortaköy'de yeni bir hayat.", UITheme.Pink, () =>
-                Confirm("YENİ HİKÂYE", "Yeni hikâye oluşturmak ister misin?\nYeni bir kayıt slotu açılacak.", "EVET", () => { playModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnStoryStart != null) OnStoryStart(); }));
+                Confirm("YENİ HİKÂYE", "Yeni hikâye oluşturmak ister misin?\nŞu anki hikâye kaydın kenara konur.", "EVET", () => { playModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnStoryStart != null) OnStoryStart(); }));
             Button back = UIFactory.Button(playModal.transform, "Back", "VAZGEÇ", () => playModal.SetActive(false), UITheme.Muted, 22);
             SetRect(back.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-140, 50), new Vector2(140, 110));
             playModal.SetActive(false);
@@ -382,9 +397,9 @@ namespace ViceCity
             Text note = UIFactory.Label(cityModal.transform, "Note", "Kayıt bu şehre bağlı kalır. Devam Et seni hep seçtiğin şehre götürür.", 17, UITheme.Muted, TextAnchor.UpperCenter);
             SetRect(note.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -190), new Vector2(0, -152));
             bool nomi = NomiCity.Available;
-            if (nomi) CityCard(cityModal.transform, 0.68f, 0.96f, "NOMI CITY", "Yepyeni kurgusal şehir. Merkez, Eski Şehir, liman, sahil, lunapark ve havalimanı. NOMI ile oynanır.", UITheme.Pink, () => Confirm("NOMI CITY", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnNomi != null) OnNomi(); }));
-            CityCard(cityModal.transform, nomi ? 0.04f : 0.06f, nomi ? 0.32f : 0.49f, "LOS ANGELES", "Neon, sahil ve gökdelenler. Büyük serbest şehir, işler, yarışlar, soygunlar.", UITheme.Cyan, () => Confirm("LOS ANGELES", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); StartGame(false); }));
-            CityCard(cityModal.transform, nomi ? 0.36f : 0.51f, nomi ? 0.64f : 0.94f, "ORTAKÖY", "İstanbul, Beşiktaş. Mecidiye Mahallesi: gerçek sokaklar, cami, köprü, Boğaz ve kapısından girilen dükkânlar.", UITheme.Amber, () => Confirm("ORTAKÖY", "Emin misin? Yeni bir kayıt açılacak.", "EVET, BAŞLA", () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnOrtakoy != null) OnOrtakoy(); }));
+            if (nomi) CityCard(cityModal.transform, 0.68f, 0.96f, "NOMI CITY", "Yepyeni kurgusal şehir. Merkez, Eski Şehir, liman, sahil, lunapark ve havalimanı. NOMI ile oynanır.", UITheme.Pink, () => Confirm("NOMI CITY", "Emin misin? Şu anki sandbox kaydın kenara konur.", "EVET, BAŞLA", () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnNomi != null) OnNomi(); }));
+            CityCard(cityModal.transform, nomi ? 0.04f : 0.06f, nomi ? 0.32f : 0.49f, "LOS ANGELES", "Neon, sahil ve gökdelenler. Büyük serbest şehir, işler, yarışlar, soygunlar.", UITheme.Cyan, () => Confirm("LOS ANGELES", "Emin misin? Şu anki sandbox kaydın kenara konur.", "EVET, BAŞLA", () => { cityModal.SetActive(false); StartGame(false); }));
+            CityCard(cityModal.transform, nomi ? 0.36f : 0.51f, nomi ? 0.64f : 0.94f, "ORTAKÖY", "İstanbul, Beşiktaş. Mecidiye Mahallesi: gerçek sokaklar, cami, köprü, Boğaz ve kapısından girilen dükkânlar.", UITheme.Amber, () => Confirm("ORTAKÖY", "Emin misin? Şu anki sandbox kaydın kenara konur.", "EVET, BAŞLA", () => { cityModal.SetActive(false); if (Lobby != null) Lobby.Close(); Close(); if (OnOrtakoy != null) OnOrtakoy(); }));
             Button back = UIFactory.Button(cityModal.transform, "Back", "VAZGEÇ", () => cityModal.SetActive(false), UITheme.Muted, 22);
             SetRect(back.GetComponent<RectTransform>(), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-140, 50), new Vector2(140, 110));
             cityModal.SetActive(false);
@@ -412,6 +427,7 @@ namespace ViceCity
             group.alpha = 1;
             group.interactable = true;
             group.blocksRaycasts = true;
+            if (Tabela.On) { OpenTabela(); return; }
             bool has = SaveSystem.HasSave;
             GameSave save = has ? SaveSystem.Peek(SaveSystem.Latest()) : null;
             if (continueLabel != null) continueLabel.color = has ? UITheme.White : UITheme.Dim;
@@ -420,7 +436,7 @@ namespace ViceCity
             if (has && save != null)
             {
                 string mission = SaveSlotsUI.Title(save);
-                saveInfo.text = "SON KAYIT  ·  SLOT " + SaveSystem.Latest() + "\n<color=#F5F8FF>" + mission + "</color>\n<color=#54657A>" + UIFactory.Money(save.money) + "  ·  Seviye " + save.level + "  ·  " + save.totalMissions + " görev</color>";
+                saveInfo.text = "SON KAYIT\n<color=#F5F8FF>" + mission + "</color>\n<color=#54657A>" + UIFactory.Money(save.money) + "  ·  Seviye " + save.level + "  ·  " + save.totalMissions + " görev</color>";
             }
             else
             {
@@ -442,8 +458,9 @@ namespace ViceCity
             gameObject.SetActive(false);
         }
 
-        void OnPlay() { playModal.SetActive(true); if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null); }
+        void OnPlay() { if (Tabela.On) { PagePlay(); return; } playModal.SetActive(true); if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null); }
         void OnSaves() { SaveSlotsUI.Show(false, n => { SaveSystem.Slot = n; StartGame(true); }, Open); }
+        public void GoOn() { OnContinue(); }
         void OnContinue() { if (SaveSystem.HasSave) { SaveSystem.Slot = SaveSystem.Latest(); StartGame(true); } }
         public OnlineLobbyUI Lobby;
         void OnOnline() { if (Lobby != null) Lobby.Open(); }
@@ -481,6 +498,7 @@ namespace ViceCity
         /// <summary>The invite link created the profile: update the label and drop the first-run login card.</summary>
         public void ProfileSetExternally(string n)
         {
+            if (Tabela.On && pageName == "profil") ClosePage();
             if (profileLabel != null) profileLabel.text = "PROFİL · " + n.ToUpperInvariant();
             if (nameInput != null) nameInput.text = n;
             if (profileModal != null) profileModal.SetActive(false);

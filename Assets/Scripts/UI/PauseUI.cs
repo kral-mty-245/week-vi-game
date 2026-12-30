@@ -147,8 +147,8 @@ namespace ViceCity
         {
             GameObject page = Page(content, "GamePage");
             BigButton(page.transform, 0, "DEVAM ET", () => { Hide(); if (GameManager.I != null) GameManager.I.ResumeGame(); });
-            BigButton(page.transform, 1, "OYUNU KAYDET", () => { if (GameManager.I != null) GameManager.I.SaveGame(true); if (saveFeedback != null) saveFeedback.text = "KAYIT TAMAMLANDI  ·  " + System.DateTime.Now.ToString("HH:mm"); });
-            BigButton(page.transform, 2, "ANA MENÜYE DÖN", () => { Hide(); if (GameManager.I != null) GameManager.I.SaveGame(false); if (ViceCityBootstrap.I != null) ViceCityBootstrap.I.ReturnToMenu(); });
+            BigButton(page.transform, 1, "OYUNU KAYDET", () => { if (GameManager.I == null) return; bool ok = GameManager.I.SaveGame(true); if (saveFeedback != null) saveFeedback.text = ok ? "KAYIT TAMAMLANDI  ·  " + System.DateTime.Now.ToString("HH:mm") : GameManager.I.SaveNote; });
+            BigButton(page.transform, 2, "ANA MENÜYE DÖN", () => { if (GameManager.I != null) GameManager.I.SaveGame(false); Hide(); if (ViceCityBootstrap.I != null) ViceCityBootstrap.I.ReturnToMenu(); });
             BigButton(page.transform, 3, "OYUNDAN ÇIK", Application.Quit);
             return page;
         }
@@ -245,7 +245,7 @@ namespace ViceCity
             UIFactory.Panel(settingsPanel.transform, "Dim", new Color(0, 0, 0, 0.82f), 0f);
             RectTransform card = UIFactory.Panel(settingsPanel.transform, "Card", new Color(0.02f, 0.03f, 0.05f, 0.99f), 20f);
             card.anchorMin = new Vector2(0.5f, 0.5f); card.anchorMax = new Vector2(0.5f, 0.5f);
-            card.sizeDelta = new Vector2(780, 700);
+            card.sizeDelta = new Vector2(780, 760);
             Text title = UIFactory.Label(card, "Title", "AYARLAR", 30, UITheme.White, TextAnchor.UpperLeft, UITheme.Display);
             SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -80), new Vector2(-40, -36));
 
@@ -294,6 +294,10 @@ namespace ViceCity
                 Button wheelBtn = UIFactory.Button(card, "Wheel", "DİREKSİYON ►", WheelSupport.OpenWheel, UITheme.Violet, 16);
                 SetRect(wheelBtn.GetComponent<RectTransform>(), new Vector2(0.56f, 1), new Vector2(0.92f, 1), new Vector2(0, -564), new Vector2(0, -516));
             }
+            Button tour = UIFactory.Button(card, "Gezi", "EN UYGUN AYARI BUL ►", () => { settingsPanel.SetActive(false); SpeedTour.Ask(); }, UITheme.Good, 16);
+            SetRect(tour.GetComponent<RectTransform>(), new Vector2(0.08f, 1), new Vector2(0.48f, 1), new Vector2(0, -640), new Vector2(0, -592));
+            Button bad = UIFactory.Button(card, "Sorun", "SORUN BİLDİR ►", ProblemReport.Open, UITheme.Amber, 16);
+            SetRect(bad.GetComponent<RectTransform>(), new Vector2(0.56f, 1), new Vector2(0.92f, 1), new Vector2(0, -640), new Vector2(0, -592));
             Button close = UIFactory.Button(card, "Close", "GERİ", () => settingsPanel.SetActive(false), UITheme.Muted, 20);
             SetRect(close.GetComponent<RectTransform>(), new Vector2(0.3f, 0), new Vector2(0.7f, 0), new Vector2(0, 30), new Vector2(0, 86));
             BuildPadSettings(root);

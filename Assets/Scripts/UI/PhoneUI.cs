@@ -45,6 +45,8 @@ namespace ViceCity
             new AppDef("crazy", "☄", "Çılgın Modlar", "Çılgın Modlar", new Color(1f, 0.25f, 0.75f)),
             new AppDef("news", "HBR", "Haberler", "Haberler", new Color(0.9f, 0.25f, 0.25f)),
             new AppDef("notes", "NOT", "Notlar", "Notlar", new Color(1f, 0.82f, 0.3f)),
+            new AppDef("who", "KİM", "Kim Kimdir", "Kim Kimdir", new Color(0.5f, 0.8f, 0.95f)),
+            new AppDef("fun", "EĞL", "Eğlence", "Şehirde Eğlence", new Color(1f, 0.5f, 0.35f)),
             new AppDef("settings", "AYR", "Ayarlar", "Ayarlar", new Color(0.62f, 0.64f, 0.7f)),
         };
 
@@ -395,6 +397,8 @@ namespace ViceCity
             else if (app == "crazy") BuildCrazy();
             else if (app == "news") BuildNews();
             else if (app == "notes") BuildNotes();
+            else if (app == "who") BuildWho();
+            else if (app == "fun") BuildFunPlaces();
             else BuildSettings();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         }
@@ -632,7 +636,7 @@ namespace ViceCity
             string k = GInput.Mobile ? "" : "\nKısa yol: L fener, N dürbün, X (basılı tut) hareketler, araçta Y hız sabitleyici"; AddInfo("<color=#FFFFFF>Cebindekiler</color>\nYayayken kullanılır." + k); if (FieldKit.I == null) return;
             AddAction("EL FENERİ: " + (FieldKit.Torch ? "AÇIK" : "KAPALI"), () => { Close(); StartCoroutineSafe(() => FieldKit.I.ToggleTorch()); }, UITheme.Amber);
             AddAction("DÜRBÜN", () => { Close(); StartCoroutineSafe(() => FieldKit.I.ToggleBinoculars()); }, UITheme.Cyan);
-            Vehicle near = Vehicle.LastPlayerCar; if (GameManager.I.InVehicle) { AddAction("HIZ SABİTLEYİCİ: " + (RoadCare.Cruise > 0f ? "AÇIK" : "KAPALI"), () => { Close(); RoadCare.Toggle(); }, UITheme.Cyan); if (!GameManager.I.OnlineMode) AddAction("DRİFT YARIŞI  ·  90 SN", () => { Close(); DriftEvent.Begin(); }, UITheme.Pink); }
+            Vehicle near = Vehicle.LastPlayerCar; if (GameManager.I.InVehicle) { AddAction(CarMore.High ? "KISA FARA GEÇ" : "UZUN FAR YAK", () => { CarMore.Beam(); Rebuild(); }, UITheme.Cyan); AddAction("HIZ SABİTLEYİCİ: " + (RoadCare.Cruise > 0f ? "AÇIK" : "KAPALI"), () => { Close(); RoadCare.Toggle(); }, UITheme.Cyan); if (!GameManager.I.OnlineMode) AddAction("DRİFT YARIŞI  ·  90 SN", () => { Close(); DriftEvent.Begin(); }, UITheme.Pink); }
             else { AddAction("SCOOTER KİRALA  ·  $15", () => { Close(); SmallRides.Rent("escooter", 15f); }, UITheme.Good); AddAction("BİSİKLET KİRALA  ·  $10", () => { Close(); SmallRides.Rent("bicycle", 10f); }, UITheme.Good); AddAction("KAYKAY", () => { Close(); SmallRides.Rent("skate", 0f); }, UITheme.Violet); if (near != null && near.FlatTyres > 0) AddAction("YEDEK LASTİK TAK", () => { Close(); RoadCare.Ask = true; }, UITheme.Amber); }
             AddAction("YOL YARDIM  ·  $250", () => { Close(); RoadCare.Service(); }, UITheme.Amber); if (Parachute.Owned && !GameManager.I.InVehicle) AddInfo("Paraşütün sırtında: yüksekten atlarken " + (GInput.Mobile ? "ZIPLA" : "SPACE") + " ile aç.");
             AddAction("EL HAREKETLERİ", () => { Close(); StartCoroutineSafe(() => FieldKit.I.OpenWheel(true)); }, UITheme.Pink);
@@ -770,11 +774,11 @@ namespace ViceCity
         void BuildGarage()
         {
             GameManager g = GameManager.I; if (g == null || g.Player == null) return;
-            if (g.OnlineMode) { AddInfo("Garaj şimdilik yalnızca tek kişilik oyunda."); return; }
             if (StoryMode.InMission) { AddInfo("Görev sürüyor. Garajın görevden sonra açılır."); return; }
-            if (StoryMode.On && !StoryMode.Did("araba")) { AddInfo("Kendi arabanı <color=#FFFFFF>Kendi Araban</color> görevinde alacaksın. Sonra garajın burada açılır."); return; }
+            Vector3 dl; string dn; if (CityPlus.DealerNow(out dl, out dn)) AddAction("GALERİYE GİT: " + dn + "  ·  haritada göster", () => { Waypoint.Set(dl); Close(); }, UITheme.Amber);
+            if (StoryMode.On && !StoryMode.Did("araba") && Garage.Cars.Count == 0) { AddInfo("Kendi arabanı <color=#FFFFFF>Kendi Araban</color> görevinde alacaksın. Sonra garajın burada açılır."); return; }
             ContainerGarage kg = ContainerGarage.I;
-            if (kg != null && !NomiCity.On)
+            if (kg != null && !NomiCity.On && !g.OnlineMode)
             {
                 if (ContainerGarage.Owned)
                 {
@@ -795,7 +799,7 @@ namespace ViceCity
             foreach (OwnedCar c in Garage.Cars)
             {
                 OwnedCar k = c; VehicleDef d = c.Def; if (d == null) continue;
-                RectTransform row = UIFactory.Panel(content, "Car", new Color(0.06f, 0.08f, 0.115f, 0.95f), 12f); LayoutElement le = row.gameObject.AddComponent<LayoutElement>(); le.preferredHeight = 118; le.minHeight = 118;
+                RectTransform row = UIFactory.Panel(content, "Car", new Color(0.06f, 0.08f, 0.115f, 0.95f), 12f); LayoutElement le = row.gameObject.AddComponent<LayoutElement>(); le.preferredHeight = 118; le.minHeight = 118; if (!c.wrecked && !SmallRides.Is(c.id) && d.cls != VehicleClass.Bike) { Button pl = UIFactory.Button(row, "Plate", c.plate != null && c.plate.Length > 0 ? c.plate : "PLAKA YAZ", () => { Close(); PlaceBox.Ask("PLAKA YAZISI", k.plate ?? "", q => { k.plate = CarExtras.CleanPlate(q); if (k.live != null) { CarExtras x = CarExtras.Of(k.live); x.plate = k.plate; x.Dress(); } GameManager.I.Notify(k.plate.Length > 0 ? "Yeni plakan: " + k.plate : "Özel plaka söküldü.", UITheme.Good); }); }, UITheme.Muted, 11); SetRect(pl.GetComponent<RectTransform>(), new Vector2(0.68f, 0.72f), new Vector2(0.96f, 0.93f), Vector2.zero, Vector2.zero); }
                 Color pc; if (!ColorUtility.TryParseHtmlString("#" + c.paint, out pc)) pc = d.color;
                 Image dot = UIFactory.Img(row, "Paint", UIFactory.Circle, pc); Pin(dot.rectTransform, new Vector2(0, 1), new Vector2(26, -26), new Vector2(24, 24));
                 Text name = UIFactory.Label(row, "Name", d.name, 16, UITheme.White, TextAnchor.UpperLeft, UITheme.Display); SetRect(name.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(48, -38), new Vector2(-10, -12));
@@ -814,7 +818,11 @@ namespace ViceCity
             if (!NetSession.Playing) { AddInfo(NetSession.Moving ? "Kurucu çıktı, oyun taşınıyor…" : "Bağlantı yok."); return; }
             if (OnlineFun.Busy) { AddInfo("Şu an bir oyun oynanıyor."); AddAction("OYUNDAN ÇIK", () => { OnlineFun.Quit(); Close(); }, UITheme.Bad); return; }
             AddInfo("<color=#FFFFFF>Birlikte oynayın.</color>\nBiri başlatınca herkes katılır, 9 saniye sonra başlar."); FriendFlight();
-            AddAction("SAKLAMBAÇ", () => { Close(); OnlineFun.Begin(OnlineFun.Mode.Hide); }, UITheme.Violet); AddAction("HIRSIZ POLİS", () => { Close(); OnlineFun.Begin(OnlineFun.Mode.Cops); }, UITheme.Violet);
+            AddAction("SAKLAMBAÇ", () => { Close(); OnlineFun.Begin(OnlineFun.Mode.Hide); }, UITheme.Violet); AddAction("HIRSIZ POLİS", () => { Close(); OnlineFun.Begin(OnlineFun.Mode.Cops); }, UITheme.Violet); AddAction("BAYRAK KAPMACA", () => { Close(); OnlineFun.Begin(OnlineFun.Mode.Flag); }, UITheme.Violet);
+            if (OnlineService.I != null) foreach (RemotePlayer r in NetSession.I.Remotes) if (r != null) { OnlinePlayer who = OnlineService.I.Players.Find(x => x.Name == r.DisplayName); if (who == null || Friends.Is(who.Id)) continue; AddAction("ARKADAŞ EKLE  ·  " + Friends.Short(who.Name), () => { Friends.Add(who.Id, who.Name); GameManager.I.Notify(Friends.Short(who.Name) + " arkadaş listende.", UITheme.Good); Rebuild(); }, UITheme.Good); }
+            int hp = CityPlus.Place; if (hp == 0 || hp == 2) { AddInfo("<color=#FFFFFF>Ev</color>\nBu şehirdeki ev ortak: içerideyken birbirinizi görürsünüz."); AddAction("EVİME GİT", () => { string no = BigHome.Visit(); if (no != null) GameManager.I.Notify(no, UITheme.Amber); else Close(); }, UITheme.Good); foreach (RemotePlayer r in NetSession.I.Remotes) if (r != null && !r.Watching) { ulong id = r.Id; AddAction("EVİNE ÇAĞIR  ·  " + Friends.Short(r.DisplayName), () => { NetSession.I.InviteHome(id); Close(); }, UITheme.Pink); } }
+            AddInfo("Oda kuralları: " + NetSession.RuleText(NetSession.I.Rules)); if (NetSession.I.IsHost) for (int i = 0; i < NetSession.RuleNames.Length; i++) { int k = i; bool on = (NetSession.RulePick & 1 << i) != 0; AddAction((on ? "✓  " : "") + NetSession.RuleNames[i].ToUpper(SaveSlotsUI.Tr) + (on ? "  ·  AÇIK" : "  ·  KAPALI"), () => { NetSession.RulePick ^= 1 << k; Rebuild(); }, on ? UITheme.Good : UITheme.Muted); }
+            AddAction(NetSession.Watching ? "OYUNA GİR" : "İZLEYİCİ OL  ·  arkadaşlarını izle", () => { Close(); if (NetSession.Watching) NetSession.I.StopWatch(); else NetSession.I.StartWatch(); }, UITheme.Violet);
             foreach (StreetRaceDef r in OnlineFun.RaceList()) { string id = r.id; AddAction("YARIŞ  ·  " + r.name, () => { Close(); OnlineFun.Begin(OnlineFun.Mode.Race, id); }, UITheme.Cyan); }
             AddInfo("<color=#FFFFFF>Soygun ekibi</color>\n" + OnlineFun.Crew()); AddAction("ŞOFÖR OL  ·  polis 15 sn geç gelir", () => { OnlineFun.Role(1); Rebuild(); }, UITheme.Amber); AddAction("KAMERACI OL  ·  dışarıdan kameraları kapat", () => { OnlineFun.Role(2); Rebuild(); }, UITheme.Amber); AddAction("KASACI OL  ·  kasa daha çabuk açılır", () => { OnlineFun.Role(3); Rebuild(); }, UITheme.Amber);
             if (OnlineFun.MyRole == 2) AddAction("KAMERALARI KAPAT  ·  90 sn", () => { Close(); OnlineFun.Cut(); }, UITheme.Good); if (OnlineFun.MyRole > 0) AddAction("EKİPTEN ÇIK", () => { OnlineFun.Role(0); Rebuild(); }, UITheme.Muted);

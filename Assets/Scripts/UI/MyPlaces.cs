@@ -10,7 +10,7 @@ namespace ViceCity
     /// </summary>
     public static class MyPlaces
     {
-        public class Place { public string name; public Vector3 pos; public int map; public string by = ""; }
+        public class Place { public string name; public Vector3 pos; public int map; public string by = ""; public int car; }
         public const int Max = 20;
         static readonly List<Place> all = new List<Place>(); static int seen = -1;
         /// <summary>From friends; gone when the game ends.</summary>
@@ -20,7 +20,10 @@ namespace ViceCity
         public static IEnumerable<Place> Here()
         {
             Vector3 home; if (BigHome.DoorNow(out home)) yield return new Place { name = "EVİM", pos = home, map = Garage.MapNow };
-            int m = Garage.MapNow; foreach (Place p in Own) if (p.map == m) yield return p;
+            int m = Garage.MapNow; string dn; if (CityPlus.DealerNow(out home, out dn)) yield return new Place { name = dn + "  ·  ARABA GALERİSİ", pos = home, map = m, car = 2 };
+            Vehicle drive = GameManager.I != null && GameManager.I.Player != null ? GameManager.I.Player.CurrentVehicle : null; foreach (OwnedCar c in Garage.Cars) if (c.live != null && c.live != drive) yield return new Place { name = "ARACIM  ·  " + c.Def.name, pos = c.live.transform.position, map = m, car = 1 };
+            Vehicle lc = Vehicle.LastPlayerCar; if (lc != null && lc != drive && lc.IsAlive && lc.def != null && Garage.Of(lc) == null) yield return new Place { name = "SON BIRAKTIĞIN  ·  " + lc.def.name, pos = lc.transform.position, map = m, car = 1 };
+            foreach (Place p in Own) if (p.map == m) yield return p;
             if (GameManager.I != null && GameManager.I.OnlineMode) foreach (Place p in shared) if (p.map == m) yield return p;
         }
 

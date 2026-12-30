@@ -65,7 +65,7 @@ namespace ViceCity
             {
                 foreach (RemotePlayer rp in NetSession.I.Remotes)
                 {
-                    if (rp == null || !rp.HasState) continue; Vector3 seen = rp.transform.position; if (OnlineFun.Hidden(rp.Id) && !OnlineFun.Ping(rp.Id, out seen)) continue;
+                    if (rp == null || !rp.HasState || rp.Watching) continue; Vector3 seen = rp.transform.position; if (OnlineFun.Hidden(rp.Id) && !OnlineFun.Ping(rp.Id, out seen)) continue;
                     list.Add(new Blip { pos = MapPos(seen), kind = BlipKind.Friend });
                 }
             }
@@ -82,7 +82,7 @@ namespace ViceCity
             // 4.10: the thief who failed to steal the player''s car
             Pedestrian thief = Pedestrian.MarkedThief;
             if (thief != null && !thief.IsDead) list.Add(new Blip { pos = thief.transform.position, kind = BlipKind.Thief });
-            foreach (MyPlaces.Place mp in MyPlaces.Here()) list.Add(new Blip { pos = mp.pos, kind = BlipKind.Mine, shop = mp.by.Length > 0 ? ShopKind.Bank : ShopKind.Market });
+            foreach (MyPlaces.Place mp in MyPlaces.Here()) list.Add(new Blip { pos = mp.pos, kind = BlipKind.Mine, shop = mp.car > 0 ? mp.car == 1 ? ShopKind.CarDealer : ShopKind.Mechanic : mp.by.Length > 0 ? ShopKind.Bank : ShopKind.Market });
             if (g.Missions != null)
             {
                 Vehicle tv = g.Missions.TargetVehicle;
@@ -206,7 +206,7 @@ namespace ViceCity
                         img.sprite = UIFactory.Circle; img.color = new Color(1f, 0.1f, 0.1f, 1f); rt.sizeDelta = new Vector2(size, size);
                         break;
                     case BlipKind.Mine:
-                        img.sprite = PixelIcons.Get("star"); img.color = blips[i].shop == ShopKind.Bank ? new Color(0.45f, 1f, 0.6f, 1f) : new Color(1f, 0.85f, 0.25f, 1f); rt.sizeDelta = new Vector2(size * 1.8f, size * 1.55f);
+                        bool cr = blips[i].shop == ShopKind.CarDealer || blips[i].shop == ShopKind.Mechanic; img.sprite = PixelIcons.Get(cr ? "car" : "star"); img.color = cr ? blips[i].shop == ShopKind.CarDealer ? new Color(0.35f, 0.9f, 1f, 1f) : new Color(1f, 0.6f, 0.25f, 1f) : blips[i].shop == ShopKind.Bank ? new Color(0.45f, 1f, 0.6f, 1f) : new Color(1f, 0.85f, 0.25f, 1f); rt.sizeDelta = new Vector2(size * 1.8f, size * 1.55f);
                         break;
                     default:
                         img.sprite = UIFactory.Circle; img.color = new Color(1f, 0.3f, 0.75f, 1f); rt.sizeDelta = new Vector2(size * 1.4f, size * 1.4f);

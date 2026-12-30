@@ -210,9 +210,18 @@ namespace ViceCity
         }
 
         // ------------------------------------------------------------------ the real New Year: countdown of the computer's own clock
-        int lastCount = -1; void Party()
+        int lastCount = -1; double yearNet = -1; bool yearDone;
+        /// <summary>7.11, online: midnight on the common clock.</summary>
+        public void NewYearAt(double when) { yearNet = when; }
+        void Party()
         {
-            DateTime n = DateTime.Now; if (n.Month == 12 && n.Day == 31 && n.Hour == 23 && n.Minute == 59 && n.Second >= 50) { int c = 60 - n.Second; if (c != lastCount) { lastCount = c; G.Notify("Yeni yıla " + c + "...", UITheme.Amber); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Click, 0.7f, 1f); } }
+            DateTime n = DateTime.Now;
+            if (yearNet > 0 && NetSession.Playing)
+            {
+                double left = yearNet - NetSession.I.Now; if (left > 0 && left <= 10) { int c = Mathf.CeilToInt((float)left); if (c != lastCount) { lastCount = c; G.Notify("Hep birlikte yeni yıla " + c + "...", UITheme.Amber); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Click, 0.7f, 1f); } }
+                else if (left <= 0 && left > -90 && !yearDone) { yearDone = true; lastCount = -1; StartShow(140, "HEP BİRLİKTE MUTLU YILLAR! HOŞ GELDİN " + (n.Month == 1 ? n.Year : n.Year + 1) + "!"); }
+                return;
+            } if (n.Month == 12 && n.Day == 31 && n.Hour == 23 && n.Minute == 59 && n.Second >= 50) { int c = 60 - n.Second; if (c != lastCount) { lastCount = c; G.Notify("Yeni yıla " + c + "...", UITheme.Amber); if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Click, 0.7f, 1f); } }
             else if (lastCount > 0 && n.Month == 1 && n.Day == 1 && n.Hour == 0 && n.Minute < 2) { lastCount = -1; StartShow(140, "MUTLU YILLAR! HOŞ GELDİN " + n.Year + "!"); }
         }
 

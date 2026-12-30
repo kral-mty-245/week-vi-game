@@ -281,7 +281,7 @@ namespace ViceCity
             if (!keep) Shoulder(a, to);
             if (a != lastSpeaker) { lastSpeaker2 = lastSpeaker; lastSpeaker = a; }
             a.Say(true); if (to != null && NearBy(a, to) && a.Arrived && !a.Riding && !a.Seated) a.Turn(to.Pos);
-            StoryUI.Get.Sub = "<size=24><color=#" + ColorUtility.ToHtmlStringRGB(a.color) + ">" + a.name.ToUpper(Tr) + "</color></size>\n" + text;
+            TalkLog.Add(a.name, text); StoryUI.Get.Sub = "<size=24><color=#" + ColorUtility.ToHtmlStringRGB(TalkLog.Of(a.name)) + ">" + a.name.ToUpper(Tr) + "</color></size>\n" + text;
             nextLine = false;
             float t = auto ? 0.9f : 2.1f + text.Length * 0.078f; QaShot(text);
             while (t > 0f && !nextLine && !Skipping) { t -= Time.deltaTime; yield return null; }

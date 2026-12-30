@@ -377,6 +377,7 @@ namespace ViceCity
     /// <summary>A pursuing car or boat: drives in the player's own tracks, catches up when it falls behind, rams and shoots when close.</summary>
     public class StoryChaser : MonoBehaviour
     {
+        public static int Alive; void OnEnable() { Alive++; } void OnDisable() { Alive--; }
         static int ids; readonly int idN = ++ids;
         public Vehicle v; public float lag = 12f, top = 46f; public bool police = true, shoots = true, stopped; float slow, nextShot, back, born;
         public float Dist { get { return Vector3.Distance(transform.position, GameManager.I.Player.transform.position); } }

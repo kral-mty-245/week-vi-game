@@ -159,6 +159,7 @@ namespace ViceCity
                     p = "[E]  Kaptanla konuş";
                     if (e && Time.time > talkAt) { talkAt = Time.time + 2f; Subtitles.Say("Kaptan", CaptainLines[Random.Range(0, CaptainLines.Length)], UITheme.Cyan); if (captain != null) { captain.Play("wave"); captain.LookAt(pl.transform.position + Vector3.up * 1.6f, 4f); } }
                 }
+                else if (aboard && CityPlus.TeaOn) { p = CityPlus.TeaPrompt; if (e && Time.time - teaAt > 1f) { teaAt = Time.time; CityPlus.Sip(); } }
                 else if (aboard && (lp - Tea).sqrMagnitude < 5f)
                 {
                     p = "[E]  Çay + simit  ·  $5";
@@ -167,7 +168,7 @@ namespace ViceCity
                         teaAt = Time.time;
                         if (g.SpendMoney(5f))
                         {
-                            g.Health = Mathf.Min(100, g.Health + 15); g.Notify("İnce belli çay ve simit  ·  can +15", UITheme.Amber);
+                            g.Health = Mathf.Min(100, g.Health + 15); g.Notify("İnce belli çay ve simit  ·  can +15", UITheme.Amber); if (state == State.Sailing) CityPlus.TeaBuy();
                             if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Cash, 0.6f);
                             CubeAnimator c = pl.Avatar != null ? pl.Avatar.GetComponentInChildren<CubeAnimator>() : null; if (c != null) c.Play("drink_coffee");
                         }

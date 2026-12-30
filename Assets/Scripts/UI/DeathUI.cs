@@ -90,6 +90,7 @@ namespace ViceCity
             group.blocksRaycasts = true;
             int lost = GameManager.I != null ? Mathf.RoundToInt(GameManager.I.Money * 0.1f) : 0;
             if (costText != null) costText.text = (busted ? "Kefalet  -" : "Hastane  -") + UIFactory.Money(lost);
+            if (!arrest && AudioManager.I != null) AudioManager.I.Died();
             StartCoroutine(FadeIn());
         }
 

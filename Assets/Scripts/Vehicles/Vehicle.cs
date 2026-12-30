@@ -398,7 +398,7 @@ namespace ViceCity
             if (body != null) body.Lean(pitch, roll);
         }
 
-        void FixTyres()
+        public void FixTyres()
         {
             if (flats == 0) return;
             float r = body != null ? body.WheelRadius : 0.34f;
@@ -1133,12 +1133,12 @@ namespace ViceCity
             }
             int dead = body != null ? body.LampsOut : 0; if (dead >= 2) want = false;
             if (headlight != null && headlight.enabled != want) headlight.enabled = want;
-            if (headlight != null && want) headlight.intensity = dead == 1 ? 6f : 14f;
+            if (headlight != null && want) { bool hi = CarMore.High; headlight.intensity = (dead == 1 ? 6f : 14f) * (hi ? 2.1f : 1f); headlight.range = hi ? 115f : 60f; headlight.innerSpotAngle = hi ? 22f : 38f; headlight.spotAngle = hi ? 58f : 75f; }
         }
 
         public void Horn()
         {
-            if (driver != null) Pedestrian.OnHorn(transform.position);
+            if (driver != null) Pedestrian.OnHorn(transform.position); if (CarMore.Horn(this)) return;
             if (AudioManager.I != null) AudioManager.I.PlaySfx(Sfx.Horn, transform.position, 0.8f, def != null && def.cls == VehicleClass.Bike ? 1.35f : def != null && def.cls == VehicleClass.Truck ? 0.7f : 1f);
         }
 
@@ -1162,7 +1162,7 @@ namespace ViceCity
         private bool burning;
         private float burnTimer;
         private ParticleSystem smokeFx, fireFx;
-        const float BurnTime = 6f;
+        public const float BurnTime = 9f;
 
         public void TakeDamage(float amount, Vector3 point, Vector3 normal, bool headshot, GameObject source)
         {

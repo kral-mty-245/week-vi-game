@@ -30,12 +30,12 @@ namespace ViceCity
                 using (var w = new FastBufferWriter(48 + t.Length * 4, Allocator.Temp)) { w.WriteValueSafe(from); w.WriteValueSafe(t); nm.CustomMessagingManager.SendNamedMessage(MsgFunFwd, c, w, FunWay(sure, t)); }
             }
         }
-        void OnFunFwd(ulong sender, FastBufferReader r) { r.ReadValueSafe(out ulong from); r.ReadValueSafe(out string t); Fun(from, t); }
-        void Fun(ulong from, string t) { try { FunReceived?.Invoke(from, t); } catch (Exception e) { Debug.LogWarning("[Net] oyun mesaji: " + e); } }
+        void OnFunFwd(ulong sender, FastBufferReader r) { if (sender != NetworkManager.ServerClientId) return; r.ReadValueSafe(out ulong from); r.ReadValueSafe(out string t); Fun(from, t); }
+        void Fun(ulong from, string t) { try { if (SharedGot(from, t)) return; FunReceived?.Invoke(from, t); } catch (Exception e) { Debug.LogWarning("[Net] oyun mesaji: " + e); } }
 
         // ------------------------------------------------------------------ open games: joining without a code
         public class OpenGame { public string id, name, who, city, ver; public int count, max; }
-        Dictionary<string, SessionProperty> Card() { return new Dictionary<string, SessionProperty> { { "who", new SessionProperty(Who()) }, { "city", new SessionProperty(NomiCity.On ? "NOMI City" : "Los Angeles") }, { "ver", new SessionProperty(GameData.Version) } }; }
+        Dictionary<string, SessionProperty> Card() { return new Dictionary<string, SessionProperty> { { "who", new SessionProperty(Who()) }, { "city", new SessionProperty(NomiCity.On ? "NOMI City" : "Los Angeles") }, { "ver", new SessionProperty(GameData.Version, VisibilityPropertyOptions.Public, PropertyIndex.String1) } }; }
         string Who() { string s = OnlineService.I != null ? (OnlineService.I.MyName ?? "").Split('#')[0] : ""; foreach (RemotePlayer r in remotes.Values) if (r != null) s += ", " + r.DisplayName.Split('#')[0]; return s.Length > 160 ? s.Substring(0, 160) : s; }
         float cardAt; string cardSent = "";
         async void TickCard()
@@ -69,8 +69,9 @@ namespace ViceCity
         void Lost(string why)
         {
             if (moving || session == null && Status != State.InSession) return; GameManager g = GameManager.I; int order = 0, others = 0; foreach (ulong id in remotes.Keys) if (id != NetworkManager.ServerClientId) { others++; if (id < Me) order++; }
-            string old = SessionId; if (quitting || !GameStarted || others == 0 || old.Length == 0 || IsHost && nm != null && nm.IsServer || g == null || !g.OnlineMode || g.Phase == GamePhase.Menu) { Ended(why); return; }
+            string old = SessionId; if (quitting || !GameStarted || others == 0 && hostLeft || old.Length == 0 || IsHost && nm != null && nm.IsServer || g == null || !g.OnlineMode || g.Phase == GamePhase.Menu) { Ended(why); return; }
             oldFlats.Clear(); foreach (KeyValuePair<ulong, int> f in flatOf) if (f.Key != NetworkManager.ServerClientId) { RemotePlayer r = Find(f.Key); if (r != null) oldFlats[r.DisplayName] = f.Value; } bool priv = false; try { priv = session.IsPrivate; } catch (Exception) { }
+            carry = rules; bool mine = Application.internetReachability == NetworkReachability.NotReachable; if (!hostLeft && (mine || others == 0 && !why.StartsWith("Oyun kapandı"))) { Retry(why, order, others, priv, MyFlat); return; } if (others == 0) { Ended(why); return; }
             Migrate(NextId(old), order, priv, MyFlat);
         }
 
@@ -80,6 +81,7 @@ namespace ViceCity
             if (GameManager.I != null) GameManager.I.Notify("Kurucu çıktı. Oyun kapanmıyor, birazdan devam ediyoruz…", UITheme.Amber); Exception last = null;
             try { if (old != null) await old.LeaveAsync(); } catch (Exception) { }
             for (int i = 0; i < 80 && nm != null && (nm.IsListening || nm.ShutdownInProgress); i++) { if (nm.IsListening && !nm.ShutdownInProgress) nm.Shutdown(); await Task.Delay(100); }
+            for (int i = 0; i < 60 && Application.internetReachability == NetworkReachability.NotReachable && no == moveNo; i++) await Task.Delay(500);
             await Task.Delay(order == 0 ? 300 : 3500 + order * 1200); ISession got = null;
             for (int t = 0; t < 4 && got == null && no == moveNo; t++) { try { EnsureNetworkManager(); got = await MultiplayerService.Instance.CreateOrJoinSessionAsync(id, Options(priv)); } catch (Exception e) { last = e; Debug.LogWarning("[Net] tasima: " + e.Message); await Task.Delay(2200); } }
             if (no != moveNo) { try { if (got != null) await got.LeaveAsync(); } catch (Exception) { } return; }

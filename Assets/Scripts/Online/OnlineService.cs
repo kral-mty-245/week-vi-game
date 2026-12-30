@@ -58,7 +58,7 @@ namespace ViceCity
         /// <summary>Raised when the player list, the speaking state or the connection state changes.</summary>
         public event Action Changed;
 
-        bool busy, hooked;
+        bool busy, hooked, again;   // again: the player wants the chat while the quiet sign-in is still running
 
         public static OnlineService Ensure()
         {
@@ -78,12 +78,12 @@ namespace ViceCity
         /// <summary>Signs in and joins the city channel. Safe to call again (retry after a failure).</summary>
         public async void Connect()
         {
-            if (busy || Status == State.Online) return;
+            if (busy) { if (quiet) quiet = false; else if (Status == State.Off) again = true; return; } if (Status == State.Online) return;
             // browser version (lite): no Relay/Vivox over WebSockets yet, it is single-player only
             if (Application.platform == RuntimePlatform.WebGLPlayer) { SetStatus(State.Failed, "Tarayıcı sürümünde online yok"); return; }
-            busy = true;
+            busy = true; bool only = quiet; quiet = false;
             string step = "auth";
-            SetStatus(State.Connecting, "Bağlanıyor...");
+            if (!only) SetStatus(State.Connecting, "Bağlanıyor...");
             try
             {
                 if (Application.internetReachability == NetworkReachability.NotReachable)
@@ -118,9 +118,10 @@ namespace ViceCity
                 if (!VivoxService.Instance.IsLoggedIn)
                     await VivoxService.Instance.LoginAsync(new LoginOptions { DisplayName = MyName });
 
+                if (only) { Debug.Log("[Online] davetler dinleniyor"); return; }
                 ApplyVoiceProcessing();
                 // the microphone stays closed until the player opens it
-                VivoxService.Instance.MuteInputDevice();
+                VivoxService.Instance.MuteInputDevice(); HearLevel();
                 MicOn = false;
                 await HoldMic(false);
 
@@ -135,7 +136,7 @@ namespace ViceCity
 #endif
                 await VivoxService.Instance.JoinGroupChannelAsync(CityChannel, ChatCapability.TextAndAudio);
                 SetStatus(State.Online, "Çevrimiçi");
-                RefreshPlayers();
+                RefreshPlayers(); foreach (Friends.Person bl in Friends.Blocked) BlockVoice(bl.id, true);
                 AddSystem("Şehir sohbetine bağlandın. Adın: " + MyName);
                 PushService.Ensure().Begin();   // phone notifications for private messages
                 LoadHistory();
@@ -147,11 +148,16 @@ namespace ViceCity
                 string why = step == "vivox" && !(e is DllNotFoundException)
                     ? "sohbet sunucusu (Vivox) bu projede henüz etkin değil"
                     : Friendly(e);
-                SetStatus(State.Failed, "Bağlanamadı: " + why);
+                if (!only) SetStatus(State.Failed, "Bağlanamadı: " + why);
             }
-            finally { busy = false; }
+            finally { busy = false; if (only && again) { again = false; Connect(); } }
         }
 
+        /// <summary>How loud the friends' voices are (KONUŞMA in the settings).</summary>
+        public static void HearLevel()
+        {
+            try { if (VivoxService.Instance != null && VivoxService.Instance.IsLoggedIn) VivoxService.Instance.SetOutputDeviceVolume(Mathf.RoundToInt(Mathf.Lerp(-50f, 0f, Mathf.Sqrt(GameSettings.VoiceVolume)))); } catch (System.Exception e) { Debug.LogWarning("[Online] ses: " + e.Message); }
+        }
         public async void Disconnect()
         {
             if (Status == State.Off) return;
@@ -167,6 +173,21 @@ namespace ViceCity
             MicOn = false;
             Players.Clear();
             SetStatus(State.Off, "Çevrimdışı");
+        }
+
+        /// <summary>7.11: out of the city chat but still signed in, so that an invitation reaches a player who plays alone.</summary>
+        public async void GoQuiet()
+        {
+            if (Status == State.Off) return; if (MicOn) SetMic(false); Players.Clear(); gameVoice = null; SetStatus(State.Off, "Çevrimdışı");
+            try { if (VivoxService.Instance != null && VivoxService.Instance.IsLoggedIn) await VivoxService.Instance.LeaveAllChannelsAsync(); } catch (Exception e) { Debug.LogWarning("[Online] sessiz: " + e.Message); }
+        }
+        /// <summary>Signs in without entering the chat (only to hear invitations). Nothing is shown if it does not work.</summary>
+        public void Listen() { quiet = true; Connect(); }
+        bool quiet;
+        /// <summary>A short private signal: no copy in the own chat and no phone notification.</summary>
+        public async void SendSignal(string playerId, string text)
+        {
+            try { if (!string.IsNullOrEmpty(playerId) && VivoxService.Instance != null && VivoxService.Instance.IsLoggedIn) await VivoxService.Instance.SendDirectTextMessageAsync(playerId, Clean(text)); } catch (Exception e) { Debug.LogWarning("[Online] isaret: " + e.Message); }
         }
 
         async void LoadHistory()
@@ -480,8 +501,16 @@ namespace ViceCity
             };
         }
 
+        /// <summary>7.11: the voice of a blocked person is switched off too.</summary>
+        public async void BlockVoice(string id, bool on)
+        {
+            try { if (VivoxService.Instance == null || !VivoxService.Instance.IsLoggedIn) return; if (on) await VivoxService.Instance.BlockPlayerAsync(id); else await VivoxService.Instance.UnblockPlayerAsync(id); }
+            catch (Exception e) { Debug.LogWarning("[Online] block: " + e.Message); }
+        }
+
         void Add(ChatLine l)
         {
+            if (!l.Mine && Friends.IsBlocked(l.FromId)) return; if (Invites.Got(l)) return; if (l.Private) Friends.Keep(l);
             List<ChatLine> list = l.Private ? PrivateLines : CityLines;
             list.Add(l);
             Trim(list);

@@ -192,6 +192,7 @@ namespace ViceCity
             if (reloading) return;
             WeaponDef def = Equipped;
             if (def == null) return;
+            if (NetSession.Watching) return; if (NetSession.NoGuns && def.cls != WeaponClass.Melee) { if (pressed) GameManager.I.Notify("Bu odada silah yok. Kuralı kurucu seçti.", UITheme.Muted); return; }
             if (FunModes.Paint && def.cls == WeaponClass.Thrown) { if (pressed) GameManager.I.Notify("Boyalı top modunda bomba atılmaz.", UITheme.Muted); return; }
             if (Time.time < nextFire) return;
             if (def.cls == WeaponClass.Melee)

@@ -197,7 +197,7 @@ namespace ViceCity
         public void StartMission(StoryMission m, int from = 0, bool place = false)
         {
             ClearFree();
-            cur = m; failText = null; asking = false;
+            cur = m; failText = null; asking = false; if (from == 0) MedalStart();
             from = Mathf.Clamp(from, 0, m.steps.Count - 1);
             if (from > 0 || place) while (from > 0 && m.steps[from].place == null) from--;
             Debug.Log("[Story] start " + m.id + " step " + from);
@@ -274,6 +274,7 @@ namespace ViceCity
                 G.AddMoney(m.money); G.AddXp(m.xp); G.TotalMissions++;
                 G.Hud.ShowMissionComplete(m.title, Mathf.RoundToInt(m.money), m.xp);
             }
+            if (m.id != "vapur") MedalGive(m);
             G.SaveGame(false);
             freeAt = Time.time + 1.5f; if (again) { ReplayOver(); return; } PlanNext(); PlanCall(m.id);
             if (auto) { StoryMission n = NextMain; if (n != null && Array.IndexOf(Environment.GetCommandLineArgs(), "-vcStoryChain") >= 0) StartMission(n, 0, true); }
@@ -282,11 +283,11 @@ namespace ViceCity
         void Fail(string why)
         {
             if (cur == null || failText != null) return;
-            Debug.Log("[Story] FAIL " + cur.id + " step " + step + ": " + why);
+            CountFail(); Debug.Log("[Story] FAIL " + cur.id + " step " + step + ": " + why);
             failText = why; failAt = Time.unscaledTime + 2.2f; run++; stack.Clear(); until = null; wait = 0f;
             EndScene();
             if (G.Hud != null) G.Hud.ShowMissionFailed(why);
-            if (AudioManager.I != null) AudioManager.I.PlaySfx2D(Sfx.Fail, 0.8f);
+            if (AudioManager.I != null && G.Phase != GamePhase.Dead) AudioManager.I.PlaySfx2D(Sfx.Fail, 0.8f);
         }
 
         void AskRetry()
@@ -295,6 +296,7 @@ namespace ViceCity
             Teardown(false);
             List<InteriorManager.ChoiceOption> o = new List<InteriorManager.ChoiceOption>();
             o.Add(new InteriorManager.ChoiceOption("TEKRAR DENE  ·  son kontrol noktası", () => { InteriorManager.I.CloseChoice(); Retry(); }, UITheme.Good));
+            if (FailsHere >= 3) o.Add(new InteriorManager.ChoiceOption("BU KISMI ATLA  ·  " + FailsHere + " kez denedin", () => { InteriorManager.I.CloseChoice(); SkipPart(); }, UITheme.Amber));
             if (cur.id != "soygun" && cur.id != "kacis" && cur.id != "vapur")
                 o.Add(new InteriorManager.ChoiceOption("GÖREVİ BIRAK", () => { InteriorManager.I.CloseChoice(); cur = null; failText = null; asking = false; CharacterSwitch.StoryHold = false; freeAt = Time.time + 1f; if (again) ReplayOver(); }, UITheme.Muted));
             InteriorManager.I.ShowChoice("GÖREV BAŞARISIZ", "<size=26>" + cur.title + "</size>\n\n" + failText, o);
@@ -338,7 +340,7 @@ namespace ViceCity
             }
             if (g.Phase == GamePhase.Dead) { Fail("Öldün."); return; }
             if (g.Phase == GamePhase.Paused || g.IsModalOpen && !choiceOpen) return;
-            Trail();
+            Trail(); MedalTick(); if (cur == null || failText != null) return;
             foreach (StoryActor a in actors.ToArray()) a.Tick(Time.deltaTime);
             Kaan.Tick(Time.deltaTime); Nomi.Tick(Time.deltaTime);
             if (ownStars > 0 && !scene) { g.PoliceEta = Time.time + 5f; if (g.Wanted < ownStars) g.SetWanted(ownStars, false); }

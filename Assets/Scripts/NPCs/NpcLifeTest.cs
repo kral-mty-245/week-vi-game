@@ -12,7 +12,7 @@ namespace ViceCity
     [DefaultExecutionOrder(32000)]
     public class NpcLifeTest : MonoBehaviour
     {
-        string dir;
+        string dir; public static Dictionary<string, int> memWas = new Dictionary<string, int>(), memNow = new Dictionary<string, int>();
         bool camOn; Vector3 camPos; Transform camT;
 
         void LateUpdate()
@@ -535,6 +535,15 @@ namespace ViceCity
                         ms.Sort(); float av = 0f; foreach (float m0 in ms) av += m0; av /= ms.Count; string o0 = ""; for (int ri = 0; ri < rn.Length; ri++) { o0 += " " + rn[ri].Split(' ')[0] + "=" + (su[ri] / ms.Count).ToString("0"); rc[ri].Dispose(); } mt.Dispose(); rt.Dispose(); gt.Dispose();
                         Debug.Log("[Fps] " + (q.Length > 2 ? q[2] : "-") + " ort=" + av.ToString("0.00") + "ms yuzde95=" + ms[(int)(ms.Count * 0.95f)].ToString("0.0") + " ana=" + (sm / ms.Count / 1e6).ToString("0.00") + " cizim=" + (sr / ms.Count / 1e6).ToString("0.00") + " gpu=" + (sg / ms.Count / 1e6).ToString("0.00") + o0 + " olcek=" + (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset).renderScale.ToString("0.00")); Application.targetFrameRate = tf; QualitySettings.vSyncCount = vs; break;
                     }
+                    case "gezi": SpeedTour.Qa(); yield return new WaitForSecondsRealtime(3f); while (SpeedTour.On) yield return null; yield return new WaitForSecondsRealtime(0.6f); break;
+                    case "sorun": Debug.Log("[Sorun] " + ProblemReport.Text("deneme").Replace('\n', '~')); break;
+                    case "bellek":
+                    {
+                        if (q.Length > 1) { yield return Resources.UnloadUnusedAssets(); System.GC.Collect(); }
+                        string ot = ""; System.Action<string, UnityEngine.Object[]> mk = (bn, os) => { long sum = 0; Dictionary<string, int> cnt = new Dictionary<string, int>(); foreach (UnityEngine.Object o1 in os) { if (o1 == null) continue; sum += UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(o1); int c1; cnt.TryGetValue(o1.name, out c1); cnt[o1.name] = c1 + 1; } string gr = ""; foreach (KeyValuePair<string, int> kv in cnt) { int w0; NpcLifeTest.memWas.TryGetValue(bn + kv.Key, out w0); if (NpcLifeTest.memWas.Count > 0 && kv.Value - w0 > 4) gr += " " + kv.Key + "+" + (kv.Value - w0); NpcLifeTest.memNow[bn + kv.Key] = kv.Value; } ot += " " + bn + "=" + os.Length + "/" + (sum >> 20) + "MB" + (gr.Length > 500 ? gr.Substring(0, 500) : gr); };
+                        NpcLifeTest.memNow.Clear(); mk("Doku", Resources.FindObjectsOfTypeAll<Texture>()); mk("Mesh", Resources.FindObjectsOfTypeAll<Mesh>()); mk("Mat", Resources.FindObjectsOfTypeAll<Material>()); mk("Ses", Resources.FindObjectsOfTypeAll<AudioClip>()); mk("Nesne", Resources.FindObjectsOfTypeAll<GameObject>());
+                        NpcLifeTest.memWas = new Dictionary<string, int>(NpcLifeTest.memNow); Debug.Log("[Bellek] t=" + Time.realtimeSinceStartup.ToString("0") + " toplam=" + (UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20) + " ayrilan=" + (UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() >> 20) + " mono=" + (UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() >> 20) + "/" + (UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() >> 20) + ot); break;
+                    }
                     case "kapat": case "ac": { int kn = 0; foreach (MonoBehaviour kb in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude)) if (kb != this && (kb.GetType().Name == q[1] || q[1] == "hepsi" && kb.GetType().Namespace == "ViceCity")) { kb.enabled = q[0] == "ac"; kn++; } Debug.Log("[Fps] " + q[0] + " " + q[1] + " " + kn); break; }
                     case "say": { Dictionary<string, int> kd = new Dictionary<string, int>(); foreach (MonoBehaviour kb in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Exclude)) if (kb.enabled) { string kt = kb.GetType().Name; int kc; kd.TryGetValue(kt, out kc); kd[kt] = kc + 1; } List<string> kl = new List<string>(); foreach (KeyValuePair<string, int> kv in kd) if (kv.Value > 5) kl.Add(kv.Key + ":" + kv.Value); Debug.Log("[Fps] betik " + string.Join(" ", kl.ToArray()) + " | renderer " + FindObjectsByType<Renderer>(FindObjectsInactive.Exclude).Length + " collider " + FindObjectsByType<Collider>(FindObjectsInactive.Exclude).Length + " canvas " + FindObjectsByType<Canvas>(FindObjectsInactive.Exclude).Length + " rb " + FindObjectsByType<Rigidbody>(FindObjectsInactive.Exclude).Length); break; }
                     case "insan": man = ViceCityBootstrap.I.Npcs.SpawnCivilian(me + fo * N(q[1])); yield return new WaitForSecondsRealtime(0.8f); break;
@@ -542,6 +551,19 @@ namespace ViceCity
                     case "poz": { Ragdoll rd = man != null ? man.GetComponentInChildren<Ragdoll>() : null; Debug.Log("[Senaryo] poz " + (rd != null ? rd.ActiveTime.ToString("0.0") + " sakin=" + rd.StillTime.ToString("0.0") + " tutunma=" + rd.Grips + " ayakta=" + rd.Standing + " kalca=" + (rd.HipsPosition.y - me.y).ToString("0.00") + " " + rd.Active + " " + rd.Pose : "yok")); break; }
                     case "zemin": { GameObject w = GameObject.CreatePrimitive(PrimitiveType.Cube); w.name = "QaZemin"; stage = me + Vector3.up * 80f; w.transform.position = stage + Vector3.down * 0.5f; w.transform.localScale = new Vector3(120f, 1f, 120f); w.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.Concrete; pl.Teleport(stage + Vector3.up * 0.2f, 0f); g.LastSafePosition = stage; yield return new WaitForSecondsRealtime(0.8f); break; }
                     case "kamera": eyeOn = q.Length > 6; if (eyeOn) { eyeAt = new Vector3(N(q[1]), N(q[2]), N(q[3])); eyeTo = new Vector3(N(q[4]), N(q[5]), N(q[6])); eyeBody = q.Length > 7 && q[7] == "araba" && car != null ? car.transform : null; } if (cam != null) cam.enabled = !eyeOn; break;
+                    // uc x y z  lx ly lz  X Y Z  LX LY LZ  seconds name: a smooth flight, every picture kept as a jpg (30 a second, 1920x1080, no text on it)
+                    case "uc":
+                    {
+                        if (cam != null) cam.enabled = false; eyeOn = false; Camera m = Camera.main; float[] f = new float[13]; for (int i = 0; i < 13; i++) f[i] = N(q[i + 1]); int fr = Mathf.RoundToInt(f[12] * 30f); string to = dir + "/" + q[14]; System.IO.Directory.CreateDirectory(to);
+                        Vector3 a = new Vector3(f[0], f[1], f[2]), la = new Vector3(f[3], f[4], f[5]), b = new Vector3(f[6], f[7], f[8]), lb = new Vector3(f[9], f[10], f[11]); float[] none = new float[32]; QualitySettings.lodBias = 8f; QualitySettings.shadowDistance = 420f; foreach (GameObject rb in FindObjectsByType<GameObject>(FindObjectsInactive.Exclude)) if (rb.name == "Rainbow") rb.SetActive(false);
+                        RenderTexture view = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); view.Create(); Texture2D pic = new Texture2D(1920, 1080, TextureFormat.RGB24, false); float fov = m.fieldOfView; m.fieldOfView = 50f; m.targetTexture = view; Time.captureFramerate = 30; int warm = fr > 30 ? 45 : 90;
+                        for (int i = -warm; i < fr; i++)
+                        {
+                            float k = Mathf.Clamp01(i / (float)Mathf.Max(1, fr - 1)); m.transform.position = Vector3.Lerp(a, b, k); m.transform.LookAt(Vector3.Lerp(la, lb, k)); m.fieldOfView = 50f; m.farClipPlane = 5200f; m.layerCullDistances = none; yield return new WaitForEndOfFrame(); if (i < 0) continue;
+                            RenderTexture.active = view; pic.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); pic.Apply(); RenderTexture.active = null; System.IO.File.WriteAllBytes(to + "/f" + i.ToString("0000") + ".jpg", pic.EncodeToJPG(94));
+                        }
+                        Time.captureFramerate = 0; m.targetTexture = null; m.fieldOfView = fov; Destroy(view); Destroy(pic); Debug.Log("[Senaryo] uc " + q[14] + " " + fr); break;
+                    }
                     case "kis": if (WinterFun.I != null) yield return WinterFun.I.Qa(q, man); break;   // kis top | agac | goster | kir | adam
                     case "faz": yield return Faz(N(q[1]), q.Length > 2 ? q[2] : ""); break;
                     case "teslim": if (man != null) man.QaGiveUp(q.Length > 1 && q[1] == "1"); break;

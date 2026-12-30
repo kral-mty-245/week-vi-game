@@ -95,7 +95,7 @@ namespace ViceCity
             return new SessionOptions { MaxPlayers = MaxPlayers, IsPrivate = priv, SessionProperties = Card(), Name = me.Split('#')[0] + " şehri" }.WithRelayNetwork();
         }
 
-        public void QuickPlay() { Run("Oyun aranıyor...", async () => await MultiplayerService.Instance.MatchmakeSessionAsync(new QuickJoinOptions { CreateSession = true, Timeout = TimeSpan.FromSeconds(6) }, Options())); }
+        public void QuickPlay() { Run("Oyun aranıyor...", Quick); }
         public void Host() { Run("Oyun kuruluyor...", async () => await MultiplayerService.Instance.CreateSessionAsync(Options())); }
         /// <summary>A private game: only reachable with its code (also used by the QA test windows, so they never join real players).</summary>
         public void HostPrivate() { Run("Özel oyun kuruluyor...", async () => await MultiplayerService.Instance.CreateSessionAsync(Options(true))); }
@@ -138,6 +138,7 @@ namespace ViceCity
         {
             moveNo++; if (moving) { moving = false; SetStatus(State.None, "Oyundan ayrıldın"); }
             if (session == null && Status != State.InSession) return;
+            if (Live && nm.IsServer) SendFun(Everyone, "$Q", true);   // the others know that this was on purpose
             ISession s = session;
             session = null;
             StopMessaging();
@@ -216,6 +217,7 @@ namespace ViceCity
             RegisterSync(cm); cm.RegisterNamedMessageHandler(MsgFun, OnFun); cm.RegisterNamedMessageHandler(MsgFunFwd, OnFunFwd);
             // the radio stations play on the shared clock: driver and passengers hear the same moment
             AudioManager.RadioClock = () => Now;
+            Invites.Remember(); WeeKPlay.Ensure().HookNet();
             nm.OnClientConnectedCallback += OnClientConnected;
             nm.OnClientDisconnectCallback += OnClientDisconnected;
             SendHello();
@@ -244,7 +246,7 @@ namespace ViceCity
             flatOf.Clear();
             TvState.Clear();
             MyFlat = -1;
-            GameStarted = false;
+            GameStarted = false; ForgetShared(); ForgetRoom();
             AudioManager.RadioClock = null;
         }
 
@@ -272,7 +274,7 @@ namespace ViceCity
             RemoveRemote(id);
             if (nm != null && nm.IsServer)
             {
-                hellos.Remove(id);
+                hellos.Remove(id); acked.Remove(id); if (votes.Remove(id)) sharedDirty = true;
                 flatOf.Remove(id);
                 if (nm.CustomMessagingManager != null && nm.IsListening)   // null while netcode shuts down (app quit)
                     using (var w = new FastBufferWriter(16, Allocator.Temp)) { w.WriteValueSafe(id); nm.CustomMessagingManager.SendNamedMessageToAll(MsgBye, w); }
@@ -320,7 +322,7 @@ namespace ViceCity
             // and the sender learns about everyone already here, and its own flat
             foreach (var kv in hellos) SendRoster(kv.Key, kv.Value, sender);
             if (GameStarted) SendGoTo(sender);
-            Announce(h.name); CheckVersion(sender, h.name, ver);
+            ruleAt = 0f; Announce(h.name); CheckVersion(sender, h.name, ver);
         }
 
         void SendRoster(ulong who, Hello h, ulong to)
@@ -339,6 +341,7 @@ namespace ViceCity
 
         void OnRoster(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             r.ReadValueSafe(out ulong who);
             r.ReadValueSafe(out string name);
             r.ReadValueSafe(out uint shirt);
@@ -383,7 +386,7 @@ namespace ViceCity
         static float moneyAt = -99f, moneySum;
         public static string SendMoney(RemotePlayer to, int amount)
         {
-            GameManager g = GameManager.I; if (!Playing || to == null) return "Oyuncu burada değil.";
+            GameManager g = GameManager.I; if (!Playing || to == null) return "Oyuncu burada değil."; if (Common) return "Bu oyunda para ortak, zaten aynı kasadan harcıyorsunuz.";
             if (CompareVersion(I.VersionOf(to.Id)) < 0 && string.IsNullOrEmpty(I.VersionOf(to.Id))) return "Onun oyunu eski, para alamaz. Önce güncellesin.";
             if (amount < 1 || amount > MoneyMax) return "Bir seferde en fazla " + UIFactory.Money(MoneyMax) + ".";
             if (moneySum + amount > MoneyDay) return "Bu oyunda gönderme sınırın doldu (" + UIFactory.Money(MoneyDay) + ").";
@@ -417,6 +420,7 @@ namespace ViceCity
 
         void OnBye(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             r.ReadValueSafe(out ulong who);
             flatOf.Remove(who);
             RemoveRemote(who);
@@ -439,7 +443,7 @@ namespace ViceCity
                 return;
             }
             if (!Live) return;
-            TickSync(); WatchLook();
+            TickSync(); WatchLook(); TickShared(); TickRoom();
             if (nm.IsServer)
             {
                 TickCard(); todTimer -= Time.unscaledDeltaTime;
@@ -476,6 +480,7 @@ namespace ViceCity
 
         void OnStateFwd(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             r.ReadValueSafe(out ulong who);
             PlayerState s = Read(r);
             if (who == Me) return;
@@ -580,11 +585,12 @@ namespace ViceCity
 
         void OnTod(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             r.ReadValueSafe(out float hour);
             if (GameManager.I == null || GameManager.I.DayNight == null) return;
             DayNightCycle dn = GameManager.I.DayNight;
             float diff = Mathf.Abs(Mathf.DeltaAngle(dn.TimeOfDay * 15f, hour * 15f)) / 15f;   // hours, across midnight
-            if (diff > 0.02f) dn.TimeOfDay = hour;
+            if (diff > 0.02f) dn.TimeOfDay = hour; lastTod = dn.TimeOfDay;
         }
 
         // ------------------------------------------------------------------ lobby start
@@ -611,6 +617,7 @@ namespace ViceCity
 
         void OnGo(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             if (GameStarted) return;
             byte city = 1; if (r.TryBeginRead(1)) r.ReadValueSafe(out city); ViceCityBootstrap.NomiNext = city == 3;
             GameStarted = true;
@@ -653,6 +660,7 @@ namespace ViceCity
 
         void OnTvFwd(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             r.ReadValueSafe(out byte flat); r.ReadValueSafe(out sbyte channel); r.ReadValueSafe(out double start);
             ApplyTv(flat, channel, start);
         }
@@ -711,6 +719,7 @@ namespace ViceCity
 
         void OnAdmFwd(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             r.ReadValueSafe(out ulong from); r.ReadValueSafe(out ulong to); r.ReadValueSafe(out byte kind); r.ReadValueSafe(out string text, true);
             if (kind == 3 && sender != NetworkManager.ServerClientId) return;   // 7.7: the signature is checked where the command is carried out (AdminPanel)
             try { AdminReceived?.Invoke(from, to, kind, text); } catch (Exception e) { Debug.LogWarning("[Admin] " + e.Message); }
@@ -756,6 +765,7 @@ namespace ViceCity
 
         void OnPlayFwd(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             r.ReadValueSafe(out ulong from); r.ReadValueSafe(out byte[] d);
             try { PlayReceived?.Invoke(from, d); } catch (Exception e) { Debug.LogWarning("[WP5] " + e.Message); }
         }
@@ -807,6 +817,7 @@ namespace ViceCity
 
         void OnWorldFwd(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             ReadWorld(r, out WorldEv kind, out Vector3 pos, out Vector3 dir, out float val, out ulong origin, out string text);
             if (origin == Me) return;
             ApplyWorld(kind, pos, dir, val, origin, text);
@@ -833,7 +844,7 @@ namespace ViceCity
                         break;
                     case WorldEv.HeistLoot:
                         g.Notify(who + " soygunu bitirdi: +" + UIFactory.Money(Mathf.RoundToInt(val)) + "  (" + text + ")", UITheme.Good);
-                        if (OnlineFun.MyRole == 0 && g.Player != null && (g.Player.transform.position - pos).sqrMagnitude < 80f * 80f)
+                        if (Common) g.Notify("Para ortak kasaya girdi.", UITheme.Good); else if (OnlineFun.MyRole == 0 && g.Player != null && (g.Player.transform.position - pos).sqrMagnitude < 80f * 80f)
                         {
                             int share = Mathf.RoundToInt(Mathf.Clamp(val, 0f, 60000f) * 0.5f);
                             g.AddMoney(share, true);
@@ -882,6 +893,7 @@ namespace ViceCity
 
         void OnHitFwd(ulong sender, FastBufferReader r)
         {
+            if (sender != NetworkManager.ServerClientId) return;   // 7.11: only the founder may say this
             r.ReadValueSafe(out ulong from);
             r.ReadValueSafe(out float amount);
             ApplyHit(from, amount);
@@ -891,7 +903,7 @@ namespace ViceCity
         {
             GameManager g = GameManager.I;
             if (g == null || g.Phase != GamePhase.Playing) return;
-            if (OnlineFun.NoHarm) return; string who = remotes.ContainsKey(from) ? remotes[from].DisplayName : "bir oyuncu";
+            if (OnlineFun.NoHarm || NoDamage || watching) return; string who = remotes.ContainsKey(from) ? remotes[from].DisplayName : "bir oyuncu";
             g.DamagePlayer(amount, who);
         }
 

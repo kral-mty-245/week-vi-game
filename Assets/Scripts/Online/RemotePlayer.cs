@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ViceCity
@@ -175,7 +176,20 @@ namespace ViceCity
             BoxCollider bc = car.AddComponent<BoxCollider>();
             bc.center = new Vector3(0, def.height * 0.5f, 0);
             bc.size = new Vector3(def.width, def.height, def.length);
-            carIsBike = def.cls == VehicleClass.Bike && !def.boat;
+            carIsBike = def.cls == VehicleClass.Bike && !def.boat; carBox = bc; plateGo.Clear(); Look();
+        }
+
+        // ---- 7.11: watching without playing, and the look of this player's car
+        public bool Watching { get; private set; }
+        public void SetWatching(bool on) { Watching = on; if (on) { SetVisible(false); body.enabled = false; if (tagRenderer != null) tagRenderer.enabled = false; if (car != null) SetCar(""); } }
+        string[] look; Light glow; readonly List<GameObject> plateGo = new List<GameObject>(); BoxCollider carBox;
+        public void SetLook(string[] q) { if (q.Length < 6) return; look = q; Look(); }
+        static Color Hex(string s) { Color c; return s.Length == 6 && ColorUtility.TryParseHtmlString("#" + s, out c) ? c : Color.clear; }
+        void Look()
+        {
+            if (look == null || car == null || look[1] != carId) return; Color p = Hex(look[2]), n = Hex(look[3]); int f; int.TryParse(look[4], out f);
+            if (carBody != null) { if (p.a > 0f) carBody.SetPaint(p); carBody.Film(Mathf.Clamp(f, 0, 3)); if (!carIsBike && CarDef != null && !CarDef.boat) CarExtras.PlateOn(carBody, CarDef, CarExtras.CleanPlate(look[5]), car.layer, plateGo); }
+            if (glow != null) { Destroy(glow.gameObject); glow = null; } if (n.a > 0f) { glow = new GameObject("Neon").AddComponent<Light>(); glow.transform.SetParent(car.transform, false); glow.transform.localPosition = new Vector3(0f, 0.25f, 0f); glow.type = LightType.Point; glow.color = n; glow.range = 4.5f; glow.intensity = 3f; glow.shadows = LightShadows.None; }
         }
 
         void SetVisible(bool v)
@@ -194,7 +208,7 @@ namespace ViceCity
         void Update()
         {
             if (danceClip != null && (Time.time > danceTill || last.speed > 0.4f || InCar)) { danceClip = null; CubeAnimator da = rig != null ? rig.GetComponent<CubeAnimator>() : null; if (da != null) da.BaseOverride = null; }
-            if (!has) return;
+            if (!has || Watching) return; if (carBox != null && carBox.isTrigger != NetSession.NoRam) carBox.isTrigger = NetSession.NoRam;
             IgnoreLocalPlayer();
             float dt = Time.deltaTime;
             float age = Time.unscaledTime - lastRecv;
@@ -353,7 +367,7 @@ namespace ViceCity
             GameManager g = GameManager.I;
             if (g == null || g.Player == null || source == null) return;
             if (source != g.Player.gameObject && !source.transform.IsChildOf(g.Player.transform)) return;
-            if (NetSession.I == null || IsDead || OnlineFun.NoHarm) return;
+            if (NetSession.I == null || IsDead || Watching || OnlineFun.NoHarm || NetSession.NoDamage) return;
             float dmg = amount * (InCar ? 0.35f : 1f);
             NetSession.I.SendHit(Id, dmg);
             VFX.Blood(point, normal);

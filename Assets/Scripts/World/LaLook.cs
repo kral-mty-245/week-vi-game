@@ -28,7 +28,7 @@ namespace ViceCity
             for (int i = 0; i < 24; i++)
             {
                 cursor = (cursor + 1) % all.Count; Shell s = all[cursor]; if (s.t == null) { all.RemoveAt(cursor); if (all.Count == 0) return; cursor %= all.Count; continue; } if (s.plain) continue; Vector3 d = s.t.position - me; d.y = 0f; float far = d.magnitude - Mathf.Max(s.w, s.d) * 0.5f;
-                if (s.detail != null) { bool on = far < Far; if (s.detail.activeSelf != on) s.detail.SetActive(on); } else if (far < Near) { if (Dressed(s)) { s.plain = true; continue; } Make(s); return; }   // one house a frame
+                if (s.detail != null && far > 520f) { MeshFilter old = s.detail.GetComponent<MeshFilter>(); if (old != null) Destroy(old.sharedMesh); Destroy(s.detail); s.detail = null; } else if (s.detail != null) { bool on = far < Far; if (s.detail.activeSelf != on) s.detail.SetActive(on); } else if (far < Near) { if (Dressed(s)) { s.plain = true; continue; } Make(s); return; }   // one house a frame
             }
         }
         static bool Dressed(Shell s) { foreach (Transform c in s.t) if (c.name.StartsWith("Model_")) return true; MeshRenderer r = s.t.GetComponent<MeshRenderer>(); return r == null || !Info.ContainsKey(s.m); }

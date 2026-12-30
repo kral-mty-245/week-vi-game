@@ -11,9 +11,9 @@ namespace ViceCity
         public string paint = "", neon = "";
         public float tune = 1f, health = 1f, paid;
         public bool wrecked, outside, drift;
-        public int rim, film, wing, pipe, spare = 1; public string plate = ""; public float dirt, snow, scratch, fuel = 1f;   // 7.7: workshop
+        public int rim, film, wing, pipe, spare = 1, horn; public string plate = ""; public float dirt, snow, scratch, fuel = 1f;   // 7.7: workshop
         public int map, box; public float x, y, z, yaw;   // box: its place in the container garage (0 = not in it)
-        [NonSerialized] public Vehicle live;
+        [NonSerialized] public Vehicle live; [NonSerialized] public bool loan;   // loan: from the own save, shown in an online game
         public VehicleDef Def { get { return GameData.Vehicle(id); } }
     }
 
@@ -69,7 +69,7 @@ namespace ViceCity
         {
             Vehicle v = c.live;
             if (v == null) { if (c.outside && !ReferenceEquals(v, null)) c.outside = false; c.live = null; return; }
-            c.wrecked = !v.IsAlive; c.outside = !c.wrecked; c.paint = Hex(v.CurrentPaint); c.neon = Hex(v.NeonColor); c.tune = v.tune; CarExtras x = v.extras; if (x != null) { c.rim = x.rim; c.film = x.film; c.wing = x.wing; c.pipe = x.pipe; c.spare = x.spare; c.drift = x.drift; c.plate = x.plate; c.dirt = x.dirt; c.snow = x.snow; c.scratch = x.scratch; c.fuel = x.fuel; } c.health = Mathf.Clamp01(v.health / Mathf.Max(1f, v.maxHealth));
+            c.wrecked = !v.IsAlive; c.outside = !c.wrecked; c.paint = Hex(v.CurrentPaint); c.neon = Hex(v.NeonColor); c.tune = v.tune; CarExtras x = v.extras; if (x != null) { c.rim = x.rim; c.film = x.film; c.wing = x.wing; c.pipe = x.pipe; c.horn = x.horn; c.spare = x.spare; c.drift = x.drift; c.plate = x.plate; c.dirt = x.dirt; c.snow = x.snow; c.scratch = x.scratch; c.fuel = x.fuel; } c.health = Mathf.Clamp01(v.health / Mathf.Max(1f, v.maxHealth));
             Vector3 p = v.transform.position; c.map = MapNow; c.x = p.x; c.y = p.y; c.z = p.z; c.yaw = v.transform.eulerAngles.y;
         }
 
@@ -90,14 +90,13 @@ namespace ViceCity
         {
             Vehicle v = VehicleFactory.Spawn(c.id, at, yaw, true, false); if (v == null) return null;
             v.claimed = true; v.tune = c.tune; Color p = FromHex(c.paint), n = FromHex(c.neon); if (p.a > 0f) v.Repaint(p); if (n.a > 0f) v.SetNeon(n);
-            CarExtras x = CarExtras.Of(v); x.rim = c.rim; x.film = c.film; x.wing = c.wing; x.pipe = c.pipe; x.spare = c.spare; x.drift = c.drift; x.plate = c.plate ?? ""; x.dirt = c.dirt; x.snow = c.snow; x.scratch = c.scratch; x.fuel = c.fuel; x.Dress(); v.health = Mathf.Max(0.2f, c.health) * v.maxHealth; c.live = v; c.outside = true; return v;
+            CarExtras x = CarExtras.Of(v); x.rim = c.rim; x.film = c.film; x.wing = c.wing; x.pipe = c.pipe; x.horn = c.horn; x.spare = c.spare; x.drift = c.drift; x.plate = c.plate ?? ""; x.dirt = c.dirt; x.snow = c.snow; x.scratch = c.scratch; x.fuel = c.fuel; x.Dress(); v.health = Mathf.Max(0.2f, c.health) * v.maxHealth; c.live = v; c.outside = true; return v;
         }
 
         /// <summary>The valet brings the car to the nearest street.</summary>
         public static bool Call(OwnedCar c)
         {
             if (c == null || G == null || G.Player == null) return false;
-            if (G.OnlineMode) { G.Notify("Garaj şimdilik yalnızca tek kişilik oyunda.", UITheme.Muted); return false; }
             if (c.wrecked) { G.Notify("Önce yenisini iste.", UITheme.Bad); return false; }
             if (StoryMode.InMission || WeatherSystem.PlayerIndoors || G.InVehicle) { G.Notify(G.InVehicle ? "Önce bu araçtan in." : StoryMode.InMission ? "Görev sürerken vale gelmez." : "Önce sokağa çık.", UITheme.Bad); return false; }
             if (G.Wanted > 0) { G.Notify("Aranırken vale gelmez.", UITheme.Bad); return false; }
@@ -121,7 +120,7 @@ namespace ViceCity
         public static void Sell(OwnedCar c)
         {
             if (c.live != null && G.Player != null && G.Player.CurrentVehicle == c.live) { G.Notify("Önce arabadan in.", UITheme.Bad); return; }
-            float f = SellPrice(c); if (c.live != null) UnityEngine.Object.Destroy(c.live.gameObject);
+            if (c.loan) { G.Notify("Bu araba tek kişilik oyununun garajında. Oradan satabilirsin.", UITheme.Muted); return; } float f = SellPrice(c); if (c.live != null) UnityEngine.Object.Destroy(c.live.gameObject);
             Cars.Remove(c); G.AddMoney(f, true); G.Notify("Araba satıldı: +" + UIFactory.Money(f), UITheme.Good);
         }
 
@@ -136,6 +135,22 @@ namespace ViceCity
             foreach (OwnedCar c in Cars) if (c.live != null) UnityEngine.Object.Destroy(c.live.gameObject);
             Cars.Clear(); if (s != null && s.cars != null) foreach (OwnedCar c in s.cars) if (c != null && c.Def != null && Cars.Count < Max) Cars.Add(c);
         }
+
+        // ---- 7.11: online the player has the cars of his own game with him, and what he buys there stays for the next online game
+        [Serializable] class Box { public List<OwnedCar> cars = new List<OwnedCar>(); }
+        static bool online; static float keepAt; static string BoxPath { get { return System.IO.Path.Combine(Application.persistentDataPath, (SaveSystem.Qa ? "qa_" : "") + "weekvii_online_garaj.json"); } }
+        public static void TickOnline()
+        {
+            if (!online)
+            {
+                online = true; keepAt = Time.unscaledTime + 30f; Read(null); try { if (System.IO.File.Exists(BoxPath)) { Box b = JsonUtility.FromJson<Box>(System.IO.File.ReadAllText(BoxPath)); if (b != null) foreach (OwnedCar c in b.cars) if (c.Def != null && Cars.Count < Max) { c.outside = false; c.box = 0; Cars.Add(c); } } } catch (Exception e) { Debug.LogWarning("[Garaj] " + e.Message); }
+                GameSave s = SaveSystem.Peek(SaveSystem.SandboxSlot), t = SaveSystem.Peek(SaveSystem.StorySlot); foreach (GameSave g in new[] { s, t }) if (g != null && g.cars != null) foreach (OwnedCar c in g.cars) if (c != null && c.Def != null && Cars.Count < Max) { c.outside = false; c.box = 0; c.loan = true; Cars.Add(c); }
+                Debug.Log("[Garaj] online " + Cars.Count + " araba"); return;
+            }
+            if (Time.unscaledTime > keepAt) { keepAt = Time.unscaledTime + 30f; KeepOnline(); }
+        }
+        static void KeepOnline() { try { Box b = new Box(); foreach (OwnedCar c in Cars) if (!c.loan) { Note(c); b.cars.Add(c); } System.IO.File.WriteAllText(BoxPath, JsonUtility.ToJson(b)); } catch (Exception e) { Debug.LogWarning("[Garaj] " + e.Message); } }
+        public static void LeaveOnline() { if (!online) return; KeepOnline(); online = false; Cars.Clear(); }
 
         /// <summary>The game was saved at the wheel: the player stands beside the door, not under the car.</summary>
         static void StepAside(Vehicle v)
