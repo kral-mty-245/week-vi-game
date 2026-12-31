@@ -245,7 +245,7 @@ namespace ViceCity
 
         public static bool Apply(CharacterRig rig)
         {
-            if (rig == null || rig.style == null || (!NomiCity.On || NomiCity.Lite) && !LaLook.Fits(rig) || rig.name == "Bake" || rig.name.StartsWith("NOMI") || !Load()) return false; Transform all = Templates(); if (all == null) return false;
+            if (rig == null || rig.style == null || (!NomiCity.On || NomiCity.Lite) && !LaLook.Fits(rig) || rig.name == "Bake" || rig.name.StartsWith("NOMI") || rig.name == "Leo" || rig.name == "RemoteAvatar" || !Load()) return false; Transform all = Templates(); if (all == null) return false;
             Kit c = Choose(rig.style, rig.name); Transform src = all.Find(c.id); if (src == null && c.me) src = all.Find("e1"); if (src == null) return false; bool me = c.me;
             GameObject g = Instantiate(src.gameObject, rig.transform, false); g.name = "Insan"; g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.SetActive(true); NomiInsan h = g.AddComponent<NomiInsan>(); h.rig = rig; h.Bind();
             float tall = h.P(5).y + 0.17f, want = c.want < 0f ? -tall * c.want : c.want; h.k = want / tall / Mathf.Max(0.2f, rig.transform.localScale.y);

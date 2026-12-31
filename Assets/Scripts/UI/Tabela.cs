@@ -139,7 +139,7 @@ namespace ViceCity
         IEnumerator Begin()
         {
             Put(a, at); yield return null; if (Pictures || failed) yield break;
-            string p = System.IO.Path.Combine(System.IO.Path.Combine(Application.streamingAssetsPath, "Videos"), "menu_sehirler.mp4");
+            string p = System.IO.Path.Combine(System.IO.Path.Combine(Application.streamingAssetsPath, "Videos"), GInput.Linux && Application.platform == RuntimePlatform.LinuxPlayer ? "menu_sehirler.webm" : "menu_sehirler.mp4");
             if (Application.platform != RuntimePlatform.Android && !System.IO.File.Exists(p)) yield break;
             rt = new RenderTexture(1920, 1080, 0, RenderTextureFormat.ARGB32); rt.Create(); film.texture = rt; vp = gameObject.AddComponent<VideoPlayer>(); vp.playOnAwake = false; vp.source = VideoSource.Url; vp.url = VideoScreen.LocalUrl(p); vp.renderMode = VideoRenderMode.RenderTexture;
             vp.targetTexture = rt; vp.audioOutputMode = VideoAudioOutputMode.None; vp.isLooping = true; vp.skipOnDrop = true; vp.errorReceived += (v, m) => { failed = true; Debug.LogWarning("[Menu] film: " + m); }; vp.Prepare();
